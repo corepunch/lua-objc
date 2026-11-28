@@ -136,9 +136,7 @@
 	<String id="chooseHero" value="Выберите персонажа" />
 	<String id="cancelHeroSetup" value="Отмена" />
 	<String id="heroSelected" value="Выбран" />
-	<String id="heroNameOptional" value="Имя персонажа (необязательно)" />
 	<String id="heroContinue" value="Продолжить" />
-	<String id="heroNameError" value="Введите имя до 32 символов, без переносов строки и разметки." />
 	<String id="pluralRule" value="eastSlavic" />
 	<String id="moveCount_one" value="%d ход" />
 	<String id="moveCount_few" value="%d хода" />

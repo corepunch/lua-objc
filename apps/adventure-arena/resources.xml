@@ -155,7 +155,5 @@
 	<String id="chooseHero" value="Choose a character" />
 	<String id="cancelHeroSetup" value="Cancel" />
 	<String id="heroSelected" value="Selected" />
-	<String id="heroNameOptional" value="Character name (optional)" />
 	<String id="heroContinue" value="Continue" />
-	<String id="heroNameError" value="Enter a name of up to 32 characters, without line breaks or markup." />
 </Resources>

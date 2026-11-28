@@ -149,7 +149,5 @@
 	<String id="chooseHero" value="Figur auswählen" />
 	<String id="cancelHeroSetup" value="Abbrechen" />
 	<String id="heroSelected" value="Ausgewählt" />
-	<String id="heroNameOptional" value="Name der Figur (optional)" />
 	<String id="heroContinue" value="Weiter" />
-	<String id="heroNameError" value="Gib einen Namen mit höchstens 32 Zeichen ohne Zeilenumbrüche oder Markierungen ein." />
 </Resources>

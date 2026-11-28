@@ -69,7 +69,7 @@
     h1 { font-size: 27pt; }
     h2, .note-hint { break-after: avoid; }
     .masthead, tr, .portrait { break-inside: avoid; }
-    .portrait img { max-height: 78mm; filter: grayscale(1); }
+    .portrait img { max-height: 78mm; }
     .writing-line { height: 1.12em; }
   }
 </style>

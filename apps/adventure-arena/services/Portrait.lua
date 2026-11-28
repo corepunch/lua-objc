@@ -8,10 +8,25 @@ local ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789
 
 -- Books can choose a picture by ID, but cannot ask the reader to open
 -- arbitrary files. A catalog may share an asset folder between editions.
-function Portrait.reference(root, slug)
+local function reference(root, slug, directory)
 	if type(root) ~= "string" or not root:match("^books/[a-z0-9]+[a-z0-9-]*/[a-z0-9]+[a-z0-9-]*$") then return nil end
 	if type(slug) ~= "string" or #slug > 64 or not slug:match("^[a-z0-9][a-z0-9-]*$") then return nil end
-	return PREFIX .. root .. "/portraits/" .. slug .. ".png"
+	return PREFIX .. root .. "/" .. directory .. "/" .. slug .. ".png"
+end
+
+function Portrait.reference(root, slug)
+	return reference(root, slug, "portraits")
+end
+
+local function available(path)
+	local file = path and io.open(path, "rb")
+	if not file then return nil end
+	file:close()
+	return path
+end
+
+function Portrait.cardReference(root, slug)
+	return available(reference(root, slug, "portraits-color")) or available(Portrait.reference(root, slug))
 end
 
 local function localRead(path)

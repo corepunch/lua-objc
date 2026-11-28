@@ -1,4 +1,4 @@
-<Sheet width="660" height="600">
+<Sheet width="660" height="540">
   <NavigationStack hidesNavigationBar="true">
     <VStack padding="20" spacing="14" alignment="leading" maxWidth="infinity" maxHeight="infinity">
       <HStack spacing="8" maxWidth="infinity">
