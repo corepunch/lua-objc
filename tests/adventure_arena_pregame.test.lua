@@ -12,8 +12,8 @@ local function read(path)
 end
 
 local game = {
-  id = "books.ru.blackout-at-meridian", language = "ru", startFile = "blackout-at-meridian.zil",
-  title = "Огни Меридиана",
+  id = "books.blackout-at-meridian", startFile = "blackout-at-meridian.zil",
+  title = "Blackout at Meridian",
 }
 local function session()
   return Session.new {
@@ -26,7 +26,7 @@ local reader = session()
 local setup = assert(reader:prepare(game))
 t.assertEqual(#setup.profiles, 3)
 t.assertEqual(setup.profiles[3].id, "lens")
-t.assertEqual(setup.profiles[2].title, "Искра")
+t.assertEqual(setup.profiles[2].title, "Arc")
 t.assertEqual(setup.profiles[2].rows[9].value, 90)
 t.expect(not reader.engine and not reader:snapshot(), "catalog inspection doesn't start the mission")
 
@@ -42,8 +42,8 @@ t.assertEqual(save.setup.name, name)
 t.assertEqual(save.moves, 0)
 t.assertEqual(#save.commands, 0)
 t.assertEqual(reader.engine:characterSheet().name, name)
-t.expect(reader:submit("север"))
-t.expect(reader:submit("спасти трамвай"))
+t.expect(reader:submit("north"))
+t.expect(reader:submit("rescue tram"))
 save = assert(reader:snapshot())
 
 local restored = session()
@@ -54,7 +54,7 @@ t.assertEqual(restored.engine:characterSheet().rows[9].value, 85)
 t.assertEqual(restored.engine:characterSheet().name, name)
 
 local old = session()
-t.expect(old:start(game, { seed = 97, commands = {"выбрать искру", "север"} }), "old saves replay their typed selection")
+t.expect(old:start(game, { seed = 97, commands = {"choose arc", "north"} }), "old saves replay their typed selection")
 t.expect(not old.engine:requiresSetup() and old.engine:canExportSheet())
 t.expect(old:snapshot().setup == nil)
 
@@ -62,7 +62,7 @@ t.expect(old:snapshot().setup == nil)
 -- two d100 rolls at seed 44129 are 100 (rescue) and 40 (console). The old
 -- yellow console check fails; a new Lens run succeeds at the same roll.
 local meridian = {
-  id = "books.en.blackout-at-meridian", language = "en",
+  id = "books.blackout-at-meridian",
   startFile = "blackout-at-meridian.zil", title = "Blackout at Meridian",
 }
 local previous = session()
@@ -83,7 +83,7 @@ t.assertEqual(modern.engine:characterSheet().rows[9].value, 60)
 t.assertEqual(modern.engine:characterSheet().rows[10].value, 120)
 
 local plain = assert(reader:prepare {
-  id = "books.en.wondertown", startFile = "wondertown.zil", language = "en", title = "Wondertown",
+  id = "books.wondertown", startFile = "wondertown.zil", title = "Wondertown",
 })
 t.assertEqual(#plain.profiles, 0, "books without a preset catalog don't get a character picker")
 local UI = require("apps.adventure-arena.controllers.SessionController")

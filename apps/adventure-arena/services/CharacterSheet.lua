@@ -4,28 +4,12 @@ local CharacterSheet = {}
 
 local TEMPLATE = "apps/adventure-arena/views/exports/CharacterSheet.etlua"
 
-local words = {
-	en = {
-		sheet = "Character sheet", adventure = "Adventure", profile = "Profile",
-		abilities = "Core abilities", powers = "Powers", resources = "Current status", stats = "Statistics",
-		attribute = "Attribute", rank = "Rank", value = "Value", portrait = "Portrait",
-		notes = "Field notes", handwritten = "For handwritten notes. Not read from the game.",
-		powerNotes = "Power uses & limits", talents = "Talents & gear", contacts = "Contacts", history = "History",
-	},
-	de = {
-		sheet = "Charakterbogen", adventure = "Abenteuer", profile = "Profil",
-		abilities = "Grundfähigkeiten", powers = "Kräfte", resources = "Aktueller Status", stats = "Werte",
-		attribute = "Attribut", rank = "Rang", value = "Wert", portrait = "Porträt",
-		notes = "Einsatznotizen", handwritten = "Für handschriftliche Notizen. Keine Daten aus dem Spiel.",
-		powerNotes = "Kräfte & Grenzen", talents = "Talente & Ausrüstung", contacts = "Kontakte", history = "Vorgeschichte",
-	},
-	ru = {
-		sheet = "Лист персонажа", adventure = "Приключение", profile = "Профиль",
-		abilities = "Основные характеристики", powers = "Сверхспособности", resources = "Текущее состояние", stats = "Параметры",
-		attribute = "Характеристика", rank = "Ранг", value = "Число", portrait = "Портрет",
-		notes = "Полевые заметки", handwritten = "Для записей от руки. Эти поля не заполняются из игры.",
-		powerNotes = "Силы и ограничения", talents = "Таланты и снаряжение", contacts = "Связи", history = "История",
-	},
+local text = {
+	sheet = "Character sheet", adventure = "Adventure", profile = "Profile",
+	abilities = "Core abilities", powers = "Powers", resources = "Current status", stats = "Statistics",
+	attribute = "Attribute", rank = "Rank", value = "Value", portrait = "Portrait",
+	notes = "Field notes", handwritten = "For handwritten notes. Not read from the game.",
+	powerNotes = "Power uses & limits", talents = "Talents & gear", contacts = "Contacts", history = "History",
 }
 
 local function loadTemplate(readFile)
@@ -39,8 +23,6 @@ local function loadTemplate(readFile)
 end
 
 function CharacterSheet.presentation(sheet)
-	local language = words[sheet.language] and sheet.language or "en"
-	local text = words[language]
 	local groups = { abilities = {}, powers = {}, resources = {}, stats = {} }
 	for _, row in ipairs(sheet.rows) do
 		local group = groups[row.group] or groups.stats
@@ -62,7 +44,7 @@ function CharacterSheet.presentation(sheet)
 	if #groups.abilities > 0 and #groups.powers > 0 then
 		notes = { text.powerNotes, text.talents, text.contacts, text.history }
 	end
-	return { language = language, text = text, sheet = sheet, vitals = groups.resources, tables = tables, notes = notes }
+	return { text = text, sheet = sheet, vitals = groups.resources, tables = tables, notes = notes }
 end
 
 function CharacterSheet.document(sheet, readFile)
@@ -73,9 +55,8 @@ end
 
 function CharacterSheet.print(ns, sheet)
 	if type(ns.printHTML) ~= "function" then return false end
-	local language = words[sheet.language] and sheet.language or "en"
 	local document = CharacterSheet.document(sheet, ns._readFile)
-	return ns.printHTML(document, words[language].sheet .. ": " .. sheet.name) == true
+	return ns.printHTML(document, text.sheet .. ": " .. sheet.name) == true
 end
 
 return CharacterSheet

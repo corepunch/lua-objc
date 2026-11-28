@@ -4,11 +4,11 @@ local ns = require("AppKit")
 local xml = require("ui.xml")
 local Template = require("ui.template")
 local Words = require("apps.adventure-arena.services.Words")
-local function resources() return Words.load("en") end
+local function resources() return Words.load() end
 local Store = require("apps.adventure-arena.Store")
 local Session = require("apps.adventure-arena.zilscript.zilscript.reader.Session")
 local Controller = require("apps.adventure-arena.controllers.SessionController")
-local catalog = require("apps.adventure-arena.catalog.en")
+local catalog = require("apps.adventure-arena.Catalog")
 for _, game in ipairs(catalog) do
 	t.assertEqual(game.hideTextInput, nil, game.id .. " supports the text composer")
 end

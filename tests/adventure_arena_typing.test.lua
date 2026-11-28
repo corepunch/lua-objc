@@ -9,7 +9,7 @@ local SavedGames = require("apps.adventure-arena.models.SavedGames")
 local SessionController = require("apps.adventure-arena.controllers.SessionController")
 local Template = require("ui.template")
 local Words = require("apps.adventure-arena.services.Words")
-local function resources() return Words.load("en") end
+local function resources() return Words.load() end
 
 -- The opening appears whole. Command responses come in a few characters per
 -- tick with steady soft haptic pulses and one scroll to the full answer.

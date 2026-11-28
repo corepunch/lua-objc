@@ -11,7 +11,7 @@ local SessionController = require("apps.adventure-arena.controllers.SessionContr
 local ReadingSettingsController = require("apps.adventure-arena.controllers.ReadingSettingsController")
 local Template = require("ui.template")
 local Words = require("apps.adventure-arena.services.Words")
-local function resources() return Words.load("en") end
+local function resources() return Words.load() end
 
 local button, slider, picker, page, toggle = ns.Button, ns.Slider, ns.Picker, ns.Page, ns.Toggle
 local paragraph = ns.Paragraph

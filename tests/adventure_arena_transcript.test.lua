@@ -9,7 +9,7 @@ local SavedGames = require("apps.adventure-arena.models.SavedGames")
 local SessionController = require("apps.adventure-arena.controllers.SessionController")
 local Template = require("ui.template")
 local Words = require("apps.adventure-arena.services.Words")
-local function resources() return Words.load("en") end
+local function resources() return Words.load() end
 local function mountTemplate(host, template)
 	return Template.new(host, "apps/adventure-arena/views/" .. template .. ".etlua", ns, resources)
 end

@@ -1,19 +1,5 @@
 local Model = require("data.model")
-local Languages = require("apps.adventure-arena.helpers.Languages")
-local ReadingSettings = require("apps.adventure-arena.models.ReadingSettings")
-
--- The catalog of adventures in the app's language (ReadingSettings.language),
--- from the store's `adventures` table in editorial order: shelves, charts,
--- genres and search are queries over it. A game with no `language` is shown
--- in every language; an edition is shown only in its own.
-local Adventures = Model:extend("adventures", { source = function(db)
-	local language = ReadingSettings.language()
-	local games = {}
-	for _, game in ipairs(db.adventures or {}) do
-		if not game.language or game.language == language then table.insert(games, game) end
-	end
-	return games
-end })
+local Adventures = Model:extend("adventures")
 
 -- Shelves stay browsable at 20-30 titles: a carousel longer than this is a
 -- list nobody finishes, so the shelf heading opens the full collection.
@@ -146,21 +132,21 @@ function Adventures:related(id, limit)
 end
 
 local function searchable(game)
-	return Languages.fold(table.concat({
+	return table.concat({
 		game.title or "", game.author or "", game.genre or "", collectionOf(game), table.concat(game.categories or {}, " "),
 		game.shortDescription or "", tostring(game.year or ""), game.difficulty or "",
-	}, " "))
+	}, " "):lower()
 end
 
 -- Every query word must match somewhere, so "zork wizard" narrows instead of
 -- widening. Title matches rank first; ties keep catalog order.
 function Adventures:search(query)
 	local terms = {}
-	for term in Languages.fold(tostring(query or "")):gmatch("%S+") do table.insert(terms, term) end
+	for term in tostring(query or ""):lower():gmatch("%S+") do table.insert(terms, term) end
 	if #terms == 0 then return {} end
 	local matches = {}
 	for index, game in ipairs(self:all()) do
-		local text, title, matched = searchable(game), Languages.fold(game.title or ""), true
+		local text, title, matched = searchable(game), (game.title or ""):lower(), true
 		local titleHits = 0
 		for _, term in ipairs(terms) do
 			if not text:find(term, 1, true) then matched = false break end

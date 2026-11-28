@@ -8,37 +8,36 @@ local function contains(s, part)
 end
 
 local dossier = {
-	language = "ru", title = "Огни Меридиана", profile = "Искра", name = [[Алёна <Гром> & "Свет"]],
+	title = "Blackout at Meridian", profile = "Arc", name = [[Алёна <Гром> & "Свет"]],
 	rows = {
 		{ label = "Ловкость", value = 30, group = "abilities", rankLabel = "Особый <ранг>" },
 		{ label = "Интуиция", value = 20, group = "abilities" },
 		{ label = "Мощь & скорость", value = 40, group = "powers" },
-		{ label = "Здоровье", value = 85, maximum = 90, group = "resources" },
-		{ label = "Карма", value = 50, group = "resources" },
+		{ label = "Health", value = 85, maximum = 90, group = "resources" },
+		{ label = "Karma", value = 50, group = "resources" },
 	},
 }
 local document = CharacterSheet.document(dossier)
-t.expect(contains(document, '<html lang="ru">'))
 t.expect(contains(document, "Алёна &lt;Гром&gt; &amp; &quot;Свет&quot;"), "hero name is escaped")
 t.expect(contains(document, "Мощь &amp; скорость"), "attribute labels are escaped")
 t.expect(contains(document, "Особый &lt;ранг&gt;"), "rank labels are escaped")
 t.expect(contains(document, 'id="abilities"') and contains(document, 'id="powers"') and contains(document, 'id="resources"'))
 t.expect(contains(document, "85 / 90"), "current and maximum remain distinct")
 t.expect(contains(document, "<dd>50</dd>"), "a resource without a maximum shows only the tracked number")
-t.expect(contains(document, "Эти поля не заполняются из игры.") and contains(document, "Таланты и снаряжение"))
+t.expect(contains(document, "For handwritten notes.") and contains(document, "Talents &amp; gear"))
 t.expect(contains(document, "size: auto") and contains(document, "@media print"), "uses the selected printer paper")
 t.expect(not contains(document, "<Гром>"))
 t.expect(not contains(document, "http://") and not contains(document, "https://"), "HTML works offline")
 
 local generic = CharacterSheet.document({
-	language = "de", title = "Die Höhle", profile = "Wanderer", name = "Frieda",
-	rows = {{ label = "Ausdauer", value = 6, group = "custom" }, { label = "Focus", value = 3 }},
+	title = "The Cavern", profile = "Explorer", name = "Frieda",
+	rows = {{ label = "Endurance", value = 6, group = "custom" }, { label = "Focus", value = 3 }},
 })
-t.expect(contains(generic, '<html lang="de">') and contains(generic, "Charakterbogen"))
-t.expect(contains(generic, 'id="stats"') and contains(generic, "Ausdauer") and contains(generic, "Focus"))
+t.expect(contains(generic, "Character sheet"))
+t.expect(contains(generic, 'id="stats"') and contains(generic, "Endurance") and contains(generic, "Focus"))
 t.expect(not contains(generic, 'id="abilities"') and not contains(generic, 'id="powers"'))
-t.expect(not contains(generic, "Talente &amp; Ausrüstung"), "generic systems get general notes only")
-t.expect(not contains(generic, 'scope="col">Rang'), "omit the rank column if no row exposes a rank")
+t.expect(not contains(generic, "Talents &amp; gear"), "generic systems get general notes only")
+t.expect(not contains(generic, 'scope="col">Rank'), "omit the rank column if no row exposes a rank")
 
 local templatePath, rendered, title
 t.expect(CharacterSheet.print({
@@ -55,7 +54,7 @@ t.expect(CharacterSheet.print({
 	end,
 }, dossier), "the native print bridge gets HTML read from the virtual file reader")
 t.expect(contains(templatePath, "/views/exports/CharacterSheet.etlua"))
-t.assertEqual(title, 'Лист персонажа: Алёна <Гром> & "Свет"')
+t.assertEqual(title, 'Character sheet: Алёна <Гром> & "Свет"')
 t.assertEqual(rendered, document)
 t.expect(not contains(rendered, "window.print"), "print content has no browser controls")
 local function noFallback() error("the print action cannot share or open HTML") end
@@ -67,8 +66,8 @@ t.assertEqual(CharacterSheet.print({
 }, dossier), false, "a failed print dialog never falls back to a share/browser")
 
 t.expect(not contains(document, '<figure class="portrait">'), "no portrait means full width without a placeholder")
-local imagePath = assert(Portrait.reference("books/en/example-adventure", "custom-hero"))
-t.assertEqual(imagePath, "apps/adventure-arena/zilscript/books/en/example-adventure/portraits/custom-hero.png")
+local imagePath = assert(Portrait.reference("books/example-adventure", "custom-hero"))
+t.assertEqual(imagePath, "apps/adventure-arena/zilscript/books/example-adventure/portraits/custom-hero.png")
 local fixture = "\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR\0\0\0\x01\0\0\0\x02\x08\0\0\0\0\xbc\xea\xe9\xfb"
 	.. "\0\0\0\x0cIDAT\x78\x9c\x63\xe0\x62\x62\0\0\0\x26\0\x0d\x77\x87\xf0\xeb\0\0\0\0IEND\xae\x42\x60\x82"
 local expectedURI = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAACCAAAAAC86un7AAAADElEQVR4nGPgYmIAAAAmAA13h/DrAAAAAElFTkSuQmCC"
@@ -93,7 +92,7 @@ t.expect(CharacterSheet.print({
 	end,
 }, dossier))
 t.expect(contains(illustrated, 'src="' .. expectedURI .. '"'), "embeds exact binary PNG as an offline asset")
-t.expect(contains(illustrated, 'alt="Портрет: Алёна &lt;Гром&gt; &amp; &quot;Свет&quot;"'), "localized alt text is safely escaped")
+t.expect(contains(illustrated, 'alt="Portrait: Алёна &lt;Гром&gt; &amp; &quot;Свет&quot;"'), "alt text is safely escaped")
 t.expect(contains(illustrated, 'class="portrait-stats"') and contains(illustrated, 'id="notes"'))
 t.expect(not contains(illustrated, "filter: grayscale"), "print uses the original ink art without WebKit's filter outline")
 t.expect(not contains(illustrated, imagePath), "does not leave a bundle-relative image link")
@@ -106,11 +105,11 @@ t.assertEqual(CharacterSheet.document(dossier, virtualReader(oversized)), docume
 t.assertEqual(CharacterSheet.document(dossier, virtualReader(string.rep("a", 1024 * 1024 + 1))), document, "rejects oversized files")
 
 for _, slug in ipairs({ "../secret", "arc.png", "/arc", "ARc", "a\nb", string.rep("a", 65) }) do
-	t.assertEqual(Portrait.reference("books/en/example-adventure", slug), nil, "rejects a non-slug portrait ID")
+	t.assertEqual(Portrait.reference("books/example-adventure", slug), nil, "rejects a non-slug portrait ID")
 end
-t.assertEqual(Portrait.reference("books/en/../example-adventure", "arc"), nil)
-t.assertEqual(Portrait.reference("https://test.invalid/books/en/example-adventure", "arc"), nil)
-local forged = "apps/adventure-arena/zilscript/books/en/example-adventure/portraits/../../../private.png"
+t.assertEqual(Portrait.reference("books/../example-adventure", "arc"), nil)
+t.assertEqual(Portrait.reference("https://test.invalid/books/example-adventure", "arc"), nil)
+local forged = "apps/adventure-arena/zilscript/books/example-adventure/portraits/../../../private.png"
 local attempted = false
 t.assertEqual(Portrait.dataURI(forged, function() attempted = true end), nil)
 t.expect(not attempted, "invalid references never reach the asset reader")

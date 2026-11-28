@@ -577,10 +577,8 @@ Apple documents [Mac Store package signing](https://developer.apple.com/document
 
 ### Play Battleworld together
 
-Run `make battleworld` for the English edition or
-`make battleworld BATTLEWORLD_LANGUAGE=ru` for Russian. From the first
-menu, choose a hero and take turns reading and deciding what to
-try. The [family play guide](apps/adventure-arena/zilscript/books/en/last-door-of-battleworld/README.md)
+Run `make battleworld`. Choose a hero from the first menu, then take turns
+reading and deciding what to try. The [family play guide](apps/adventure-arena/zilscript/books/last-door-of-battleworld/README.md)
 also covers typed commands.
 
 ### Adventure Arena tour screenshots

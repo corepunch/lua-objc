@@ -19,7 +19,7 @@ function Controller.new(options)
 		presentSheet = assert(options.presentSheet, "sheet presenter is required"),
 		dismissSheet = assert(options.dismissSheet, "sheet dismisser is required"),
 		openSession = options.openSession or function() return false end,
-		-- The app's words in its current language (resources.xml).
+		-- The app's resources.
 		resources = assert(options.resources, "resources are required"),
 		ns = options.ns,
 	}, Controller)

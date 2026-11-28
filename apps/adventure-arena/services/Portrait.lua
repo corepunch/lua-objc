@@ -7,9 +7,9 @@ local PNG_SIGNATURE = "\137PNG\r\n\26\n"
 local ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 
 -- Books can choose a picture by ID, but cannot ask the reader to open
--- arbitrary files. A catalog may share an asset folder between editions.
+-- arbitrary files.
 local function reference(root, slug, directory)
-	if type(root) ~= "string" or not root:match("^books/[a-z0-9]+[a-z0-9-]*/[a-z0-9]+[a-z0-9-]*$") then return nil end
+	if type(root) ~= "string" or not root:match("^books/[a-z0-9][a-z0-9-]*$") then return nil end
 	if type(slug) ~= "string" or #slug > 64 or not slug:match("^[a-z0-9][a-z0-9-]*$") then return nil end
 	return PREFIX .. root .. "/" .. directory .. "/" .. slug .. ".png"
 end

@@ -163,11 +163,10 @@ build/headless-lua: $(HEADLESS_LUA_SOURCES)
 	@mkdir -p build
 	$(CC) -O2 -DLUA_USE_MACOSX -Ivendor/lua-5.4.8/src -o $@ $(HEADLESS_LUA_SOURCES)
 
-# Family playtest of the bilingual adventure using the bundled interpreter.
-BATTLEWORLD_LANGUAGE ?= en
+# Family playtest of the adventure using the bundled interpreter.
 .PHONY: battleworld
 battleworld: build/headless-lua
-	cd apps/adventure-arena/zilscript && ../../../build/headless-lua main.lua --companion books.$(BATTLEWORLD_LANGUAGE).last-door-of-battleworld.last-door-of-battleworld
+	cd apps/adventure-arena/zilscript && ../../../build/headless-lua main.lua --companion books.last-door-of-battleworld.last-door-of-battleworld
 
 .PHONY: studio-test studio-smoke
 studio-smoke:

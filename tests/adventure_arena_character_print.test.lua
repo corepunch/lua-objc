@@ -6,10 +6,10 @@ local Controller = require("apps.adventure-arena.controllers.SessionController")
 local Words = require("apps.adventure-arena.services.Words")
 
 local sheet = {
-	language = "ru", title = "Огни Меридиана", profile = "Искра", name = "Алёна",
+	title = "Blackout at Meridian", profile = "Arc", name = "Алёна",
 	rows = {
-		{ label = "Здоровье", value = 85, maximum = 90, group = "resources" },
-		{ label = "Карма", value = 50, group = "resources" },
+		{ label = "Health", value = 85, maximum = 90, group = "resources" },
+		{ label = "Karma", value = 50, group = "resources" },
 	},
 }
 local prints, callbacks, sheetReads, errors = 0, nil, 0, { hidden = true }
@@ -17,13 +17,13 @@ local function unexpected() error("printing must never open an external app or s
 local ns = {
 	printHTML = function(html, title)
 		prints = prints + 1
-		t.assertEqual(title, "Лист персонажа: Алёна")
+		t.assertEqual(title, "Character sheet: Алёна")
 		t.expect(html:find("86 / 90", 1, true), "printing reads the latest stats, not the displayed snapshot")
 		return true
 	end,
 	openPath = unexpected, shareFiles = unexpected,
 }
-local words = Words.load("ru")
+local words = Words.load()
 local controller = Controller.new {
 	model = { engine = { characterSheet = function()
 		sheetReads = sheetReads + 1
@@ -35,7 +35,7 @@ local controller = Controller.new {
 		t.assertEqual(template, "sheets/CharacterStatus")
 		callbacks = values.actions
 		-- Mirror the app's rendering boundary: status rows must not overwrite
-		-- the localized resources table used by @done and other buttons.
+		-- the resources table used by @done and other buttons.
 		local withWords = { resources = words }
 		for key, value in pairs(values) do withWords[key] = value end
 		local description = xml.describeFile("apps/adventure-arena/views/" .. template .. ".etlua", withWords)
@@ -57,7 +57,7 @@ t.assertEqual(prints, 1)
 t.assertEqual(sheetReads, 2)
 t.expect(errors.hidden, "no error on success")
 ns.printHTML = function() return false end
-t.expect(not callbacks.print() and not errors.hidden, "native refusal shows the localized error")
+t.expect(not callbacks.print() and not errors.hidden, "native refusal shows the error")
 ns.printHTML = function() error("unavailable") end
 t.expect(not callbacks.print() and not errors.hidden, "native failure stays in the modal")
 callbacks.done()

@@ -5,7 +5,7 @@ local bridge = require("AppKitNative")
 local xml = require("ui.xml")
 local Template = require("ui.template")
 local Words = require("apps.adventure-arena.services.Words")
-local function resources() return Words.load("en") end
+local function resources() return Words.load() end
 local Store = require("apps.adventure-arena.Store")
 local Session = require("apps.adventure-arena.zilscript.zilscript.reader.Session")
 local Controller = require("apps.adventure-arena.controllers.SessionController")

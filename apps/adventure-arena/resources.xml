@@ -1,17 +1,9 @@
 <Resources>
-	<!-- Counted nouns: pluralRule names the rule (helpers/Plurals.lua); each form is a string -->
-	<String id="pluralRule" value="oneOther" />
 	<String id="moveCount_one" value="%d move" />
-	<String id="moveCount_few" value="%d moves" />
-	<String id="moveCount_many" value="%d moves" />
 	<String id="moveCount_other" value="%d moves" />
 	<String id="pointCount_one" value="%d point" />
-	<String id="pointCount_few" value="%d points" />
-	<String id="pointCount_many" value="%d points" />
 	<String id="pointCount_other" value="%d points" />
 	<String id="ratingsCount_one" value="%d rating" />
-	<String id="ratingsCount_few" value="%d ratings" />
-	<String id="ratingsCount_many" value="%d ratings" />
 	<String id="ratingsCount_other" value="%d ratings" />
 	<!-- Home and navigation -->
 	<String id="discover" value="Discover" />
@@ -58,8 +50,6 @@
 	<String id="noResults" value="No Results" />
 	<String id="noResultsFor" value="No adventures match “%s”. Try a title, author, or genre." />
 	<!-- Settings -->
-	<String id="language" value="Language" />
-	<String id="languageAutomatic" value="Automatic" />
 	<String id="readingOptionsDetail" value="How every story is set. You can also change these while reading with the text button at the top of the page." />
 	<String id="help" value="Help" />
 	<String id="helpDetail" value="What an interactive story is, how to read its page and how to say what you do." />

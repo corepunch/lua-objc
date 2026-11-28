@@ -1,4 +1,4 @@
--- The English library. Editorial order; new Arena Originals follow the established selection.
+-- The library. Editorial order; new Arena Originals follow the established selection.
 -- Artwork paths are local. Ratings stay empty until sourced reader feedback exists.
 -- The former static review copy had no reader provenance; see git c055005.
 -- `collection` groups the library into shelves, `difficulty` uses Infocom's
@@ -24,7 +24,7 @@ return {
 		cover = "apps/adventure-arena/assets/planetfall.jpg",
 	},
 	{
-		id = "books.en.blackwood-horror",
+		id = "books.blackwood-horror",
 		collection = "Arena Originals",
 		difficulty = "Standard",
 		title = "Sanitarium",
@@ -57,7 +57,7 @@ return {
 		cover = "apps/adventure-arena/assets/spellbreaker.jpg",
 	},
 	{
-		id = "books.en.wondertown",
+		id = "books.wondertown",
 		collection = "Arena Originals",
 		difficulty = "Introductory",
 		title = "The Last Toymaker's Apprentice",
@@ -74,7 +74,7 @@ return {
 		cover = "apps/adventure-arena/assets/wondertown.jpg",
 	},
 	{
-		id = "books.en.limehouse-killings",
+		id = "books.limehouse-killings",
 		collection = "Arena Originals",
 		difficulty = "Standard",
 		title = "The Limehouse Killings",
@@ -157,7 +157,7 @@ return {
 	},
 
 	{
-		id = "books.en.pocket-weather",
+		id = "books.pocket-weather",
 		statusLine = "moves",
 		collection = "Arena Originals",
 		difficulty = "Introductory",
@@ -175,7 +175,7 @@ return {
 		reviews = {},
 	},
 	{
-		id = "books.en.silent-vector",
+		id = "books.silent-vector",
 		statusLine = "moves",
 		collection = "Arena Originals",
 		difficulty = "Advanced",
@@ -193,7 +193,7 @@ return {
 		reviews = {},
 	},
 	{
-		id = "books.en.last-broadcast",
+		id = "books.last-broadcast",
 		statusLine = "moves",
 		collection = "Arena Originals",
 		difficulty = "Standard",
@@ -212,7 +212,7 @@ return {
 	},
 
 	{
-		id = "books.en.bell-grew-leaves",
+		id = "books.bell-grew-leaves",
 		collection = "Arena Originals",
 		difficulty = "Introductory",
 		statusLine = "moves",
@@ -227,10 +227,10 @@ return {
 		reviews = {},
 		genre = "Children's Adventure",
 		categories = { "Read with Kids" },
-		cover = "apps/adventure-arena/zilscript/books/en/bell-grew-leaves/cover.jpg",
+		cover = "apps/adventure-arena/zilscript/books/bell-grew-leaves/cover.jpg",
 	},
 	{
-		id = "books.en.borrowed-tomorrows",
+		id = "books.borrowed-tomorrows",
 		collection = "Arena Originals",
 		difficulty = "Introductory",
 		statusLine = "moves",
@@ -245,10 +245,10 @@ return {
 		reviews = {},
 		genre = "Children's Adventure",
 		categories = { "Read with Kids" },
-		cover = "apps/adventure-arena/zilscript/books/en/borrowed-tomorrows/cover.jpg",
+		cover = "apps/adventure-arena/zilscript/books/borrowed-tomorrows/cover.jpg",
 	},
 	{
-		id = "books.en.house-of-the-ebb",
+		id = "books.house-of-the-ebb",
 		collection = "Arena Originals",
 		difficulty = "Standard",
 		statusLine = "moves",
@@ -262,10 +262,10 @@ return {
 		startFile = "house-of-the-ebb.zil",
 		reviews = {},
 		genre = "Supernatural Suspense",
-		cover = "apps/adventure-arena/zilscript/books/en/house-of-the-ebb/cover.jpg",
+		cover = "apps/adventure-arena/zilscript/books/house-of-the-ebb/cover.jpg",
 	},
 	{
-		id = "books.en.museum-unsent-signals",
+		id = "books.museum-unsent-signals",
 		collection = "Arena Originals",
 		difficulty = "Standard",
 		statusLine = "moves",
@@ -280,10 +280,10 @@ return {
 		reviews = {},
 		genre = "Science Fiction",
 		categories = { "Sci-Fi" },
-		cover = "apps/adventure-arena/zilscript/books/en/museum-unsent-signals/cover.jpg",
+		cover = "apps/adventure-arena/zilscript/books/museum-unsent-signals/cover.jpg",
 	},
 	{
-		id = "books.en.station-minus-one",
+		id = "books.station-minus-one",
 		collection = "Arena Originals",
 		difficulty = "Standard",
 		statusLine = "moves",
@@ -298,10 +298,10 @@ return {
 		reviews = {},
 		genre = "Science Fiction",
 		categories = { "Sci-Fi" },
-		cover = "apps/adventure-arena/zilscript/books/en/station-minus-one/cover.jpg",
+		cover = "apps/adventure-arena/zilscript/books/station-minus-one/cover.jpg",
 	},
 	{
-		id = "books.en.the-midnight-ledger",
+		id = "books.the-midnight-ledger",
 		collection = "Arena Originals",
 		difficulty = "Standard",
 		statusLine = "moves",
@@ -316,10 +316,10 @@ return {
 		reviews = {},
 		genre = "Historical Detective Mystery",
 		categories = { "Detective" },
-		cover = "apps/adventure-arena/zilscript/books/en/the-midnight-ledger/cover.jpg",
+		cover = "apps/adventure-arena/zilscript/books/the-midnight-ledger/cover.jpg",
 	},
 	{
-		id = "books.en.blackout-at-meridian",
+		id = "books.blackout-at-meridian",
 		collection = "Arena Originals",
 		difficulty = "Standard",
 		statusLine = "moves",
@@ -335,10 +335,10 @@ return {
 		reviews = {},
 		genre = "Superhero RPG",
 		categories = { "Superheroes" },
-		cover = "apps/adventure-arena/zilscript/books/en/blackout-at-meridian/cover.jpg",
+		cover = "apps/adventure-arena/zilscript/books/blackout-at-meridian/cover.jpg",
 	},
 	{
-		id = "books.en.last-door-of-battleworld",
+		id = "books.last-door-of-battleworld",
 		title = "The Last Door of Battleworld",
 		shortDescription = "Stop Doom from sealing the way home.",
 		description = "Stranded on a planet made from pieces of other worlds, Spider-Man, Storm or Iron Man must find a way home. Face Kang at the ridge, meet the healer Zsaji and discover what Doom wants aboard Galactus’s ship.",
@@ -354,6 +354,6 @@ return {
 		collection = "Fan Adventures",
 		difficulty = "Introductory",
 		categories = { "Read with Kids", "Superheroes" },
-		cover = "apps/adventure-arena/zilscript/books/en/last-door-of-battleworld/cover.jpg",
+		cover = "apps/adventure-arena/zilscript/books/last-door-of-battleworld/cover.jpg",
 	},
 }
