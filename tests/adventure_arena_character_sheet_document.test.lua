@@ -95,6 +95,7 @@ t.expect(CharacterSheet.print({
 t.expect(contains(illustrated, 'src="' .. expectedURI .. '"'), "embeds exact binary PNG as an offline asset")
 t.expect(contains(illustrated, 'alt="Портрет: Алёна &lt;Гром&gt; &amp; &quot;Свет&quot;"'), "localized alt text is safely escaped")
 t.expect(contains(illustrated, 'class="portrait-stats"') and contains(illustrated, 'id="notes"'))
+t.expect(not contains(illustrated, "filter: grayscale"), "print uses the original ink art without WebKit's filter outline")
 t.expect(not contains(illustrated, imagePath), "does not leave a bundle-relative image link")
 t.assertEqual(CharacterSheet.document(dossier, virtualReader(nil)), document, "missing asset uses the original layout")
 t.assertEqual(CharacterSheet.document(dossier, virtualReader("<svg/>")), document, "rejects non-PNG files")

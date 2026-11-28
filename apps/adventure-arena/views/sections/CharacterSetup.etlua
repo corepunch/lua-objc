@@ -6,6 +6,6 @@
       <% end %>
     </HStack>
   </ScrollView>
-  <TextField id="heroName" text="<%= name %>" placeholder="@heroNameOptional" accessibilityLabel="@heroNameOptional" onChange="nameChanged" verbatim="true" size="17" maxWidth="infinity" />
-  <% if nameError then %><Label text="<%= nameError %>" color="secondary" lines="0" /><% end %>
+  <Label id="heroSummary" text="<%= hero.summary %>" color="secondary" size="16"
+         lines="0" fixedSize="vertical" maxWidth="infinity" />
 </VStack>

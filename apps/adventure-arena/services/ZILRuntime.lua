@@ -110,18 +110,14 @@ function ZILRuntime.new(game, readFile, seed)
 			"failed to load " .. game.title)
 
 		local Setup = require("zilscript.rpg_setup")
+		local assetRoot = game.portraitRoot or sourceBase
 		local profiles
 		local function setupProfiles()
 			if not profiles then
 				profiles = withContext(readFile, paths, function()
 					local list = Setup.profiles(env)
 					for _, profile in ipairs(list) do
-						local path = Portrait.reference(game.portraitRoot or sourceBase, profile.id)
-						local file = path and io.open(path, "rb")
-						if file then
-							file:close()
-							profile.portrait = path
-						end
+						profile.portrait = Portrait.cardReference(assetRoot, profile.id)
 					end
 					return list
 				end)
@@ -171,10 +167,10 @@ function ZILRuntime.new(game, readFile, seed)
 								env.SHEET_IDENTITY, env.SHEET_ROW = nil, nil
 								if not ok then error(result, 0) end
 								if result then
-									sheet.portrait = portraitReference(env, game.portraitRoot or sourceBase)
+									sheet.portrait = portraitReference(env, assetRoot)
 									if not sheet.portrait and env.RPG_PRESET_INDEX then
 										local preset = setupProfiles()[env.RPG_PRESET_INDEX]
-										sheet.portrait = preset and preset.portrait
+										sheet.portrait = preset and Portrait.reference(assetRoot, preset.id)
 									end
 									return sheet
 								end

@@ -98,7 +98,7 @@ end
 -- still hasn't run GO, and nothing is saved until confirmation succeeds.
 function Controller:showCharacterSetup(game, prepared)
 	local first = prepared.profiles[1]
-	local data = { profiles = prepared.profiles, hero = first, name = "" }
+	local data = { profiles = prepared.profiles, hero = first }
 	local handle, content, closed
 	local actions = {}
 	data.actions = actions
@@ -110,31 +110,22 @@ function Controller:showCharacterSetup(game, prepared)
 		return true
 	end
 	actions.cancel = function() return close(false) end
-	actions.nameChanged = function(value)
-		data.name = type(value) == "string" and value or ""
-	end
-	local function start(hero, name)
+	actions.confirm = function()
+		local hero = data.hero
 		if closed or not hero then return false end
-		local ok, reason = self.model:start(game, nil, { id = hero.id, name = name }, prepared)
+		local ok, reason = self.model:start(game, nil, { id = hero.id, name = hero.title }, prepared)
 		if not ok then
-			if reason == "invalid_name" then
-				data.nameError = self.resources().heroNameError
-				content:update(data)
-			else
-				close()
-				return self:showStartError(game, reason)
-			end
-			return false
+			close()
+			return self:showStartError(game, reason)
 		end
 		close()
 		SavedGames:record(self.model:snapshot())
 		return self:openReader(game, nil)
 	end
-	actions.confirm = function() return start(data.hero, data.name) end
 	for index, hero in ipairs(prepared.profiles) do
 		actions["pick_" .. index] = function()
 			if closed then return end
-			data.hero, data.nameError = hero, nil
+			data.hero = hero
 			content:update(data)
 		end
 	end

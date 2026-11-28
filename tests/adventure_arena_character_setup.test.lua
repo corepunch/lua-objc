@@ -2,12 +2,17 @@ _G.__headless = true
 
 local t = require("TestKit")
 local xml = require("ui.xml")
+local ns = require("AppKit")
+local bridge = require("AppKitNative")
 local Session = require("apps.adventure-arena.zilscript.zilscript.reader.Session")
 local Controller = require("apps.adventure-arena.controllers.SessionController")
 local Store = require("apps.adventure-arena.Store")
+local Adventures = require("apps.adventure-arena.models.Adventures")
 local SavedGames = require("apps.adventure-arena.models.SavedGames")
 local Words = require("apps.adventure-arena.services.Words")
 local ZILRuntime = require("apps.adventure-arena.services.ZILRuntime")
+local CharacterSheet = require("apps.adventure-arena.services.CharacterSheet")
+local Portrait = require("apps.adventure-arena.services.Portrait")
 local views = "apps/adventure-arena/views/"
 local function contains(source, text) return source:find(text, 1, true) ~= nil end
 
@@ -52,8 +57,14 @@ for _, lang in ipairs({ "en", "de", "ru" }) do
 	t.assertEqual(data.hero, data.profiles[1], "preview the default preset immediately")
 	t.expect(contains(sheet, "title=\"@heroContinue\""), "one Continue action confirms the selection")
 	for _, profile in ipairs(data.profiles) do
-		t.expect(contains(content, profile.portrait), "each card shows its portrait")
-		t.expect(contains(content, profile.summary), "every description is visible before selection")
+		t.expect(contains(content, profile.portrait), "each card shows its color portrait")
+		t.expect(contains(content, profile.summary), "every card exposes its description to accessibility")
+		local file = assert(io.open(profile.portrait, "rb"))
+		local header = assert(file:read(26))
+		file:close()
+		t.assertEqual(header:sub(1, 8), "\137PNG\r\n\26\n")
+		t.assertEqual(header:byte(26), 2, "selection art stores RGB")
+		t.assertEqual(Portrait.dataURI(profile.portrait), nil, "the print service cannot embed selection art")
 	end
 	t.expect(not model.engine and not SavedGames:find(id), "opening a preview does not run GO or save")
 	local first = data.hero
@@ -61,21 +72,50 @@ for _, lang in ipairs({ "en", "de", "ru" }) do
 	t.assertEqual(data.hero, data.profiles[2])
 	t.expect(data.hero.rows[1].value ~= first.rows[1].value, "browsing compares different preset values")
 	t.expect(contains(content, words.heroSelected .. ". " .. data.hero.title), "selection follows the tapped card")
-	actions.nameChanged(string.rep("a", 33))
-	t.expect(not actions.confirm(), "invalid names do not start the story")
-	t.expect(contains(content, words.heroNameError), "invalid names display a localized error")
+
+	local layoutData = {
+		profiles = { first, data.hero, { title = string.rep("W", 64), summary = "A hero without artwork." } },
+		hero = data.hero, resources = words, actions = actions,
+	}
+	local picker, refs = xml.renderFile(views .. "sections/CharacterSetup.etlua", layoutData, ns)
+	for _, width in ipairs({ 620, 350, 780 }) do
+		picker.size = ns.Size(width, 470)
+		picker:layout(width)
+		local cardSize = refs.heroCard_1.size
+		t.expect(cardSize.height > cardSize.width, "the card reserves a tall art area")
+		for i = 1, 3 do
+			t.assertSize(refs["select_" .. i], cardSize.width, cardSize.height,
+				"each hit area keeps the same card size with long names or missing artwork")
+			t.assertSize(refs["heroArt_" .. i], refs.heroArt_1.size.width, refs.heroArt_1.size.height,
+				"each art viewport shares the same dimensions, including the placeholder")
+		end
+		t.assertEqual(refs.heroCards.size.width, width, "the native scroll viewport follows the sheet width")
+		t.assertEqual(refs.heroSummary.text, data.hero.summary, "the selected description is shown in full")
+	end
+
+	t.expect(refs.heroName == nil, "the picker asks only for a preset")
+	bridge._invokeAction(refs.select_1)
+	t.assertEqual(data.hero, first, "the native card button selects its hero")
 	t.expect(actions.cancel() and disposed and dismissed, "cancel cleans up the preview")
 	t.expect(not actions.confirm() and not model.engine and not SavedGames:find(id), "stale actions cannot start a cancelled setup")
 	t.expect(controller:show(id, true))
 	actions.pick_2()
-	actions.nameChanged("Алёна")
 	local selected = data.hero
 	-- Verify both the preview and live sheet originate in the story rules.
 	t.expect(actions.confirm(), "confirm starts the highlighted preset")
 	t.assertEqual(SavedGames:find(id).setup.id, selected.id)
+	t.assertEqual(SavedGames:find(id).setup.name, selected.title)
 	t.assertEqual(model.moves, 0)
 	local sheetData = model.engine:characterSheet()
-	t.assertEqual(sheetData.name, "Алёна")
+	t.assertEqual(sheetData.name, selected.title)
+	t.assertEqual(sheetData.portrait, Portrait.reference("books/en/blackout-at-meridian", selected.id))
+	local file = assert(io.open(sheetData.portrait, "rb"))
+	local header = assert(file:read(26))
+	file:close()
+	t.assertEqual(header:byte(25), 1, "print art stores only black and white")
+	t.assertEqual(header:byte(26), 0, "print art stores grayscale samples")
+	t.expect(contains(CharacterSheet.document(sheetData), "src=\"data:image/png;base64,"),
+		"the print document embeds the ink portrait")
 	for i, row in ipairs(selected.rows) do
 		t.assertEqual(row.label, sheetData.rows[i].label)
 		t.assertEqual(row.value, sheetData.rows[i].value)
@@ -83,6 +123,11 @@ for _, lang in ipairs({ "en", "de", "ru" }) do
 		if row.group then t.assertEqual(row.group, sheetData.rows[i].group) end
 		if row.rankLabel then t.assertEqual(row.rankLabel, sheetData.rows[i].rankLabel) end
 	end
+
+	local unnamed = model:snapshot()
+	unnamed.setup.name = nil
+	t.expect(model:start(Adventures:find(id), unnamed), "resume without a custom name")
+	t.assertEqual(model.engine:characterSheet().name, selected.title, "the sheet uses the stock name")
 
 end
 

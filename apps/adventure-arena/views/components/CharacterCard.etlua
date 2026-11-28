@@ -1,14 +1,30 @@
-<% local CARD = { width = 248, portrait = 218, inset = 15, radius = 16, indicator = 22 } %>
 <Button id="select_<%= index %>" action="pick_<%= index %>" style="plain"
         accessibilityLabel="<%= (selected and resources.heroSelected .. '. ' or '') .. profile.title .. '. ' .. profile.summary %>">
-  <VStack width="<%= CARD.width %>" padding="<%= CARD.inset %>" spacing="12" alignment="leading" background="secondaryBackground" cornerRadius="<%= CARD.radius %>" clipsToBounds="true">
-    <% if profile.portrait then %>
-    <Image path="<%= profile.portrait %>" resizable="true" contentMode="fit" width="<%= CARD.portrait %>" height="<%= CARD.portrait %>" background="white" cornerRadius="8" clipsToBounds="true" />
-    <% end %>
-    <HStack spacing="8" alignment="center" maxWidth="infinity">
-      <Label text="<%= profile.title %>" size="21" weight="bold" lines="0" maxWidth="infinity" />
-      <SystemImage name="<%= selected and 'checkmark.circle.fill' or 'circle' %>" color="<%= selected and 'accent' or 'secondary' %>" size="<%= CARD.indicator %>" width="<%= CARD.indicator %>" />
-    </HStack>
-    <Label text="<%= profile.summary %>" size="16" lines="0" maxWidth="infinity" />
+  <Resources>
+    <Number id="heroCardWidth" value="198" />
+    <Number id="heroArtHeight" value="250" />
+    <Number id="heroNameHeight" value="48" />
+    <Number id="heroCardFrame" value="2" />
+    <Number id="heroCardRadius" value="9" />
+    <Number id="heroCardInnerRadius" value="7" />
+    <Number id="heroCardIndicator" value="18" />
+  </Resources>
+  <VStack id="heroCard_<%= index %>" width="@heroCardWidth" padding="@heroCardFrame" spacing="0"
+          background="<%= selected and 'accent' or 'separator' %>" cornerRadius="@heroCardRadius">
+    <VStack spacing="0" maxWidth="infinity" background="secondaryBackground" cornerRadius="@heroCardInnerRadius" clipsToBounds="true">
+      <% if profile.portrait then %>
+      <Image id="heroArt_<%= index %>" path="<%= profile.portrait %>" resizable="true" contentMode="fit"
+             maxWidth="infinity" height="@heroArtHeight" background="white" />
+      <% else %>
+      <ZStack id="heroArt_<%= index %>" maxWidth="infinity" height="@heroArtHeight">
+        <SystemImage name="person.crop.rectangle" size="32" color="secondary" />
+      </ZStack>
+      <% end %>
+      <HStack paddingHorizontal="12" spacing="8" alignment="center" height="@heroNameHeight" maxWidth="infinity">
+        <Label text="<%= profile.title %>" size="18" weight="bold" lines="1" truncation="tail" maxWidth="infinity" />
+        <SystemImage name="<%= selected and 'checkmark.circle.fill' or 'circle' %>" color="<%= selected and 'accent' or 'secondary' %>"
+                     size="@heroCardIndicator" width="@heroCardIndicator" />
+      </HStack>
+    </VStack>
   </VStack>
 </Button>
