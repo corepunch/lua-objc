@@ -17,7 +17,7 @@ authored content. Reachability, puzzle count, ending count, and playtime require
 | `infocom.zork3` | 89 | 0 | 139 | 24 |
 | `infocom.zork2` | 86 | 0 | 165 | 51 |
 | `infocom.spellbreaker` | 79 | 0 | 169 | 61 |
-| `books.station-minus-one` | 78 | 0 | 99 | 1 |
+| `books.station-minus-one` | 78 | 0 | 99 | 2 |
 | `books.limehouse-killings` | 74 | 0 | 159 | 22 |
 | `books.the-water-that-answers` | 74 | 1 | 79 | 4 |
 | `books.blackwood-horror` | 72 | 0 | 183 | 35 |
@@ -25,10 +25,10 @@ authored content. Reachability, puzzle count, ending count, and playtime require
 | `books.wondertown` | 72 | 0 | 154 | 22 |
 | `infocom.lurkinghorror` | 71 | 0 | 181 | 45 |
 | `books.bell-grew-leaves` | 70 | 0 | 80 | 1 |
-| `books.blackout-at-meridian` | 70 | 0 | 135 | 8 |
+| `books.blackout-at-meridian` | 70 | 0 | 136 | 8 |
 | `books.borrowed-tomorrows` | 70 | 0 | 78 | 3 |
 | `books.house-of-the-ebb` | 70 | 0 | 84 | 1 |
-| `books.last-broadcast` | 70 | 0 | 123 | 10 |
+| `books.last-broadcast` | 70 | 0 | 124 | 10 |
 | `books.last-door-of-battleworld` | 70 | 1 | 95 | 8 |
 | `books.museum-unsent-signals` | 70 | 0 | 83 | 3 |
 | `books.silent-vector` | 70 | 0 | 104 | 5 |
