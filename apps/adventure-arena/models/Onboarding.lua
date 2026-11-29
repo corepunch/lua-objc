@@ -17,9 +17,7 @@ for _, step in ipairs(SETUP) do table.insert(STEPS, step) end
 -- opening of an all-ages story in the iPhone Simulator, in light and dark.
 local IMAGES = "apps/adventure-arena/tour/"
 
--- Words are the app's resources (resources.xml, one set per language): the
--- model holds their ids, and `presentation` takes the strings of the
--- language it speaks.
+-- The questions and choices use the app resources.
 local AUDIENCE = {
 	{ id = "kids", title = "audienceKids", symbol = "figure.and.child.holdinghands",
 		detail = "audienceKidsDetail" },

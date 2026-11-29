@@ -8,7 +8,7 @@ local Store = require("apps.adventure-arena.Store")
 Store.new()
 local catalog = Adventures
 
-t.assertEqual(#catalog:all(), 20, "the English library holds the complete English catalog and no other edition")
+t.assertEqual(#catalog:all(), 20, "the library holds the complete catalog")
 t.assertEqual(catalog:find("infocom.zork1").title,
 	"Zork I: The Great Underground Empire",
 	"catalog resolves games by stable id")
@@ -25,23 +25,12 @@ for _, game in ipairs(catalog:all()) do
 	local storyFolder = game.id:gsub("%.", "/")
 	local manifest <close> = assert(io.open("apps/adventure-arena/zilscript/" .. storyFolder .. "/game.json", "r"))
 	local story = jsonParse(manifest:read("*a"))
+	t.assertEqual(story.id, game.id, "the catalog ID matches the story manifest")
 	t.assertEqual(game.shortDescription, story.shortDescription, "card summary matches the story manifest for " .. game.id)
 	t.assertEqual(game.description, story.description, "synopsis matches the story manifest for " .. game.id)
-	t.assertEqual(game.language, game.id:match("^books%.(%a%a)%.") or "en", "the catalog language is the edition folder of " .. game.id)
-end
--- The Russian edition is checked against its manifest once the engine has it.
-local russian = require("apps.adventure-arena.catalog.ru")[1]
-local russianManifest = io.open("apps/adventure-arena/zilscript/" .. russian.id:gsub("%.", "/") .. "/game.json", "r")
-if not russianManifest then
-	print("SKIPPED: the Russian edition is not in the pinned engine; its catalog entry is compared after the engine re-pin")
-else
-	local story = jsonParse(russianManifest:read("*a"))
-	russianManifest:close()
-	t.assertEqual(russian.shortDescription, story.shortDescription, "card summary matches the story manifest for " .. russian.id)
-	t.assertEqual(russian.description, story.description, "synopsis matches the story manifest for " .. russian.id)
 end
 t.assertEqual(reviews, 0, "bundled catalog contains no unsourced reader feedback")
-t.assertEqual(catalog:find("books.en.limehouse-killings").genre, "Victorian Mystery")
+t.assertEqual(catalog:find("books.limehouse-killings").genre, "Victorian Mystery")
 for _, game in ipairs(catalog:all()) do
 	t.expect(type(game.collection) == "string", "every game belongs to a library shelf: " .. game.id)
 	t.expect(game.tint == nil and game.tintDark == nil and game.ink == nil and game.titleFont == nil,

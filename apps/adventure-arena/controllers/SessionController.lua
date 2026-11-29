@@ -1,7 +1,6 @@
 local CharacterSheet = require("apps.adventure-arena.services.CharacterSheet")
 local Quotes = require("apps.adventure-arena.helpers.Quotes")
 local ReaderStatus = require("apps.adventure-arena.helpers.ReaderStatus")
-local Languages = require("apps.adventure-arena.helpers.Languages")
 local Adventures = require("apps.adventure-arena.models.Adventures")
 local ReadingSettings = require("apps.adventure-arena.models.ReadingSettings")
 local SavedGames = require("apps.adventure-arena.models.SavedGames")
@@ -30,7 +29,7 @@ function Controller.new(options)
 		back = assert(options.back, "navigation back callback is required"),
 		ns = assert(options.ns, "native platform module is required"),
 		readingOptions = options.readingOptions,
-		-- The app's words in its current language (resources.xml).
+		-- The app's resources.
 		resources = assert(options.resources, "resources are required"),
 		renderTemplate = assert(options.renderTemplate, "template renderer is required"),
 		mountTemplate = assert(options.mountTemplate, "template mount is required"),
@@ -142,11 +141,9 @@ function Controller:openReader(game, saved)
 	self.speech = nil
 	local speechAvailable = self.speechModule ~= nil
 	if speechAvailable then
-		-- Dictation listens in the story's language, not the phone's.
-		local locale = game.language and Languages.speechLocale(game.language)
 		self.speech = self.speechModule.recognizer(function(state, text, message)
 			self:onSpeechEvent(state, text, message)
-		end, locale)
+		end, "en-US")
 	end
 	local actions = {
 		submit = function() self:submitCommand(self.draft) end,

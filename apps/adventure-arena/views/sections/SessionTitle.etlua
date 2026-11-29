@@ -1,6 +1,6 @@
 <%
   -- The running head shares the page’s appearance, including in Night mode.
-  -- Its second line (the story's moves or its score, in the story's language)
+  -- Its second line (moves or score)
   -- arrives ready from the controller.
 %>
 <VStack spacing="1" alignment="center" width="230" colorScheme="<%= colorScheme %>">

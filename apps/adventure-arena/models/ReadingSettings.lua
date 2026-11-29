@@ -1,12 +1,11 @@
 local Model = require("data.model")
-local Languages = require("apps.adventure-arena.helpers.Languages")
 
 -- The reader's settings, one row of the store's `reading` table:
 -- `ReadingSettings:current()`. Changes are row methods; the controller
 -- writes `snapshot()` to its document.
 local ReadingSettings, Settings
 
--- Names of themes and line spacings are words of the app's language
+-- Names of themes and line spacings are defined in resources.xml
 -- (resources.xml: theme<Id>, spacing<Id>); the model knows their ids only.
 -- The reader is a book first: New York (the system serif) by default, with
 -- San Francisco, Rounded and Mono for readers who prefer them.
@@ -39,10 +38,6 @@ local SPACING = {
 	{ id = "relaxed", factor = 0.5 },
 }
 
--- The app's language: "automatic" follows the device, as Languages names the rest.
-local LANGUAGES = { "automatic" }
-for _, language in ipairs(Languages.list()) do table.insert(LANGUAGES, language.id) end
-
 local SIZE = { minimum = 14, maximum = 26, default = 18 }
 
 local function indexOf(list, id)
@@ -60,12 +55,6 @@ end
 
 ReadingSettings, Settings = Model:extend("reading", {constraints = {
 	font = oneOf(FONTS, "font"), theme = oneOf(THEMES, "theme"), spacing = oneOf(SPACING, "spacing"),
-	language = function(_, id)
-		for _, known in ipairs(LANGUAGES) do
-			if known == id then return end
-		end
-		return "Unknown language."
-	end,
 }})
 
 -- The row a saved snapshot restores to: anything unknown falls back to the
@@ -79,7 +68,6 @@ function ReadingSettings.restore(initial)
 		theme = indexOf(THEMES, initial.theme) and initial.theme or THEMES[1].id,
 		spacing = indexOf(SPACING, initial.spacing) and initial.spacing or "normal",
 		justified = initial.justified == true,
-		language = Languages.find(initial.language) and initial.language or "automatic",
 	})
 	row:setFontSize(initial.fontSize or SIZE.default)
 	return row
@@ -94,16 +82,6 @@ function ReadingSettings.fonts() return FONTS end
 function ReadingSettings.themes() return THEMES end
 function ReadingSettings.spacings() return SPACING end
 
--- The language the app speaks now: the launch argument, else the reader's
--- choice, else the device's (the first preferred language with a catalog).
-function ReadingSettings.language()
-	local db = Model.db
-	local row = db.reading and db.reading[1]
-	if db.forcedLanguage then return db.forcedLanguage end
-	if row and row.language and row.language ~= "automatic" then return row.language end
-	return db.deviceLanguage or Languages.default()
-end
-
 -- Segmented pickers and theme buttons report zero-based indices.
 local function select(self, key, list, index)
 	index = tonumber(index)
@@ -114,26 +92,6 @@ end
 function Settings:setFontIndex(index) return select(self, "font", FONTS, index) end
 function Settings:setThemeIndex(index) return select(self, "theme", THEMES, index) end
 function Settings:setSpacingIndex(index) return select(self, "spacing", SPACING, index) end
-
--- The picker's choices after "Automatic" (a word of the app's language):
--- each language by its own name.
-function ReadingSettings.languages()
-	local choices = {}
-	for _, language in ipairs(Languages.list()) do
-		table.insert(choices, { id = language.id, title = language.title })
-	end
-	return choices
-end
-function Settings:languageIndex()
-	for index, id in ipairs(LANGUAGES) do
-		if id == self.language then return index - 1 end
-	end
-end
-function Settings:setLanguageIndex(index)
-	index = tonumber(index)
-	if not index or index ~= math.floor(index) or not LANGUAGES[index + 1] then return false end
-	return self:update({ language = LANGUAGES[index + 1] }) == true
-end
 
 -- Writes the row to the reader's settings document.
 function Settings:persist()
@@ -161,7 +119,7 @@ end
 function Settings:snapshot()
 	return {
 		font = self.font, fontSize = self.fontSize, theme = self.theme,
-		spacing = self.spacing, justified = self.justified, language = self.language,
+		spacing = self.spacing, justified = self.justified,
 	}
 end
 

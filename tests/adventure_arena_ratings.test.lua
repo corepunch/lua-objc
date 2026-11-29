@@ -1,7 +1,7 @@
 _G.__headless = true
 local t = require("TestKit")
 local xml = require("ui.xml")
-local catalog = require("apps.adventure-arena.catalog.en")
+local catalog = require("apps.adventure-arena.Catalog")
 local Plurals = require("apps.adventure-arena.helpers.Plurals")
 local English = require("apps.adventure-arena.services.Words").load("en")
 

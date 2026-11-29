@@ -1,8 +1,7 @@
 local Plurals = require("apps.adventure-arena.helpers.Plurals")
 
 -- The reader's own lines that are made of numbers: the running head's second
--- line and the score toast. Pure; `strings` are the app's resources in the
--- language being read (resources.xml: moveCount_*, scoreOf, pointCount_* ...).
+-- line and the score toast.
 local ReaderStatus = {}
 
 -- The running head's second line: moves for a story that counts them,

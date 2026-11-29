@@ -1,7 +1,6 @@
 local Session = require("apps.adventure-arena.zilscript.zilscript.reader.Session")
 local JsonDocument = require("apps.adventure-arena.services.JsonDocument")
 local Store = require("apps.adventure-arena.Store")
-local ReadingSettings = require("apps.adventure-arena.models.ReadingSettings")
 local Words = require("apps.adventure-arena.services.Words")
 local ZILRuntime = require("apps.adventure-arena.services.ZILRuntime")
 local PageHost = require("apps.adventure-arena.controllers.PageHost")
@@ -31,8 +30,7 @@ function Controller.new(options)
 		end,
 	}
 	local self = setmetatable({ ns = ns, sessionModel = sessionModel }, Controller)
-	-- The app's words in the language it speaks now; every render takes them.
-	local function resources() return Words.load(ReadingSettings.language()) end
+	local resources = Words.load
 	self.resources = resources
 	local function mountTemplate(host, template)
 		return Template.new(host, VIEWS .. template .. ".etlua", ns, resources)
@@ -45,16 +43,8 @@ function Controller.new(options)
 	-- The store the models read: the catalog, the saves and the reader's
 	-- settings, loaded from and written to their documents.
 	local documents = options.documents or {}
-	local language = options.language
-	for _, argument in ipairs(rawget(_G, "arg") or {}) do
-		language = language or argument:match("^%-%-language=(.+)$")
-	end
-	local preferredLanguages = options.preferredLanguages
-	if not preferredLanguages and ns.preferredLanguages then preferredLanguages = ns.preferredLanguages() end
 	self.store = Store.new {
 		games = options.games,
-		language = language,
-		preferredLanguages = preferredLanguages,
 		documents = {saves = documents.saves or document(DOCUMENTS.saves), reading = documents.reading or document(DOCUMENTS.reading)},
 	}
 	self.readingOptions = ReadingSettingsController.new {
@@ -70,7 +60,6 @@ function Controller.new(options)
 		push = function(id, state) return self:pushPage(id, state) end,
 		back = function() return self:back() end,
 		openCatalogPage = function(id) return self:openCatalogPage(id) end,
-		languageChanged = function() self:retitle() end,
 		openSession = function(id, fresh) return self.sessionController:show(id, fresh) end,
 		openGuide = function() self.onboarding:openGuide(self.window) end,
 		mountReadingOptions = function(host) self:mountReadingOptions(host) end,
@@ -126,46 +115,23 @@ function Controller.new(options)
 	return self
 end
 
--- A view rendered once, with the app's words in the current language.
+-- Render a page or sheet with the app resources.
 function Controller:render(template, data)
 	local withWords = { resources = self.resources() }
 	for key, value in pairs(data) do withWords[key] = value end
 	return xml.renderFile(VIEWS .. template .. ".etlua", withWords, self.ns)
 end
 
--- Screens are <Page> templates: title, toolbar and presentation are declared
--- there, so pushing is render-and-push. A page whose title is a word of the
--- app (Settings, Search) passes `title`, a function that names it in the
--- language of the moment, so that changing the language retitles the stack.
-function Controller:push(template, data, title)
+function Controller:push(template, data)
 	local page, refs = self:render(template, data)
-	self:pushTitled(page, title)
-	return page, refs
-end
-
--- `titles[n]` names stack page n (the root is 1); a page the user swiped away
--- leaves its entry behind, so the list is cut to the real stack first.
-function Controller:pushTitled(page, title)
-	for index = #self.titles, #self.ns.navigationPages(self.navigation) + 1, -1 do self.titles[index] = nil end
 	self.navigation:push(page)
-	self.titles[#self.ns.navigationPages(self.navigation)] = title or false
-end
-
--- The app's language changed: the pages on screen that draw themselves once
--- (the navigation titles) are named again; mounted pages are asked again
--- by PageHost:refresh.
-function Controller:retitle()
-	local pages = self.ns.navigationPages(self.navigation)
-	for index, page in ipairs(pages) do
-		local title = self.titles[index]
-		if title then page.title = title() end
-	end
+	return page, refs
 end
 
 -- A page of a route pushed on the navigation stack that is showing.
 function Controller:pushPage(id, state)
 	local page, refs = self.pages:render(id, state)
-	self:pushTitled(page)
+	self.navigation:push(page)
 	return page, refs
 end
 
@@ -175,7 +141,7 @@ function Controller:back()
 end
 
 function Controller:openCatalogPage(id)
-	if id == "create" then return self:push("pages/Create", {}, function() return self.resources().create end) end
+	if id == "create" then return self:push("pages/Create", {}) end
 
 	local template, data
 	if id == "search" then
@@ -191,7 +157,7 @@ function Controller:openCatalogPage(id)
 		end
 		self.pages:unmount(id)
 	end
-	local _, refs = self:push(template, data, function() return self.resources()[id] end)
+	local _, refs = self:push(template, data)
 	self.pages:mount(id, refs.catalogContent)
 end
 
@@ -201,7 +167,6 @@ function Controller:renderHome(template)
 		actions = self.pages:actions("discover", page),
 	})
 	self.navigation = refs.navigation
-	self.titles = { function() return self.resources().discover end }
 	self.pages:mount("discover", refs.discoverContent)
 	return config
 end

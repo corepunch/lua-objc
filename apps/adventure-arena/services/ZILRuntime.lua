@@ -152,7 +152,7 @@ function ZILRuntime.new(game, readFile, seed)
 						characterSheet = function()
 							if type(env.RPG_EXPORT_SHEET) ~= "function" then return nil end
 							return withContext(readFile, paths, function()
-								local sheet = { rows = {}, title = game.title, language = game.language or "en" }
+								local sheet = { rows = {}, title = game.title }
 								env.SHEET_IDENTITY = function(name, profile)
 									sheet.name, sheet.profile = name, profile
 								end

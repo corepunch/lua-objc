@@ -16,7 +16,7 @@ local function read(path)
   return data
 end
 local template = assert(read("apps/adventure-arena/views/sheets/CharacterStatus.etlua"))
-local book = { id = "books.ru.blackout-at-meridian", language = "ru", title = "Огни Меридиана",
+local book = { id = "books.blackout-at-meridian", title = "Blackout at Meridian",
   startFile = "blackout-at-meridian.zil", statusLine = "moves" }
 local session = Session.new {
   engineFactory = function(game, seed) return Runtime.new(game, read, seed) end,
@@ -29,7 +29,7 @@ local controller = setmetatable({
   readerData = function(self) return { reading = {}, canShowCharacterStatus = self.model.engine ~= nil } end,
   renderCompletions = function() end,
   heading = { update = function(_, data) heading = data.progress end },
-  resources = function() return Words.load("ru") end,
+  resources = function() return Words.load() end,
   renderTemplate = function(name, data)
     t.assertEqual(name, "sheets/CharacterStatus")
     actions = data.actions
@@ -44,11 +44,11 @@ local controller = setmetatable({
 t.expect(not controller:showCharacterStatus())
 t.expect(session:start(book, nil, { id = "arc", name = "Алёна <Гром>" }, assert(session:prepare(book))))
 controller:render()
-t.assertEqual(heading, "Здоровье 90/90")
-t.expect(session:submit("север"))
-t.expect(session:submit("спасти трамвай"))
+t.assertEqual(heading, "Health 90/90")
+t.expect(session:submit("north"))
+t.expect(session:submit("rescue tram"))
 controller:render()
-t.assertEqual(heading, "Здоровье 85/90")
+t.assertEqual(heading, "Health 85/90")
 local before = session:snapshot()
 t.expect(controller:showCharacterStatus())
 t.expect(opened:find("85 / 90", 1, true))
@@ -58,13 +58,13 @@ t.expect(not controller:showCharacterStatus(), "one status sheet at a time")
 onDismiss()
 t.expect(controller:showCharacterStatus(), "interactive dismissal allows reopening")
 actions.monitor()
-t.expect(heading ~= "Здоровье 85/90" and not controller.characterStatusSheet)
+t.expect(heading ~= "Health 85/90" and not controller.characterStatusSheet)
 t.expect(controller:showCharacterStatus())
 t.expect(opened:find("@showCharacterMonitor", 1, true))
 actions.print()
 t.expect(printError.hidden)
 actions.monitor()
-t.assertEqual(heading, "Здоровье 85/90")
+t.assertEqual(heading, "Health 85/90")
 t.assertEqual(session:snapshot().moves, before.moves)
 t.assertEqual(#session:snapshot().commands, #before.commands)
 t.assertEqual(ReaderStatus.monitor({ rows = { { label = "Composure", value = 38,
