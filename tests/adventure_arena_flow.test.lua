@@ -94,8 +94,10 @@ click("shelfHeading_1")
 t.assertEqual(controller.navigation.depth, 2, "the heading opens the collection")
 t.assertEqual(rendered.data.title, "Read with Kids", "the collection uses the shelf's title")
 for index, game in ipairs(catalog:collection(firstShelf.title)) do
-	t.assertEqual(rendered.refs["collectionCover_" .. index].accessibilityLabel, game.title,
-		"the collection shows the matching book")
+	local stage = game.developmentStage and English['developmentStage_' .. game.developmentStage]
+	local label = stage and (game.title .. ", " .. stage) or game.title
+	t.assertEqual(rendered.refs["collectionCover_" .. index].accessibilityLabel, label,
+		"the collection announces the matching book and its release stage")
 	local author = rendered.refs["collectionCover_" .. index .. "_author"]
 	t.assertEqual(author.text, game.author, "the card shows the author below the title")
 	t.assertEqual(author.superview.spacing, 1, "the title and author are closely grouped")
