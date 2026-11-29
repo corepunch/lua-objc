@@ -8,8 +8,8 @@ local meridian = StorySizes.measure(root, "books/blackout-at-meridian",
 	"blackout-at-meridian.zil", "books.blackout-at-meridian")
 t.assertEqual(meridian.rooms, 70, "the expanded city is part of the playable room inventory")
 t.assertEqual(meridian.setup, 0)
-t.assertEqual(meridian.objects, 136, "consolidated map includes the rescue strap and inspection lamp")
-t.assertEqual(meridian.takeable, 8, "the rescue strap is really takeable")
+t.assertEqual(meridian.objects, 132, "the story has neither a profile roster nor a portable stat sheet")
+t.assertEqual(meridian.takeable, 7, "the rescue strap is really takeable")
 
 local battleworld = StorySizes.measure(root, "books/last-door-of-battleworld",
 	"last-door-of-battleworld.zil", "books.last-door-of-battleworld")

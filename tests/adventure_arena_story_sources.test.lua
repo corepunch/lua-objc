@@ -15,13 +15,19 @@ local books = 0
 for manifest in catalog:lines() do
 	local dir = assert(manifest:match("(/books/[^/]+)/game%.json$")):sub(2)
 	local story = Story.of(dir, root)
-	local dungeon = dir .. "/dungeon.zil"
-	t.assertEqual(#story.words, 1, dir .. " has exactly one vocabulary source")
-	t.assertEqual(story.words[1], dungeon)
-	local found = false
-	for _, path in ipairs(story.declarations) do found = found or path == dungeon end
-	t.expect(found, "reader checks declarations in " .. dungeon)
-	t.expect(linted[dungeon] == true, "make checks vocabulary in " .. dungeon)
+	local names = dir == "books/blackout-at-meridian"
+		and { "monsters.zil", "people.zil", "places.zil", "rarities.zil", "things.zil" }
+		or { "dungeon.zil" }
+	local wordSources, declarationSources = {}, {}
+	for _, path in ipairs(story.words) do wordSources[path] = true end
+	for _, path in ipairs(story.declarations) do declarationSources[path] = true end
+	t.assertEqual(#story.words, #names, dir .. " uses only its canonical world files as vocabulary sources")
+	for _, name in ipairs(names) do
+		local path = dir .. "/" .. name
+		t.expect(wordSources[path], "reader gets vocabulary from " .. path)
+		t.expect(declarationSources[path], "reader checks declarations in " .. path)
+		t.expect(linted[path] == true, "make checks vocabulary in " .. path)
+	end
 	books = books + 1
 end
 assert(catalog:close())

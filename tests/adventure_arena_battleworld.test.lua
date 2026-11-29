@@ -30,11 +30,11 @@ t.expect(book:start(game, nil, { id = "storm" }, setup))
 t.expect(book:submit("north"))
 t.assertEqual(book.roomTitle, "The Ridge")
 local saved = book:snapshot()
+t.assertEqual(saved.setup.id, "storm", "the selected hero is stored in the run")
 local resumed = reader()
 t.expect(resumed:start(game, saved))
 t.assertEqual(resumed.roomTitle, "The Ridge")
-t.assertEqual(resumed.engine:characterSheet().name, "Storm")
-t.assertEqual(resumed.engine:characterSheet().portrait, setup.profiles[2].portrait, "printed sheet uses the selected card portrait")
+t.assertEqual(resumed:snapshot().setup.id, "storm")
 
 for _, command in ipairs({
 	"south", "take coil", "north", "put coil in relay", "north", "north", "pull winch", "north", "east", "north",

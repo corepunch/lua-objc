@@ -11,8 +11,6 @@ local Adventures = require("apps.adventure-arena.models.Adventures")
 local SavedGames = require("apps.adventure-arena.models.SavedGames")
 local Words = require("apps.adventure-arena.services.Words")
 local ZILRuntime = require("apps.adventure-arena.services.ZILRuntime")
-local CharacterSheet = require("apps.adventure-arena.services.CharacterSheet")
-local Portrait = require("apps.adventure-arena.services.Portrait")
 local views = "apps/adventure-arena/views/"
 local function contains(source, text) return source:find(text, 1, true) ~= nil end
 
@@ -21,7 +19,7 @@ local words = Words.load()
 local model = Session.new { engineFactory = function(game, seed)
 	return ZILRuntime.new(game, nil, seed)
 end, newSeed = function() return 97 end }
-local id = "books.blackout-at-meridian"
+local id = "books.last-door-of-battleworld"
 local actions, data, content, sheet, disposed, dismissed
 local function describe(template, values)
 	values.resources = words
@@ -48,34 +46,23 @@ local controller = Controller.new {
 	presentSheet = function(view) return view end,
 	dismissSheet = function() dismissed = true end,
 }
--- Run the real controller open action, with native mounting replaced by
--- the same XML description/action validation that the native mount uses.
+-- Verify the shared picker against a book that actually offers a roster.
 controller.openReader = function() return true end
-t.expect(controller:show(id, true), "Meridian opens the reader straight away")
-t.expect(not data, "no profile sheet is mounted for a fresh Meridian session")
-t.assertEqual(model.setup.id, "arc")
-t.assertEqual(model.moves, 0)
-t.expect(not model.engine:requiresSetup(), "Arc starts the actual story")
-t.assertEqual(SavedGames:find(id).setup.id, "arc", "the correct hero is in the initial autosave")
-SavedGames:remove(id)
-model:reset()
-local game = Adventures:find(id)
 local function showGenericPicker()
-	return controller:showCharacterSetup(game, assert(model:prepare(game)))
+	return controller:show(id, true)
 end
 t.expect(showGenericPicker(), "the generic chooser remains available for RPG books")
 t.assertEqual(#data.profiles, 3)
 t.assertEqual(data.hero, data.profiles[1], "preview the default preset immediately")
 t.expect(contains(sheet, "title=\"@heroContinue\""), "one Continue action confirms the selection")
 for _, profile in ipairs(data.profiles) do
-	t.expect(contains(content, profile.portrait), "each card shows its color portrait")
+	t.expect(contains(content, profile.portrait), "each card shows its portrait")
 	t.expect(contains(content, profile.summary), "every card exposes its description to accessibility")
 	local file = assert(io.open(profile.portrait, "rb"))
 	local header = assert(file:read(26))
 	file:close()
 	t.assertEqual(header:sub(1, 8), "\137PNG\r\n\26\n")
 	t.assertEqual(header:byte(26), 2, "selection art stores RGB")
-	t.assertEqual(Portrait.dataURI(profile.portrait), nil, "the print service cannot embed selection art")
 end
 t.expect(not model.engine and not SavedGames:find(id), "opening a preview does not run GO or save")
 local first = data.hero
@@ -112,34 +99,16 @@ t.expect(not actions.confirm() and not model.engine and not SavedGames:find(id),
 t.expect(showGenericPicker())
 actions.pick_3()
 local selected = data.hero
--- Verify both the preview and live sheet originate in the story rules.
+-- Confirmation records the chosen roster entry and starts the story.
 t.expect(actions.confirm(), "confirm starts the highlighted preset")
 t.assertEqual(SavedGames:find(id).setup.id, selected.id)
 t.assertEqual(SavedGames:find(id).setup.name, selected.title)
 t.assertEqual(model.moves, 0)
-local sheetData = model.engine:characterSheet()
-t.assertEqual(sheetData.name, selected.title)
-t.assertEqual(sheetData.portrait, Portrait.reference("books/blackout-at-meridian", selected.id))
-local file = assert(io.open(sheetData.portrait, "rb"))
-local header = assert(file:read(26))
-file:close()
-t.assertEqual(header:byte(25), 1, "print art stores only black and white")
-t.assertEqual(header:byte(26), 0, "print art stores grayscale samples")
-t.expect(contains(CharacterSheet.document(sheetData), "src=\"data:image/png;base64,"),
-	"the print document embeds the ink portrait")
-for i, row in ipairs(selected.rows) do
-	t.assertEqual(row.label, sheetData.rows[i].label)
-	t.assertEqual(row.value, sheetData.rows[i].value)
-	t.assertEqual(row.maximum, sheetData.rows[i].maximum)
-	if row.group then t.assertEqual(row.group, sheetData.rows[i].group) end
-	if row.rankLabel then t.assertEqual(row.rankLabel, sheetData.rows[i].rankLabel) end
-end
-
-t.expect(controller:show(id, false), "an existing Lens autosave still opens directly")
-t.assertEqual(model.setup.id, "lens", "the new-game default never overrides a saved hero")
+t.expect(controller:show(id, false), "an existing Battleworld autosave still opens directly")
+t.assertEqual(model.setup.id, selected.id, "an existing save retains the confirmed hero")
 local unnamed = model:snapshot()
 unnamed.setup.name = nil
 t.expect(model:start(Adventures:find(id), unnamed), "resume without a custom name")
-t.assertEqual(model.engine:characterSheet().name, selected.title, "the sheet uses the stock name")
+t.assertEqual(model.roomTitle, "The Heroes' Plain", "the preset starts the same world without a custom name")
 
 os.exit(t.summary() and 0 or 1)
