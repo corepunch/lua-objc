@@ -37,7 +37,8 @@ for _, book in ipairs(catalog) do
 			t.assertEqual(banner.kind, "banner", "the story prints its own opening credits")
 			t.assertEqual(banner.title, book.title, "the story's printed title matches the catalog")
 			t.expect(banner.lines[1]:match("^An? .+"), "the genre subtitle has its own line")
-			t.assertEqual(banner.lines[2], book.author .. ", " .. book.year, "credits include the story's studio and year")
+			t.assertEqual(banner.lines[2], "Copyright © " .. book.year .. " " .. book.author,
+				"the copyright line includes the story's studio and year")
 			t.assertEqual(banner.lines[3], "Release 1", "release appears after the credit")
 			if book.id == "books.blackwood-horror" then
 				t.expect(narration.paragraphs[1]:find("For three weeks you've dreamed", 1, true) == 1,

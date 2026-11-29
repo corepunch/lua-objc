@@ -64,7 +64,7 @@ local model = Session.new({ engineFactory = function()
 			progress = function() return engineState end,
 			roomName = function() return engineState.room end,
 			exits = function() return { "north" } end,
-		}, "Blackwood Sanitarium\nStudio Null, 2024\nRelease 1\n\nSanitarium Gate\nThe rusted gate stands open."
+		}, "Blackwood Sanitarium\nA psychological horror story\nCopyright © 2024 Studio Null\nRelease 1\n\nSanitarium Gate\nThe rusted gate stands open."
 	end }
 end })
 
@@ -109,9 +109,10 @@ t.assertEqual(controller.heading.refs.sessionTitle.text, "Sanitarium Gate", "the
 local function page() return controller.transcript.refs end
 t.assertEqual(page().bannerTitle_1.text, "Blackwood Sanitarium", "the title comes from the game")
 t.assertEqual(page().bannerTitle_1.font.pointSize, 30, "the story's title is larger than the prose")
-t.assertEqual(page().bannerLine_1_1.text, "Studio Null, 2024", "the game supplies its credits")
-t.assertEqual(page().bannerLine_1_1.font.pointSize, 14, "credits use a smaller size")
-t.assertEqual(page().bannerLine_1_2.text, "Release 1", "release follows the credits")
+t.assertEqual(page().bannerLine_1_1.text, "A psychological horror story", "the subtitle is separate")
+t.assertEqual(page().bannerLine_1_2.text, "Copyright © 2024 Studio Null", "the game supplies its copyright notice")
+t.assertEqual(page().bannerLine_1_2.font.pointSize, 14, "credits use a smaller size")
+t.assertEqual(page().bannerLine_1_3.text, "Release 1", "release follows the credits")
 t.expect(proseColors and proseColors.body == settings:presentation().primaryTextColor, "ordinary prose uses the page ink")
 t.expect(page().synopsis == nil, "the catalog synopsis stays outside the reader")
 t.assertEqual(page().sceneTitle_2.text, "Sanitarium Gate", "the first scene identifies the active room")
