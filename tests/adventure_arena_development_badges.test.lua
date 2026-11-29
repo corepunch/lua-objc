@@ -7,17 +7,26 @@ local views = "apps/adventure-arena/views/"
 local games = {}
 for _, game in ipairs(catalog) do
 	games[game.id] = game
-	t.expect(not game.developmentStage or game.developmentStage == "alpha" or game.developmentStage == "beta",
-		"catalog development stage is valid for " .. game.id)
+	if game.id:match("^infocom%.") then
+		t.assertEqual(game.developmentStage, nil, game.title .. " is a published Infocom classic")
+	else
+		t.expect(game.developmentStage == "alpha" or game.developmentStage == "beta" or game.developmentStage == "released",
+			game.title .. " has an explicit or default stage")
+	end
 end
-local stable = assert(games["infocom.zork1"])
-local alpha = assert(games["books.last-door-of-battleworld"])
-local beta = assert(games["books.blackout-at-meridian"])
-t.assertEqual(stable.developmentStage, nil, "a published classic has no badge")
-t.assertEqual(alpha.developmentStage, "alpha")
-for _, id in ipairs({ "blackout-at-meridian", "pocket-weather", "station-minus-one", "last-broadcast" }) do
+local planetfall = assert(games["infocom.planetfall"])
+t.assertEqual(planetfall.author, "Infocom")
+local meridian = assert(games["books.blackout-at-meridian"])
+t.assertEqual(meridian.developmentStage, "released")
+for _, id in ipairs({
+	"blackwood-horror", "wondertown", "limehouse-killings", "pocket-weather", "silent-vector",
+	"last-broadcast", "bell-grew-leaves", "borrowed-tomorrows", "house-of-the-ebb",
+	"museum-unsent-signals", "station-minus-one", "the-midnight-ledger", "last-door-of-battleworld",
+}) do
 	t.assertEqual(games["books." .. id].developmentStage, "beta", id .. " is an active preview")
 end
+local toymaker = games["books.wondertown"]
+local alpha = setmetatable({ developmentStage = "alpha" }, { __index = toymaker })
 
 local function noop() end
 local function render(name, data)
@@ -29,7 +38,10 @@ end
 local function has(source, value)
 	return source:find(value, 1, true) ~= nil
 end
-for _, case in ipairs({ { alpha, "Alpha" }, { beta, "Beta" }, { stable } }) do
+for _, case in ipairs({
+	{ alpha, "Alpha" }, { toymaker, "Beta" }, { games["books.silent-vector"], "Beta" },
+	{ games["books.museum-unsent-signals"], "Beta" }, { meridian }, { planetfall },
+}) do
 	local game, stage = table.unpack(case)
 	local expected = stage and ('text="' .. stage .. '"')
 	for _, view in ipairs({
