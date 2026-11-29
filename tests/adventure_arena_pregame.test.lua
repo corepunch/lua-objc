@@ -12,8 +12,8 @@ local function read(path)
 end
 
 local game = {
-  id = "books.blackout-at-meridian", startFile = "blackout-at-meridian.zil",
-  title = "Blackout at Meridian",
+  id = "books.last-door-of-battleworld", startFile = "last-door-of-battleworld.zil",
+  title = "The Last Door of Battleworld",
 }
 local function session()
   return Session.new {
@@ -25,65 +25,45 @@ end
 local reader = session()
 local setup = assert(reader:prepare(game))
 t.assertEqual(#setup.profiles, 3)
-t.assertEqual(setup.profiles[3].id, "lens")
-t.assertEqual(setup.profiles[2].title, "Arc")
-t.assertEqual(setup.profiles[2].rows[9].value, 90)
+t.assertEqual(setup.profiles[3].id, "iron-man")
+t.assertEqual(setup.profiles[2].title, "Storm")
+t.assertEqual(setup.profiles[2].rows[9].value, 76)
 t.expect(not reader.engine and not reader:snapshot(), "catalog inspection doesn't start the mission")
 
 local ok, why = reader:start(game, nil, { id = "missing" }, setup)
 t.expect(not ok and why == "invalid_preset" and not reader.engine)
-ok, why = reader:start(game, nil, { id = "arc", name = ("Я"):rep(33) }, setup)
+ok, why = reader:start(game, nil, { id = "storm", name = ("Я"):rep(33) }, setup)
 t.expect(not ok and why == "invalid_name" and not reader.engine)
 local name = "Алёна <Гром> & дочь"
-t.expect(reader:start(game, nil, { id = "arc", name = name }, setup))
+t.expect(reader:start(game, nil, { id = "storm", name = name }, setup))
 local save = assert(reader:snapshot())
-t.assertEqual(save.setup.id, "arc")
+t.assertEqual(save.setup.id, "storm")
 t.assertEqual(save.setup.name, name)
 t.assertEqual(save.moves, 0)
 t.assertEqual(#save.commands, 0)
-t.assertEqual(reader.engine:characterSheet().name, name)
 t.expect(reader:submit("north"))
-t.expect(reader:submit("rescue tram"))
 save = assert(reader:snapshot())
 
 local restored = session()
 t.expect(restored:start(game, save), "new saves restore the setup before replay")
 t.assertEqual(restored.roomTitle, reader.roomTitle)
 t.assertEqual(restored.moves, reader.moves)
-t.assertEqual(restored.engine:characterSheet().rows[9].value, 85)
-t.assertEqual(restored.engine:characterSheet().name, name)
 
 local old = session()
-t.expect(old:start(game, { seed = 97, commands = {"choose arc", "north"} }), "old saves replay their typed selection")
-t.expect(not old.engine:requiresSetup() and old.engine:canExportSheet())
+t.expect(old:start(game, { seed = 97, commands = {"choose storm", "north"} }),
+  "Battleworld still supports a typed selection")
+t.expect(not old.engine:requiresSetup())
 t.expect(old:snapshot().setup == nil)
 
--- Captured from the old engine before pre-game records existed. The first
--- two d100 rolls at seed 44129 are 100 (rescue) and 40 (console). The old
--- yellow console check fails; a new Lens run succeeds at the same roll.
-local meridian = {
-  id = "books.blackout-at-meridian",
-  startFile = "blackout-at-meridian.zil", title = "Blackout at Meridian",
-}
-local previous = session()
-local previousCommands = { "choose lens", "north", "rescue tram", "east", "disable console", "look" }
-t.expect(previous:start(meridian, { seed = 44129, commands = previousCommands }))
-t.expect(previous.running, "restoring a legacy console failure must not win the mission")
-t.assertEqual(#previous:snapshot().commands, 6)
-t.assertEqual(previous:snapshot().moves, 5)
-t.assertEqual(previous.engine:characterSheet().rows[9].value, 50)
-t.assertEqual(previous.engine:characterSheet().rows[10].value, 100)
-
-local modern = session()
-t.expect(modern:start(meridian, {
-  seed = 44129, setup = { id = "lens" }, commands = { "north", "rescue tram", "east", "disable console" },
-}))
-t.expect(modern.running, "taking control of the relay opens the district mission")
-t.assertEqual(modern.engine:characterSheet().rows[9].value, 60)
-t.assertEqual(modern.engine:characterSheet().rows[10].value, 120)
-t.expect(modern:submit("west"))
-t.expect(modern:submit("west"))
-t.assertEqual(modern.roomTitle, "River Stairs")
+local meridian = { id = "books.blackout-at-meridian", startFile = "blackout-at-meridian.zil",
+  title = "Blackout at Meridian" }
+local anonymous = session()
+local fixed = assert(anonymous:prepare(meridian))
+t.assertEqual(#fixed.profiles, 0, "Meridian does not export a preset catalog")
+t.expect(anonymous:start(meridian, nil, nil, fixed))
+t.assertEqual(anonymous.roomTitle, "Dispatch")
+t.assertEqual(anonymous.moves, 0)
+t.expect(anonymous:snapshot().setup == nil)
 
 local plain = assert(reader:prepare {
   id = "books.wondertown", startFile = "wondertown.zil", title = "Wondertown",
@@ -96,7 +76,7 @@ local calls = { opens = 0, saves = 0, dismisses = 0 }
 local originalRecord = SavedGames.record
 SavedGames.record = function(_, snapshot)
   calls.saves = calls.saves + 1
-  t.assertEqual(snapshot.setup.id, "lens")
+  t.assertEqual(snapshot.setup.id, "iron-man")
   t.assertEqual(#snapshot.commands, 0)
 end
 local callbacks

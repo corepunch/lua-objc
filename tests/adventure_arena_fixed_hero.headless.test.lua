@@ -33,8 +33,11 @@ controller.showCharacterSetup = function(_, game, prepared)
 end
 local id = "books.blackout-at-meridian"
 assert(controller:show(id, true) and opened == id and not chooser)
-assert(model.setup.id == "arc" and model.moves == 0 and model.engine:characterSheet().profile == "Arc")
-assert(SavedGames:find(id).setup.id == "arc")
+assert(not model.setup and model.moves == 0 and model.roomTitle == "Dispatch")
+assert(not model.engine:requiresSetup() and not SavedGames:find(id))
+local ok, status = model:submit("diagnose")
+assert(ok and status:find("Health 90 of 90, Karma 50", 1, true), status)
+assert(model.moves == 0, "examining status doesn't advance the world")
 for _, cmd in ipairs({"north", "take rescue strap", "tie strap to rails", "rescue passengers"}) do
 	local ok, text = model:submit(cmd)
 	assert(ok, text)
@@ -42,9 +45,13 @@ for _, cmd in ipairs({"north", "take rescue strap", "tie strap to rails", "rescu
 		assert(text:find("Karma +10", 1, true) and not text:find("d100", 1, true), text)
 	end
 end
-SavedGames:record({gameId=id, seed=97, setup={id="bulwark",name="Starlight"},commands={"north"}})
-assert(controller:show(id, false) and model.setup.id == "bulwark")
-assert(model.engine:characterSheet().name == "Starlight")
+local saved = model:snapshot()
+assert(not saved.setup)
+SavedGames:record(saved)
+assert(controller:show(id, false) and model.roomTitle == "Meridian Bridge" and not model.setup)
+assert(not chooser and not model.engine:requiresSetup())
+local resumed, updatedStatus = model:submit("diagnose")
+assert(resumed and updatedStatus:find("Health 90 of 90, Karma 60", 1, true), updatedStatus)
 local other = "books.last-door-of-battleworld"
 assert(controller:show(other, true) and chooser.id == other and chooser.profiles == 3)
-print("Meridian starts as Arc, rescues without a die when prepared, restores Bulwark, and preserves the other RPG chooser.")
+print("Meridian starts as an anonymous hero, resumes a rescue without setup, and preserves the other RPG chooser.")

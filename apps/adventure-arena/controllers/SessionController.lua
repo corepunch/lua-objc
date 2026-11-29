@@ -1,4 +1,3 @@
-local CharacterSheet = require("apps.adventure-arena.services.CharacterSheet")
 local Quotes = require("apps.adventure-arena.helpers.Quotes")
 local ReaderStatus = require("apps.adventure-arena.helpers.ReaderStatus")
 local Adventures = require("apps.adventure-arena.models.Adventures")
@@ -11,7 +10,7 @@ Controller.__index = Controller
 -- How long the "+5 points" glass capsule stays over the page.
 local TOAST = { seconds = 2.2 }
 
--- Printing and haptic pulses have independent clocks, so every pulse has
+-- Text reveal and haptic pulses have independent clocks, so every pulse has
 -- the same spacing regardless of word length or the character reveal rate.
 local TYPING = {
 	tick = 1 / 30, charactersPerTick = 3,
@@ -66,18 +65,16 @@ function Controller:show(id, fresh)
 	if not game then return false end
 	local saved = not fresh and SavedGames:find(id) or nil
 	self:finishTyping()
-	local prepared, setup
+	local prepared
 	if not saved and type(self.model.prepare) == "function" then
 		local failure
 		prepared, failure = self.model:prepare(game)
 		if not prepared and failure then return self:showStartError(game, failure) end
 		if prepared and #prepared.profiles > 0 then
-			local builder = prepared.builder
-			if builder and type(builder.defaultSetup) == "function" then setup = builder:defaultSetup() end
-			if not setup then return self:showCharacterSetup(game, prepared) end
+			return self:showCharacterSetup(game, prepared)
 		end
 	end
-	local ok, err = self.model:start(game, saved, setup, prepared)
+	local ok, err = self.model:start(game, saved, nil, prepared)
 	if not ok then return self:showStartError(game, err) end
 	-- If an older autosave only named/inspected a character but never
 	-- started the mission, promote it to the new optional setup path.
@@ -87,7 +84,6 @@ function Controller:show(id, fresh)
 		if not catalog then return self:showStartError(game, failure) end
 		return self:showCharacterSetup(game, catalog)
 	end
-	if setup then SavedGames:record(self.model:snapshot()) end
 	return self:openReader(game, saved)
 end
 
@@ -161,7 +157,6 @@ function Controller:openReader(game, saved)
 		inputFocused = function() self:scrollTranscript(true) end,
 		dictate = function() self:toggleDictation() end,
 		readingSettings = function() self:showReadingSettings() end,
-		characterStatus = function() self:showCharacterStatus() end,
 	}
 	local presentation = self.model:presentation()
 	actions.disappear = function() self:onDisappear() end
@@ -203,8 +198,6 @@ function Controller:readerData()
 	-- any keyboard. On iPad a correction committed late could also replace
 	-- a command with its first word.
 	data.composer = { verbatim = true, dictate = self.speech ~= nil and not (hasText and not self.dictationActive), canSend = hasText }
-	local engine = self.model.engine
-	data.canShowCharacterStatus = engine and engine.canExportSheet and engine:canExportSheet()
 	data.toast = self.toast
 	data.actions = self.actions
 	return data
@@ -215,63 +208,12 @@ function Controller:render()
 	local data = self:readerData()
 	self.refs = select(2, self.reader:update(data))
 	local story = self.model:presentation()
-	local monitor = not self.monitorHidden and data.canShowCharacterStatus and ReaderStatus.monitor(self:currentCharacterSheet())
 	self.heading:update({
 		roomTitle = story.roomTitle,
-		progress = monitor or ReaderStatus.progress(self.resources(), self.game and self.game.statusLine, story.score, story.maxScore, story.moves),
+		progress = ReaderStatus.progress(self.resources(), self.game and self.game.statusLine, story.score, story.maxScore, story.moves),
 		colorScheme = data.reading.colorScheme, font = data.reading.font,
 	})
 	self:renderCompletions()
-end
-
-function Controller:currentCharacterSheet()
-	local engine = self.model.engine
-	if not engine or not engine.characterSheet then return nil end
-	local ok, sheet = pcall(engine.characterSheet, engine)
-	return ok and sheet or nil
-end
-
-function Controller:showCharacterStatus()
-	local current = self:currentCharacterSheet()
-	if not current or self.characterStatusSheet then return false end
-	local data = CharacterSheet.presentation(current)
-	data.monitorAvailable = ReaderStatus.monitor(current) ~= nil
-	data.monitorHidden = self.monitorHidden == true
-	local handle, sheetRefs
-	data.actions = {
-		done = function() self:closeCharacterStatus() end,
-		print = function()
-			if not handle or self.characterStatusSheet ~= handle then return false end
-			local ok = self:printCharacterSheet()
-			sheetRefs.characterPrintError.hidden = ok
-			return ok
-		end,
-		monitor = function()
-			self.monitorHidden = not self.monitorHidden
-			self:closeCharacterStatus()
-			self:render()
-		end,
-	}
-	local sheet
-	sheet, sheetRefs = self.renderTemplate("sheets/CharacterStatus", data)
-	handle = self.presentSheet(sheet, { "medium", "large" }, function()
-		if self.characterStatusSheet == handle then self.characterStatusSheet = nil end
-	end)
-	self.characterStatusSheet = handle
-	return true
-end
-
-function Controller:closeCharacterStatus()
-	local sheet = self.characterStatusSheet
-	self.characterStatusSheet = nil
-	if sheet then self.dismissSheet(sheet) end
-end
-
-function Controller:printCharacterSheet()
-	local sheet = self:currentCharacterSheet()
-	if not sheet then return false end
-	local ok, presented = pcall(CharacterSheet.print, self.ns, sheet)
-	return ok and presented == true
 end
 
 function Controller:isOpen()
@@ -485,7 +427,6 @@ function Controller:close()
 end
 
 function Controller:onDisappear()
-	self:closeCharacterStatus()
 	self:cancelDictation()
 	self:finishTyping()
 	for _, name in ipairs({ "transcript", "heading", "reader", "completions" }) do

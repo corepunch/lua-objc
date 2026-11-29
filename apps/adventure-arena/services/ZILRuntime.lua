@@ -69,13 +69,6 @@ local function roomString(env, propertyId)
 	return nil
 end
 
--- An invalid optional extension cannot block the rest of the sheet.
-local function portraitReference(env, assetRoot)
-	if type(env.RPG_PORTRAIT) ~= "function" then return nil end
-	local ok, slug = pcall(env.RPG_PORTRAIT)
-	if ok then return Portrait.reference(assetRoot, slug) end
-end
-
 function ZILRuntime.new(game, readFile, seed)
 	local sourceBase = game.id:gsub("%.", "/")
 	local paths = {
@@ -126,16 +119,6 @@ function ZILRuntime.new(game, readFile, seed)
 		end
 		return {
 			setupProfiles = setupProfiles,
-			defaultSetup = function()
-				-- A story can opt fresh readers into a fixed hero without
-				-- changing the roster or the identity used by older saves.
-				local id = env.RPG_DEFAULT_PROFILE
-				if type(id) ~= "string" then return nil end
-				for _, profile in ipairs(setupProfiles()) do
-					if profile.id == id then return { id = id, name = profile.title } end
-				end
-				return nil
-			end,
 			start = function(_, selection, restoreLegacy)
 				return withContext(readFile, paths, function()
 					if restoreLegacy and type(env.RPG_RESTORE_LEGACY) == "function" then
@@ -155,36 +138,6 @@ function ZILRuntime.new(game, readFile, seed)
 						end,
 						resume = function(_, command)
 							return withContext(readFile, paths, function() return engine:resume(command) end)
-						end,
-						canExportSheet = function()
-							return type(env.RPG_EXPORT_SHEET) == "function" and env.ZIL_TRUE(env.RPG_STARTED)
-						end,
-						characterSheet = function()
-							if type(env.RPG_EXPORT_SHEET) ~= "function" then return nil end
-							return withContext(readFile, paths, function()
-								local sheet = { rows = {}, title = game.title }
-								env.SHEET_IDENTITY = function(name, profile)
-									sheet.name, sheet.profile = name, profile
-								end
-								env.SHEET_ROW = function(label, value, maximum, group, rankLabel)
-									table.insert(sheet.rows, {
-										label = label, value = value, maximum = maximum > 0 and maximum or nil,
-										group = type(group) == "string" and group or nil,
-										rankLabel = type(rankLabel) == "string" and rankLabel or nil,
-									})
-								end
-								local ok, result = pcall(env.RPG_EXPORT_SHEET)
-								env.SHEET_IDENTITY, env.SHEET_ROW = nil, nil
-								if not ok then error(result, 0) end
-								if result then
-									sheet.portrait = portraitReference(env, assetRoot)
-									if not sheet.portrait and env.RPG_PRESET_INDEX then
-										local preset = setupProfiles()[env.RPG_PRESET_INDEX]
-										sheet.portrait = preset and Portrait.reference(assetRoot, preset.id)
-									end
-									return sheet
-								end
-							end)
 						end,
 						progress = function()
 							return {

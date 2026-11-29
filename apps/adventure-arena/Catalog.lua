@@ -331,7 +331,7 @@ return {
 		statusLine = "moves",
 		title = "Blackout at Meridian",
 		shortDescription = "Rescue a city in darkness.",
-		description = "Play as Arc and rescue passengers from a stranded tram. Then decide where to send Meridian's rescue crew and get the clinic and market to safety before restoring power to the city.",
+		description = "Passengers are trapped in a tram hanging over the river. Get them to safety, then decide where to send Meridian's rescue crew before you bring power back to the city.",
 		author = "AdventureArena",
 		year = 2026,
 		rating = 0,
