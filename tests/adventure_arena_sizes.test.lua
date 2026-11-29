@@ -6,17 +6,17 @@ local StorySizes = dofile(app .. "/tools/story_sizes.lua")
 
 local meridian = StorySizes.measure(root, "books/blackout-at-meridian",
 	"blackout-at-meridian.zil", "books.blackout-at-meridian")
-t.assertEqual(meridian.rooms, 70, "the expanded city is part of the playable room inventory")
+t.assertEqual(meridian.rooms, 111, "the expanded city is part of the playable room inventory")
 t.assertEqual(meridian.setup, 0)
-t.assertEqual(meridian.objects, 132, "the story has neither a profile roster nor a portable stat sheet")
-t.assertEqual(meridian.takeable, 7, "the rescue strap is really takeable")
+t.assertEqual(meridian.objects, 194, "the story has neither a profile roster nor a portable stat sheet")
+t.assertEqual(meridian.takeable, 14, "portable rescue and district tools are counted")
 
 local battleworld = StorySizes.measure(root, "books/last-door-of-battleworld",
 	"last-door-of-battleworld.zil", "books.last-door-of-battleworld")
-t.assertEqual(battleworld.rooms, 70, "the map includes the evacuation route and the three additional districts")
+t.assertEqual(battleworld.rooms, 76, "the map includes the evacuation route and the three additional districts")
 t.assertEqual(battleworld.setup, 1, "the Signal Desk is setup only")
-t.assertEqual(battleworld.objects, 95, "the complete encounter and district objects are counted")
-t.assertEqual(battleworld.takeable, 8, "three additional portable tools are counted without TRYTAKEBIT scenery")
+t.assertEqual(battleworld.objects, 106, "the complete encounter and district objects are counted")
+t.assertEqual(battleworld.takeable, 10, "portable tools are counted without TRYTAKEBIT scenery")
 
 local zork = StorySizes.measure(root, "infocom/zork1", "zork1.zil", "infocom.zork1")
 t.assertEqual(zork.rooms, 110, "Zork I matches the reference size")

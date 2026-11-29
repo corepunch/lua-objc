@@ -42,7 +42,9 @@ for _, cmd in ipairs({"north", "take rescue strap", "tie strap to rails", "rescu
 	local ok, text = model:submit(cmd)
 	assert(ok, text)
 	if cmd == "rescue passengers" then
-		assert(text:find("Karma +10", 1, true) and not text:find("d100", 1, true), text)
+		assert(text:find("yellow raincoat", 1, true) and text:find("way east", 1, true), text)
+		assert(not text:find("Karma", 1, true) and not text:find("Health", 1, true)
+			and not text:find("d100", 1, true), text)
 	end
 end
 local saved = model:snapshot()
@@ -52,6 +54,7 @@ assert(controller:show(id, false) and model.roomTitle == "Meridian Bridge" and n
 assert(not chooser and not model.engine:requiresSetup())
 local resumed, updatedStatus = model:submit("diagnose")
 assert(resumed and updatedStatus:find("Health 90 of 90, Karma 60", 1, true), updatedStatus)
+assert(model:submit("east") and model.roomTitle == "Relay Station", model.roomTitle)
 local other = "books.last-door-of-battleworld"
 assert(controller:show(other, true) and chooser.id == other and chooser.profiles == 3)
 print("Meridian starts as an anonymous hero, resumes a rescue without setup, and preserves the other RPG chooser.")
