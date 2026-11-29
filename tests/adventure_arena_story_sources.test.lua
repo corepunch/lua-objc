@@ -1,23 +1,30 @@
 local t = require("TestKit")
-package.path = "apps/adventure-arena/zilscript/?.lua;apps/adventure-arena/zilscript/?/init.lua;" .. package.path
-local Story = require("apps.adventure-arena.zilscript.zilscript.reader.Story")
-local story = Story.of("books/last-door-of-battleworld", "apps/adventure-arena/zilscript")
-local function contains(list, value)
-	for _, path in ipairs(list) do if path == value then return true end end
-	return false
-end
-local parts = { "dungeon", "dungeon-early", "dungeon-village", "dungeon-late", "dungeon-evacuation" }
-for _, part in ipairs(parts) do
-	local path = "books/last-door-of-battleworld/" .. part .. ".zil"
-	t.expect(contains(story.words, path), "vocabulary checks read " .. path)
-	t.expect(contains(story.declarations, path), "parser checks read declarations in " .. path)
-end
-local make = assert(io.popen("make -s -n -C apps/adventure-arena/zilscript lint-zil"))
+local root = "apps/adventure-arena/zilscript"
+package.path = root .. "/?.lua;" .. root .. "/?/init.lua;" .. package.path
+local Story = require("zilscript.reader.Story")
+
+local make = assert(io.popen("make -s -n -C " .. root .. " lint-zil"))
 local commands = make:read("a")
-make:close()
-local vocabulary = commands:match("lua5%.4 scripts/check%-vocab%.lua ([^\n]+)") or ""
-for _, part in ipairs(parts) do
-	t.expect(vocabulary:find("books/last-door-of-battleworld/" .. part .. ".zil", 1, true) ~= nil,
-		"make passes the " .. part .. " source file to vocabulary lint")
+assert(make:close())
+local vocabulary = assert(commands:match("lua5%.4 scripts/check%-vocab%.lua ([^\n]+)"))
+local linted = {}
+for path in vocabulary:gmatch("%S+") do linted[path] = true end
+
+local catalog = assert(io.popen("find " .. root .. "/books -mindepth 2 -maxdepth 2 -name game.json | sort"))
+local books = 0
+for manifest in catalog:lines() do
+	local dir = assert(manifest:match("(/books/[^/]+)/game%.json$")):sub(2)
+	local story = Story.of(dir, root)
+	local dungeon = dir .. "/dungeon.zil"
+	t.assertEqual(#story.words, 1, dir .. " has exactly one vocabulary source")
+	t.assertEqual(story.words[1], dungeon)
+	local found = false
+	for _, path in ipairs(story.declarations) do found = found or path == dungeon end
+	t.expect(found, "reader checks declarations in " .. dungeon)
+	t.expect(linted[dungeon] == true, "make checks vocabulary in " .. dungeon)
+	books = books + 1
 end
+assert(catalog:close())
+t.expect(books > 0, "catalog has books")
+
 os.exit(t.summary() and 0 or 1)

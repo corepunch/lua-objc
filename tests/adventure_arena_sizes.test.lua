@@ -8,12 +8,12 @@ local meridian = StorySizes.measure(root, "books/blackout-at-meridian",
 	"blackout-at-meridian.zil", "books.blackout-at-meridian")
 t.assertEqual(meridian.rooms, 70, "the expanded city is part of the playable room inventory")
 t.assertEqual(meridian.setup, 0)
-t.assertEqual(meridian.objects, 134, "split definitions count once per object")
-t.assertEqual(meridian.takeable, 7, "description-only declarations retain the sheet's flags")
+t.assertEqual(meridian.objects, 134, "consolidated map retains the object inventory")
+t.assertEqual(meridian.takeable, 7, "the consolidated map retains takeable flags")
 
 local battleworld = StorySizes.measure(root, "books/last-door-of-battleworld",
 	"last-door-of-battleworld.zil", "books.last-door-of-battleworld")
-t.assertEqual(battleworld.rooms, 32, "qualified imports include the three evacuation districts")
+t.assertEqual(battleworld.rooms, 32, "the map includes all three evacuation districts")
 t.assertEqual(battleworld.setup, 1, "the Signal Desk is setup only")
 t.assertEqual(battleworld.takeable, 5, "TRYTAKEBIT scenery is excluded from takeables")
 
