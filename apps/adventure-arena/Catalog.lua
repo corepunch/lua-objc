@@ -1,5 +1,7 @@
 -- The library. Editorial order; new Arena Originals follow the established selection.
 -- Artwork paths are local. Ratings stay empty until sourced reader feedback exists.
+-- Set developmentStage to "alpha" for a prototype or "beta" for a playable
+-- preview still being polished. Omit it for titles not in the preview program.
 -- The former static review copy had no reader provenance; see git c055005.
 -- `collection` groups the library into shelves, `difficulty` uses Infocom's
 -- published levels. `statusLine = "time"` marks games whose MOVES global is a
@@ -158,6 +160,7 @@ return {
 
 	{
 		id = "books.pocket-weather",
+		developmentStage = "beta",
 		statusLine = "moves",
 		collection = "Arena Originals",
 		difficulty = "Introductory",
@@ -194,6 +197,7 @@ return {
 	},
 	{
 		id = "books.last-broadcast",
+		developmentStage = "beta",
 		statusLine = "moves",
 		collection = "Arena Originals",
 		difficulty = "Standard",
@@ -284,6 +288,7 @@ return {
 	},
 	{
 		id = "books.station-minus-one",
+		developmentStage = "beta",
 		collection = "Arena Originals",
 		difficulty = "Standard",
 		statusLine = "moves",
@@ -320,6 +325,7 @@ return {
 	},
 	{
 		id = "books.blackout-at-meridian",
+		developmentStage = "beta",
 		collection = "Arena Originals",
 		difficulty = "Standard",
 		statusLine = "moves",
@@ -339,6 +345,7 @@ return {
 	},
 	{
 		id = "books.last-door-of-battleworld",
+		developmentStage = "alpha",
 		title = "The Last Door of Battleworld",
 		shortDescription = "Stop Doom from sealing the way home.",
 		description = "Stranded on a planet made from pieces of other worlds, Spider-Man, Storm or Iron Man must find a way home. Face Kang at the ridge, meet the healer Zsaji and discover what Doom wants aboard Galactus’s ship.",

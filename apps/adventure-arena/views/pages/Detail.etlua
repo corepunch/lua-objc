@@ -2,6 +2,7 @@
   -- The reading action sits below the cover and scrolls with the book details.
   local HEADER = { height = 440, side = 20, bottom = 26 }
   local REVIEW = { width = 300, radius = 22, padding = 16 }
+  local stage = game.developmentStage and resources['developmentStage_' .. game.developmentStage]
 %>
 <Page title="<%= game.title %>" titleDisplayMode="inline">
   <ScrollView id="detailScrollView" ignoresSafeArea="top" topEdgeEffectStyle="soft">
@@ -10,7 +11,12 @@
         <Image id="cover" path="<%= game.cover %>" resizable="true" contentMode="fill" />
         <LinearGradient topAlpha="0.35" middleAlpha="0.05" middleLocation="0.45" bottomAlpha="0.9" />
         <VStack paddingHorizontal="<%= HEADER.side %>" paddingBottom="<%= HEADER.bottom %>" spacing="6" alignment="leading" maxWidth="infinity">
-          <Label text="<%= (game.collection or game.genre):upper() %>" size="12" weight="semibold" color="white" />
+          <HStack spacing="8" alignment="center">
+            <Label text="<%= (game.collection or game.genre):upper() %>" size="12" weight="semibold" color="white" />
+            <% if stage then %>
+            <%- partial("../components/DevelopmentBadge.etlua", { text = stage }) %>
+            <% end %>
+          </HStack>
           <%- partial("../components/GameTitle.etlua", { id = "title", title = game.title, color = "white", alignment = "leading", font = "serif" }) %>
           <Label text="<%= game.author %> · <%= game.year %>" size="15" color="white" />
         </VStack>
@@ -23,12 +29,17 @@
         <Button id="play" title="<%= saved and resources.continue or resources.startReading %>" style="glassProminent" tint="accent" size="17" weight="semibold" truncation="tail" action="play" accessibilityLabel="<%= string.format(saved and resources.continueBook or resources.readBook, game.title) %>" maxWidth="infinity" height="52" />
       </HStack>
 
+      <% if stage then %>
+      <Paragraph text="<%= resources['developmentNote_' .. game.developmentStage] %>" size="14" color="secondary" paddingHorizontal="20" />
+      <% end %>
       <ScrollView id="facts" horizontal="true" vertical="false">
         <HStack spacing="0" paddingHorizontal="8" paddingVertical="14" alignment="center">
           <%- partial("../components/Fact.etlua", { caption = resources.factRating, value = game.reviewCount > 0 and string.format("%.1f", game.rating) or "—", detail = game.reviewCount > 0 and ratingsText or resources.noRatings, divider = true }) %>
           <%- partial("../components/Fact.etlua", { caption = resources.factDifficulty, value = game.difficulty or "—", detail = resources.infocomLevel, divider = true }) %>
-          <%- partial("../components/Fact.etlua", { caption = resources.factGenre, value = game.genre:gsub(" Adventure$", ""), detail = resources.factAdventure, divider = true }) %>
+          <%- partial("../components/Fact.etlua", { caption = resources.factGenre, value = game.genre:gsub(" Adventure$", ""), detail = resources.factAdventure, divider = not stage }) %>
+          <% if not stage then %>
           <%- partial("../components/Fact.etlua", { caption = resources.factReleased, value = tostring(game.year), detail = game.author, divider = false }) %>
+          <% end %>
         </HStack>
       </ScrollView>
       <Divider />
@@ -65,7 +76,7 @@
         <ScrollView horizontal="true" vertical="false">
           <HStack spacing="14" paddingHorizontal="20" alignment="top">
             <% for index, other in ipairs(related) do %>
-            <%- partial("../components/CoverCard.etlua", { game = other, action = "related_" .. index, id = "related_" .. index }) %>
+            <%- partial("../components/CoverCard.etlua", { game = other, resources = resources, action = "related_" .. index, id = "related_" .. index }) %>
             <% end %>
           </HStack>
         </ScrollView>

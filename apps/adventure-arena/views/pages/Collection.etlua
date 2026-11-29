@@ -3,7 +3,7 @@
   <VStack padding="16" alignment="center" maxWidth="infinity">
     <FlowStack spacing="16">
       <% for index, game in ipairs(games) do %>
-      <%- partial("../components/CoverCard.etlua", { game = game, action = game.id, id = "collectionCover_" .. index }) %>
+      <%- partial("../components/CoverCard.etlua", { game = game, resources = resources, action = game.id, id = "collectionCover_" .. index }) %>
       <% end %>
     </FlowStack>
   </VStack>

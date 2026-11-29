@@ -25,6 +25,11 @@
 	<String id="noRatings" value="No ratings yet" />
 	<String id="outOfFive" value="%s out of 5" />
 	<String id="ratedOutOfFive" value="Rated %s out of 5" />
+	<!-- Development status -->
+	<String id="developmentStage_alpha" value="Alpha" />
+	<String id="developmentStage_beta" value="Beta" />
+	<String id="developmentNote_alpha" value="Early preview. Some parts of the story may be incomplete or change." />
+	<String id="developmentNote_beta" value="Playable preview. The story and puzzles are still being polished." />
 	<!-- Detail -->
 	<String id="startOver" value="Start Over" />
 	<String id="startOverLabel" value="Start over" />
