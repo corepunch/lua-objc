@@ -66,14 +66,18 @@ function Controller:show(id, fresh)
 	if not game then return false end
 	local saved = not fresh and SavedGames:find(id) or nil
 	self:finishTyping()
-	local prepared
+	local prepared, setup
 	if not saved and type(self.model.prepare) == "function" then
 		local failure
 		prepared, failure = self.model:prepare(game)
 		if not prepared and failure then return self:showStartError(game, failure) end
-		if prepared and #prepared.profiles > 0 then return self:showCharacterSetup(game, prepared) end
+		if prepared and #prepared.profiles > 0 then
+			local builder = prepared.builder
+			if builder and type(builder.defaultSetup) == "function" then setup = builder:defaultSetup() end
+			if not setup then return self:showCharacterSetup(game, prepared) end
+		end
 	end
-	local ok, err = self.model:start(game, saved, nil, prepared)
+	local ok, err = self.model:start(game, saved, setup, prepared)
 	if not ok then return self:showStartError(game, err) end
 	-- If an older autosave only named/inspected a character but never
 	-- started the mission, promote it to the new optional setup path.
@@ -83,6 +87,7 @@ function Controller:show(id, fresh)
 		if not catalog then return self:showStartError(game, failure) end
 		return self:showCharacterSetup(game, catalog)
 	end
+	if setup then SavedGames:record(self.model:snapshot()) end
 	return self:openReader(game, saved)
 end
 

@@ -126,6 +126,16 @@ function ZILRuntime.new(game, readFile, seed)
 		end
 		return {
 			setupProfiles = setupProfiles,
+			defaultSetup = function()
+				-- A story can opt fresh readers into a fixed hero without
+				-- changing the roster or the identity used by older saves.
+				local id = env.RPG_DEFAULT_PROFILE
+				if type(id) ~= "string" then return nil end
+				for _, profile in ipairs(setupProfiles()) do
+					if profile.id == id then return { id = id, name = profile.title } end
+				end
+				return nil
+			end,
 			start = function(_, selection, restoreLegacy)
 				return withContext(readFile, paths, function()
 					if restoreLegacy and type(env.RPG_RESTORE_LEGACY) == "function" then

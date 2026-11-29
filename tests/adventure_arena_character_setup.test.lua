@@ -51,7 +51,19 @@ local controller = Controller.new {
 -- Run the real controller open action, with native mounting replaced by
 -- the same XML description/action validation that the native mount uses.
 controller.openReader = function() return true end
-t.expect(controller:show(id, true), "the RPG opens its character chooser")
+t.expect(controller:show(id, true), "Meridian opens the reader straight away")
+t.expect(not data, "no profile sheet is mounted for a fresh Meridian session")
+t.assertEqual(model.setup.id, "arc")
+t.assertEqual(model.moves, 0)
+t.expect(not model.engine:requiresSetup(), "Arc starts the actual story")
+t.assertEqual(SavedGames:find(id).setup.id, "arc", "the correct hero is in the initial autosave")
+SavedGames:remove(id)
+model:reset()
+local game = Adventures:find(id)
+local function showGenericPicker()
+	return controller:showCharacterSetup(game, assert(model:prepare(game)))
+end
+t.expect(showGenericPicker(), "the generic chooser remains available for RPG books")
 t.assertEqual(#data.profiles, 3)
 t.assertEqual(data.hero, data.profiles[1], "preview the default preset immediately")
 t.expect(contains(sheet, "title=\"@heroContinue\""), "one Continue action confirms the selection")
@@ -97,8 +109,8 @@ bridge._invokeAction(refs.select_1)
 t.assertEqual(data.hero, first, "the native card button selects its hero")
 t.expect(actions.cancel() and disposed and dismissed, "cancel cleans up the preview")
 t.expect(not actions.confirm() and not model.engine and not SavedGames:find(id), "stale actions cannot start a cancelled setup")
-t.expect(controller:show(id, true))
-actions.pick_2()
+t.expect(showGenericPicker())
+actions.pick_3()
 local selected = data.hero
 -- Verify both the preview and live sheet originate in the story rules.
 t.expect(actions.confirm(), "confirm starts the highlighted preset")
@@ -123,6 +135,8 @@ for i, row in ipairs(selected.rows) do
 	if row.rankLabel then t.assertEqual(row.rankLabel, sheetData.rows[i].rankLabel) end
 end
 
+t.expect(controller:show(id, false), "an existing Lens autosave still opens directly")
+t.assertEqual(model.setup.id, "lens", "the new-game default never overrides a saved hero")
 local unnamed = model:snapshot()
 unnamed.setup.name = nil
 t.expect(model:start(Adventures:find(id), unnamed), "resume without a custom name")

@@ -20,12 +20,12 @@ authored content. Reachability, puzzle count, ending count, and playtime require
 | `books.station-minus-one` | 78 | 0 | 99 | 1 |
 | `books.limehouse-killings` | 74 | 0 | 159 | 22 |
 | `books.the-water-that-answers` | 74 | 1 | 79 | 4 |
-| `books.blackwood-horror` | 72 | 0 | 183 | 34 |
-| `books.pocket-weather` | 72 | 0 | 114 | 6 |
+| `books.blackwood-horror` | 72 | 0 | 183 | 35 |
+| `books.pocket-weather` | 72 | 0 | 115 | 6 |
 | `books.wondertown` | 72 | 0 | 154 | 22 |
 | `infocom.lurkinghorror` | 71 | 0 | 181 | 45 |
 | `books.bell-grew-leaves` | 70 | 0 | 80 | 1 |
-| `books.blackout-at-meridian` | 70 | 0 | 134 | 7 |
+| `books.blackout-at-meridian` | 70 | 0 | 135 | 8 |
 | `books.borrowed-tomorrows` | 70 | 0 | 78 | 3 |
 | `books.house-of-the-ebb` | 70 | 0 | 84 | 1 |
 | `books.last-broadcast` | 70 | 0 | 123 | 10 |
