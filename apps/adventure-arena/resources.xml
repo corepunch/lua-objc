@@ -66,20 +66,19 @@
 	<String id="moreFor" value="More for %s" />
 	<String id="removeFromProgress" value="Remove from Games in Progress" />
 	<!-- Reader -->
-	<String id="commandSuggestions" value="Command suggestions" />
 	<String id="themesAndSettingsButton" value="Themes and settings" />
 	<String id="couldNotStart" value="Couldn’t start adventure" />
-	<String id="complete" value="Complete %s" />
 	<String id="placeholder" value="What do you do?" />
 	<String id="command" value="Command" />
 	<String id="send" value="Send command" />
 	<String id="dictate" value="Dictate command" />
+	<String id="stopDictation" value="Stop dictation" />
 	<String id="score" value="Score" />
 	<String id="points" value="Points" />
 	<String id="scoreOf" value="Score %d of %d" />
 	<String id="scoreOnly" value="Score %d" />
 	<String id="youSaid" value="You: %s" />
-	<String id="dictationListening" value="Listening… Tap the microphone to finish." />
+	<String id="dictationListening" value="Listening… Tap Stop when you’re done." />
 	<String id="dictationStarting" value="Waiting for microphone access…" />
 	<String id="dictationProcessing" value="Transcribing…" />
 	<String id="dictationUnavailable" value="Dictation is unavailable. Check microphone and speech access in Settings." />
@@ -128,8 +127,8 @@
 	<String id="playTypeDetail" value="A word or two is enough: LOOK, TAKE BROOM, NORTH." />
 	<String id="playLookTitle" value="Look around and check your inventory" />
 	<String id="playLookDetail" value="LOOK describes where you are. INVENTORY lists what you carry." />
-	<String id="playSuggestionsTitle" value="Tap command suggestions" />
-	<String id="playSuggestionsDetail" value="Look around and Inventory stay above the keyboard. Type a letter to choose a verb, then an object. Send when ready." />
+	<String id="playDictationTitle" value="Say what you do" />
+	<String id="playDictationDetail" value="Tap the microphone and speak. Tap Stop, then Send." />
 	<String id="audienceTitle" value="Who is playing?" />
 	<String id="audienceDetail" value="We’ll put the right shelf first. You can change this later." />
 	<String id="audienceKids" value="Kids" />

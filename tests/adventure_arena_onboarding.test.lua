@@ -85,8 +85,8 @@ t.expect(pages.interactive.title:find("play", 1, true) and pages.interactive.det
 	"the second page says how this differs from a printed book")
 t.expect(pages.interactive.detail:find("saved after every move", 1, true) ~= nil, "and that the reader's place is kept")
 t.assertEqual(#pages.read.rows, 2, "the reading guide explains the heading and the reader's moves")
-t.assertEqual(#pages.play.rows, 3, "play explains typing, completion and book actions")
-t.expect(pages.play.rows[2].title:find("suggestions", 1, true) ~= nil, "the phone guide explains tappable game suggestions")
+t.assertEqual(#pages.play.rows, 3, "play explains typing, dictation and book actions")
+t.assertEqual(pages.play.rows[2].symbol, "mic", "the phone guide explains dictation")
 for _, row in ipairs(pages.play.rows) do
 	t.expect(#row.symbol > 0 and #row.title > 0 and #row.detail > 0, row.title .. " has a symbol and a line of help")
 end
@@ -95,8 +95,7 @@ for _, path in ipairs({ "apps/adventure-arena/models/Onboarding.lua", "apps/adve
 	t.expect(source(path):lower():find("compass", 1, true) == nil, path .. " does not mention the retired compass")
 end
 
--- A Mac has no on-screen keyboard: no suggestion bar, no keyboard
--- screenshot, and the pages speak of clicking.
+-- A Mac has no on-screen keyboard or reader microphone.
 local mac = Onboarding.new(nil, { touch = false })
 mac.step = "play"
 local macPlay = mac:page(nil, English)
@@ -254,7 +253,7 @@ end
 assertLegend(2, "how to read a page")
 tap("next")
 t.assertEqual(tour.model.step, "play", "Continue reaches how to play")
-t.expect(tour.refs.shot_play ~= nil, "a phone sees the keyboard and its suggestions")
+t.expect(tour.refs.shot_play ~= nil, "a phone sees the keyboard")
 assertLegend(3, "how to play")
 tap("back")
 t.assertEqual(tour.model.step, "read", "Back returns to the previous page")

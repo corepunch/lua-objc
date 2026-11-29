@@ -28,15 +28,17 @@ static const char *SessionMetatable = "Speech.Recognizer";
 @property(nonatomic) BOOL listening;
 @property(nonatomic) BOOL finishing;
 @property(nonatomic) BOOL tapInstalled;
+@property(nonatomic) BOOL audioSessionActive;
 - (void)cancelSilently;
 @end
 
 @implementation LuaSpeechSession
 
 - (void)emitState:(NSString *)state text:(NSString *)text message:(NSString *)message {
+	NSUInteger generation = self.generation;
 	dispatch_async(dispatch_get_main_queue(), ^{
 		lua_State *L = self.L;
-		if (!L) return;
+		if (!L || generation != self.generation) return;
 		lua_rawgeti(L, LUA_REGISTRYINDEX, self.callback);
 		lua_pushstring(L, state.UTF8String ?: "");
 		lua_pushstring(L, text.UTF8String ?: "");
@@ -97,11 +99,12 @@ static const char *SessionMetatable = "Speech.Recognizer";
 		[self failWithMessage:audioError.localizedDescription ?: @"The microphone could not be started."];
 		return;
 	}
+	self.audioSessionActive = YES;
 
 	AVAudioEngine *engine = [[AVAudioEngine alloc] init];
 	AVAudioInputNode *input = engine.inputNode;
 	AVAudioFormat *format = [input outputFormatForBus:0];
-	if (!format || format.sampleRate <= 0) {
+	if (!format || format.sampleRate <= 0 || format.channelCount == 0) {
 		[self failWithMessage:@"The microphone has no available audio input."];
 		return;
 	}
@@ -127,7 +130,7 @@ static const char *SessionMetatable = "Speech.Recognizer";
 		dispatch_async(dispatch_get_main_queue(), ^{
 			LuaSpeechSession *session = weakSelf;
 			if (!session || generation != session.generation) return;
-			if (error) {
+			if (error && !(isFinal && transcript.length)) {
 				[session failWithMessage:error.localizedDescription ?: @"Speech recognition failed."];
 			} else if (isFinal) {
 				[session completeWithText:transcript];
@@ -205,8 +208,11 @@ static const char *SessionMetatable = "Speech.Recognizer";
 	}
 	if (self.engine.isRunning) [self.engine stop];
 	self.engine = nil;
-	[AVAudioSession.sharedInstance setActive:NO
-		withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation error:nil];
+	if (self.audioSessionActive) {
+		self.audioSessionActive = NO;
+		[AVAudioSession.sharedInstance setActive:NO
+			withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation error:nil];
+	}
 }
 
 - (void)completeWithText:(NSString *)text {

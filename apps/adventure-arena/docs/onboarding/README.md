@@ -6,7 +6,7 @@ visible, a first story waiting at the end.
 ## Screens
 
 1. **Welcome** — what the arena is.
-2. **How you play** — type, tap a suggestion, swipe the compass.
+2. **How you play** — type or dictate a command, then send it.
 3. **Who is playing** — Kids, Parents, or Together.
 4. **Worlds you like** — catalog genres; horror is hidden for kids.
 5. **Ready** — a recommended first story, or browse the library.

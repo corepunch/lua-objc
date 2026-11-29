@@ -43,9 +43,8 @@ local function indexOfAudience(id)
 end
 
 -- `initial` is the saved snapshot. `options.touch` (true unless given):
--- the reader has a touch screen and an on-screen keyboard, so the guide
--- speaks of tapping and shows the suggestion bar above the keyboard. A Mac
--- has neither; the same pages speak of clicking there.
+-- the reader has a touch screen, on-screen keyboard and dictation. The same
+-- guide uses desktop input language on a Mac.
 function Onboarding.new(initial, options)
 	initial = initial or {}
 	local interests = {}
@@ -234,8 +233,8 @@ function Onboarding:page(recommendation, strings)
 
 		if self.touch then
 			page.image, page.darkImage = screenshot(step)
-			table.insert(page.rows, 2, { symbol = "keyboard", title = strings.playSuggestionsTitle,
-				detail = strings.playSuggestionsDetail })
+			table.insert(page.rows, 2, { symbol = "mic", title = strings.playDictationTitle,
+				detail = strings.playDictationDetail })
 		end
 	elseif step == "audience" then
 		page.symbol = "person.2.fill"

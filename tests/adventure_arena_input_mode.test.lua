@@ -35,7 +35,6 @@ for _, id in ipairs({ "original", "classic", "original" }) do
 	t.expect(controller:show(id, true), "opens " .. id)
 	t.expect(controller.refs.input ~= nil and controller.refs.dictate ~= nil, "every story supports typing and dictation")
 	t.assertEqual(recognizers, count + 1, "each session creates its speech recognizer")
-	t.expect(controller.completions == nil, "desktop has no completion row")
 	local before = #commands
 	controller:updateComposer("go north")
 	t.assertEqual(controller.refs.input.text, "go north", "typing fills the input")

@@ -61,7 +61,7 @@ local anonymous = session()
 local fixed = assert(anonymous:prepare(meridian))
 t.assertEqual(#fixed.profiles, 0, "Meridian does not export a preset catalog")
 t.expect(anonymous:start(meridian, nil, nil, fixed))
-t.assertEqual(anonymous.roomTitle, "Dispatch")
+t.assertEqual(anonymous.roomTitle, "Meridian Bridge")
 t.assertEqual(anonymous.moves, 0)
 t.expect(anonymous:snapshot().setup == nil)
 

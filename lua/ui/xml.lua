@@ -471,9 +471,12 @@ padLeaf = function(view, props, ns)
         if props[key] ~= nil then wrapper[key] = props[key]; padded = true end
     end
     if not padded or ns._hasLayoutAxis(view) then return view end
-    for _, key in ipairs({ "fillWidth", "fillHeight", "flexGrow", "containerRelativeWidth" }) do
+    for _, key in ipairs({ "fillWidth", "fillHeight", "flexGrow", "containerRelativeWidth", "hidden" }) do
         wrapper[key] = props[key]
     end
+    -- Visibility is patched on the wrapper. Leaving it set on the leaf
+    -- would keep the leaf hidden when a retained template reveals it.
+    if props.hidden then view.hidden = false end
     view.containerRelativeWidth = 0
     table.insert(wrapper, view)
     local stack = ns.VStack(wrapper)

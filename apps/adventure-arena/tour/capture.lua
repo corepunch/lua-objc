@@ -5,7 +5,7 @@
 -- screenshot of each state in light and dark.
 --
 -- The reader is captured on the phone because that is where its keyboard
--- and suggestion bar live; `simctl io screenshot` sees them, a capture from
+-- lives; `simctl io screenshot` sees it, a capture from
 -- inside the app does not. The plan and the script talk through one file
 -- in the app's temporary folder: the plan writes a request there and waits
 -- until the script has served it and removed it.
@@ -32,7 +32,7 @@ Plan.SHOTS = {
 	{ name = "welcome", commands = {}, scroll = "top", top = 130 },
 	{ name = "interactive", commands = { "take broom", "look under workbench", "take oil can" }, scroll = "bottom", top = 434 },
 	{ name = "read", commands = { "north" }, scroll = "bottom", top = 430 },
-	{ name = "play", commands = { "take broom" }, scroll = "bottom", typed = "t", top = 350 },
+	{ name = "play", commands = { "take broom" }, scroll = "bottom", typed = "look", top = 350 },
 }
 
 local SETTLE = { launch = 1, page = 1, keyboard = 1.5, appearance = 1.5 }

@@ -44,7 +44,6 @@ function Controller.new(options)
 		end,
 		onClose = options.onClose or function() end,
 		speech = nil,
-		dictationActive = false,
 		dictationPrefix = "",
 		-- What the reader shows besides the story: the command being typed,
 		-- the dictation status line and the score capsule.
@@ -140,37 +139,42 @@ function Controller:openReader(game, saved)
 	self.game = game
 	self:cancelDictation()
 	self.speech = nil
-	local speechAvailable = self.speechModule ~= nil
-	if speechAvailable then
-		self.speech = self.speechModule.recognizer(function(state, text, message)
-			self:onSpeechEvent(state, text, message)
-		end, "en-US")
-	end
 	local actions = {
 		submit = function() self:submitCommand(self.draft) end,
-		inputChanged = function(text) self:updateComposer(text) end,
+		inputChanged = function(text)
+			self:cancelDictation()
+			self:updateComposer(text)
+		end,
 		inputCommand = function(command)
 			if command ~= "submit" then return false end
 			self:submitCommand(self.draft)
 			return true
 		end,
-		inputFocused = function() self:scrollTranscript(true) end,
+		inputFocused = function()
+			if self.dictationPhase then
+				self:cancelDictation()
+				self:updateComposer(self.draft)
+			end
+			self:scrollTranscript(true)
+		end,
 		dictate = function() self:toggleDictation() end,
 		readingSettings = function() self:showReadingSettings() end,
 	}
 	local presentation = self.model:presentation()
 	actions.disappear = function() self:onDisappear() end
 	self.actions = actions
+	if self.speechModule then
+		self.speech = self.speechModule.recognizer(function(state, text, message)
+			if self.actions == actions then self:onSpeechEvent(state, text, message) end
+		end, "en-US")
+	end
 	self.draft, self.dictationStatus, self.toast = "", "", nil
 	local pageRefs
 	self.page, pageRefs = self.push("pages/Session", {
-		roomTitle = presentation.roomTitle, phone = self.ns.idiom == "phone", actions = actions,
+		roomTitle = presentation.roomTitle, actions = actions,
 	})
 	self.reader = self.mountTemplate(pageRefs.reader, "sections/Reader")
 	self.heading = self.mountTemplate(pageRefs.heading, "sections/SessionTitle")
-	if pageRefs.completions then
-		self.completions = self.mountTemplate(pageRefs.completions, "sections/Completions")
-	end
 	self:render()
 	self.transcript = self.mountTemplate(self.refs.transcript, "sections/Transcript")
 	self:applyReadingSettings()
@@ -191,13 +195,16 @@ function Controller:readerData()
 	}
 	local hasText = self.draft:find("%S") ~= nil
 	data.draft = self.draft
-	data.dictation = { status = self.dictationStatus }
-	-- With speech available the microphone stands where Send would, until
-	-- there is something typed to send.
+	local phase = self.dictationPhase
+	data.dictation = {
+		status = self.dictationStatus,
+		active = phase ~= nil,
+		processing = phase == "processing",
+	}
 	-- Commands are the story's own words: no autocorrection or capitals on
 	-- any keyboard. On iPad a correction committed late could also replace
 	-- a command with its first word.
-	data.composer = { verbatim = true, dictate = self.speech ~= nil and not (hasText and not self.dictationActive), canSend = hasText }
+	data.composer = { verbatim = true, dictate = self.speech ~= nil and (phase ~= nil or not hasText), canSend = hasText }
 	data.toast = self.toast
 	data.actions = self.actions
 	return data
@@ -213,7 +220,6 @@ function Controller:render()
 		progress = ReaderStatus.progress(self.resources(), self.game and self.game.statusLine, story.score, story.maxScore, story.moves),
 		colorScheme = data.reading.colorScheme, font = data.reading.font,
 	})
-	self:renderCompletions()
 end
 
 function Controller:isOpen()
@@ -245,23 +251,6 @@ function Controller:updateComposer(text)
 	if not self.refs then return end
 	self.draft = type(text) == "string" and text or ""
 	self.refs = select(2, self.reader:update(self:readerData()))
-	self:renderCompletions()
-end
-
-function Controller:renderCompletions()
-	if self.completions then
-		local choices = self.model:suggestions(self.draft)
-		local actions = {}
-		for i, choice in ipairs(choices) do
-			actions["complete" .. i] = function()
-				if choice.command then self:submitCommand(choice.command)
-				else self:updateComposer(choice.text) end
-			end
-		end
-		local reading = ReadingSettings:current():presentation()
-		self.completions:update({ choices = choices, actions = actions,
-			colorScheme = COLOR_SCHEMES[reading.appearance] or "system" })
-	end
 end
 
 function Controller:renderTranscript()
@@ -371,54 +360,53 @@ function Controller:typeNext(generation)
 end
 
 function Controller:onSpeechEvent(state, text, message)
-	if not self.refs then return end
+	if not self.refs or not self.dictationPhase then return end
 	local resources = self.resources()
-	local DICTATION = {
-		listening = resources.dictationListening, starting = resources.dictationStarting,
-		processing = resources.dictationProcessing, unavailable = resources.dictationUnavailable,
-	}
 	local draft = self.draft
-	if state == "listening" then
-		self.dictationActive = true
-		self.dictationStatus = DICTATION.listening
-	elseif state == "partial" or state == "finished" then
+	if state == "partial" or state == "finished" then
 		local separator = self.dictationPrefix ~= ""
 			and not self.dictationPrefix:match("%s$") and " " or ""
-		draft = self.dictationPrefix .. separator .. (text or "")
+		if text and text:find("%S") then draft = self.dictationPrefix .. separator .. text end
 		if state == "finished" then
-			self.dictationActive = false
+			self.dictationPhase = nil
 			self.dictationStatus = ""
 		end
-	elseif state == "starting" then
-		self.dictationStatus = DICTATION.starting
+	elseif state == "listening" and self.dictationPhase == "starting" then
+		self.dictationPhase = "listening"
+		self.dictationStatus = resources.dictationListening
 	elseif state == "processing" then
-		self.dictationStatus = self.resources().dictationProcessing
+		self.dictationPhase = "processing"
+		self.dictationStatus = resources.dictationProcessing
 	elseif state == "error" then
-		self.dictationActive = false
-		self.dictationStatus = message or DICTATION.unavailable
+		self.dictationPhase = nil
+		self.dictationStatus = message and message ~= "" and message or resources.dictationUnavailable
 	elseif state == "idle" then
-		self.dictationActive = false
+		self.dictationPhase = nil
 		self.dictationStatus = ""
 	end
 	self:updateComposer(draft)
 end
 
 function Controller:toggleDictation()
-	if not self.speech then return end
-	if self.dictationActive then
-		self.speech:stop()
+	if not self.speech or not self.refs or self.dictationPhase == "processing" then return end
+	if self.dictationPhase then
+		self.dictationPhase = "processing"
 		self.dictationStatus = self.resources().dictationProcessing
+		self.speech:stop()
 	else
 		self.dictationPrefix = self.draft
-		self.dictationActive = true
+		self.dictationPhase = "starting"
+		self.dictationStatus = self.resources().dictationStarting
 		self.speech:start()
 	end
 	self:updateComposer(self.draft)
 end
 
 function Controller:cancelDictation()
-	if self.speech and self.dictationActive then self.speech:cancel() end
-	self.dictationActive = false
+	local phase = self.dictationPhase
+	self.dictationPhase = nil
+	self.dictationStatus = ""
+	if self.speech and phase then self.speech:cancel() end
 end
 
 function Controller:close()
@@ -429,19 +417,19 @@ end
 function Controller:onDisappear()
 	self:cancelDictation()
 	self:finishTyping()
-	for _, name in ipairs({ "transcript", "heading", "reader", "completions" }) do
+	for _, name in ipairs({ "transcript", "heading", "reader" }) do
 		if self[name] then self[name]:dispose() end
 	end
 	self.speech = nil
 	self.refs = nil
 	self.page = nil
-	self.transcript, self.heading, self.reader, self.completions = nil, nil, nil, nil
+	self.transcript, self.heading, self.reader = nil, nil, nil
 	-- The shelves are behind the reader. Ask for their updated saves on return.
 	self.onClose()
 end
 
 function Controller:submitCommand(command)
-	if type(command) ~= "string" or not command:find("%S") then return false end
+	if self.dictationPhase or type(command) ~= "string" or not command:find("%S") then return false end
 	self:cancelDictation()
 	-- A command sets the rest of the previous answer at once, then the new
 	-- answer types.

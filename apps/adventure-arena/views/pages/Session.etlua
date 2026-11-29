@@ -11,11 +11,6 @@
   <ToolbarItem id="sessionHeading" placement="principal" label="<%= roomTitle %>">
     <VStack id="heading" width="230" />
   </ToolbarItem>
-  <% if phone then %>
-  <ToolbarItem placement="keyboard" label="@commandSuggestions">
-    <VStack id="completions" maxWidth="infinity" />
-  </ToolbarItem>
-  <% end %>
   <ToolbarItem id="readingSettings" placement="primaryAction" icon="textformat.size" label="@themesAndSettingsButton" action="readingSettings" />
 </Toolbar>
 <VStack id="reader" ignoresSafeArea="top" maxWidth="infinity" maxHeight="infinity" />

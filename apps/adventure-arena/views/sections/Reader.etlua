@@ -14,9 +14,9 @@
         <HStack paddingLeading="18" paddingTrailing="5" spacing="4" minHeight="<%= BAR.height %>">
           <TextField id="input" verbatim="<%= tostring(composer.verbatim == true) %>" text="<%= draft %>" placeholder="@placeholder" accessibilityLabel="@command" style="plain" size="<%= fieldSize %>" design="<%= reading.font %>" color="<%= reading.primary %>" maxWidth="infinity" onChange="inputChanged" onCommand="inputCommand" onFocus="inputFocused" />
           <% if composer.dictate then %>
-          <Button id="dictate" title="" systemImage="mic" symbolSize="20" accessibilityLabel="@dictate" action="dictate" style="plain" width="40" height="44" />
+          <Button id="dictate" title="" systemImage="<%= dictation.active and 'stop.fill' or 'mic' %>" symbolSize="20" accessibilityLabel="<%= dictation.active and resources.stopDictation or resources.dictate %>" action="dictate" style="plain" width="44" height="44" disabled="<%= tostring(dictation.processing) %>" />
           <% else %>
-          <Button id="send" title="" systemImage="arrow.up.circle.fill" symbolSize="30" weight="semibold" foregroundStyle="accent" tint="accent" accessibilityLabel="@send" action="submit" style="plain" width="40" height="44" disabled="<%= tostring(not composer.canSend) %>" />
+          <Button id="send" title="" systemImage="arrow.up.circle.fill" symbolSize="30" weight="semibold" foregroundStyle="accent" tint="accent" accessibilityLabel="@send" action="submit" style="plain" width="44" height="44" disabled="<%= tostring(not composer.canSend) %>" />
           <% end %>
         </HStack>
       </GlassEffect>

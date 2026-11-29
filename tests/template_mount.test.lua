@@ -46,6 +46,22 @@ t.assertEqual(#host.subviews, 0, "disposed mount removes native subtree")
 t.expect(not pcall(mount.update, mount, data), "disposed mount rejects future updates")
 os.remove(path)
 
+local statusHost = xml.render('<VStack />', {}, ns)
+local function status(visible)
+	return xml.describe('<VStack><Label id="status" text="Listening" paddingHorizontal="12" hidden="<%= hidden %>" /></VStack>',
+		{ hidden = not visible })
+end
+local statusMount = xml.mount(status(false), ns, statusHost)
+local statusLabel = statusMount.refs.status
+local padding = statusMount.view.subviews[1]
+t.expect(padding.hidden and not statusLabel.hidden, "the padded wrapper alone hides the label and its space")
+xml.reconcile(statusMount, status(true), ns, statusHost)
+t.expect(statusMount.refs.status == statusLabel and not padding.hidden and not statusLabel.hidden,
+	"a retained padded label becomes visible")
+xml.reconcile(statusMount, status(false), ns, statusHost)
+t.expect(padding.hidden, "hiding again collapses the entire padded label")
+xml.unmount(statusMount, ns)
+
 -- A chip that replaces itself when tapped (a suggestion strip re-rendered by
 -- its own action) must not take the work it started with it: a timer begun
 -- in the action belongs to the template, not to the rebuilt button node.
