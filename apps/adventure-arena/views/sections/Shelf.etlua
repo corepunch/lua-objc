@@ -8,7 +8,7 @@
   <ScrollView id="shelfScroll_<%= index %>" horizontal="true" vertical="false" scrollTargetBehavior="viewAligned">
     <HStack id="shelfBooks_<%= index %>" spacing="14" paddingHorizontal="<%= sideInset %>" alignment="top">
       <% for gameIndex, game in ipairs(shelf.games) do %>
-      <%- partial("../components/CoverCard.etlua", { game = game, action = game.id, id = "cover_" .. index .. "_" .. gameIndex }) %>
+      <%- partial("../components/CoverCard.etlua", { game = game, resources = resources, action = game.id, id = "cover_" .. index .. "_" .. gameIndex }) %>
       <% end %>
     </HStack>
   </ScrollView>

@@ -1,8 +1,9 @@
 <%
   local ROW = { rankWidth = 28, thumbWidth = 52, thumbHeight = 78, cornerRadius = 6 }
+  local stage = game.developmentStage and resources['developmentStage_' .. game.developmentStage]
 %>
 <VStack spacing="0" maxWidth="infinity">
-  <Button id="<%= id %>" action="<%= action %>" style="plain" maxWidth="infinity" accessibilityLabel="<%= rank and (rank .. '. ') or '' %><%= game.title %>">
+  <Button id="<%= id %>" action="<%= action %>" style="plain" maxWidth="infinity" accessibilityLabel="<%= rank and (rank .. '. ') or '' %><%= game.title %><%= stage and (', ' .. stage) or '' %>">
     <HStack spacing="12" paddingVertical="8" alignment="center" maxWidth="infinity">
       <% if rank then %>
       <Label text="<%= rank %>" size="20" weight="bold" design="rounded" color="secondary" width="<%= ROW.rankWidth %>" />
@@ -10,6 +11,9 @@
       <Image path="<%= game.cover %>" resizable="true" contentMode="fill" cornerRadius="<%= ROW.cornerRadius %>" width="<%= ROW.thumbWidth %>" height="<%= ROW.thumbHeight %>" clipsToBounds="true" />
       <VStack spacing="3" alignment="leading" flexGrow="1">
         <Label text="<%= game.title %>" size="16" weight="semibold" lines="2" />
+        <% if stage then %>
+        <%- partial("DevelopmentBadge.etlua", { text = stage }) %>
+        <% end %>
         <Label text="<%= game.genre %> · <%= game.year %>" size="13" color="secondary" lines="1" truncation="tail" />
         <% if game.reviewCount > 0 then %>
         <HStack spacing="4">
