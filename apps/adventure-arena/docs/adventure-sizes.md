@@ -18,7 +18,7 @@ authored content. Reachability, puzzle count, ending count, and playtime require
 | `infocom.zork2` | 86 | 0 | 165 | 51 |
 | `infocom.spellbreaker` | 79 | 0 | 169 | 61 |
 | `infocom.lurkinghorror` | 71 | 0 | 181 | 45 |
-| `books.blackout-at-meridian` | 32 | 0 | 58 | 5 |
+| `books.blackout-at-meridian` | 70 | 0 | 134 | 7 |
 | `books.blackwood-horror` | 32 | 0 | 143 | 31 |
 | `books.last-door-of-battleworld` | 32 | 1 | 54 | 5 |
 | `books.last-broadcast` | 14 | 0 | 67 | 10 |
