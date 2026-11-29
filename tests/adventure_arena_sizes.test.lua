@@ -13,9 +13,10 @@ t.assertEqual(meridian.takeable, 7, "the consolidated map retains takeable flags
 
 local battleworld = StorySizes.measure(root, "books/last-door-of-battleworld",
 	"last-door-of-battleworld.zil", "books.last-door-of-battleworld")
-t.assertEqual(battleworld.rooms, 32, "the map includes all three evacuation districts")
+t.assertEqual(battleworld.rooms, 70, "the map includes the evacuation route and the three additional districts")
 t.assertEqual(battleworld.setup, 1, "the Signal Desk is setup only")
-t.assertEqual(battleworld.takeable, 5, "TRYTAKEBIT scenery is excluded from takeables")
+t.assertEqual(battleworld.objects, 95, "the complete encounter and district objects are counted")
+t.assertEqual(battleworld.takeable, 8, "three additional portable tools are counted without TRYTAKEBIT scenery")
 
 local zork = StorySizes.measure(root, "infocom/zork1", "zork1.zil", "infocom.zork1")
 t.assertEqual(zork.rooms, 110, "Zork I matches the reference size")
