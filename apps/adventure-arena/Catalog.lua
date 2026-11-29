@@ -325,7 +325,7 @@ return {
 		statusLine = "moves",
 		title = "Blackout at Meridian",
 		shortDescription = "Create a hero and rescue a city in darkness.",
-		description = "Choose your own hero name and one of three superhero profiles. Rescue passengers from a stranded tram and restore the city's power relay using percentile checks, character attributes and resource management. An experimental tabletop-inspired RPG adventure.",
+		description = "Choose Bulwark, Arc, or Lens. Save a stranded tram, decide where to send Meridian's rescue crew, and get the clinic and market to safety before you bring power back to the city.",
 		author = "AdventureArena",
 		year = 2026,
 		rating = 0,

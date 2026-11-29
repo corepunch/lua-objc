@@ -78,9 +78,12 @@ local modern = session()
 t.expect(modern:start(meridian, {
   seed = 44129, setup = { id = "lens" }, commands = { "north", "rescue tram", "east", "disable console" },
 }))
-t.expect(not modern.running, "new saves use intensity-based FEATs")
+t.expect(modern.running, "taking control of the relay opens the district mission")
 t.assertEqual(modern.engine:characterSheet().rows[9].value, 60)
 t.assertEqual(modern.engine:characterSheet().rows[10].value, 120)
+t.expect(modern:submit("west"))
+t.expect(modern:submit("west"))
+t.assertEqual(modern.roomTitle, "River Stairs")
 
 local plain = assert(reader:prepare {
   id = "books.wondertown", startFile = "wondertown.zil", title = "Wondertown",

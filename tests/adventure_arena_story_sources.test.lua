@@ -6,7 +6,8 @@ local function contains(list, value)
 	for _, path in ipairs(list) do if path == value then return true end end
 	return false
 end
-for _, part in ipairs({ "dungeon", "dungeon-early", "dungeon-village", "dungeon-late" }) do
+local parts = { "dungeon", "dungeon-early", "dungeon-village", "dungeon-late", "dungeon-evacuation" }
+for _, part in ipairs(parts) do
 	local path = "books/last-door-of-battleworld/" .. part .. ".zil"
 	t.expect(contains(story.words, path), "vocabulary checks read " .. path)
 	t.expect(contains(story.declarations, path), "parser checks read declarations in " .. path)
@@ -15,7 +16,7 @@ local make = assert(io.popen("make -s -n -C apps/adventure-arena/zilscript lint-
 local commands = make:read("a")
 make:close()
 local vocabulary = commands:match("lua5%.4 scripts/check%-vocab%.lua ([^\n]+)") or ""
-for _, part in ipairs({ "dungeon", "dungeon-early", "dungeon-village", "dungeon-late" }) do
+for _, part in ipairs(parts) do
 	t.expect(vocabulary:find("books/last-door-of-battleworld/" .. part .. ".zil", 1, true) ~= nil,
 		"make passes the " .. part .. " source file to vocabulary lint")
 end

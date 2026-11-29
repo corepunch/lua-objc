@@ -35,4 +35,20 @@ t.expect(resumed:start(game, saved))
 t.assertEqual(resumed.roomTitle, "The Ridge")
 t.assertEqual(resumed.engine:characterSheet().name, "Storm")
 t.assertEqual(resumed.engine:characterSheet().portrait, setup.profiles[2].portrait, "printed sheet uses the selected card portrait")
+
+for _, command in ipairs({
+	"south", "take coil", "north", "put coil in relay", "north", "north", "pull winch", "north", "east", "north",
+}) do
+	assert(resumed:submit(command))
+end
+t.assertEqual(resumed.roomTitle, "Dispatch Yard")
+local ok, output = resumed:submit("read passenger board")
+t.expect(ok and output:find("Ren", 1, true), "dispatch has the rescued passengers")
+local dispatch = reader()
+assert(dispatch:start(game, resumed:snapshot()))
+t.assertEqual(dispatch.roomTitle, "Dispatch Yard")
+assert(dispatch:submit("north"))
+local _, water = dispatch:submit("turn waterwheel")
+t.expect(water:find("ferry rises from the mud", 1, true), "the restored reader can prepare the canal route")
+
 os.exit(t.summary() and 0 or 1)
