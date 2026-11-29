@@ -36,10 +36,11 @@ for _, book in ipairs(catalog) do
 			t.assertEqual(narration.kind, "narration", "the story's opening narration precedes the first room")
 			t.assertEqual(banner.kind, "banner", "the story prints its own opening credits")
 			t.assertEqual(banner.title, book.title, "the story's printed title matches the catalog")
-			t.assertEqual(banner.lines[1], book.author .. ", " .. book.year, "credits include the story's studio and year")
-			t.assertEqual(banner.lines[2], "Release 1", "release appears after the credit")
+			t.expect(banner.lines[1]:match("^An? .+"), "the genre subtitle has its own line")
+			t.assertEqual(banner.lines[2], book.author .. ", " .. book.year, "credits include the story's studio and year")
+			t.assertEqual(banner.lines[3], "Release 1", "release appears after the credit")
 			if book.id == "books.blackwood-horror" then
-				t.expect(narration.paragraphs[1]:find("For three weeks the same dream", 1, true) == 1,
+				t.expect(narration.paragraphs[1]:find("For three weeks you've dreamed", 1, true) == 1,
 					"Sanitarium keeps its dream prologue directly under the credits")
 				t.assertEqual(session.entries[3].title, "Sanitarium Gate", "Sanitarium opens its first room after the prologue")
 			end

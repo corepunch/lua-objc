@@ -11,6 +11,14 @@ local function checkOpening(book)
 	local prepared = assert(reader:prepare(book))
 	local profile = prepared.profiles[1]
 	assert(reader:start(book, nil, profile and { id = profile.id }, prepared))
+	local banner = reader.entries[1]
+	t.assertEqual(banner.kind, "banner")
+	t.assertEqual(banner.title, book.title)
+	t.assertEqual(#banner.lines, 3)
+	t.expect(banner.lines[1]:match("^An? .+"), book.title .. " has a separate subtitle")
+	t.assertEqual(banner.lines[2], book.author .. ", " .. book.year)
+	t.expect(banner.lines[3]:match("^Release %d+$"), book.title .. " has a separate release line")
+	t.assertEqual(reader.entries[2].kind, "narration")
 	t.expect(reader.scene and #reader.scene.paragraphs > 0, book.title .. " opens in a described room")
 	t.assertEqual(reader.moves, 0)
 
