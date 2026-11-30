@@ -54,12 +54,12 @@ end
 local statusMount = xml.mount(status(false), ns, statusHost)
 local statusLabel = statusMount.refs.status
 local padding = statusMount.view.subviews[1]
-t.expect(padding.hidden and not statusLabel.hidden, "the padded wrapper alone hides the label and its space")
+t.expect(padding.hidden and statusLabel.hidden, "the padded wrapper collapses with its hidden label")
 xml.reconcile(statusMount, status(true), ns, statusHost)
 t.expect(statusMount.refs.status == statusLabel and not padding.hidden and not statusLabel.hidden,
 	"a retained padded label becomes visible")
 xml.reconcile(statusMount, status(false), ns, statusHost)
-t.expect(padding.hidden, "hiding again collapses the entire padded label")
+t.expect(padding.hidden and statusLabel.hidden, "hiding again collapses the entire padded label")
 xml.unmount(statusMount, ns)
 
 -- A chip that replaces itself when tapped (a suggestion strip re-rendered by

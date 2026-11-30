@@ -709,8 +709,10 @@ static int nsview_newindex(lua_State *L) {
 	if (lua_objc_key_reads_geometry(key)) flush_pending_layout();
 	@try {
 		[obj setValue:value forKey:kvcKey];
-		if ([obj isKindOfClass:NSView.class] && lua_objc_key_affects_layout(key))
+		if ([obj isKindOfClass:NSView.class] && lua_objc_key_affects_layout(key)) {
+			lua_objc_sync_padding_visibility((NSView *)obj, key);
 			invalidate_layout((NSView *)obj);
+		}
 		return 0;
 	} @catch (NSException *exception) {
 		return luaL_error(L, "cannot set '%s' on %s: %s",

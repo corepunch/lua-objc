@@ -5,7 +5,8 @@ local M = {}
 
 function M.run(ns)
 	local xml = require("ui.xml")
-	local actions = { look = function() end, inventory = function() end, close = function() end, inputChanged = function() end, inputCommand = function() end, inputFocused = function() end, submit = function() end, dictate = function() end }
+	local actions = { inputChanged = function() end, inputCommand = function() end, inputFocused = function() end,
+		submit = function() end, dictate = function() end }
 	-- The reader's page is drawn from its composer state: with text there is
 	-- Send, without it the microphone.
 	local function render(hasText)
@@ -42,12 +43,11 @@ function M.run(ns)
 			}, { schema = 1, runId = "composer-contract", id = "composer", width = width, height = 600 })
 			local result = ns._jsonParse(json)
 			local action, field = result.probes[1], result.probes[2]
-			expect(action.width == 40 and action.height == 44, "composer preserves the SwiftUI action frame")
+			expect(action.width == 44 and action.height == 44, "composer preserves the 44-point action target")
 			expect(field.width > 0 and field.x + field.width <= action.x, "input and action do not overlap")
 			expect(action.x + action.width <= width, "action remains within the screen after resize")
 			if result.platform == "ios" then
 				containsImage(active)
-				containsImage(refs.quickActions)
 				local glass = active.superview.superview.superview
 				expect(glass.effect ~= nil and not glass.clipsToBounds,
 					"native glass shapes the material without clipping its content")
