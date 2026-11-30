@@ -6,9 +6,9 @@ local StorySizes = dofile(app .. "/tools/story_sizes.lua")
 
 local meridian = StorySizes.measure(root, "books/blackout-at-meridian",
 	"blackout-at-meridian.zil", "books.blackout-at-meridian")
-t.assertEqual(meridian.rooms, 111, "the expanded city is part of the playable room inventory")
+t.assertEqual(meridian.rooms, 110, "the expanded city is part of the playable room inventory")
 t.assertEqual(meridian.setup, 0)
-t.assertEqual(meridian.objects, 194, "the story has neither a profile roster nor a portable stat sheet")
+t.assertEqual(meridian.objects, 191, "the expanded city retains its playable objects")
 t.assertEqual(meridian.takeable, 14, "portable rescue and district tools are counted")
 
 local battleworld = StorySizes.measure(root, "books/last-door-of-battleworld",

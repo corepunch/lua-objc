@@ -27,7 +27,7 @@ local setup = assert(reader:prepare(game))
 t.assertEqual(#setup.profiles, 3)
 t.assertEqual(setup.profiles[3].id, "iron-man")
 t.assertEqual(setup.profiles[2].title, "Storm")
-t.assertEqual(setup.profiles[2].rows[9].value, 76)
+t.assertEqual(#setup.profiles[2].rows, 0, "Battleworld presets carry no numeric stats")
 t.expect(not reader.engine and not reader:snapshot(), "catalog inspection doesn't start the mission")
 
 local ok, why = reader:start(game, nil, { id = "missing" }, setup)

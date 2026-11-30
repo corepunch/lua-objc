@@ -55,9 +55,10 @@ t.expect(showGenericPicker(), "the generic chooser remains available for RPG boo
 t.assertEqual(#data.profiles, 3)
 t.assertEqual(data.hero, data.profiles[1], "preview the default preset immediately")
 t.expect(contains(sheet, "title=\"@heroContinue\""), "one Continue action confirms the selection")
-for _, profile in ipairs(data.profiles) do
+local cards = xml.parse(content)[1].children[1].children[1].children
+for index, profile in ipairs(data.profiles) do
 	t.expect(contains(content, profile.portrait), "each card shows its portrait")
-	t.expect(contains(content, profile.summary), "every card exposes its description to accessibility")
+	t.expect(contains(cards[index].attrs.accessibilityLabel, profile.summary), "every card exposes its description to accessibility")
 	local file = assert(io.open(profile.portrait, "rb"))
 	local header = assert(file:read(26))
 	file:close()
@@ -68,7 +69,7 @@ t.expect(not model.engine and not SavedGames:find(id), "opening a preview does n
 local first = data.hero
 actions.pick_2()
 t.assertEqual(data.hero, data.profiles[2])
-t.expect(data.hero.rows[1].value ~= first.rows[1].value, "browsing compares different preset values")
+t.expect(data.hero.summary ~= first.summary, "browsing shows a different hero description")
 t.expect(contains(content, words.heroSelected .. ". " .. data.hero.title), "selection follows the tapped card")
 
 local layoutData = {
