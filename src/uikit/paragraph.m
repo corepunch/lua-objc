@@ -9,6 +9,7 @@
 @property(nonatomic, strong) UIColor *bodyColor;
 @property(nonatomic) NSTextAlignment bodyAlignment;
 @property(nonatomic) CGFloat lineSpacing;
+@property(nonatomic) CGFloat firstLineIndent;
 @property(nonatomic) BOOL hyphenation;
 @property(nonatomic, copy) NSArray<LuaParagraphLink *> *links;
 @property(nonatomic, copy) NSArray<NSDictionary *> *boldRanges;
@@ -66,6 +67,7 @@
 - (void)setBodyColor:(UIColor *)color { _bodyColor = color ?: UIColor.labelColor; [self rebuild]; }
 - (void)setBodyAlignment:(NSTextAlignment)alignment { _bodyAlignment = alignment; [self rebuild]; }
 - (void)setLineSpacing:(CGFloat)value { _lineSpacing = MAX(0, value); [self rebuild]; }
+- (void)setFirstLineIndent:(CGFloat)value { _firstLineIndent = MAX(0, value); [self rebuild]; }
 - (void)setHyphenation:(BOOL)value { _hyphenation = value; [self rebuild]; }
 - (void)setLinks:(NSArray<LuaParagraphLink *> *)links { _links = [links copy] ?: @[]; [self rebuild]; }
 - (void)setBoldRanges:(NSArray<NSDictionary *> *)ranges { _boldRanges = [ranges copy] ?: @[]; [self rebuild]; }
@@ -166,7 +168,8 @@
 }
 
 - (NSAttributedString *)bodyString {
-	return paragraph_body_string(_paragraphText, _bodyFont, _bodyColor, _lineSpacing, _bodyAlignment, _hyphenation, 0);
+	return paragraph_body_string(_paragraphText, _bodyFont, _bodyColor, _lineSpacing, _bodyAlignment,
+		_hyphenation, 0, _firstLineIndent);
 }
 
 - (void)rebuild {

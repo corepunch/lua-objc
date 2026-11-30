@@ -1,6 +1,7 @@
 _G.__headless = true
 local t = require("TestKit")
 local ns = require("AppKit")
+local bridge = require("AppKitNative")
 local xml = require("ui.xml")
 
 local PROSE = "You are standing in an open field west of a white house, with a boarded front door. "
@@ -26,6 +27,18 @@ t.assertEqual(refs.justified.textAlignment, 3, "justified alignment maps to the 
 t.expect(refs.justified.hyphenation == true, "hyphenation is enabled when requested")
 t.expect(refs.plain.selectable == true and refs.plain.editable == false,
 	"prose is selectable for Look Up and copy, never editable")
+t.assertEqual(bridge._paragraphAttributes(refs.plain, 0).firstLineIndent, 0, "indentation defaults to zero")
+local multiple = xml.render([[<Paragraph text="<%= text %>" firstLineIndent="17" />]],
+	{ text = "First paragraph.\n\nSecond paragraph." }, ns)
+for _, offset in ipairs({ 0, 18 }) do
+	local style = bridge._paragraphAttributes(multiple, offset)
+	t.assertEqual(style.firstLineIndent, 17, "each paragraph has a first-line indent")
+	t.assertEqual(style.headIndent, 0, "continuation lines start at the column edge")
+end
+multiple.text = "Replacement paragraph."
+t.assertEqual(bridge._paragraphAttributes(multiple, 0).firstLineIndent, 17, "new text retains its indentation")
+multiple.firstLineIndent = -1
+t.assertEqual(bridge._paragraphAttributes(multiple, 0).firstLineIndent, 0, "negative indentation resets the inset")
 local pitch = math.ceil(refs.short.font.ascender - refs.short.font.descender + refs.short.font.leading)
 t.expect(refs.short.size.height > 0 and refs.short.size.height <= pitch + 1,
 	"a short paragraph reserves only its text height")

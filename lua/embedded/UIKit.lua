@@ -1087,6 +1087,7 @@ local PARAGRAPH_ALIGNMENT = { leading = 4, center = 1, trailing = 2, justified =
 --- @prop fontName string optional. An OS-bundled face; falls back to `design`.
 --- @prop color string optional. Semantic or hex text colour.
 --- @prop lineSpacing number optional. Extra points between lines (SwiftUI `lineSpacing`).
+--- @prop firstLineIndent number optional. Leading indent in points for the first line of each paragraph.
 --- @prop alignment string optional. `leading`, `center`, `trailing` or `justified`.
 --- @prop hyphenation boolean optional. Hyphenates long words at line ends.
 --- @prop revealedCharacters number optional. Typewriter reveal: characters shown so far (as `utf8.len` counts them); -1, the default, shows all. Lines are those of the whole text, which takes its whole height however little is revealed.
@@ -1102,6 +1103,7 @@ function UIKit.Paragraph(props)
 		false, props.fontName, props.smallCaps == true)
 	if props.color then view.textColor = bridge._systemColor(props.color) end
 	if props.lineSpacing then view.lineSpacing = props.lineSpacing end
+	if props.firstLineIndent then view.firstLineIndent = props.firstLineIndent end
 	if props.hyphenation ~= nil then view.hyphenation = props.hyphenation end
 	if props.alignment then view.textAlignment = PARAGRAPH_ALIGNMENT[props.alignment] or 4 end
 	if props.selectable == false then view.selectable = false end

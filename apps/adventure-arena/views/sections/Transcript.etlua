@@ -13,6 +13,7 @@
     side = 24, top = 28, bottom = 36,
     titleExtra = 12, creditReduction = 4, creditGap = 2,
     commandMarker = math.floor(size * 0.65),
+    firstLineIndent = size,
   }
   local hyphenate = reading.alignment == "justified" and "true" or "false"
   reveal = reveal or { waiting = {} }
@@ -43,7 +44,7 @@
   <VStack id="entry_<%= index %>" spacing="@textGap" alignment="leading" maxWidth="infinity" paddingTop="<%= entryTop %>">
     <Label id="sceneTitle_<%= index %>" text="<%= entry.title %>" size="<%= size + 9 %>" design="<%= reading.font %>" weight="semibold" color="<%= reading.primary %>" lines="0" <%- waiting(index) %> />
     <% for paragraphIndex, paragraph in ipairs(entry.paragraphs) do %>
-    <Paragraph id="paragraph_<%= index %>_<%= paragraphIndex %>" text="<%= paragraph %>" size="<%= size %>" design="<%= reading.font %>" color="<%= reading.primary %>" lineSpacing="<%= lead %>" alignment="<%= reading.alignment %>" hyphenation="<%= hyphenate %>" <%- revealed(index, paragraphIndex) %>>
+    <Paragraph id="paragraph_<%= index %>_<%= paragraphIndex %>" text="<%= paragraph %>" size="<%= size %>" design="<%= reading.font %>" color="<%= reading.primary %>" lineSpacing="<%= lead %>" firstLineIndent="<%= PAGE.firstLineIndent %>" alignment="<%= reading.alignment %>" hyphenation="<%= hyphenate %>" <%- revealed(index, paragraphIndex) %>>
       <%- partial("ProseQuotes.etlua", { paragraph = paragraph, quoteRanges = quoteRanges }) %>
     </Paragraph>
     <% end %>
@@ -58,7 +59,7 @@
   <% else %>
   <VStack id="entry_<%= index %>" spacing="@textGap" alignment="leading" maxWidth="infinity" paddingTop="<%= entryTop %>">
     <% for paragraphIndex, paragraph in ipairs(entry.paragraphs) do %>
-    <Paragraph id="paragraph_<%= index %>_<%= paragraphIndex %>" text="<%= paragraph %>" size="<%= size %>" design="<%= reading.font %>" color="<%= reading.primary %>" lineSpacing="<%= lead %>" alignment="<%= reading.alignment %>" hyphenation="<%= hyphenate %>" <%- revealed(index, paragraphIndex) %>>
+    <Paragraph id="paragraph_<%= index %>_<%= paragraphIndex %>" text="<%= paragraph %>" size="<%= size %>" design="<%= reading.font %>" color="<%= reading.primary %>" lineSpacing="<%= lead %>" firstLineIndent="<%= PAGE.firstLineIndent %>" alignment="<%= reading.alignment %>" hyphenation="<%= hyphenate %>" <%- revealed(index, paragraphIndex) %>>
       <%- partial("ProseQuotes.etlua", { paragraph = paragraph, quoteRanges = quoteRanges }) %>
     </Paragraph>
     <% end %>

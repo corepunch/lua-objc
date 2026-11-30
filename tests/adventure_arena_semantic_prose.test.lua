@@ -33,6 +33,10 @@ local function plainTranscript(session, expectedPhrases)
 	for index, entry in ipairs(data.entries) do
 		for lineIndex, line in ipairs(entry.paragraphs or {}) do
 			local paragraph = refs[string.format("paragraph_%d_%d", index, lineIndex)]
+			local style = bridge._paragraphAttributes(paragraph, 0)
+			t.assertEqual(style.firstLineIndent, data.reading.fontSize, "story prose indents by one em")
+			t.assertEqual(style.headIndent, 0, "wrapped story lines align to the reading column")
+			t.assertEqual(paragraph.text, line, "indentation preserves the story text")
 			for _, phrase in ipairs(expectedPhrases) do
 				local first, last = line:find(phrase, 1, true)
 				if first then

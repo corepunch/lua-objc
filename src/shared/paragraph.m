@@ -156,9 +156,10 @@ static void paragraph_apply_reveal(id<LuaParagraphText> view, id body, id ink, i
 
 /* The body's attributes. A positive `lineHeight` keeps a consistent baseline pitch. */
 static NSAttributedString *paragraph_body_string(NSString *text, id font, id color, CGFloat lineSpacing,
-	NSTextAlignment alignment, BOOL hyphenation, CGFloat lineHeight) {
+	NSTextAlignment alignment, BOOL hyphenation, CGFloat lineHeight, CGFloat firstLineIndent) {
 	NSMutableParagraphStyle *style = [[NSMutableParagraphStyle alloc] init];
 	style.lineSpacing = lineSpacing;
+	style.firstLineHeadIndent = firstLineIndent;
 	style.alignment = alignment;
 	style.hyphenationFactor = hyphenation ? 1.0 : 0.0;
 	if (lineHeight > 0) style.minimumLineHeight = style.maximumLineHeight = lineHeight;
@@ -292,6 +293,9 @@ static int bridge_paragraph_attributes(lua_State *L) {
 #endif
 	lua_pushboolean(L, italic); lua_setfield(L, -2, "italic");
 	lua_pushboolean(L, attributes[NSLinkAttributeName] != nil); lua_setfield(L, -2, "linked");
+	NSParagraphStyle *style = attributes[NSParagraphStyleAttributeName];
+	lua_pushnumber(L, style.firstLineHeadIndent); lua_setfield(L, -2, "firstLineIndent");
+	lua_pushnumber(L, style.headIndent); lua_setfield(L, -2, "headIndent");
 #if TARGET_OS_IPHONE
 	UIColor *color = attributes[NSForegroundColorAttributeName];
 	lua_pushboolean(L, color && CGColorGetAlpha(color.CGColor) > 0);

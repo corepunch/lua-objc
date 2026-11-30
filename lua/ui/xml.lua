@@ -954,6 +954,7 @@ local TAG_SCHEMA = {
         props = {
             size = "num", weight = "str", design = "str", fontName = "str", italic = "bool",
             smallCaps = "bool", color = "str", lineSpacing = "num", alignment = "str",
+            firstLineIndent = "num",
             hyphenation = "bool", selectable = "bool", accessibilityLabel = "str",
             revealedCharacters = "num", linkColor = "str",
         },
@@ -2396,6 +2397,7 @@ local INNER = {
 local TAG_INNER = {
     Label = { text = TEXT, value = TEXT },
     Paragraph = { text = TEXT, value = TEXT,
+        firstLineIndent = setter("firstLineIndent", number(0)),
         revealedCharacters = setter("revealedCharacters", number(-1)) },
     TextField = { text = EDITED_TEXT, value = EDITED_TEXT },
     TextEditor = { text = EDITED_TEXT, value = EDITED_TEXT },
