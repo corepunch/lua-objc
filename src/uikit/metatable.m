@@ -121,8 +121,10 @@ static int nsview_newindex(lua_State *L) {
 	} @catch (NSException *e) {
 		return luaL_error(L, "cannot set '%s': %s", key, e.description.UTF8String);
 	}
-	if ([obj isKindOfClass:UIView.class] && lua_objc_key_affects_layout(key))
+	if ([obj isKindOfClass:UIView.class] && lua_objc_key_affects_layout(key)) {
+		lua_objc_sync_padding_visibility((UIView *)obj, key);
 		uikit_invalidate_layout((UIView *)obj);
+	}
 
 	return 0;
 }

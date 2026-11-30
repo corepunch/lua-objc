@@ -471,15 +471,14 @@ padLeaf = function(view, props, ns)
         if props[key] ~= nil then wrapper[key] = props[key]; padded = true end
     end
     if not padded or ns._hasLayoutAxis(view) then return view end
-    for _, key in ipairs({ "fillWidth", "fillHeight", "flexGrow", "containerRelativeWidth", "hidden" }) do
+    for _, key in ipairs({ "fillWidth", "fillHeight", "flexGrow", "containerRelativeWidth" }) do
         wrapper[key] = props[key]
     end
-    -- Visibility is patched on the wrapper. Leaving it set on the leaf
-    -- would keep the leaf hidden when a retained template reveals it.
-    if props.hidden then view.hidden = false end
+    if props.hidden ~= nil then view.hidden = props.hidden end
     view.containerRelativeWidth = 0
     table.insert(wrapper, view)
     local stack = ns.VStack(wrapper)
+    stack.paddedContent = view
     paddedLeaves[stack] = view
     return stack
 end
@@ -2363,7 +2362,6 @@ local function number(fallback) return function(v) return v == nil and fallback 
 
 -- Attributes applied to the view the parent holds (a padded leaf's wrapper).
 local OUTER = {
-    hidden = function(view, v) return function() view.hidden = v ~= nil and bool(v) end end,
     opacity = setter("opacity", number(1)),
     offsetX = setter("offsetX", number(0)),
     offsetY = setter("offsetY", number(0)),
@@ -2386,6 +2384,7 @@ local EDITED_TEXT = function(view, v)
     return function() if view.text ~= text then view.text = text end end
 end
 local INNER = {
+    hidden = function(view, v) return function() view.hidden = v ~= nil and bool(v) end end,
     disabled = function(view, v)
         if not hasProperty(view, "enabled") then return nil end
         return function() view.enabled = not (v ~= nil and bool(v)) end

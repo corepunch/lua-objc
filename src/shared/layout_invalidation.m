@@ -1,3 +1,27 @@
+static char kPaddedContentKey;
+
+@interface LUA_OBJC_VIEW_CLASS (LuaPaddedContent)
+@property(nonatomic, strong) LUA_OBJC_VIEW_CLASS *paddedContent;
+@end
+
+@implementation LUA_OBJC_VIEW_CLASS (LuaPaddedContent)
+- (LUA_OBJC_VIEW_CLASS *)paddedContent {
+	return objc_getAssociatedObject(self, &kPaddedContentKey);
+}
+- (void)setPaddedContent:(LUA_OBJC_VIEW_CLASS *)content {
+	objc_setAssociatedObject(self, &kPaddedContentKey, content, OBJC_ASSOCIATION_RETAIN);
+	self.hidden = content.isHidden;
+}
+@end
+
+/* A padded leaf keeps its normal hidden property. The padding takes part
+ * in layout only while the leaf does. */
+static void lua_objc_sync_padding_visibility(LUA_OBJC_VIEW_CLASS *view, const char *key) {
+	if (strcmp(key, "hidden") != 0) return;
+	LUA_OBJC_VIEW_CLASS *wrapper = view.superview;
+	if (wrapper.paddedContent == view) wrapper.hidden = view.isHidden;
+}
+
 /*
  * Lua property writes that change a view's measured size or its siblings'
  * placement, shared by the AppKit and UIKit setters. Paint-only writes

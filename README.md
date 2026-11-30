@@ -431,6 +431,9 @@ Run the headless regression suites:
 make test
 ```
 
+Run the full suite from a logged-in macOS session with access to system
+services such as WindowServer, Metal, and filesystem notifications.
+
 Tests verify construction, properties, layout contracts, data mutation,
 column widths, flex behavior, split proportions, and edge cases (empty,
 zero-size, overflow, missing data). Every implementation or bugfix must
