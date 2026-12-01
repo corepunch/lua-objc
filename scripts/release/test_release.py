@@ -13,6 +13,7 @@ import zipfile
 from unittest.mock import patch
 
 from credentials import required_secrets
+from adventure_arena import ORIGINAL_BOOKS, prepare_workspace
 from release import apps, build_number, bundle_macos, compile_command, main, publish, release_version, store_package
 from bundle import copy_tree, main as bundle_app
 from sign import distribution_identity, profile_entitlements, sign_bundle
@@ -315,11 +316,11 @@ class ReleaseTests(unittest.TestCase):
     def test_platform_drives_compilation_and_device_family(self):
         records = {record['app']: record for record in apps()}
         self.assertEqual(records['diskmap']['platform'], 'macos')
-        self.assertEqual(records['adventure-arena']['platform'], 'ios')
-        universal = compile_command(records['adventure-arena'], Path('/tmp/app.app'))
+        self.assertEqual(records['adventure-arena']['platform'], 'iphone')
+        universal = compile_command(dict(records['adventure-arena'], platform='ios'), Path('/tmp/app.app'))
         self.assertIn('DEVICE_FAMILY=1,2', universal)
         self.assertIn('APP_DISPLAY_NAME=Elsewhere', universal)
-        phone = compile_command(dict(records['adventure-arena'], platform='iphone'), Path('/tmp/app.app'))
+        phone = compile_command(records['adventure-arena'], Path('/tmp/app.app'))
         self.assertIn('SDK=iphoneos', phone)
         self.assertIn('DEVICE_FAMILY=1', phone)
         self.assertIn('FILE_SHARING=0', phone)
@@ -329,6 +330,31 @@ class ReleaseTests(unittest.TestCase):
             command = compile_command(records[slug], Path('/tmp/app.app'))
             self.assertIn('scripts/release/macos.mk', command)
             self.assertNotIn('SDK=iphoneos', command)
+
+    def test_elsewhere_packages_only_the_original_catalog_and_its_stories(self):
+        source = Path('apps/adventure-arena')
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = Path(directory)
+            copy_tree(source, workspace, runtime_only=True)
+            prepare_workspace(workspace)
+            app = workspace / source
+            stories = app / 'zilscript'
+            catalog = (app / 'Catalog.lua').read_text()
+
+            self.assertEqual({path.name for path in (stories / 'books').iterdir()}, ORIGINAL_BOOKS)
+            self.assertEqual({line.split('"')[1].removeprefix('books.')
+                              for line in catalog.splitlines() if 'id = "' in line}, ORIGINAL_BOOKS)
+            self.assertNotIn('infocom.', catalog)
+            self.assertNotIn('battleworld', catalog)
+            self.assertFalse((stories / 'infocom').exists())
+            self.assertFalse((stories / 'prototypes').exists())
+            self.assertFalse((app / 'assets/zork1.jpg').exists())
+            self.assertTrue((stories / 'zork/LICENSE-ZORK-MIT').is_file())
+            for line in catalog.splitlines():
+                if 'cover = "' in line:
+                    self.assertTrue((workspace / line.split('"')[1]).is_file(), line)
+            for book in ORIGINAL_BOOKS:
+                self.assertTrue((stories / 'books' / book / f'{book}.zil').is_file(), book)
 
     def test_invalid_or_missing_platform_never_falls_back(self):
         for change in ({'platform': 'watch'}, {'platform': ''}, {'channels': []}, {'profileSecret': ''},

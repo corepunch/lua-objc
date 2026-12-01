@@ -33,7 +33,7 @@
   {
     "app": "adventure-arena",
     "product": "AdventureArena",
-    "platform": "ios",
+    "platform": "iphone",
     "channels": ["github", "appStore"],
     "identifier": "org.luaobjc.adventure-arena",
     "displayName": "Elsewhere",

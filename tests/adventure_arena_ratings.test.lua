@@ -20,7 +20,7 @@ local function render(path, game)
 	return xml.describeFile("apps/adventure-arena/views/" .. path .. ".etlua",
 		{ game = game, ratingsText = Plurals.format(English, "ratingsCount", game.reviewCount), index = 1, id = "book", action = "open", related = {}, resources = English }).source
 end
-for _, path in ipairs({ "components/FeaturedCard", "components/GameRow", "pages/Detail" }) do
+for _, path in ipairs({ "components/GameRow", "pages/Detail" }) do
 	for _, book in ipairs(catalog) do
 		local source = render(path, book)
 		-- A template says it as the resource `@noRatings` or, where it formats

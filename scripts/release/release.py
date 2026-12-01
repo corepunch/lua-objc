@@ -12,6 +12,7 @@ import sys
 import tempfile
 
 from sign import sign_bundle, sign_store
+from adventure_arena import prepare_workspace as prepare_adventure_arena_workspace
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts/ipad'))
@@ -125,6 +126,8 @@ def build(record, version, number, output_root):
     bundle = out / 'unsigned' / (record['product'] + '.app')
     bundle.parent.mkdir()
     run(*compile_command(record, bundle))
+    if record['app'] == 'adventure-arena':
+        prepare_adventure_arena_workspace(bundle / 'Workspace')
     sdk = 'macosx' if record['platform'] == 'macos' else 'iphoneos'
     if sdk == 'macosx':
         bundle_macos(record, bundle)

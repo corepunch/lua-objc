@@ -1,5 +1,5 @@
 <%
-  -- The reading shelf, category shelves and chart share the same side insets.
+  -- The reading and discovery sections share the same side insets.
   local PAGE = { side = 16, band = 30, heading = 10 }
 %>
 <% if #games == 0 then %>
@@ -11,6 +11,9 @@
   <VStack spacing="0" paddingBottom="32">
     <% if #inProgress > 0 then %>
     <%- partial("../sections/ContinueReading.etlua", { entries = inProgress, sideInset = PAGE.side, resources = resources }) %>
+    <% end %>
+    <% if #featured > 0 then %>
+    <%- partial("../sections/Featured.etlua", { games = featured, sideInset = PAGE.side, resources = resources }) %>
     <% end %>
     <% for index, shelf in ipairs(shelves) do %>
     <%- partial("../sections/Shelf.etlua", { shelf = shelf, index = index, sideInset = PAGE.side, resources = resources }) %>

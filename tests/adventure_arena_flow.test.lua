@@ -71,7 +71,8 @@ local refs = controller.pages:refs("discover")
 t.assertEqual(topEdgeStyles[refs.libraryScroll], "soft", "the catalog scrolls beneath a soft top edge")
 t.assertEqual(topEdgeStyles[refs.shelfScroll_1], nil, "the horizontal shelf leaves the page edge to its parent")
 t.expect(refs.tabs == nil and refs.nowReading == nil, "the window has no tabs or floating reading accessory")
-t.expect(refs.continueShelf == nil and refs.featuredCarousel == nil, "a fresh Home opens on the catalog shelves")
+t.expect(refs.continueShelf == nil, "a fresh Home has no saved stories")
+t.assertEqual(refs.featuredHeading.text, "Featured Adventures", "a fresh Home shows the featured shelf")
 -- The transcript is retained while the command is edited.
 local function page() return controller.sessionController.transcript.refs end
 local function lastEntry()
@@ -84,6 +85,20 @@ for _, size in ipairs({ { 640, 720 }, { 420, 360 }, { 1000, 900 } }) do
 	t.assertSize(controller.navigation, size[1], size[2], "navigation fills the window")
 end
 local homeRendering = rendered
+local featured = catalog:featured()
+t.assertEqual(#featured, 3, "the release catalog has three flagships")
+for index, expected in ipairs({ "books.pocket-weather", "books.last-broadcast", "books.silent-vector" }) do
+	local game = featured[index]
+	t.assertEqual(game.id, expected, "flagships follow their editorial order")
+	local ref = "featured_" .. index
+	t.assertEqual(refs[ref].accessibilityLabel, game.title .. ", " .. game.genre,
+		"the featured card announces its story and genre")
+	click(ref)
+	t.assertEqual(rendered.refs.title.text, game.title, "the featured card opens its story")
+	controller.navigation:pop()
+	rendered = homeRendering
+end
+t.assertEqual(refs.featured_4, nil, "the featured shelf contains exactly the curated titles")
 local firstShelf = catalog:genreShelves()[1]
 local firstBook = firstShelf.games[1]
 t.expect(refs.genre_1 == nil and refs.seeAll_1 == nil, "shelves replace the genre tiles and See All buttons")
@@ -94,10 +109,8 @@ click("shelfHeading_1")
 t.assertEqual(controller.navigation.depth, 2, "the heading opens the collection")
 t.assertEqual(rendered.data.title, "Read with Kids", "the collection uses the shelf's title")
 for index, game in ipairs(catalog:collection(firstShelf.title)) do
-	local stage = game.developmentStage and English['developmentStage_' .. game.developmentStage]
-	local label = stage and (game.title .. ", " .. stage) or game.title
-	t.assertEqual(rendered.refs["collectionCover_" .. index].accessibilityLabel, label,
-		"the collection announces the matching book and its release stage")
+	t.assertEqual(rendered.refs["collectionCover_" .. index].accessibilityLabel, game.title,
+		"the collection announces the matching book")
 	local author = rendered.refs["collectionCover_" .. index .. "_author"]
 	t.assertEqual(author.text, game.author, "the card shows the author below the title")
 	t.assertEqual(author.superview.spacing, 1, "the title and author are closely grouped")

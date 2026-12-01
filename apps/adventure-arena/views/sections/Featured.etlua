@@ -1,0 +1,17 @@
+<VStack id="featuredSection" paddingTop="20" spacing="12" alignment="leading" maxWidth="infinity">
+  <Resources>
+    <Number id="featuredCoverWidth" value="108" />
+    <Number id="featuredCoverHeight" value="162" />
+    <Number id="featuredCoverRadius" value="12" />
+  </Resources>
+  <Label id="featuredHeading" text="@featured" size="26" weight="bold" design="serif" paddingHorizontal="<%= sideInset %>" />
+  <ScrollView id="featuredCarousel" horizontal="true" vertical="false" scrollTargetBehavior="viewAligned">
+    <HStack spacing="10" paddingHorizontal="<%= sideInset %>" alignment="top">
+      <% for index, game in ipairs(games) do %>
+      <Button id="featured_<%= index %>" action="<%= game.id %>" style="plain" accessibilityLabel="<%= game.title %>, <%= game.genre %>">
+        <Image path="<%= game.cover %>" resizable="true" contentMode="fill" width="@featuredCoverWidth" height="@featuredCoverHeight" cornerRadius="@featuredCoverRadius" clipsToBounds="true" />
+      </Button>
+      <% end %>
+    </HStack>
+  </ScrollView>
+</VStack>

@@ -22,7 +22,7 @@ return {
 			for index, entry in ipairs(topRated) do
 				handlers["chart_" .. index] = function() self:flow("Opening"):game(entry.game.id) end
 			end
-			return { games = games, inProgress = inProgress, shelves = shelves, topRated = topRated,
+			return { games = games, featured = Adventures:featured(), inProgress = inProgress, shelves = shelves, topRated = topRated,
 				handlers = handlers }
 		end,
 		openCreate = function(self) self.app.openCatalogPage("create") end,

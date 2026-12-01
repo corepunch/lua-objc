@@ -7,6 +7,7 @@
       <Label text="@help" size="13" weight="semibold" color="secondary" smallCaps="true" />
       <Label text="@helpDetail" size="15" color="secondary" lines="0" />
       <Button id="howToPlay" title="@howToPlay" systemImage="questionmark.circle" action="howToPlay" style="glass" size="16" weight="semibold" />
+      <Link id="privacyPolicy" title="@privacyPolicy" url="@privacyPolicyURL" />
     </VStack>
   </VStack>
 </ScrollView>

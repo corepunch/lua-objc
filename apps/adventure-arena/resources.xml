@@ -19,17 +19,10 @@
 	<String id="topRated" value="Top Rated" />
 	<String id="topRatedDetail" value="The adventures players love most" />
 	<String id="seeAll" value="See all %s" />
-	<String id="featured" value="Featured" />
-	<String id="read" value="Read" />
+	<String id="featured" value="Featured Adventures" />
 	<!-- Ratings -->
 	<String id="noRatings" value="No ratings yet" />
 	<String id="outOfFive" value="%s out of 5" />
-	<String id="ratedOutOfFive" value="Rated %s out of 5" />
-	<!-- Development status -->
-	<String id="developmentStage_alpha" value="Alpha" />
-	<String id="developmentStage_beta" value="Beta" />
-	<String id="developmentNote_alpha" value="Early preview. Some parts of the story may be incomplete or change." />
-	<String id="developmentNote_beta" value="Playable preview. The story and puzzles are still being polished." />
 	<!-- Detail -->
 	<String id="startOver" value="Start Over" />
 	<String id="startOverLabel" value="Start over" />
@@ -42,6 +35,8 @@
 	<String id="factGenre" value="Genre" />
 	<String id="factReleased" value="Released" />
 	<String id="infocomLevel" value="Infocom level" />
+	<String id="privacyPolicy" value="Privacy Policy" />
+	<String id="privacyPolicyURL" value="https://corepunch.github.io/lua-objc/elsewhere/privacy/" />
 	<String id="factAdventure" value="Adventure" />
 	<String id="aboutStory" value="About this Story" />
 	<String id="ratingsAndReviews" value="Ratings &amp; Reviews" />

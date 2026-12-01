@@ -37,6 +37,9 @@ t.assertEqual(home.depth, 2, "Settings stays in the catalog navigation stack")
 local options = controller.catalogReadingOptions.refs
 t.expect(options.fontPicker and options.spacingPicker, "Settings mounts the reading controls")
 t.expect(controller.pages:refs("settings").howToPlay, "Settings keeps the guide action")
+t.expect(controller.pages:refs("settings").privacyPolicy, "Settings links to the public privacy policy")
+t.assertEqual(controller.resources().privacyPolicyURL, "https://corepunch.github.io/lua-objc/elsewhere/privacy/",
+	"the in-app privacy link matches the App Store policy")
 home:pop()
 t.assertEqual(home.depth, 1, "closing Settings returns to the catalog")
 os.exit(t.summary() and 0 or 1)

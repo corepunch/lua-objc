@@ -57,6 +57,12 @@ function Adventures:shelves()
 	return shelves
 end
 
+function Adventures:featured()
+	local games = self:select(function(game) return game.featuredOrder ~= nil end)
+	table.sort(games, function(a, b) return a.featuredOrder < b.featuredOrder end)
+	return games
+end
+
 function Adventures:genreShelves()
 	local shelves, byTitle = groupShelves(self:all(), function(game) return game.categories or {} end)
 	local ordered = {}

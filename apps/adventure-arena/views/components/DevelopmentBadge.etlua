@@ -1,3 +1,0 @@
-<HStack spacing="0" paddingHorizontal="8" paddingVertical="4" background="secondaryBackground" cornerRadius="9">
-  <Label text="<%= text %>" size="11" weight="semibold" />
-</HStack>

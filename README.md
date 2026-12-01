@@ -521,7 +521,7 @@ Each project declares its platform and channels in
 | Lua Studio | iPad, arm64 | — | Locally signed IPA |
 | Diskmap | macOS, arm64 | Notarized DMG and Store PKG | Signed PKG |
 | Drum & Bass | macOS, arm64 | Notarized DMG | Not configured |
-| Adventure Arena | iPhone and iPad, arm64 | Signed IPA | Same IPA |
+| Adventure Arena | iPhone, arm64 | Signed IPA | Same IPA |
 
 An `ios` entry builds one universal app with `UIDeviceFamily=[1,2]`.
 An `iphone` entry sets `[1]`; an `ipad` entry sets `[2]`.
