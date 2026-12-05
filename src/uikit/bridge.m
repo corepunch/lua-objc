@@ -94,6 +94,8 @@ static const CGFloat kSceneTransitionOvershoot = 1.70158;
 static const NSTimeInterval kSceneBobPeriod = 1.6;
 /* A finger drags this many points before it is a swipe and not a tap. */
 static const CGFloat kSceneSwipeDistance = 24.0;
+static const CGFloat kVideoPlayerIdealHeight = 240.0;
+static const CGFloat kVideoThumbnailPixels = 336.0;
 static const CGFloat kImageMaxWidth = 400.0;
 static const CGFloat kMenuSymbolPointSize = 17.0;
 static const CGFloat kMenuArtworkPointSize = 20.0;
@@ -215,11 +217,19 @@ static int bridge_UIKitNavigation_pop(lua_State *L);
 #include "../shared/scene_view.m"
 #include "scene_assets.m"
 #include "presentation.m"
+#include "video_editing.m"
 #include "../shared/parity_batch.m"
 #include "parity_batch.m"
 #pragma mark - Module registration
 
 static const luaL_Reg bridge_lib[] = {
+	{"_pickVideos", bridge_pick_videos},
+	{"_loadVideoFiles", bridge_load_video_files},
+	{"_prepareVideo", bridge_prepare_video},
+	{"_videoPlayer", bridge_video_player},
+	{"_videoFilters", bridge_video_filters},
+	{"_videoFilterThumbnails", bridge_video_filter_thumbnails},
+	{"_presentVideo", bridge_present_video},
 	{"Size", bridge_CGSize},
 	{"Point", bridge_CGPoint},
 	{"Rect", bridge_CGRect},

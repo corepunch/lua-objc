@@ -13,10 +13,10 @@ PROFILE ?=
 IPAD_DEVICE ?=
 DEVICE_TYPE ?= iPad
 APP_ENTRY ?= $(APP_DIR)/init.lua
-APP_DISPLAY_NAME ?= $(if $(filter studio,$(APP)),Lua Studio,$(if $(filter adventure-arena,$(APP)),Elsewhere,$(APP)))
+APP_DISPLAY_NAME ?= $(if $(filter studio,$(APP)),Lua Studio,$(if $(filter adventure-arena,$(APP)),Elsewhere,$(if $(filter clipjoin,$(APP)),Clip Join,$(APP))))
 APP_BUNDLE ?= $(if $(filter studio,$(APP)),LuaStudio,$(APP))
-# Studio and Adventure Arena support iPhone and iPad development builds.
-ifneq ($(filter studio adventure-arena,$(APP)),)
+# Apps that support both iPhone and iPad development builds.
+ifneq ($(filter studio adventure-arena clipjoin,$(APP)),)
 DEVICE_FAMILY ?= 1,2
 else
 DEVICE_FAMILY ?= 2
@@ -42,7 +42,7 @@ $(LIBGIT2): scripts/libgit2/libgit2.mk scripts/libgit2/git2_features.h scripts/l
 FRAMEWORKS := -lz -framework UIKit -framework Foundation -framework CoreGraphics \
 	-framework CoreText \
 	-framework QuartzCore -framework Symbols -framework UserNotifications -framework Security -framework WebKit -framework SceneKit -framework GameController \
-	-framework UniformTypeIdentifiers -framework AVFoundation -framework Speech
+	-framework UniformTypeIdentifiers -framework AVFoundation -framework AVKit -framework PhotosUI -framework CoreImage -framework CoreMedia -framework Speech
 ifeq ($(SDK),iphonesimulator)
 SIM_ENTITLEMENTS := $(ROOT)/$(BUNDLE_ID).entitlements.plist
 SIM_DER := $(SIM_ENTITLEMENTS:.plist=.der)

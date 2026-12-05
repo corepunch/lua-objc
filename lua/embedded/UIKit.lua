@@ -1153,7 +1153,7 @@ function UIKit.Image(arg)
 		path = tostring(arg)
 	end
 	local darkPath = props and props.darkPath
-	if bridge._readFile then
+	if bridge._readFile and path:sub(1, 1) ~= "/" then
 		local body, err = bridge._readFile(path)
 		if err then error(err) end
 		local dark
@@ -1268,6 +1268,13 @@ function UIKit.TimelineView(props)
 	return applyLayout(content, props)
 end
 
+--- Hosts an AVKit player with native playback controls.
+--- @example <VideoPlayer id="preview" />
+--- @platform UIKit.
+function UIKit.VideoPlayer(props)
+	return applyLayout(bridge._videoPlayer(), props)
+end
+
 --- Displays rows of data in a native table or list control.
 ---
 --- This component is backed by the platform control or container. Prefer its XML tag in an `.etlua` template; keep view-tree construction out of controllers.
@@ -1290,6 +1297,11 @@ function UIKit.List(props)
 		header = props.header ~= false,
 		bordered = props.bordered == true,
 	})
+	if props.rowHeight then tv.rowHeight = props.rowHeight end
+	if props.style == "fullWidth" then
+		tv.insetsContentViewsToSafeArea = false
+		tv.cellLayoutMarginsFollowReadableWidth = false
+	end
 	if props.onSelect then tv:onSelect(props.onSelect) end
 	if props.scrollDisabled then tv.scrollEnabled = false end
 	if props.data then tv:replaceRows(props.data) end

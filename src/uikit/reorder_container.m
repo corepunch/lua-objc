@@ -87,11 +87,16 @@ static int bridge_UIKitReorder_attach(lua_State *L) {
 
 static int bridge_UIKitReorder_testMove(lua_State *L) {
 	UIView *container = check_objc(L, 1);
-	LuaReorderContainer *delegate = objc_getAssociatedObject(container, &kReorderContainerKey);
-	if (!delegate) return luaL_error(L, "view has no reorder container");
 	lua_Integer from = luaL_checkinteger(L, 2);
 	lua_Integer to = luaL_checkinteger(L, 3);
 	if (from < 1 || to < 1) return luaL_error(L, "reorder indexes start at one");
+	LuaTableViewSource *tableSource = objc_getAssociatedObject(container, &kTableSourceKey);
+	if (tableSource && lua_reg_live_state(tableSource.moveReg)) {
+		[tableSource moveRowFrom:(NSInteger)from - 1 to:(NSInteger)to - 1];
+		return 0;
+	}
+	LuaReorderContainer *delegate = objc_getAssociatedObject(container, &kReorderContainerKey);
+	if (!delegate) return luaL_error(L, "view has no reorder container");
 	[delegate moveItemFrom:(NSUInteger)from - 1 to:(NSUInteger)to - 1];
 	return 0;
 }

@@ -6,13 +6,29 @@ static BOOL uikit_is_hidden(UIView *view) {
 
 static void layout_recursive(UIView *view, CGFloat width);
 
+static CGFloat view_padding_edge(UIView *view, BOOL leading);
+
+// Placement and flex allocation must agree when a horizontal stack folds.
+static NSString *width_stack_axis(UIView *view, CGFloat innerWidth) {
+	NSString *axis = objc_getAssociatedObject(view, &kAxisKey);
+	if ([axis isEqualToString:@"hstack"] && view.stackedWidth > 0 && innerWidth <= view.stackedWidth) return @"vstack";
+	return axis;
+}
+
+static NSString *parent_flex_axis(UIView *view) {
+	UIView *parent = view.superview;
+	CGFloat width = CGRectGetWidth(parent.bounds);
+	if (width <= 0 || parent.stackedWidth <= 0) return objc_getAssociatedObject(parent, &kAxisKey);
+	return width_stack_axis(parent, width - view_padding_edge(parent, YES) - view_padding_edge(parent, NO));
+}
+
 static NSNumber *axis_flex_grow(UIView *view, BOOL horizontal) {
-	/* Flex weight belongs to the parent's main axis, not the cross axis of
-	 * a nested stack. Explicit fillWidth/fillHeight remain axis-specific. */
-	NSString *parentAxis = objc_getAssociatedObject(view.superview, &kAxisKey);
+	NSNumber *weight = objc_getAssociatedObject(view, &kFlexGrowKey);
+	if (!weight) return nil;
+	NSString *parentAxis = parent_flex_axis(view);
 	if ([parentAxis isEqualToString:@"hstack"] && !horizontal) return nil;
 	if ([parentAxis isEqualToString:@"vstack"] && horizontal) return nil;
-	return objc_getAssociatedObject(view, &kFlexGrowKey);
+	return weight;
 }
 
 /* SwiftUI `.fixedSize(horizontal:vertical:)`; see the AppKit layout. */
@@ -48,7 +64,7 @@ static BOOL grows_on_axis(UIView *view, BOOL horizontal) {
 	// A basis names the main axis of a flex item; a scroll view stays flexible
 	// on both axes, as in SwiftUI.
 	if (objc_getAssociatedObject(view, &kFlexBasisKey) && ![view isKindOfClass:UIScrollView.class]) {
-		NSString *parentAxis = objc_getAssociatedObject(view.superview, &kAxisKey);
+		NSString *parentAxis = parent_flex_axis(view);
 		if ([parentAxis isEqualToString:@"hstack"]) return horizontal;
 		if ([parentAxis isEqualToString:@"vstack"]) return !horizontal;
 	}
@@ -155,8 +171,7 @@ static CGFloat clamp_fill(UIView *view, CGFloat offered, BOOL horizontal);
 /* Use native trailing content width, with the same decision in measurement
  * and placement, so an existing header adapts to each width proposal. */
 static NSString *proposed_stack_axis(UIView *view, CGFloat innerWidth) {
-	NSString *axis = objc_getAssociatedObject(view, &kAxisKey);
-	if ([axis isEqualToString:@"hstack"] && view.stackedWidth > 0 && innerWidth <= view.stackedWidth) return @"vstack";
+	NSString *axis = width_stack_axis(view, innerWidth);
 	CGFloat fraction = [objc_getAssociatedObject(view, &kTrailingMaxWidthFractionKey) doubleValue];
 	if (![axis isEqualToString:@"hstack"] || fraction <= 0 || !isfinite(innerWidth) || innerWidth >= CGFLOAT_MAX / 2) return axis;
 	UIView *trailing = nil;

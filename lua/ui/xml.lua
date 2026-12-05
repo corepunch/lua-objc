@@ -1363,6 +1363,7 @@ local TAG_SCHEMA = {
             props.accessibilityLabel = props.accessibilityLabel or props[1]
         end,
     },
+    VideoPlayer = { constructor = "VideoPlayer" },
     Image = {
         constructor = "Image",
         props = { resizable = "bool" },
@@ -1460,6 +1461,7 @@ local TAG_SCHEMA = {
             alignment = "str",
             systemImage = "str",
             imageKey = "str",
+            imagePathKey = "str",
             subtitleKey = "str",
             fileIconKey = "str",
             imageColorKey = "str",
@@ -1481,7 +1483,7 @@ local TAG_SCHEMA = {
             helpKey = "str",
         },
         collect = function(props)
-            for key, field in pairs({enabledKey = "enabled", visibleKey = "visible", badgeKey = "badge", loadingKey = "loading", controlSize = "controlSize", buttonSymbol = "button", buttonMenu = "buttonMenu", badgeColorKey = "badgeColor", appIconKey = "appIcon", subtitleKey = "secondary", fileIconKey = "fileIcon", imageKey = "image", imageColorKey = "imageColor", imageSize = "imageSize", levelKey = "level", levelColorKey = "levelColor", valueKey = "value", lines = "lines", labelStyle = "labelStyle", helpKey = "help"}) do
+            for key, field in pairs({enabledKey = "enabled", visibleKey = "visible", badgeKey = "badge", loadingKey = "loading", controlSize = "controlSize", buttonSymbol = "button", buttonMenu = "buttonMenu", badgeColorKey = "badgeColor", appIconKey = "appIcon", subtitleKey = "secondary", fileIconKey = "fileIcon", imageKey = "image", imagePathKey = "imagePath", imageColorKey = "imageColor", imageSize = "imageSize", levelKey = "level", levelColorKey = "levelColor", valueKey = "value", lines = "lines", labelStyle = "labelStyle", helpKey = "help"}) do
                 if props[key] then
                     props.cell = props.cell or {}
                     props.cell[field] = props[key]

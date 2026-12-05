@@ -1,0 +1,16 @@
+<Resources>
+	<Number id="margin" value="16" />
+	<Number id="readableWidth" value="672" />
+	<Number id="stackedEditorWidth" value="540" />
+	<Number id="rowSpacing" value="8" />
+	<Number id="captionSpacing" value="4" />
+	<Number id="captionSize" value="12" />
+	<Number id="touchTarget" value="44" />
+	<Number id="titleSize" value="28" />
+	<Number id="previewMinHeight" value="108" />
+	<Number id="filterSide" value="84" />
+	<Number id="filterStripHeight" value="110" />
+	<Number id="thumbnailCorner" value="8" />
+	<Number id="clipRowHeight" value="72" />
+	<Number id="clipThumbnailSide" value="56" />
+</Resources>

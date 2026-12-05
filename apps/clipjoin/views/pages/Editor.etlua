@@ -1,0 +1,68 @@
+<VStack maxWidth="@readableWidth" maxHeight="infinity" alignment="leading" spacing="@rowSpacing">
+	<HStack maxWidth="infinity" alignment="center" paddingHorizontal="@margin">
+		<Label text="Clip Join" size="@titleSize" weight="bold" />
+		<Spacer />
+		<% if #rows > 0 and not busy then %>
+			<%- partial("../components/Import.etlua") %>
+		<% end %>
+	</HStack>
+	<% if not available then %>
+		<ContentUnavailable title="Open Clip Join on iPhone or iPad" systemImage="film" />
+	<% elseif #rows == 0 then %>
+		<ContentUnavailable title="Join your videos" systemImage="film.stack" description="Choose clips, put them in order, and share one video.">
+			<% if not busy then %>
+				<%- partial("../components/Import.etlua") %>
+			<% end %>
+		</ContentUnavailable>
+	<% else %>
+		<HStack stackedWidth="@stackedEditorWidth" alignment="top" spacing="@rowSpacing"
+			maxWidth="infinity" maxHeight="infinity">
+			<VideoPlayer id="preview" maxWidth="infinity" minHeight="@previewMinHeight" flexGrow="1.5" accessibilityLabel="Movie preview" />
+			<VStack alignment="leading" spacing="@rowSpacing" maxWidth="infinity" maxHeight="infinity" flexGrow="3">
+				<%- partial("../components/Filters.etlua", {filters = filters, busy = busy}) %>
+				<% if trim then %>
+					<ScrollView maxWidth="infinity" maxHeight="infinity" flexGrow="3" allowsHitTesting="<%= not busy %>">
+						<%- partial("../components/Trim.etlua", {trim = trim}) %>
+					</ScrollView>
+				<% else %>
+					<HStack maxWidth="infinity" alignment="center" paddingHorizontal="@margin" spacing="@rowSpacing">
+						<Label text="Clips" weight="semibold" />
+						<% if #rows > 1 then %>
+							<Label text="Hold and drag to reorder" color="secondaryLabel" size="@captionSize" />
+						<% end %>
+						<Spacer />
+						<Label text="<%= length %>" color="secondaryLabel" monospacedDigit="true" />
+					</HStack>
+					<List id="clips" data="rows" style="fullWidth" header="false" rowHeight="@clipRowHeight" flexGrow="3"
+						maxWidth="infinity" maxHeight="infinity" allowsHitTesting="<%= not busy %>"
+						reorderable="true" reorderContainer="reorder" onSelect="selectClip"
+						swipeTrailing="removeClip" swipeTrailingTitle="Remove" swipeTrailingRole="destructive">
+						<Column id="name" imagePathKey="thumbnail" imageKey="symbol" imageSize="@clipThumbnailSide" subtitleKey="length" />
+					</List>
+				<% end %>
+			</VStack>
+		</HStack>
+	<% end %>
+	<% if message or busy or #rows > 0 then %>
+		<VStack maxWidth="infinity" spacing="@rowSpacing" paddingHorizontal="@margin" paddingBottom="@rowSpacing">
+			<% if message then %>
+				<Label text="<%= message %>" lines="3" color="secondaryLabel" />
+			<% end %>
+			<% if busy then %>
+				<HStack alignment="center" spacing="@rowSpacing" minHeight="@touchTarget">
+					<ProgressView />
+					<Label text="<%= busy %>" />
+				</HStack>
+			<% elseif #rows > 0 then %>
+				<HStack alignment="center" spacing="@rowSpacing" maxWidth="infinity">
+					<HStack alignment="center" spacing="@rowSpacing">
+						<Label text="Mute" />
+						<Toggle value="<%= muted %>" onChange="mute" accessibilityLabel="Mute audio" />
+					</HStack>
+					<Spacer />
+					<Button title="<%= exported and 'Share Video' or 'Export' %>" systemImage="square.and.arrow.up" action="export" style="borderedProminent" minHeight="@touchTarget" />
+				</HStack>
+			<% end %>
+		</VStack>
+	<% end %>
+</VStack>

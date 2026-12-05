@@ -1,0 +1,24 @@
+<VStack alignment="leading" spacing="@rowSpacing" maxWidth="infinity">
+	<Label text="Movie Filter" weight="semibold" paddingLeading="@margin" />
+	<ScrollView horizontal="true" vertical="false" maxWidth="infinity" height="@filterStripHeight">
+		<HStack alignment="top" spacing="@rowSpacing" paddingHorizontal="@margin">
+			<% for _, filter in ipairs(filters) do %>
+				<Button key="<%= filter.id %>" action="<%= filter.id %>" style="plain"
+					accessibilityLabel="<%= filter.title %><%= filter.selected and ', selected' or '' %>"
+					disabled="<%= not not busy %>">
+					<VStack alignment="center" spacing="@captionSpacing">
+						<% if filter.thumbnail then %>
+							<Image src="<%= filter.thumbnail %>" width="@filterSide" height="@filterSide" cornerRadius="@thumbnailCorner" clipsToBounds="true" />
+						<% else %>
+							<ZStack width="@filterSide" height="@filterSide" background="secondarySystemBackground" cornerRadius="@thumbnailCorner">
+								<SystemImage name="film" color="secondaryLabel" />
+							</ZStack>
+						<% end %>
+						<Label text="<%= filter.title %>" color="<%= filter.selected and 'systemBlue' or 'label' %>"
+							weight="<%= filter.selected and 'semibold' or 'regular' %>" />
+					</VStack>
+				</Button>
+			<% end %>
+		</HStack>
+	</ScrollView>
+</VStack>

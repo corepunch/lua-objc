@@ -1,0 +1,3 @@
+<Window title="Clip Join">
+	<VStack id="editor" alignment="center" maxWidth="infinity" maxHeight="infinity" />
+</Window>

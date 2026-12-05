@@ -100,9 +100,17 @@ static UIColor *lua_objc_uikit_system_color(const char *name);
 
 - (void)moveRowFrom:(NSInteger)from to:(NSInteger)to {
 	if (from < 0 || from >= (NSInteger)_rows.count || to < 0 || to >= (NSInteger)_rows.count || from == to) return;
+	[self moveRowDataFrom:from to:to];
+	[self notifyMoveFrom:from to:to];
+}
+
+- (void)moveRowDataFrom:(NSInteger)from to:(NSInteger)to {
 	id moved = _rows[(NSUInteger)from];
 	[_rows removeObjectAtIndex:(NSUInteger)from];
 	[_rows insertObject:moved atIndex:(NSUInteger)to];
+}
+
+- (void)notifyMoveFrom:(NSInteger)from to:(NSInteger)to {
 	lua_State *callL = lua_reg_live_state(_moveReg);
 	if (!callL || !lua_reg_push(_moveReg)) return;
 	push_objc(callL, self.tableView, "uiview");
@@ -154,17 +162,18 @@ static UIColor *lua_objc_uikit_system_color(const char *name);
 		performDropWithCoordinator:(id<UITableViewDropCoordinator>)coordinator {
 	id<UITableViewDropItem> item = coordinator.items.firstObject;
 	NSIndexPath *source = item.sourceIndexPath;
-	if (!source || item.dragItem.localObject != self || _rows.count == 0) return;
+	if (!source || item.dragItem.localObject != self || source.row < 0 || source.row >= (NSInteger)_rows.count) return;
 	NSInteger to = coordinator.destinationIndexPath
 		? coordinator.destinationIndexPath.row : (NSInteger)_rows.count - 1;
 	to = MIN(MAX(to, 0), (NSInteger)_rows.count - 1);
 	if (source.row == to) return;
 	NSIndexPath *destination = [NSIndexPath indexPathForRow:to inSection:0];
 	[tableView performBatchUpdates:^{
+		[self moveRowDataFrom:source.row to:to];
 		[tableView moveRowAtIndexPath:source toIndexPath:destination];
 	} completion:nil];
-	[self moveRowFrom:source.row to:to];
 	[coordinator dropItem:item.dragItem toRowAtIndexPath:destination];
+	[self notifyMoveFrom:source.row to:to];
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView
@@ -202,12 +211,21 @@ static UIColor *lua_objc_uikit_system_color(const char *name);
 		NSDictionary *cellSpec = _columns.firstObject[@"cell"];
 		NSString *imageKey = cellSpec[@"image"];
 		id symbol = imageKey ? rowData[imageKey] : nil;
-		if ([symbol isKindOfClass:NSString.class] && [symbol length]) {
+		NSString *pathKey = cellSpec[@"imagePath"];
+		id path = pathKey ? rowData[pathKey] : nil;
+		if ([path isKindOfClass:NSString.class] && [path length])
+			content.image = [UIImage imageWithContentsOfFile:path];
+		if (!content.image && [symbol isKindOfClass:NSString.class] && [symbol length]) {
 			content.image = [UIImage systemImageNamed:symbol];
 			NSString *colorKey = cellSpec[@"imageColor"];
 			id color = colorKey ? rowData[colorKey] : nil;
 			content.imageProperties.tintColor = [color isKindOfClass:NSString.class]
 				? lua_objc_uikit_system_color([color UTF8String]) : nil;
+		}
+		CGFloat imageSize = [cellSpec[@"imageSize"] doubleValue];
+		if (content.image && imageSize > 0) {
+			content.imageProperties.maximumSize = CGSizeMake(imageSize, imageSize);
+			content.imageProperties.reservedLayoutSize = CGSizeMake(imageSize, imageSize);
 		}
 		NSString *secondaryKey = cellSpec[@"secondary"];
 		id secondary = secondaryKey ? rowData[secondaryKey] : nil;
@@ -240,6 +258,7 @@ static UIColor *lua_objc_uikit_system_color(const char *name);
 }
 
 - (void)replaceRows:(NSArray *)rows {
+	if ([_rows isEqualToArray:rows]) return;
 	[_rows setArray:rows];
 	[_tableView reloadData];
 }

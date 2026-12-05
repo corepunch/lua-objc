@@ -43,6 +43,7 @@ local examples = {
 	"demo/cloud-notes/init.lua",
 	"apps/translator/init.lua",
 	"apps/slicer/init.lua",
+	"apps/clipjoin/init.lua",
 }
 
 for _, path in ipairs(examples) do
