@@ -1,0 +1,1 @@
+<Image path="apps/studio/Rocket.png" resizable="true" width="<%= size %>" height="<%= size %>" accessibilityLabel="Lua Studio" />

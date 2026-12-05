@@ -50,6 +50,7 @@ end
 
 function Harness:createWindow()
 	local window = Root.createWindow(self)
+	assert(self:workspaceData().empty and not self.activeProject, "Studio should start at the project chooser")
 	local ns = self.ns
 	local scenario = os.getenv("STUDIO_SMOKE_SCENARIO") or "agent"
 	if not scenario:match("^lifecycle%-") then
@@ -128,12 +129,18 @@ function Harness:createWindow()
 	ns._timerAfter(0.5, function()
 		finish(xpcall(function()
 			if scenario == "orientation" then
+				local preview, content = self.refs.preview, self.previewContent
+				self.actions.previewLandscape()
+				assert(self.refs.preview.landscape and self.previewContent == content, "rotation restarted the app")
+				self.actions.previewPortrait()
+				assert(not self.refs.preview.landscape and self.refs.preview == preview, "rotation replaced the preview")
+				self.actions.previewLandscape()
 				local controller = window.rootViewController
-				assert(controller.supportedInterfaceOrientations == 24, "Studio permits an orientation outside landscape")
-				assert(controller.prefersInterfaceOrientationLocked, "Studio did not request the native orientation lock")
+				assert(controller.supportedInterfaceOrientations == 30, "Studio must support all iPad orientations")
+				assert(not controller.prefersInterfaceOrientationLocked, "Studio locked rotation")
 				local orientation = window.windowScene.effectiveGeometry.interfaceOrientation
-				assert(orientation == 3 or orientation == 4, "The actual iPad scene is not landscape")
-				assert(ns._documentWrite("orientation.json", ns._jsonEncode({landscape=true, orientation=orientation, supportedMask=24})))
+				assert(orientation >= 1 and orientation <= 4, "Unknown iPad orientation")
+				assert(ns._documentWrite("orientation.json", ns._jsonEncode({orientation=orientation, supportedMask=30})))
 			elseif scenario == "lifecycle-create" then
 				if ns._documentExists("WorkflowProof/project.lua") then assert(self.catalog:delete("WorkflowProof")) end
 				self:showNewProject()
@@ -183,6 +190,7 @@ function Harness:createWindow()
 					assert(not ns._documentExists("WorkflowProof"), "project folder survived deletion")
 					for _, project in ipairs(self.catalog:list()) do assert(project.id ~= "WorkflowProof") end
 				elseif scenario == "lifecycle-empty" then
+					assert(self:openProject(self.projects[1].id))
 					-- This bundle is a disposable test app; exercise removal of every
 					-- project without touching the product app's Documents directory.
 					for _, project in ipairs(self.catalog:list()) do

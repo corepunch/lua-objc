@@ -1,0 +1,3 @@
+<% local CANVAS = { wash = 0.22, glow = 0.14 } %>
+<LinearGradient colors="<%= canvas.wash %>" startPoint="topLeading" endPoint="bottomTrailing" opacity="<%= CANVAS.wash %>" ignoresSafeArea="top" id="skyWash" />
+<LinearGradient colors="<%= canvas.glow %>" startPoint="bottomLeading" endPoint="topTrailing" opacity="<%= CANVAS.glow %>" ignoresSafeArea="top" id="skyGlow" />

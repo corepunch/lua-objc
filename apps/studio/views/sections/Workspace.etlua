@@ -5,7 +5,7 @@
   -- workspace is drawn again.
 %>
 <% if empty then %>
-<%- partial("EmptyWorkspace.etlua", {status = status}) %>
+<%- partial("EmptyWorkspace.etlua", {status = status, projects = projects, phone = false}) %>
 <% else %>
 <HStack id="columns" spacing="0" maxWidth="infinity" maxHeight="infinity" alignment="top">
 	<%- partial("../components/Rail.etlua", rail) %>

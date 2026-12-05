@@ -10,10 +10,12 @@
 				<Button title="Save Key and Enable Agent" action="saveCredential" style="borderedProminent" />
 				<Button title="Remove Saved Key" action="clearCredential" disabled="<%= tostring(not hasKey) %>" />
 			</HStack>
+			<% if modelIdDraft then %>
 			<Divider />
 			<Label text="Model" weight="semibold" />
 			<TextField id="modelId" text="<%= modelIdDraft %>" placeholder="provider/model" accessibilityLabel="OpenRouter model" onChange="editModel" />
 			<Button title="Save Model" action="saveModel" />
+			<% end %>
 			<Divider />
 			<Label text="Appwrite project" weight="semibold" />
 			<Label text="Apps that keep their data online save it to your own Appwrite project. Create a project at Appwrite Cloud, then an API key with read and write access to databases, tables, columns and indexes. The key creates each app’s tables in your project; it stays in this device’s Keychain and is never sent to OpenRouter, GitHub or exports." lines="0" maxWidth="infinity" color="secondary" />

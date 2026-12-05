@@ -7,7 +7,7 @@
   local CAPSULE = { insetLeading = 6, insetTrailing = 8, spacing = 10, avatar = 34, titleSize = 15, detailSize = 12 }
 %>
 <HStack id="capsule" tint="<%= tint %>" paddingLeading="<%= CAPSULE.insetLeading %>" paddingTrailing="<%= CAPSULE.insetTrailing %>" spacing="<%= CAPSULE.spacing %>" maxWidth="infinity" maxHeight="infinity" alignment="center" onTap="openConversation" accessibilityLabel="<%= title %>. <%= detail %>">
-	<%- partial("../components/Avatar.etlua", { size = CAPSULE.avatar, colors = brand, icon = "sparkles", label = "Assistant" }) %>
+	<%- partial("../components/Rocket.etlua", {size = CAPSULE.avatar}) %>
 	<VStack spacing="1" alignment="leading" flexGrow="1" flexShrink="1">
 		<Label id="capsuleTitle" text="<%= title %>" size="<%= CAPSULE.titleSize %>" weight="semibold" color="<%= failed and "systemOrange" or "label" %>" lines="1" truncation="tail" />
 		<Label id="capsuleDetail" text="<%= detail %>" size="<%= CAPSULE.detailSize %>" color="secondary" lines="1" truncation="tail" />

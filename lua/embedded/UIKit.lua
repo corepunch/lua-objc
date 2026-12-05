@@ -27,6 +27,7 @@ local layout_properties = {
 	"spacing",
 	"maxRows",
 	"trailingMaxWidthFraction",
+	"stackedWidth",
 	"alignment",
 	"fixedWidth",
 	"fixedHeight",
@@ -185,14 +186,17 @@ end
 --- @prop appearance string optional. `system`, `light` or `dark` for the hosted app.
 --- @prop zoom number optional. Scale of the device artwork, 0–1.
 --- @prop fullScreen boolean optional. The hosted app fills the view without device artwork.
+--- @prop landscapeAccessoryWidthFraction number optional. Caps the centered floating accessory width in wide previews. UIKit sizes tab accessories.
 --- @prop accessory table optional. A `BottomAccessory` record: the host's capsule, in the hosted app's tab bar when it has one and floating on glass above its content otherwise.
 --- @example <Preview fullScreen="true"><BottomAccessory><HStack id="capsule" /></BottomAccessory></Preview>
 --- @platform AppKit uses the AppKit implementation. UIKit uses the UIKit implementation.
 function UIKit.Preview(props)
 	local v = bridge._preview()
 	props = props or {}
+	if props.landscapeAccessoryWidthFraction then v.landscapeAccessoryWidthFraction = props.landscapeAccessoryWidthFraction end
 	if props.fullScreen ~= nil then v.fullScreen = props.fullScreen == true end
 	if props.appearance then v.appearance = props.appearance end
+	if props.landscape then v.landscape = true end
 	if props.zoom then v.zoom = props.zoom end
 	if props.accessory then v.accessory = props.accessory.content end
 	return applyLayout(v, props)

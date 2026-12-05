@@ -401,7 +401,7 @@ local function layoutProps(attrs)
         "padding", "paddingHorizontal", "paddingVertical", "paddingLeading", "paddingTrailing", "paddingTop", "paddingBottom",
         "spacing", "alignment", "maxRows", "fixedSize",
         "flexGrow", "flexShrink", "flexBasis",
-        "containerRelativeWidth", "trailingMaxWidthFraction", "hidden", "allowsHitTesting", "background", "tint", "cornerRadius", "clipsToBounds", "ignoresSafeArea", "safeAreaPadding", "contentMode", "onClick", "onTap", "onDrag", "onEdgeSwipe", "onScroll",
+        "containerRelativeWidth", "stackedWidth", "trailingMaxWidthFraction", "hidden", "allowsHitTesting", "background", "tint", "cornerRadius", "clipsToBounds", "ignoresSafeArea", "safeAreaPadding", "contentMode", "onClick", "onTap", "onDrag", "onEdgeSwipe", "onScroll",
         "opacity", "offsetX", "offsetY", "colorScheme",
         "help", "dropExternalOnly",
     }
@@ -1006,7 +1006,7 @@ local TAG_SCHEMA = {
     -- whole view (`fullScreen`) with an optional <BottomAccessory>.
     Preview = {
         constructor = "Preview",
-        props = { appearance = "str", zoom = "num", fullScreen = "bool" },
+        props = { appearance = "str", zoom = "num", landscape = "bool", fullScreen = "bool", landscapeAccessoryWidthFraction = "num" },
         collect = function(props, children)
             for _, c in ipairs(children) do
                 if type(c) ~= "table" or not c.__bottomAccessory then
@@ -2402,7 +2402,7 @@ local TAG_INNER = {
     TextField = { text = EDITED_TEXT, value = EDITED_TEXT },
     TextEditor = { text = EDITED_TEXT, value = EDITED_TEXT },
     CodeView = { text = EDITED_TEXT, value = EDITED_TEXT },
-    Preview = { appearance = setter("appearance", function(v) return v or "system" end), zoom = setter("zoom", number(1)) },
+    Preview = { appearance = setter("appearance", function(v) return v or "system" end), landscape = setter("landscape", function(v) return v == "true" or v == true end), zoom = setter("zoom", number(1)) },
     Button = { title = setter("title", function(v) return v or "" end), label = setter("title", function(v) return v or "" end) },
     ProgressView = { value = function(view, v)
         for _, name in ipairs({ "doubleValue", "progress" }) do

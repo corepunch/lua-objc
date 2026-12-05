@@ -1,5 +1,6 @@
-"""Offline checks for Studio's orientations: portrait on iPhone, landscape on iPad."""
+"""Offline checks for Studio's orientations: both axes on iPhone and iPad."""
 import importlib.util
+import json
 import os
 from pathlib import Path
 import plistlib
@@ -17,9 +18,18 @@ PORTRAIT = ['UIInterfaceOrientationPortrait']
 
 
 class OrientationTest(unittest.TestCase):
-    def test_studio_declares_portrait_phone_and_landscape_pad(self):
-        self.assertEqual(STUDIO['UISupportedInterfaceOrientations'], PORTRAIT)
-        self.assertEqual(STUDIO['UISupportedInterfaceOrientations~ipad'], LANDSCAPE)
+    def test_native_launch_mark(self):
+        self.assertEqual(STUDIO['UILaunchScreen'], {'UIImageName': 'LaunchMark'})
+        self.assertNotIn('UILaunchStoryboardName', STUDIO)
+        images = ROOT / 'apps/studio/Assets.xcassets/LaunchMark.imageset'
+        asset = json.loads((images / 'Contents.json').read_text())
+        self.assertEqual(asset['images'], [{'filename': 'Mark.svg', 'idiom': 'universal'}])
+        self.assertTrue(asset['properties']['preserves-vector-representation'])
+        self.assertIn('width="120" height="120"', (images / 'Mark.svg').read_text())
+
+    def test_studio_supports_rotation(self):
+        self.assertEqual(STUDIO['UISupportedInterfaceOrientations'], PORTRAIT + LANDSCAPE)
+        self.assertEqual(STUDIO['UISupportedInterfaceOrientations~ipad'], PORTRAIT + ['UIInterfaceOrientationPortraitUpsideDown'] + LANDSCAPE)
         self.assertNotIn('UIRequiresFullScreen', STUDIO)
 
     def test_device_and_simulator_preserve_app_orientation(self):
@@ -43,8 +53,8 @@ class OrientationTest(unittest.TestCase):
                     with patch('sys.argv', args):
                         bundle.main()
                     info = plistlib.loads(Path('Test.app/Info.plist').read_bytes())
-                    self.assertEqual(info['UISupportedInterfaceOrientations'], PORTRAIT)
-                    self.assertEqual(info['UISupportedInterfaceOrientations~ipad'], LANDSCAPE)
+                    self.assertEqual(info['UISupportedInterfaceOrientations'], PORTRAIT + LANDSCAPE)
+                    self.assertEqual(info['UISupportedInterfaceOrientations~ipad'], PORTRAIT + ['UIInterfaceOrientationPortraitUpsideDown'] + LANDSCAPE)
                     self.assertEqual(info['UIDeviceFamily'], [1, 2])
                     self.assertEqual(info['CFBundleIdentifier'], 'org.luaobjc.test')
                 finally:

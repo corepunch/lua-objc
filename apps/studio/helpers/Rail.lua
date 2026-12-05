@@ -40,7 +40,7 @@ function Model.presentation(selected)
 	end
 	return {
 		tint = Theme.tint,
-		brand = { title = "Lua Studio", icon = "hammer.fill", colors = Theme.brand },
+		brand = Theme.brand,
 		panels = panels,
 		destinations = DESTINATIONS,
 		footer = FOOTER,

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+ <defs>
+  <linearGradient id="sky" x2="0.65" y2="1"><stop stop-color="#ffc158"/><stop offset=".48" stop-color="#ff6276"/><stop offset="1" stop-color="#da277a"/></linearGradient>
+  <linearGradient id="hull"><stop stop-color="#fff"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#d9cde9"/></linearGradient>
+  <linearGradient id="glass"><stop stop-color="#187aff"/><stop offset="1" stop-color="#1324b8"/></linearGradient>
+ </defs>
+ <rect width="120" height="120" rx="29" fill="url(#sky)"/>
+ <path fill="#ff9381" d="M0 84Q18 81 25 104Q42 96 54 115Q63 101 76 104Q80 89 95 91Q99 71 120 70V91Q120 120 91 120H29Q0 120 0 91Z"/>
+ <g transform="translate(60 56) rotate(39)">
+  <path fill="#ffb71b" d="M-10 24Q-14 40 0 58Q14 40 10 24Z"/>
+  <path fill="#fff589" d="M-6 24Q-8 35 0 46Q8 35 6 24Z"/>
+  <path fill="url(#hull)" d="M-15 -2Q-34 5 -29 38Q-22 24 -10 24H10Q22 24 29 38Q34 5 15 -2Z"/>
+  <path fill="url(#hull)" d="M0 -53C-17 -40 -27 -10 -12 28Q0 24 12 28C27 -10 17 -40 0 -53Z"/>
+  <circle cy="-16" r="12" fill="url(#glass)"/>
+  <circle cy="-22" r="3" fill="white"/>
+ </g>
+</svg>

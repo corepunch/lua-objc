@@ -3,7 +3,13 @@
 	<ScrollView id="githubScroll" flexGrow="1" maxWidth="infinity">
 		<VStack padding="@sheetInset" spacing="@sheetSpacing" maxWidth="infinity" alignment="leading">
 			<Label text="GitHub" size="@sheetTitle" weight="bold" />
-			<Label text="Connect your account, create or link a repository, then publish your project and Git history. Publish directly from your iPad." lines="0" maxWidth="infinity" color="secondary" />
+			<Label text="Publish your project and Git history to a new or existing GitHub repository." lines="0" maxWidth="infinity" color="secondary" />
+			<% if deviceCode then %>
+			<Label text="<%= deviceCode %>" weight="bold" selectable="true" />
+			<Link title="Continue to GitHub" url="https://github.com/login/device" />
+			<% else %>
+			<Button title="Sign in with GitHub" action="signInGitHub" style="borderedProminent" disabled="<%= tostring(busy) %>" />
+			<% end %>
 			<Label text="GitHub personal access token" weight="semibold" />
 			<TextField id="githubToken" text="<%= tokenDraft %>" secure="true" placeholder="<%= hasToken and 'A token is saved in Keychain' or 'Enter a GitHub token' %>" accessibilityLabel="GitHub personal access token" onChange="editGitHubToken" disabled="<%= tostring(busy) %>" />
 			<Link title="Create a GitHub token" url="https://github.com/settings/personal-access-tokens/new" />
@@ -20,14 +26,14 @@
 			<Label text="GitHub branch" weight="semibold" />
 			<TextField id="githubBranch" text="<%= branch %>" placeholder="main" accessibilityLabel="GitHub branch" onChange="editGitHubBranch" disabled="<%= tostring(busy) %>" />
 			<% if not linked then %><Toggle label="Private repository" value="<%= tostring(private) %>" onChange="editGitHubPrivate" disabled="<%= tostring(busy) %>" /><% end %>
-			<HStack alignment="center">
-				<Button title="Create Repository" action="createGitHubRepository" disabled="<%= tostring(busy or login == '') %>" />
+			<VStack alignment="leading">
+				<Button title="Create and Publish" action="createGitHubRepository" disabled="<%= tostring(busy or login == '') %>" />
 				<Button title="Link Existing" action="linkGitHubRepository" disabled="<%= tostring(busy or login == '') %>" />
-			</HStack>
+			</VStack>
 			<Label text="Commit author" weight="semibold" />
 			<TextField text="<%= name %>" placeholder="Name" accessibilityLabel="Git commit author name" onChange="editGitHubName" disabled="<%= tostring(busy) %>" />
 			<TextField text="<%= email %>" placeholder="Email" accessibilityLabel="Git commit author email" onChange="editGitHubEmail" disabled="<%= tostring(busy) %>" />
-			<Label text="Publishing sends saved source, artwork and commit history to the selected GitHub repository. Local app data, Studio settings and credentials stay on this iPad. Your author name and email are included in new commits. Existing GitHub history is preserved; a conflicting history is reported without overwriting it." lines="0" maxWidth="infinity" color="secondary" />
+			<Label text="Publishing sends saved source, artwork and commit history to the selected GitHub repository. Local app data, Studio settings and credentials stay on this device. Your author name and email are included in new commits. Existing GitHub history is preserved; a conflicting history is reported without overwriting it." lines="0" maxWidth="infinity" color="secondary" />
 			<% if busy then %>
 			<ProgressView indeterminate="true" />
 			<Button title="Cancel" action="cancelGitHub" />

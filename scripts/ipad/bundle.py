@@ -37,7 +37,9 @@ def copy_tree(source, workspace, lua_only=False, runtime_only=False):
             continue
         if lua_only and path.suffix not in ('.lua', '.etlua'):
             continue
-        if runtime_only and path.suffix in ('.md', '.plist', '.entitlements', '.xcprivacy', '.sh', '.py', '.c', '.m', '.h'):
+        # Studio copies AGENTS.md as a manifest-owned project source.
+        studio_rulebook = path.name == 'AGENTS.md' and path.is_relative_to(Path('apps/studio/Documents'))
+        if runtime_only and not studio_rulebook and path.suffix in ('.md', '.plist', '.entitlements', '.xcprivacy', '.sh', '.py', '.c', '.m', '.h'):
             continue
         target = workspace / path
         target.parent.mkdir(parents=True, exist_ok=True)

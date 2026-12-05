@@ -34,7 +34,7 @@ t.expect(preview:render(model.files) ~= nil, "hook restored after budget error")
 -- Inspect the two-pane workspace template without constructing native UI.
 local description = require("ui.xml").describeFile("apps/studio/views/sections/Workspace.etlua", {
 	rail = require("apps.studio.helpers.Rail").presentation(),
-	side = { panel = "preview", width = 440, preview = require("apps.studio.helpers.Preview").presentation() },
+	side = { panel = "preview", width = 440, preview = require("apps.studio.controllers.PreviewController").new():presentation() },
 	chat = require("apps.studio.helpers.Chat").presentation(),
 })
 t.expect(description.source:find("maxWidth=\"440\"", 1, true) ~= nil, "the side column is sized to the device")

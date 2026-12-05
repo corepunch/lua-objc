@@ -42,7 +42,7 @@ function Controller.new(options)
 	return setmetatable({ ns = options.ns, store = Store(), catalog = options.catalog,
 		device = options.device, sheets = options.sheets, previewFactory = options.previewFactory,
 		previewPane = PreviewController.new(), chat = ChatController.new(), rail = RailController.new(),
-		panel = "preview", commitDraft = "", mode = "chat", previewAppearance = "system", previewZoom = 1 }, Controller)
+		panel = "preview", commitDraft = "", mode = "chat" }, Controller)
 end
 
 function Controller:renderPreview()
@@ -112,7 +112,6 @@ function Controller:openProject(id)
 	for _, project in ipairs(self.projects) do
 		project.selected = project.id == id
 		if project.selected then self.activeProject = project end
-		project.action = "openProject_" .. project.id
 		if self.ns._documentExists(project.id .. "/AppIcon.png") then
 			project.imagePath = self.ns._documentPath(project.id .. "/AppIcon.png")
 		end
@@ -123,7 +122,8 @@ function Controller:openProject(id)
 	if self.preview then self.preview:close() end
 	self.preview = self.previewFactory and self.previewFactory(workspace)
 		or Preview.new(self.ns, self.ns._readFile, workspace.localStorage)
-	self.previewContent, self.previewView, self.renderedPreviewContent = nil, nil, nil
+	-- Keep track of the mounted content until showPreview replaces or clears it.
+	self.previewContent = nil
 	self.selectedFile, self.showcase = "Controller.lua", nil
 	self.actions = self:workspaceActions()
 	self.chat:attach(self.session, self.device, function() return self:reloadPreview() end,
@@ -145,8 +145,6 @@ end
 -- gathered, so the history is read from Git only while it is on screen.
 function Controller:sideData()
 	local preview = self.previewPane:presentation()
-	preview.appearance, preview.zoomValue = self.previewAppearance, self.previewZoom
-	preview.zoom = self.previewZoom == 1 and "Fit" or "75%"
 	local side = { panel = self.panel, width = Rail.columnWidth, preview = preview,
 		files = { projectTitle = self.activeProject and self.activeProject.title or "Project" },
 		git = Git.presentation({ message = self.commitDraft, status = self.commitStatus, busy = self.chat.agent.busy }),
@@ -184,7 +182,9 @@ function Controller:chatData(code)
 end
 
 function Controller:workspaceData()
-	if not self.model then return {empty = true, status = self.status or "", actions = self.actions} end
+	if not self.model then
+		return {empty = true, status = self.status or "", projects = self.projects or {}, actions = self.actions}
+	end
 	local side, history, projectRows = self:sideData()
 	local code = self:codeData()
 	local chat = self:chatData(code)
@@ -197,7 +197,14 @@ end
 function Controller:render()
 	if self.phone then return self.phone:render() end
 	if not self.workspace then return end
-	local _, refs = self.workspace:update(self:workspaceData())
+	local data = self:workspaceData()
+	local hideSky = data.empty == true
+	if self.sky and self.skyHidden ~= hideSky then
+		self.sky.skyWash.hidden = hideSky
+		self.sky.skyGlow.hidden = hideSky
+		self.skyHidden = hideSky
+	end
+	local _, refs = self.workspace:update(data)
 	self.refs = refs
 	if refs.preview then self:showPreview(refs.preview) end
 end
@@ -221,13 +228,16 @@ function Controller:createWindow()
 	self.device = self.device or Device.new(ns)
 	self.sheets = self.sheets or SheetController.new(ns)
 	self.github = self.github or GitHubController.new(self, self.device.github)
-	local projects = self.catalog:list()
-	if projects[1] then assert(self:openProject(projects[1].id))
-	else self.projects = projects; self.actions = self:workspaceActions() end
+	self.projects = self.catalog:list()
+	self.actions = self:workspaceActions()
 	self.showcase = showcase(ns._readFile)
-	if self.showcase then self:reloadPreview() end
+	if self.showcase and self.projects[1] then
+		assert(self:openProject(self.projects[1].id))
+		self:reloadPreview()
+	end
 	if self.phone then return ns.Window(self.phone:windowConfig()) end
 	local config, refs = xml.renderFile("apps/studio/views/layouts/Window.etlua", {canvas = Theme.canvas}, ns)
+	self.sky, self.skyHidden = refs, false
 	self.workspace = Template.new(refs.workspace, "apps/studio/views/sections/Workspace.etlua", ns)
 	self:render()
 	self:showLatestTurn()
@@ -260,7 +270,7 @@ function Controller:showSettings()
 	local key = self.device.credentials.read()
 	local appwrite = self.device.appwrite:load()
 	self:showSheet("Settings", {title = "Settings", keyDraft = "", hasKey = key ~= nil,
-		modelIdDraft = self.model.modelId, message = "",
+		modelIdDraft = self.model and self.model.modelId, message = "",
 		appwriteEndpoint = appwrite and appwrite.endpoint or Connection.endpoint,
 		appwriteProject = appwrite and appwrite.project or "", appwriteKeyDraft = "", hasAppwrite = appwrite ~= nil})
 end
@@ -326,18 +336,20 @@ function Controller:deleteProject(id)
 	self.chat:stop()
 	local ok, err = self.catalog:delete(self.activeProject.id)
 	if not ok then self.status = "Delete failed: " .. tostring(err); self:render(); return nil, err end
+	self.model:delete()
+	return self:returnToProjects("Project deleted")
+end
+
+-- Both exits release the live project and rebuild actions for the refreshed catalog.
+function Controller:returnToProjects(message)
+	if self.phone then self.phone:closeConversation() end
 	self.versions:close()
 	self.preview:close()
-	self.model:delete()
 	self.session, self.model, self.projectWorkspace, self.versions, self.activeProject, self.preview = nil, nil, nil, nil, nil, nil
 	self.previewContent, self.previewView, self.renderedPreviewContent = nil, nil, nil
 	self.chat = ChatController.new()
 	self.projects = self.catalog:list()
-	if self.projects[1] then
-		local opened, detail = self:openProject(self.projects[1].id)
-		if not opened then self.status = detail end
-	end
-	self.status = "Project deleted from this iPad"
+	self.status = message
 	self.actions = self:workspaceActions()
 	self:render()
 	return true
@@ -384,8 +396,18 @@ function Controller:sendMessage()
 	return ok, err
 end
 
+function Controller:showProjects()
+	if not self.session then return true end
+	if self.github and self.github.busy then return end
+	local ok, err = self.session:saveDrafts()
+	if not ok then self.status = tostring(err); self:render(); return nil, err end
+	self.chat:stop()
+	return self:returnToProjects()
+end
+
 function Controller:workspaceActions()
 	local actions = {
+		showProjects = function() return self:showProjects() end,
 		reloadPreview = function() return self:reloadPreview() end,
 		saveSource = function() return self:saveSource() end,
 		editSource = function(text)
@@ -434,9 +456,10 @@ function Controller:workspaceActions()
 		editGitHubPrivate = function(value) self.github:edit("private", value) end,
 		editGitHubName = function(value) self.github:edit("name", value) end,
 		editGitHubEmail = function(value) self.github:edit("email", value) end,
+		signInGitHub = function() return self.github:browserSignIn() end,
 		connectGitHub = function() return self.github:connect() end,
 		disconnectGitHub = function() return self.github:disconnect() end,
-		createGitHubRepository = function() return self.github:link(true) end,
+		createGitHubRepository = function() return self.github:link(true, true) end,
 		linkGitHubRepository = function() return self.github:link(false) end,
 		publishGitHub = function() return self.github:publish() end,
 		cancelGitHub = function() self.github:cancel() end,
@@ -478,17 +501,20 @@ function Controller:workspaceActions()
 		showExport = function() self:showSheet("Export", {title = "Export Project", projectTitle = self.activeProject.title}) end,
 		exportProject = function() self:closeSheet(); return self:shareProject() end,
 		toggleAppearance = function()
-			self.previewAppearance = self.previewAppearance == "dark" and "light" or "dark"
+			self.previewPane:toggleAppearance()
 			self:render()
 		end,
-		toggleZoom = function() self.previewZoom = self.previewZoom == 1 and 0.75 or 1; self:render() end,
+		previewPortrait = function() self.previewPane.landscape = false; self:render() end,
+		previewLandscape = function() self.previewPane.landscape = true; self:render() end,
+		toggleZoom = function() self.previewPane:toggleZoom(); self:render() end,
 	}
 	for _, panel in ipairs(Rail.panels) do
 		actions["showPanel_" .. panel.id] = function() self.panel = panel.id; self:render() end
 	end
 	for _, choice in ipairs(Projects.iconChoices) do actions["selectProjectIcon_" .. choice.id] = function() self:selectProjectIcon(choice) end end
 	for _, project in ipairs(self.projects or {}) do
-		actions["openProject_" .. project.id] = function()
+		project.action = "openProject_" .. project.id
+		actions[project.action] = function()
 			if self.sheetKind then self:closeSheet() end
 			return self:openProject(project.id)
 		end

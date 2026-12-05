@@ -5,12 +5,13 @@ project, an OpenRouter coding agent, and an editable local project. The device
 runs Lua and etlua directly; ordinary app changes need no native build or Mac
 packager.
 
-On iPad the workspace is three landscape columns: the phone-sized preview, the
-agent and the code. Both landscape directions are supported; portrait and
-portrait-upside-down are excluded from the bundle and the live window. Keep this
-requirement in [AGENTS.md](AGENTS.md) and verify with landscape screenshots.
+Studio opens to All Projects. Open a project or choose New Project and select an app or game template. The project menu on iPhone and the folder button on iPad return to All Projects.
 
-On iPhone (portrait) the project itself fills the screen, running as it will
+Use Publish to GitHub from the iPhone project menu or Git panel on iPad. After connecting a GitHub token, choose Create and Publish to create a private repository by default and push the first commit. An existing repository can be linked and published separately.
+
+Studio supports portrait and landscape on both devices. On iPad, use the preview device menu to rotate the running project independently of the workspace.
+
+On iPhone the project itself fills the screen, running as it will
 ship, and Studio is the capsule in its tab bar, where Music keeps its player.
 The capsule says what the agent last did; a tap unfolds the conversation as a
 sheet with the project still live beneath, and Code pushes the editor over the

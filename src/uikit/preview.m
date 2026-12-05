@@ -21,8 +21,10 @@
 // traits, so the app runs as it will ship.
 @interface LuaPreviewView : UIView
 @property(nonatomic, strong) UIViewController *content;
+@property(nonatomic) BOOL landscape;
 @property(nonatomic) CGFloat zoom;
 @property(nonatomic) BOOL fullScreen;
+@property(nonatomic) CGFloat landscapeAccessoryWidthFraction;
 @property(nonatomic, copy) NSString *appearance;
 @property(nonatomic, strong) UIView *deviceBody;
 @property(nonatomic, strong) UIView *screen;
@@ -87,6 +89,11 @@
 	while (responder && ![responder isKindOfClass:UIViewController.class]) responder = responder.nextResponder;
 	return (UIViewController *)responder;
 }
+- (void)setLandscape:(BOOL)landscape {
+	_landscape = landscape;
+	if (!_fullScreen) _content.traitOverrides.verticalSizeClass = landscape ? UIUserInterfaceSizeClassCompact : UIUserInterfaceSizeClassRegular;
+	[self setNeedsLayout];
+}
 - (void)setZoom:(CGFloat)zoom { _zoom = MAX(0, MIN(1, zoom)); [self setNeedsLayout]; }
 - (void)setAppearance:(NSString *)appearance {
 	_appearance = [appearance copy];
@@ -94,6 +101,10 @@
 		: [appearance isEqualToString:@"light"] ? UIUserInterfaceStyleLight : UIUserInterfaceStyleUnspecified;
 }
 - (UIView *)contentHost { return _fullScreen ? self : _screen; }
+- (void)setLandscapeAccessoryWidthFraction:(CGFloat)value {
+	_landscapeAccessoryWidthFraction = MIN(1, MAX(0, value));
+	[self setNeedsLayout];
+}
 - (void)setFullScreen:(BOOL)fullScreen {
 	_fullScreen = fullScreen;
 	_deviceBody.hidden = fullScreen;
@@ -111,6 +122,7 @@
 	[_content removeFromParentViewController];
 	_content = content;
 	if (!_fullScreen) {
+		_content.traitOverrides.verticalSizeClass = _landscape ? UIUserInterfaceSizeClassCompact : UIUserInterfaceSizeClassRegular;
 		_content.traitOverrides.horizontalSizeClass = UIUserInterfaceSizeClassCompact;
 		_content.traitOverrides.userInterfaceIdiom = UIUserInterfaceIdiomPhone;
 	}
@@ -189,8 +201,11 @@
 		if (_floatingAccessory) {
 			CGFloat margin = kPreviewAccessoryMargin;
 			CGFloat bottom = self.bounds.size.height - MAX(self.safeAreaInsets.bottom, margin);
-			_floatingAccessory.frame = CGRectMake(margin, bottom - kPreviewAccessoryHeight,
-				self.bounds.size.width - 2 * margin, kPreviewAccessoryHeight);
+			CGFloat width = MAX(0, CGRectGetWidth(self.bounds) - 2 * margin);
+			if (_landscapeAccessoryWidthFraction > 0 && CGRectGetWidth(self.bounds) > CGRectGetHeight(self.bounds))
+				width = MIN(width, CGRectGetWidth(self.bounds) * _landscapeAccessoryWidthFraction);
+			_floatingAccessory.frame = CGRectMake(CGRectGetMidX(self.bounds) - width / 2,
+				bottom - kPreviewAccessoryHeight, width, kPreviewAccessoryHeight);
 			[self bringSubviewToFront:_floatingAccessory];
 			/* The content keeps clear of the capsule, as it keeps clear of a tab bar. */
 			_content.additionalSafeAreaInsets = UIEdgeInsetsMake(0, 0, kPreviewAccessoryHeight + margin, 0);
@@ -202,13 +217,17 @@
 	CGSize bodySize = CGSizeMake(kPreviewWidth + 2 * kPreviewBezel, kPreviewHeight + 2 * kPreviewBezel);
 	/* The buttons widen the artwork, so the fit leaves room for them. */
 	CGFloat artWidth = bodySize.width + 2 * kPreviewButtonDepth;
-	CGFloat scale = MAX(0, MIN((self.bounds.size.width - 2 * kPreviewMargin) / artWidth,
-		(self.bounds.size.height - 2 * kPreviewMargin) / bodySize.height));
+	CGFloat scale = MAX(0, MIN((self.bounds.size.width - 2 * kPreviewMargin) / (_landscape ? bodySize.height : artWidth),
+		(self.bounds.size.height - 2 * kPreviewMargin) / (_landscape ? artWidth : bodySize.height)));
 	scale *= self.zoom;
 	self.deviceBody.bounds = (CGRect){CGPointZero, bodySize};
-	self.deviceBody.transform = CGAffineTransformMakeScale(scale, scale);
+	CGFloat angle = _landscape ? M_PI_2 : 0;
+	self.deviceBody.transform = CGAffineTransformRotate(CGAffineTransformMakeScale(scale, scale), angle);
 	self.deviceBody.center = CGPointMake(CGRectGetMidX(self.bounds), CGRectGetMidY(self.bounds));
-	self.screen.frame = CGRectMake(kPreviewBezel, kPreviewBezel, kPreviewWidth, kPreviewHeight);
+	// Turn the hardware, keeping the live controller upright at its new logical size.
+	self.screen.transform = CGAffineTransformMakeRotation(-angle);
+	self.screen.bounds = CGRectMake(0, 0, _landscape ? kPreviewHeight : kPreviewWidth, _landscape ? kPreviewWidth : kPreviewHeight);
+	self.screen.center = CGPointMake(bodySize.width / 2, bodySize.height / 2);
 	[self.sideButtons enumerateObjectsUsingBlock:^(UIView *button, NSUInteger i, __unused BOOL *stop) {
 		LuaPreviewButton spec = kPreviewButtons[i];
 		button.frame = CGRectMake(spec.trailing ? bodySize.width : -kPreviewButtonDepth, spec.top,

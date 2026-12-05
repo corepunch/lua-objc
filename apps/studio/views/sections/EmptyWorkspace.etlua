@@ -1,6 +1,35 @@
-<VStack maxWidth="infinity" maxHeight="infinity">
-	<ContentUnavailable title="No Projects" description="Create a project to start building your app." systemImage="folder">
-		<Button title="New Project" action="newProject" style="borderedProminent" />
-	</ContentUnavailable>
-	<Label text="<%= status %>" color="secondary" lines="0" />
-</VStack>
+<%
+	local m = { inset = phone and 12 or 32, gap = 16, mark = phone and 76 or 112,
+		title = phone and 30 or 36, heading = 22, width = 920, stacked = 500, height = phone and 640 or 580,
+		padding = phone and 18 or 28, buttonWidth = 300, buttonHeight = 50, target = 44, radius = 28 }
+%>
+<ZStack alignment="center" maxWidth="infinity" maxHeight="infinity" padding="<%= m.inset %>">
+	<HStack id="launchpad" stackedWidth="<%= m.stacked %>" maxWidth="<%= m.width %>" maxHeight="<%= m.height %>" spacing="0" alignment="center" cornerRadius="<%= m.radius %>" clipsToBounds="true">
+		<ZStack maxWidth="infinity" maxHeight="infinity" background="background">
+			<VStack alignment="center" spacing="<%= m.gap %>" paddingHorizontal="<%= m.padding %>" maxWidth="infinity">
+				<%- partial("../components/Rocket.etlua", {size = m.mark}) %>
+				<Label text="Lua Studio" size="<%= m.title %>" weight="bold" />
+				<VStack maxWidth="<%= m.buttonWidth %>">
+					<Button title="New Project" systemImage="plus" style="borderedProminent" weight="semibold" action="newProject" height="<%= m.buttonHeight %>" maxWidth="infinity" />
+				</VStack>
+			</VStack>
+		</ZStack>
+		<VStack alignment="leading" spacing="<%= m.gap %>" padding="<%= m.padding %>" background="systemGray5" maxHeight="infinity" maxWidth="infinity">
+			<HStack maxWidth="infinity" alignment="center">
+				<Label text="Projects" size="<%= m.heading %>" weight="bold" />
+				<Spacer />
+				<Button systemImage="gearshape" style="plain" width="<%= m.target %>" height="<%= m.target %>" accessibilityLabel="Settings" action="showSettings" />
+			</HStack>
+			<ScrollView maxWidth="infinity" maxHeight="infinity" flexGrow="1">
+				<VStack spacing="<%= m.gap %>" alignment="leading" maxWidth="infinity">
+					<% if status ~= "" then %><Label text="<%= status %>" color="secondary" lines="0" /><% end %>
+					<% if #projects == 0 then %>
+					<Label text="Choose a template to start your first project." color="secondary" lines="0" />
+					<% else %>
+					<%- partial("../components/WelcomeProjects.etlua", {projects = projects}) %>
+					<% end %>
+				</VStack>
+			</ScrollView>
+		</VStack>
+	</HStack>
+</ZStack>

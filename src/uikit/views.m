@@ -194,6 +194,7 @@ static UIColor *lua_objc_uikit_system_color(const char *name) {
 	if (strcmp(name, "systemCyan") == 0) return UIColor.systemCyanColor;
 	if (strcmp(name, "systemBrown") == 0) return UIColor.systemBrownColor;
 	if (strcmp(name, "systemGray") == 0) return UIColor.systemGrayColor;
+	if (strcmp(name, "systemGray5") == 0) return UIColor.systemGray5Color;
 	if (strcmp(name, "systemYellow") == 0) return UIColor.systemYellowColor;
 	if (strcmp(name, "secondary") == 0) return UIColor.secondaryLabelColor;
 	if (strcmp(name, "tertiary") == 0) return UIColor.tertiaryLabelColor;

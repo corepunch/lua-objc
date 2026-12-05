@@ -18,6 +18,17 @@ function Device.new(ns)
 		-- Framework and shared asset files bundled with Studio (asset kit manifests).
 		readFramework = ns._readFile,
 		github = {
+			after = ns._timerAfter,
+			oauth = function(path, fields, completion)
+				return ns.http({method = "POST", url = "https://github.com/login/" .. path,
+					headers = {Accept = "application/json", ["Content-Type"] = "application/json"},
+					body = json.encode(fields)}, function(response, err)
+					if not response then completion(nil, err); return end
+					local ok, result = pcall(json.decode, response.body)
+					if not ok or type(result) ~= "table" then completion(nil, "Invalid GitHub response"); return end
+					completion(result)
+				end)
+			end,
 			credentials = {
 				read = function() return ns.Credentials.get("github") end,
 				save = function(key) return ns.Credentials.set("github", key) end,

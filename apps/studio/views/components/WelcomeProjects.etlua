@@ -1,0 +1,19 @@
+<%
+	local colors = {"systemIndigo", "systemBlue", "systemPurple", "systemPink"}
+	local m = {radius = 20, gap = 12, badge = 40, badgeRadius = 12, inset = 16, height = 68, symbol = 21, chevron = 13}
+%>
+<VStack spacing="<%= m.gap %>" maxWidth="infinity">
+	<% for i, project in ipairs(projects) do %>
+	<Button style="plain" action="<%= project.action %>" accessibilityLabel="Open <%= project.title %>" maxWidth="infinity" height="<%= m.height %>">
+		<HStack alignment="center" spacing="<%= m.gap %>" paddingHorizontal="<%= m.inset %>" maxWidth="infinity" maxHeight="infinity" background="background" cornerRadius="<%= m.radius %>">
+			<ZStack width="<%= m.badge %>" height="<%= m.badge %>" background="<%= colors[(i-1)%#colors+1] %>" cornerRadius="<%= m.badgeRadius %>">
+				<SystemImage name="<%= project.icon or 'app' %>" color="white" size="<%= m.symbol %>" />
+			</ZStack>
+			<VStack alignment="leading" maxWidth="infinity">
+				<Label text="<%= project.title %>" weight="semibold" color="primary" lines="2" />
+			</VStack>
+			<SystemImage name="chevron.right" size="<%= m.chevron %>" color="secondary" />
+		</HStack>
+	</Button>
+	<% end %>
+</VStack>

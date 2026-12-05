@@ -1,15 +1,17 @@
 _G.__headless = true
 local t = require("TestKit")
 local xml = require("ui.xml")
-local Preview = require("apps.studio.helpers.Preview")
+local Preview = require("apps.studio.controllers.PreviewController")
 local Chat = require("apps.studio.helpers.Chat")
 local Rail = require("apps.studio.helpers.Rail")
 local Theme = require("apps.studio.helpers.Theme")
 
+local welcome = xml.describeFile("apps/studio/views/layouts/PhoneProjects.etlua", {canvas = Theme.canvas, projects = {}, status = ""}).source
+t.expect(not welcome:find(Theme.canvas.wash, 1, true) and welcome:find("apps/studio/Rocket.png", 1, true), "Launchpad keeps the rocket on a neutral background")
 local window = xml.describeFile("apps/studio/views/layouts/Window.etlua", {canvas = Theme.canvas}).source
 local source = xml.describeFile("apps/studio/views/sections/Workspace.etlua", {
 	rail = Rail.presentation(),
-	side = { panel = "preview", width = Rail.columnWidth, preview = Preview.presentation() },
+	side = { panel = "preview", width = Rail.columnWidth, preview = Preview.new():presentation() },
 	chat = Chat.presentation({ messages = {
 		{ role = "user", text = "Build an app" },
 		{ role = "agent", text = "Saved", changes = {{path = "views/pages/Today.etlua", added = 3, removed = 1, lines = {"+ new"}}} },
@@ -37,7 +39,7 @@ t.expect(not workspace:find('<Divider orientation="vertical" />', 1, true),
 t.expect(not source:find('id="toolbar"', 1, true), "no separate toolbar strip")
 
 local rail = assert(workspace:match('(<VStack id="rail".-)<VStack id="sidePane"'))
-t.expect(rail:find('id="rail" tint="systemIndigo" width="68"', 1, true) ~= nil, "the rail is a narrow icon column")
+t.expect(rail:find('id="rail" tint="systemBlue" width="68"', 1, true) ~= nil, "the rail is a narrow icon column")
 t.expect(not rail:find('background=', 1, true), "the rail rests on the canvas")
 t.expect(not rail:find('title=', 1, true), "rail items are icon-only")
 for _, name in ipairs({ "Lua Studio", "Preview, selected", "Files", "Source Control", "Projects", "Templates", "Examples", "Plugins", "Settings" }) do
@@ -45,8 +47,7 @@ for _, name in ipairs({ "Lua Studio", "Preview, selected", "Files", "Source Cont
 end
 t.expect(not rail:find('accessibilityLabel="Chat', 1, true) and not rail:find('accessibilityLabel="Code"', 1, true),
 	"the rail chooses side views; the agent card is always beside them")
-t.expect(rail:find('<LinearGradient colors="' .. Theme.brand .. '" startPoint="topLeading" endPoint="bottomTrailing" cornerRadius="12" />', 1, true) ~= nil,
-	"the brand mark is a gradient tile")
+t.expect(rail:find('<Image path="apps/studio/Rocket.png"', 1, true) ~= nil, "the rail carries the Studio rocket")
 t.expect(rail:find('<ZStack id="rail/preview/on" width="44" height="44" accessibilityLabel="Preview, selected">', 1, true) ~= nil,
 	"the selected view shows its gradient highlight")
 t.expect(not rail:find('id="rail/preview/off"', 1, true), "and no plain button")
@@ -77,6 +78,11 @@ t.expect(not side:find('id="sideCard"', 1, true), "the preview needs no card")
 t.expect(not stage:match('<Preview[^>]-tint='), "the previewed app keeps its own accent")
 t.expect(stage:find('<Preview id="preview" background="clear"', 1, true) ~= nil,
 	"the device sits directly on the stage background")
+local rotated = Preview.new():presentation()
+rotated.landscape = true
+local wideStage = xml.describeFile("apps/studio/views/sections/PreviewPane.etlua", rotated).source
+t.expect(stage:find('landscape="false"', 1, true) and wideStage:find('landscape="true"', 1, true), "preview orientation follows the device menu")
+t.expect(wideStage:find('checked="true" action="previewLandscape"', 1, true) and stage:find('checked="true" action="previewPortrait"', 1, true), "current orientation is checked")
 local devicePreview = stage:find('<Preview', 1, true)
 local deviceBar = assert(stage:match('(<HStack id="deviceBar".-</HStack>)'))
 t.expect(devicePreview < stage:find('id="deviceBar"', 1, true),
@@ -91,7 +97,7 @@ t.expect(deviceBar:find('accessibilityLabel="Preview device"', 1, true) < device
 	"Run follows the device it runs on")
 
 local chat = assert(source:match('(<VStack id="chatPane".-)</HStack>%s*$'))
-t.expect(chat:find('id="chatPane" tint="systemIndigo" paddingVertical="12" paddingTrailing="12" spacing="0" flexGrow="1"', 1, true) ~= nil,
+t.expect(chat:find('id="chatPane" tint="systemBlue" paddingVertical="12" paddingTrailing="12" spacing="0" flexGrow="1"', 1, true) ~= nil,
 	"the chat takes the remaining width, inset from the window edge")
 t.expect(chat:find('id="chatCard"[^>]-background="background" cornerRadius="28" clipsToBounds="true"') ~= nil,
 	"the agent lives in a rounded card that clips its panes")
@@ -137,7 +143,7 @@ local function workspaceWith(state)
 	chat.mode = state.mode
 	return xml.describeFile("apps/studio/views/sections/Workspace.etlua", {
 		rail = Rail.presentation(state.panel),
-		side = { panel = state.panel, width = Rail.columnWidth, preview = Preview.presentation(),
+		side = { panel = state.panel, width = Rail.columnWidth, preview = Preview.new():presentation(),
 			files = { projectTitle = "Starter App" }, git = Git.presentation({}),
 			projects = ProjectList.presentation(state.projects or projects, {
 				{ title = "Rocket Sketch", symbol = "pencil.tip.crop.circle", imagePath = "", selected = true, action = "selectProjectIcon_rocket-sketch" },

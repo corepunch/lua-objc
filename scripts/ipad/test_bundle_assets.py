@@ -20,6 +20,17 @@ class AssetKitTest(unittest.TestCase):
         finally:
             os.chdir(previous)
 
+    def test_studio_game_rulebooks_are_runtime_project_sources(self):
+        previous = Path.cwd()
+        with tempfile.TemporaryDirectory() as output:
+            try:
+                os.chdir(ROOT)
+                source = Path('apps/studio/Documents/Games/Platformer')
+                bundle.copy_tree(source, Path(output), runtime_only=True)
+                self.assertTrue((Path(output) / source / 'AGENTS.md').is_file())
+            finally:
+                os.chdir(previous)
+
     def test_only_existing_kits_named_in_sources_are_bundled(self):
         previous = Path.cwd()
         with tempfile.TemporaryDirectory() as directory:

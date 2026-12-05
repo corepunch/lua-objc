@@ -178,7 +178,7 @@ local Git = require("apps.studio.helpers.Git")
 local function workspace(panel)
 	return require("ui.xml").describeFile("apps/studio/views/sections/Workspace.etlua", {
 		rail = require("apps.studio.helpers.Rail").presentation(panel),
-		side = { panel = panel, width = 440, preview = require("apps.studio.helpers.Preview").presentation(),
+		side = { panel = panel, width = 440, preview = require("apps.studio.controllers.PreviewController").new():presentation(),
 			git = Git.presentation({ message = "", status = "Committed 0123456" }) },
 		chat = require("apps.studio.helpers.Chat").presentation(),
 		history = {},

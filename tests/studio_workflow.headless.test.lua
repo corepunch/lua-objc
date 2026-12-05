@@ -3,8 +3,16 @@ local Root = require("apps.studio.Controller")
 local Export = require("apps.studio.services.Export")
 local Connection = require("data.appwrite.connection")
 local appwriteEntry
-local appwrite = Connection.new({read = function() return appwriteEntry end, write = function(v) appwriteEntry = v; return true end,
-	remove = function() appwriteEntry = nil; return true end, decode = require("AppKit").json_parse})
+local appwrite = {
+	load = function() return appwriteEntry end,
+	save = function(_, fields)
+		local checked, err = Connection.check(fields)
+		if not checked then return nil, err end
+		appwriteEntry = checked
+		return checked
+	end,
+	clear = function() appwriteEntry = nil; return true end,
+}
 local seed = { ["demo/playground/init.lua"] = "return {}", ["demo/playground/Model.lua"] = "return {}",
 	["demo/playground/Controller.lua"] = "return {}", ["demo/playground/views/pages/Main.etlua"] = '<Label text="Hello" />' }
 local saved, key, pending, cancelled, closed = {}, nil, nil, 0, 0
@@ -89,8 +97,8 @@ t.assertEqual(saved.export.name, "Two", "the selected project is exported")
 for _, item in ipairs(saved.export.items) do
 	t.expect(not item.name:find("settings") and not item.name:find("data/") and not item.name:find(".git",1,true), "exports omit runtime and host state")
 end
-root.actions.toggleZoom(); t.assertEqual(root.previewZoom, 0.75, "zoom changes state")
-root.actions.toggleAppearance(); t.assertEqual(root.previewAppearance, "dark", "appearance changes state")
+root.actions.toggleZoom(); t.assertEqual(root.previewPane.zoom, 0.75, "zoom changes state")
+root.actions.toggleAppearance(); t.assertEqual(root.previewPane.appearance, "dark", "appearance changes state")
 root.chat.listening = true
 root.actions.showTemplates(); t.expect(not root.chat.listening,"opening a sheet stops hidden dictation"); t.assertEqual(sheet.kind, "Catalog", "Templates opens its catalog")
 root.actions.newBlank(); t.assertEqual(sheet.kind, "Project", "Blank opens project creation")
@@ -127,11 +135,13 @@ failDelete=false
 root.actions.editSource("invalid draft to discard !")
 local oldConfirmation=confirmation
 t.expect(confirmation.action(),"confirmed deletion discards unsaved drafts")
-t.assertEqual(root.model.id,"One","another project opens after deletion")
+t.expect(root:workspaceData().empty,"deletion returns to the project chooser")
+assert(root.actions.openProject_One())
 t.expect(not oldConfirmation.action(),"a stale confirmation cannot delete the next project")
 t.assertEqual(root.model.id,"One","the next project survives a stale confirmation")
 t.assertEqual(require("apps.studio.Model"):find("Three"),nil,"deleted workspaces leave the in-memory store")
 root.actions.showDeleteProject(); assert(confirmation.action())
+assert(root.actions.openProject_Two())
 root.actions.showDeleteProject(); assert(confirmation.action())
 t.expect(root:workspaceData().empty,"deleting the final project presents an empty state")
 t.expect(root.actions.newProject~=nil,"empty workspace still offers creation")
@@ -142,4 +152,12 @@ local exported = Export.items("Example",{["demo/playground/Controller.lua"]='ret
 for _, item in ipairs(exported) do
 	if item.name == "Controller.lua" then t.assertEqual(item.text,'return require("apps.Example.Model")',"exported modules resolve from their standalone app folder") end
 end
+root.actions.previewLandscape()
+local active = root.activeProject.id
+assert(root.actions.showProjects())
+t.expect(not root.session and not root.preview and not root.renderedPreviewContent, "returning to Projects releases the running app")
+assert(root.actions.showProjects())
+assert(root.actions["openProject_" .. active]())
+t.assertEqual(root.activeProject.id, active, "returning to Projects preserves the project")
+t.expect(root.previewPane:presentation().landscape, "preview orientation survives reopening")
 os.exit(t.summary() and 0 or 1)

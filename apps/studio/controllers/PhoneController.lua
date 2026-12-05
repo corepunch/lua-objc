@@ -27,7 +27,7 @@ end
 function Phone:windowConfig()
 	local ns = self.ns
 	local config, refs = xml.renderFile(VIEWS .. "layouts/Phone.etlua", {}, ns)
-	self.stage = refs.stage
+	self.stage, self.chrome = refs.stage, refs.chrome
 	self.capsule = Template.new(refs.chrome, VIEWS .. "sections/Capsule.etlua", ns)
 	self:render()
 	return config
@@ -47,7 +47,7 @@ function Phone:capsuleData()
 		modelId = root.model and root.model.modelId,
 		previewError = root.preview and root.preview.lastError,
 	})
-	data.brand, data.tint, data.actions = Theme.brand, Theme.tint, root.actions
+	data.tint, data.actions = Theme.tint, root.actions
 	return data
 end
 
@@ -74,13 +74,30 @@ end
 
 function Phone:render()
 	local root = self.root
-	if self.capsule then self.capsule:update(self:capsuleData()) end
+	if self.capsule and root.model then self.capsule:update(self:capsuleData()) end
 	if self:conversationOpen() and root.model then
 		local _, refs = self.conversation:update(self:conversationData())
 		self.conversationRefs = refs
 	end
 	if self.editor and not self.editor.closed and root.model then self.editor:update(self:editorData()) end
-	if self.stage then root:showPreview(self.stage) end
+	if self.stage then
+		if root.model then
+			if self.welcome then self.stage.accessory = self.chrome end
+			self.welcome = nil
+			root:showPreview(self.stage)
+		else
+			if not self.welcome or self.welcomeStatus ~= root.status or self.welcomeProjects ~= root.projects then
+				self.stage.accessory = nil
+				self.welcomeStatus = root.status
+				local data = root:workspaceData()
+				self.welcomeProjects = root.projects
+				local view = xml.renderFile(VIEWS .. "layouts/PhoneProjects.etlua", data, self.ns)
+				self.welcome = self.ns.HostingController(view)
+				self.stage.content = self.welcome
+				root.renderedPreviewContent = self.welcome
+			end
+		end
+	end
 end
 
 function Phone:showLatestTurn()

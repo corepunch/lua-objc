@@ -156,6 +156,7 @@ static CGFloat clamp_fill(UIView *view, CGFloat offered, BOOL horizontal);
  * and placement, so an existing header adapts to each width proposal. */
 static NSString *proposed_stack_axis(UIView *view, CGFloat innerWidth) {
 	NSString *axis = objc_getAssociatedObject(view, &kAxisKey);
+	if ([axis isEqualToString:@"hstack"] && view.stackedWidth > 0 && innerWidth <= view.stackedWidth) return @"vstack";
 	CGFloat fraction = [objc_getAssociatedObject(view, &kTrailingMaxWidthFractionKey) doubleValue];
 	if (![axis isEqualToString:@"hstack"] || fraction <= 0 || !isfinite(innerWidth) || innerWidth >= CGFLOAT_MAX / 2) return axis;
 	UIView *trailing = nil;
@@ -435,8 +436,10 @@ static void layout_recursive_impl(UIView *view, CGFloat width) {
 			for (UIView *sv in children) {
 				if (uikit_is_hidden(sv)) continue;
 				if (units > 0 && shorter > 0 && !fills_stack(sv)) set_unit_scale(sv, shorter / units);
-				CGSize natural = measure_size(sv, CGSizeMake(contentW, contentH));
-				CGFloat childW = fills_axis(sv, YES) ? clamp_fill(sv, contentW, YES) : natural.width;
+				// A centered adaptive stack adopts its single-column measure in a tall container.
+				CGFloat offered = contentW <= contentH && sv.stackedWidth > 0 ? MIN(contentW, sv.stackedWidth) : contentW;
+				CGSize natural = measure_size(sv, CGSizeMake(offered, contentH));
+				CGFloat childW = fills_axis(sv, YES) ? clamp_fill(sv, offered, YES) : natural.width;
 				CGFloat childH = fills_axis(sv, NO) ? clamp_fill(sv, contentH, NO) : natural.height;
 				CGFloat childX = padX + (contentW - childW) / 2;
 				CGFloat childY = padTop + (contentH - childH) / 2;

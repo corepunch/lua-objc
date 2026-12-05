@@ -6,7 +6,7 @@
   -- on glass above its content. The capsule is a retained template.
 %>
 <Window title="Lua Studio" width="402" height="874">
-	<Preview id="stage" fullScreen="true" maxWidth="infinity" maxHeight="infinity">
+	<Preview id="stage" fullScreen="true" landscapeAccessoryWidthFraction="0.5" maxWidth="infinity" maxHeight="infinity">
 		<BottomAccessory>
 			<VStack id="chrome" maxWidth="infinity" maxHeight="infinity" />
 		</BottomAccessory>

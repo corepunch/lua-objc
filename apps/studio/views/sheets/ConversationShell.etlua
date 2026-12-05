@@ -13,13 +13,14 @@
 					<MenuItem title="<%= item.title %>" systemImage="<%= item.icon %>" imagePath="<%= item.imagePath or "" %>" checked="<%= tostring(item.selected == true) %>" action="<%= item.action or "" %>" />
 					<% end %>
 					<Separator />
+					<MenuItem title="All Projects" systemImage="folder" action="showProjects" />
 					<MenuItem title="Run Again" systemImage="arrow.clockwise" action="reloadPreview" />
 					<MenuItem title="Undo Last Change" systemImage="arrow.uturn.backward" action="undoChange" />
 					<MenuItem title="New Conversation" systemImage="square.and.pencil" action="newConversation" />
 					<Separator />
 					<MenuItem title="Commit" systemImage="point.3.connected.trianglepath.dotted" action="commitProject" />
 					<MenuItem title="Share…" systemImage="square.and.arrow.up" action="shareProject" />
-					<MenuItem title="GitHub…" systemImage="arrow.triangle.branch" action="showGitHub" />
+					<MenuItem title="Publish to GitHub…" systemImage="arrow.triangle.branch" action="showGitHub" />
 					<Separator />
 					<MenuItem title="New Project…" systemImage="plus" action="newProject" />
 					<MenuItem title="Delete Project…" systemImage="trash" action="showDeleteProject" />

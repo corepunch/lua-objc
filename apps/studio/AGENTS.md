@@ -1,14 +1,6 @@
 # Lua Studio product requirements
 
-- On iPad, Studio is landscape only. Never allow portrait or portrait-upside-down
-  there. Keep the window's landscape lock and the `~ipad` orientation list aligned,
-  and verify the real landscape scene: iPad screenshots and test window sizes are
-  landscape.
-- On iPhone, Studio is portrait. The project runs full screen in the preview host
-  under the Studio capsule (`views/layouts/Phone.etlua`,
-  `controllers/PhoneController.lua`); the conversation is a sheet over it. The
-  root controller picks the layout by `ns.idiom`. Verify with portrait iPhone
-  Simulator screenshots.
+- Studio supports portrait and landscape on both devices. Verify both window shapes and live preview rotation.
 - Use native iOS presentations and actions. Destructive confirmation is a system
   alert with native Cancel and Delete actions. Settings uses a native navigation
   bar with the system Done item. Do not build replacement dialog button rows.

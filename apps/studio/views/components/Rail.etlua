@@ -3,18 +3,16 @@
   -- top, the views of the side column beneath it, the catalogs after a
   -- rule, and settings at the foot. The rail has no background of its own;
   -- it rests on the workspace gradient.
-  local RAIL = { width = 68, inset = 12, spacing = 6, item = 44, itemRadius = 14, symbol = 19, mark = 40, markRadius = 12, markSymbol = 19, rule = 24 }
+  local RAIL = { width = 68, inset = 12, spacing = 6, item = 44, itemRadius = 14, symbol = 19, mark = 40, rule = 24 }
 %>
 <VStack id="rail" tint="<%= tint %>" width="<%= RAIL.width %>" paddingVertical="<%= RAIL.inset %>" spacing="<%= RAIL.spacing %>" maxHeight="infinity" alignment="center">
-	<ZStack width="<%= RAIL.mark %>" height="<%= RAIL.mark %>" accessibilityLabel="<%= brand.title %>">
-		<LinearGradient colors="<%= brand.colors %>" startPoint="topLeading" endPoint="bottomTrailing" cornerRadius="<%= RAIL.markRadius %>" />
-		<SystemImage name="<%= brand.icon %>" size="<%= RAIL.markSymbol %>" weight="semibold" color="white" label="" />
-	</ZStack>
+	<%- partial("Rocket.etlua", {size = RAIL.mark}) %>
+	<Button systemImage="folder" accessibilityLabel="All Projects" action="showProjects" style="plain" />
 	<Spacer height="<%= RAIL.spacing %>" />
 	<% for _, panel in ipairs(panels) do %>
 	<% if panel.selected then %>
 	<ZStack id="rail/<%= panel.id %>/on" width="<%= RAIL.item %>" height="<%= RAIL.item %>" accessibilityLabel="<%= panel.title %>, selected">
-		<LinearGradient colors="<%= brand.colors %>" startPoint="topLeading" endPoint="bottomTrailing" cornerRadius="<%= RAIL.itemRadius %>" />
+		<LinearGradient colors="<%= brand %>" startPoint="topLeading" endPoint="bottomTrailing" cornerRadius="<%= RAIL.itemRadius %>" />
 		<SystemImage name="<%= panel.icon %>" size="<%= RAIL.symbol %>" weight="semibold" color="white" label="<%= panel.title %>, selected" />
 	</ZStack>
 	<% else %>

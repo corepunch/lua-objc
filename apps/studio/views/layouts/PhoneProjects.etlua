@@ -1,0 +1,3 @@
+<ZStack maxWidth="infinity" maxHeight="infinity" background="secondaryBackground">
+	<%- partial("../sections/EmptyWorkspace.etlua", {projects = projects, status = status, phone = true}) %>
+</ZStack>

@@ -9,13 +9,14 @@
   local STAGE = { spacing = 12, barSpacing = 10, zoomSize = 13 }
 %>
 <VStack id="previewPane" spacing="<%= STAGE.spacing %>" flexGrow="1" maxWidth="infinity" maxHeight="infinity">
-	<Preview id="preview" background="clear" appearance="<%= appearance or "system" %>" zoom="<%= zoomValue or 1 %>" flexGrow="1" maxWidth="infinity" maxHeight="infinity" />
+	<Preview id="preview" background="clear" landscape="<%= tostring(landscape == true) %>" appearance="<%= appearance or "system" %>" zoom="<%= zoomValue or 1 %>" flexGrow="1" maxWidth="infinity" maxHeight="infinity" />
 	<HStack spacing="0" maxWidth="infinity">
 		<Spacer />
 		<GlassEffectContainer spacing="<%= STAGE.barSpacing %>" tint="<%= tint %>">
 			<HStack id="deviceBar" spacing="<%= STAGE.barSpacing %>" alignment="center">
 				<Menu title="<%= device %>" systemImage="iphone" style="glass" accessibilityLabel="Preview device">
-					<MenuItem title="<%= device %>" systemImage="iphone" checked="true" />
+					<MenuItem title="Portrait" systemImage="iphone" checked="<%= tostring(not landscape) %>" action="previewPortrait" />
+					<MenuItem title="Landscape" systemImage="iphone.landscape" checked="<%= tostring(landscape == true) %>" action="previewLandscape" />
 				</Menu>
 				<Button id="runButton" accessibilityLabel="<%= runLabel %>" systemImage="play.fill" action="reloadPreview" style="glassProminent" />
 				<Button systemImage="circle.lefthalf.filled" accessibilityLabel="Toggle Appearance" action="toggleAppearance" style="glass" />

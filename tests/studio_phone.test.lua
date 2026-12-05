@@ -42,10 +42,22 @@ local layout = xml.describeFile("apps/studio/views/layouts/Phone.etlua", {}).sou
 t.expect(layout:find('<Preview id="stage" fullScreen="true"', 1, true) ~= nil, "the project runs full screen in the preview host")
 local accessory = assert(layout:match("<BottomAccessory>(.-)</BottomAccessory>"), "Studio takes the bottom accessory of the project")
 t.expect(accessory:find('id="chrome"', 1, true) ~= nil, "which hosts the capsule template")
+local noop = function() end
+local direct = PhoneController.new({model = {}, showPreview = noop, chat = {}, actions = {openConversation = noop, dictate = noop}}, require("AppKit"))
+local renderFile = xml.renderFile
+xml.renderFile = function(path, ...)
+	local config, refs = renderFile(path, ...)
+	if refs.stage then refs.stage = {accessory = refs.chrome} end
+	return config, refs
+end
+direct:windowConfig()
+xml.renderFile = renderFile
+t.expect(direct.stage.accessory ~= nil, "opening directly into a project keeps the Studio capsule")
 t.expect(not layout:find("<GlassEffect", 1, true) and not layout:find("orientation=", 1, true),
 	"nothing floats over the project and the phone is not locked to landscape")
 t.expect(not pcall(xml.render, '<Preview><Label text="x" /></Preview>', {}, require("AppKit")), "a Preview takes no child but an accessory")
 
+t.expect(layout:find('landscapeAccessoryWidthFraction="0.5"', 1, true), "the floating prompt uses half the wide preview")
 local function capsule(state)
 	state.brand, state.tint, state.actions = Theme.brand, Theme.tint, {}
 	return xml.describeFile("apps/studio/views/sections/Capsule.etlua", state).source
