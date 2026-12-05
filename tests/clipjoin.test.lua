@@ -21,11 +21,11 @@ t.expect(window:find('statusBarHidden="true"', 1, true), "Status icons do not co
 t.expect(window:find('ignoresSafeArea="top" safeAreaPadding="bottom"', 1, true),
 	"Video reaches the display edge while tools clear the home indicator")
 local toolsHeight = resources.timelineHeight + resources.touchTarget + 2 * resources.timelineMargin
-t.assertEqual(resources.timelineHeight, 52, "Editing strips share a 52-point height")
-t.assertEqual(resources.timelineMargin, 10, "Editing strips have 10 points of space on either side")
+t.assertEqual(tonumber(resources.timelineHeight), 52, "Editing strips share a 52-point height")
+t.assertEqual(tonumber(resources.timelineMargin), 10, "Editing strips have 10 points of space on either side")
 local clipStrip = xml.describeFile(root .. "views/components/Timeline.etlua", {busy = true, resources = resources})
 local movieTimeline = xml.renderDescription(clipStrip, {MovieTimeline = function(props) return props end})
-t.assertEqual(movieTimeline.spacing, 2, "The timeline passes its clip spacing to UIKit")
+t.assertEqual(movieTimeline.spacing, 3, "The timeline passes its clip spacing to UIKit")
 for _, screen in ipairs({{390, 844}, {393, 852}, {440, 956}}) do
 	t.expect(screen[2] - 34 - toolsHeight >= screen[1] * 16 / 9,
 		"The full portrait canvas fits above the tools and home indicator")

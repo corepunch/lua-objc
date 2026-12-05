@@ -96,7 +96,10 @@
 	UICollectionViewFlowLayout *layout = (UICollectionViewFlowLayout *)_clips.collectionViewLayout;
 	spacing = MAX(0, spacing);
 	if (layout.minimumLineSpacing == spacing) return;
+	// UIKit can use interitem spacing for the single horizontal row.
 	layout.minimumLineSpacing = spacing;
+	layout.minimumInteritemSpacing = spacing;
+	[layout invalidateLayout];
 	[self setNeedsLayout];
 }
 - (void)setSegments:(NSArray<NSDictionary *> *)segments {

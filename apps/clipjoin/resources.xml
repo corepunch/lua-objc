@@ -11,7 +11,7 @@
 	<Number id="tightSpacing" value="4" />
 	<Number id="timelineHeight" value="52" />
 	<Number id="timelineMargin" value="10" />
-	<Number id="timelineSpacing" value="2" />
+	<Number id="timelineSpacing" value="3" />
 	<Number id="timelineMinWidth" value="64" />
 	<Number id="timelineMaxWidth" value="160" />
 	<Number id="timelinePointsPerSecond" value="24" />

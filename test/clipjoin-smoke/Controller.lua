@@ -119,11 +119,12 @@ function Smoke:createWindow()
 				local current = self.template.refs
 				local scrub = require("UIKitNative")._testMovieScrub
 				if current.timeline then
-					local spacing = self.resources.timelineSpacing
+					local spacing = tonumber(self.resources.timelineSpacing)
 					assert(current.timeline.spacing == spacing, "The native timeline must receive the template spacing")
 					local first = data.rows[1]
-					assert(math.abs(scrub(current.timeline, first.duration, -spacing / 2, true) - first.duration) < 0.0001,
-						"The middle of the clip gap must seek to the cut")
+					local cut = scrub(current.timeline, first.duration, -spacing / 2, true)
+					assert(math.abs(cut - first.duration) < 0.0001,
+						("The middle of the clip gap must seek to the cut (%.4f, expected %.4f)"):format(cut, first.duration))
 					local insideFirst = first.duration * (first.width - 1) / first.width
 					assert(math.abs(scrub(current.timeline, first.duration, -spacing - 1, true) - insideFirst) < 0.0001,
 						"The width of the gap must match the configured spacing")
