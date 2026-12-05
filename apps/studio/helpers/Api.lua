@@ -53,7 +53,15 @@ After mutation call self.template:update(self:data()). This reconciles native co
 <% for _, task in ipairs(tasks) do %> ... <% end %> repeats rows. Supply empty arrays instead of nil.
 Related model/controller/view changes belong in ONE applyFiles batch, so no intermediate file set disagrees about the data contract.
 A ready preview confirms initial rendering only. Test event handlers too; do not claim interactions work just because preview() returned ready.]],
-	games = [[A game project extends the shared game layer (require("game.Game"), game.Session, game.World, game.Input, game.Stage, a camera from game.cameras: Leash follows a hero, Chase rides behind a car).
+	games = [[For a turn-based game in StarterApp, keep its model, bound actions and Template:update pattern. Render the board in etlua with a SceneView and native buttons. No frame loop is needed. For a five-unit board centred at the origin:
+<SceneView id="board">
+	<Camera id="camera" position="0 10 4" lookAt="0 0 0" fieldOfView="36" fieldOfViewAxis="horizontal" />
+	<Light id="sun" type="directional" rotation="-55 35 0" intensity="1100" />
+	<Light id="sky" type="ambient" intensity="400" />
+	<Node id="hero" model="<%= heroPath %>" position="<%= x %> 0 <%= z %>" />
+</SceneView>
+Y is up. Use stable node ids. For overhead views choose floor and wall pieces without ceilings. searchAssets returns path and info including size and bounds. Prefer targeted searches to reading whole manifests.
+A real-time game project extends the shared game layer (require("game.Game"), game.Session, game.World, game.Input, game.Stage, a camera from game.cameras: Leash follows a hero, Chase rides behind a car).
 Read the project's AGENTS.md first: it says where each kind of change goes and which tests must keep passing.
 Levels are data in catalog/ (catalog/levels/*.lua, or catalog/tracks/*.lua in a racing game). A new level is a new data file plus one line in the catalog list; never code. Each level is checked when it loads; a failed check names the problem: fix the data, never weaken the check.
 A rule is a system: models/systems/<Name>.lua with update(world, dt, input), listed in models/World.lua SYSTEMS. Systems emit events (world:emit("coin", coin)); Model.lua REACTIONS says what each event means. Every emitted event needs a reaction.
@@ -61,7 +69,7 @@ input:axis() returns x, z (up is z -1, away from the camera); input:take("jump")
 The look of an entity kind is views/prefabs/<Kind>.etlua: <Node id="<%= coin.id %>" model="<%= assets %>coin-gold.glb" spin="150" bob="0.08" transition="pop" />.
 Node attributes: id, model, position "x y z", rotation "x y z" degrees, scale, spin, bob, transition (pop, rise, fade), animation (a model clip such as idle, walk, jump), hidden, opacity.
 Moving things move by poses: World:poses() returns {id=..., x=..., y=..., z=..., yaw=...}; never re-render the stage to move something.
-Models come from shared kits: assets/kenney/<kit>/models/<name>.glb. Call readKit before placing a model: it lists every model's size {w, h, d}, pivot, tags and clips. Use only names it lists.
+Models come from shared kits: assets/kenney/<kit>/models/<name>.glb. Use searchAssets before placing models. readKit lists every model's size {w, h, d}, pivot, tags and clips. Use only names it lists.
 Place scenery freely: any position, any yaw, overlapping is fine; no grid. Check the size so pieces touch instead of floating. A racing track is the exception: its road is a list of pieces the game joins end to end (see AGENTS.md).
 Do not add timers, per-frame template renders, or ns view constructors. The game loop already runs.]],
 }
@@ -76,5 +84,42 @@ function Api.kit(name, read)
 	local ok, source = pcall(read, "assets/kenney/" .. name .. "/manifest.lua")
 	if not ok or not source then return nil, "No asset kit named " .. name end
 	return source
+end
+-- Literal roots also declare Studio's standalone bundle dependencies.
+local roots = {
+	"assets/kenney/platformer-kit/", "assets/kenney/modular-dungeon-kit/",
+	"assets/kenney/furniture-kit/", "assets/kenney/racing-kit/",
+	"assets/kenney/car-kit/", "assets/kenney/space-kit/",
+}
+
+function Api.searchAssets(query, read)
+	if type(query) ~= "string" or not query:find("%S") then
+		return {error = "Supply a model name, kit or tag"}
+	end
+	query = query:lower():match("^%s*(.-)%s*$")
+	local matches, unavailable = {}, {}
+	for _, root in ipairs(roots) do
+		local kit = root:match("([^/]+)/$")
+		local source = Api.kit(kit, read)
+		local chunk = source and load(source, root, "t", {})
+		if chunk then
+			for name, info in pairs(chunk()) do
+				local terms = name .. " " .. kit .. " " .. table.concat(info.tags or {}, " ")
+				if terms:lower():find(query, 1, true) then
+					table.insert(matches, {name=name, path=root .. "models/" .. name .. ".glb", info=info})
+				end
+			end
+		else
+			table.insert(unavailable, kit)
+		end
+	end
+	table.sort(matches, function(a,b)
+		local x,y = a.name:lower() == query, b.name:lower() == query
+		if x ~= y then return x end
+		return a.path < b.path
+	end)
+	local total = #matches
+	for i = total, 13, -1 do matches[i] = nil end
+	return {matches=matches, total=total, unavailable=unavailable}
 end
 return Api

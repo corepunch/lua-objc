@@ -85,4 +85,24 @@ t.expect(documents["MyGame/AGENTS.md"] ~= nil,"a game project carries its agent 
 t.expect(documents["MyGame/models/systems/Hero.lua"] ~= nil and documents["MyGame/catalog/levels/meadow.lua"] ~= nil,
 	"nested template folders are copied")
 t.expect(platformer.workspace.seed["demo/playground/AGENTS.md"] ~= nil,"the agent can read AGENTS.md from the project")
+-- A creator asks for a furnished dungeon in their new platformer.
+require("data.model").bind(require("apps.studio.Store")())
+local session = require("apps.studio.services.Session").open(platformer.workspace.storage, platformer.workspace.seed, platformer.id)
+local agent = require("apps.studio.services.Agent").new(session,nil,{decode=function(v) return v end},function() return true end,nil,nil,read)
+local function tool(name,args)
+	return agent:execute({["function"]={name=name,arguments=args}})
+end
+local stage = "demo/playground/views/pages/Stage.etlua"
+local content = tool("readFile",{path=stage})
+for i,name in ipairs({"corridor","chair","character-oobi"}) do
+	local model = tool("searchAssets",{query=name}).matches[1]
+	t.assertEqual(model.name,name,"exact model comes first")
+	t.expect(model.info.bounds and read(model.path):sub(1,4)=="glTF","placement data and actual GLB")
+	content = content:gsub("</SceneView>", '<Node model="'..model.path..'" position="'..(i-1)..' 0 -5" /></SceneView>')
+end
+t.expect(tool("applyFiles",{files={{path=stage,content=content}}}).saved,"save the furnished stage")
+t.assertEqual(documents["MyGame/views/pages/Stage.etlua"],content,"scene saved to the new project")
+t.expect(tool("searchAssets",{query=" "}).error,"blank query rejected")
+t.assertEqual(tool("searchAssets",{query="../"}).total,0,"query is literal")
+t.assertEqual(#tool("searchAssets",{query="Dungeon"}).matches,12,"bounded results")
 os.exit(t.summary() and 0 or 1)

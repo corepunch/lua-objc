@@ -7,7 +7,7 @@ This is a 3-D racing game built on the shared game layer (`game.Game`,
 person asking may be a child who cannot fix broken code.
 
 Before you change anything, call `readDocumentation("games")`. Before you
-place or add a model, call `readKit("racing-kit")`.
+place or add a model, use searchAssets or readKit. Other kits use their own full model paths.
 
 ## Where each change goes
 

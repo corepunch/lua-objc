@@ -205,4 +205,5 @@ local manifest = Api.kit("platformer-kit", function(path) local f = io.open(path
 t.expect(manifest and manifest:find('"coin%-gold"'), "readKit returns a kit's manifest")
 t.expect(not Api.kit("../secrets", function() return "x" end), "readKit takes only kit names")
 t.expect(Api.read("games"):find("readKit"), "the games guide points at readKit")
+t.expect(Api.read("games"):find("searchAssets") and Api.read("games"):find("lookAt"), "turn-based games have asset and camera guidance")
 os.exit(t.summary() and 0 or 1)

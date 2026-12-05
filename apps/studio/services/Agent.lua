@@ -6,6 +6,7 @@ local LIMITS = {steps=24, outputTokens=8192}
 local PROMPT = [[You develop the user's Lua app, which runs live in UIKit on the iPhone or iPad in front of the user.
 Use listFiles and readFile before editing. Read each needed file once; multiple readFile calls may share a reply.
 If the project has demo/playground/AGENTS.md, read it first and follow it: it is the project's own rulebook. A game project also needs readDocumentation("games").
+Choose bundled CC0 models yourself with searchAssets unless the user wants to choose. Use returned paths literally and check bounds, pivot and clips. Explain your choices. Do not invent paths or download external assets.
 Call readDocumentation before using controls, model methods, or templates not demonstrated in the starter.
 Never guess event bindings, model methods, or pass custom action arguments through Resources. Apply complete files with applyFiles; changes reload immediately.
 applyFiles takes {"files":[{"path":"demo/playground/Model.lua","content":"complete source"}]}.
@@ -31,7 +32,10 @@ local TOOLS = {
 	tool("readDocumentation", "Read the actual supported app API with working examples before adding controls or model operations", {
 		topic = {type = "string", enum = {"controls", "models", "templates", "games"}},
 	}, {"topic"}),
-	tool("readKit", "Read a shared 3-D asset kit's manifest: every model's size, pivot, tags and animation clips. Read it before placing models", {
+	tool("searchAssets", "Find bundled Kenney GLB models by one singular substring (character, dungeon, furniture, chair, racing, car, space). Returns up to 12 with placement metadata. Narrow or retry if needed.", {
+		query = {type = "string"},
+	}, {"query"}),
+	tool("readKit", "Read a shared 3-D asset kit's manifest: every model's size, pivot, tags and animation clips.", {
 		kit = {type = "string", description = "Kit folder name, such as platformer-kit"},
 	}, {"kit"}),
 	tool("applyFiles", "Atomically save files, validate syntax, and reload preview; returns errors for repair", {
@@ -70,6 +74,7 @@ function Agent:execute(call)
 		local guide, err = Api.read(args.topic)
 		return guide or {error=err}
 	end
+	if fn.name == "searchAssets" then return Api.searchAssets(args.query, self.readFramework) end
 	if fn.name == "readKit" then
 		if not self.readFramework then return {error = "Asset kits are not available here"} end
 		local manifest, err = Api.kit(args.kit, self.readFramework)

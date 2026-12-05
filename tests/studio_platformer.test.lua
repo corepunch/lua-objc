@@ -55,6 +55,14 @@ local function renderWith(path, edit)
 	p:close()
 	return ok, tostring(problem)
 end
+local furnished, reason = renderWith("views/pages/Stage.etlua", function(source)
+	for _, name in ipairs({"corridor","chair"}) do
+		local model = require("apps.studio.helpers.Api").searchAssets(name, read).matches[1]
+		source = source:gsub("</SceneView>", '<Node model="' .. model.path .. '" position="0 0 -5" /></SceneView>')
+	end
+	return source
+end)
+t.expect(furnished ~= nil, "Studio previews a platformer with dungeon and furniture models: " .. reason)
 local ok, problem = renderWith("catalog/levels/meadow.lua", function(s) return s:gsub("{0.6, 1, %-2.7}", "{0.6, 9, -2.7}", 1) end)
 t.expect(not ok and problem:find("coin 2") and problem:find("cannot be reached"), "an unreachable coin is named")
 ok, problem = renderWith("catalog/levels/meadow.lua", function(s) return s:gsub('"block%-grass%-large", 0, 0, 0', '"block-grass-larg", 0, 0, 0', 1) end)

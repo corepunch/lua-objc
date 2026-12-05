@@ -7,7 +7,7 @@ kits whose path its sources name.
 
 ```
 assets/kenney/<kit>/
-  models/*.glb            glTF models as Kenney ships them
+  models/*.glb            binary glTF models
   models/Textures/        the kit's palette texture(s), shared by every model
   previews/*.png          one picture per model, for people and agents
   manifest.lua            generated: size, footprint and tags per model
@@ -24,7 +24,9 @@ Models are drawn by `<Node model="assets/kenney/<kit>/models/<name>.glb">`.
 | `space-kit` | 153 | space bases, terrain, rockets, craft, rocks, astronauts | a terrain tile is 1 x 1 |
 
 The manifest gives every model's size; scale pieces from different kits so
-they agree. All four use Kenney's flat low-poly look and sit together.
+they agree. Studio searches all six kits offline. Create a 3-D Platformer and ask the agent to add a furnished dungeon or pick a different character. To choose yourself, ask it to list matching models before editing.
+
+The [Modular Dungeon Kit 2.0](https://opengameart.org/content/modular-dungeon-kit) includes 39 pieces. A corridor is 4 × 4 units. The [Furniture Pack 1.0](https://opengameart.org/content/furniture-kit) includes 120 props. Its OBJ/MTL files were imported into Blender at 0.1 scale, transforms applied and exported as GLB. A chair is 0.47 units tall. Both retain Kenney’s CC0 license.
 
 ## Adding a kit
 
