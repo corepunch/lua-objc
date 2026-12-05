@@ -52,6 +52,24 @@ local ok = pcall(function()
 end)
 t.expect(not ok, "missing controller action is rejected")
 
+local function reel(order)
+	return xml.describe([[
+<ScrollView horizontal="true" vertical="false">
+	<HStack id="reel" reorderable="true" reorderContainer="move">
+		<% for _, id in ipairs(order) do %><Label key="<%= id %>" text="<%= id %>" /><% end %>
+	</HStack>
+</ScrollView>]], {order = order, actions = actions})
+end
+local host = ns.VStack()
+local mounted = xml.mount(reel({"a", "b"}), ns, host)
+local nativeReel = mounted.refs.reel
+xml.reconcile(mounted, reel({"b", "a", "c"}), ns, host)
+t.expect(mounted.refs.reel == nativeReel, "Adding a clip keeps the native filmstrip")
+items = {"b", "a", "c"}
+ns._testReorderMove(nativeReel, 3, 1)
+t.assertEqual(table.concat(items, ","), "c,b,a", "A newly inserted thumbnail participates in native reorder")
+xml.unmount(mounted, ns)
+
 local rows = {}
 for index = 1, 1000 do rows[index] = { title = "Item " .. index } end
 local lazy = xml.render([[

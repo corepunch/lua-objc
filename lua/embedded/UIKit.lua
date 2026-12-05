@@ -40,6 +40,7 @@ local layout_properties = {
 	"flexBasis",
 	"fillWidth",
 	"containerRelativeWidth",
+	"containerRelativeAspectRatio",
 	"fillHeight",
 	"fitDiameter",
 	"fixedSize",
@@ -132,7 +133,7 @@ function UIKit.Window(props)
 		vc.overrideUserInterfaceStyle = userInterfaceStyles[props.appearance]
 	end
 	-- If scene installation fails, do not leak the pushed scope.
-	local ok, win = pcall(bridge._installScene, vc, props.title or "", props.orientation)
+	local ok, win = pcall(bridge._installScene, vc, props.title or "", props.orientation, props.statusBarHidden)
 	if not ok then
 		scope:close()
 		error(win, 2)
@@ -1272,7 +1273,9 @@ end
 --- @example <VideoPlayer id="preview" />
 --- @platform UIKit.
 function UIKit.VideoPlayer(props)
-	return applyLayout(bridge._videoPlayer(), props)
+	local view = bridge._videoPlayer()
+	if props and props.maximumPreviewCrop then view.maximumPreviewCrop = props.maximumPreviewCrop end
+	return applyLayout(view, props)
 end
 
 --- Displays rows of data in a native table or list control.
@@ -1286,6 +1289,14 @@ end
 --- @prop width number optional. Component-specific setting passed to the native control.
 --- @example <List />
 --- @platform AppKit uses the AppKit implementation. UIKit uses the UIKit implementation.
+function UIKit.MovieTimeline(props)
+	return applyLayout(bridge._movieTimeline(props.onChange), props)
+end
+
+function UIKit.TrimTimeline(props)
+	return applyLayout(bridge._trimTimeline(props.onChange), props)
+end
+
 function UIKit.List(props)
 	local columns = props.columns
 	if not columns or type(columns) ~= "table" then

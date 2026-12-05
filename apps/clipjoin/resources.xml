@@ -1,16 +1,18 @@
 <Resources>
 	<Number id="margin" value="16" />
 	<Number id="readableWidth" value="672" />
-	<Number id="stackedEditorWidth" value="540" />
+	<Number id="formatLabelWidth" value="36" />
 	<Number id="rowSpacing" value="8" />
-	<Number id="captionSpacing" value="4" />
-	<Number id="captionSize" value="12" />
 	<Number id="touchTarget" value="44" />
-	<Number id="titleSize" value="28" />
+	<Number id="maximumPreviewCrop" value="0.08" />
 	<Number id="previewMinHeight" value="108" />
-	<Number id="filterSide" value="84" />
-	<Number id="filterStripHeight" value="110" />
-	<Number id="thumbnailCorner" value="8" />
-	<Number id="clipRowHeight" value="72" />
-	<Number id="clipThumbnailSide" value="56" />
+	<Number id="filterGap" value="6" />
+	<Number id="thumbnailCorner" value="6" />
+	<Number id="tightSpacing" value="4" />
+	<Number id="timelineHeight" value="52" />
+	<Number id="timelineMargin" value="10" />
+	<Number id="timelineSpacing" value="2" />
+	<Number id="timelineMinWidth" value="64" />
+	<Number id="timelineMaxWidth" value="160" />
+	<Number id="timelinePointsPerSecond" value="24" />
 </Resources>

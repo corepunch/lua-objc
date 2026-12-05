@@ -90,6 +90,11 @@ static int bridge_AppKitReorder_attach(lua_State *L) {
 		lua_pop(L, 1);
 		[items addObject:item];
 	}
+	LuaContainerReorder *previous = (LuaContainerReorder *)container.reorder;
+	for (NSView *item in previous.items) {
+		for (NSGestureRecognizer *gesture in item.gestureRecognizers)
+			if (gesture.target == previous && gesture.action == @selector(dragItem:)) [item removeGestureRecognizer:gesture];
+	}
 	LuaContainerReorder *delegate = [LuaContainerReorder new];
 	delegate.container = container;
 	delegate.items = items;

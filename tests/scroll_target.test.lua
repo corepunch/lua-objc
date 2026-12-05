@@ -33,6 +33,19 @@ local plain = xml.render([[<VStack><Label id="x" text="Plain" containerRelativeW
 plain.size = ns.Size(300, 100); plain:layout(300)
 t.expect(plain.subviews[1].size.width < 300, "containerRelativeWidth only applies inside a horizontal scroll view")
 
+local strip, tiles = xml.render([[
+<ScrollView horizontal="true" vertical="false">
+	<HStack spacing="6">
+		<ZStack id="square" containerRelativeWidth="0.207" containerRelativeAspectRatio="1" />
+	</HStack>
+</ScrollView>]], {}, ns)
+for _, width in ipairs({320, 390, 672}) do
+	strip.size = ns.Size(width, 120)
+	strip:layout(width)
+	local side = math.floor(width * 0.207)
+	t.assertSize(tiles.square, side, side, "The thumbnail stays square at width " .. width)
+end
+
 local uikit = assert(io.open("src/uikit/constructors.m", "r")):read("*a")
 t.expect(uikit:find("scrollViewWillEndDragging", 1, true) ~= nil,
 	"UIKit snaps released drags to the content's children")

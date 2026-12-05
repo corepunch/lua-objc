@@ -147,11 +147,22 @@ run through `make test`. On this machine the broad suite has unrelated failures
 from Homebrew Lua 5.5, unavailable Metal rendering, and restricted system services;
 the Studio-only target remains independent of those dependencies.
 
-## App Store preparation with Fastlane
+## App Store release
 
-The App Store draft is [Lua Studio: iPhone App Builder](https://appstoreconnect.apple.com/apps/6831704812/distribution),
-app ID `6831704812`, bundle ID `org.luaobjc.studio`. The installed app remains
-**Lua Studio**. Version `1.0.0` is iPad-only, free, and set to manual release.
+[Lua Studio: Code & Games](https://appstoreconnect.apple.com/apps/6831704812/distribution)
+has app ID `6831704812` and bundle ID `org.luaobjc.studio`. The installed name
+is Lua Studio. Version 1.0.0 build 5 was submitted on December 5, 2026 for
+iPhone and iPad with automatic release after approval. Use the universal
+`ios` record in `scripts/release/apps.json` and the `corepunch` profile in
+`asc`. Check the live review state before making further changes.
+
+The six screenshots per device are in the local build output
+`build/studio-store-5/{iPhone,iPad}/selected`. The four older screenshots in
+`store-assets/screenshots` belong to build 4. Do not upload those over build 5.
+
+### Historical Fastlane workflow through build 4
+
+The following describes the earlier iPad-only submission with manual release.
 
 Run these commands from the repository root with the existing Fastlane installation:
 

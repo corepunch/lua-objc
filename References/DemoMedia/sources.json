@@ -1,0 +1,25 @@
+{
+  "license": "https://unsplash.com/license",
+  "photos": {
+    "forest": {
+      "author": "Paul Jarvis",
+      "photo": "https://unsplash.com/photos/6J--NXulQCs",
+      "download": "https://picsum.photos/id/10/1200/1800"
+    },
+    "waterfall": {
+      "author": "Paul Jarvis",
+      "photo": "https://unsplash.com/photos/NYDo21ssGao",
+      "download": "https://picsum.photos/id/15/1200/1800"
+    },
+    "mountains": {
+      "author": "Go Wild",
+      "photo": "https://unsplash.com/photos/V0yAek6BgGk",
+      "download": "https://picsum.photos/id/29/1200/1800"
+    },
+    "coast": {
+      "author": "Paul Jarvis",
+      "photo": "https://unsplash.com/photos/gkT4FfgHO5o",
+      "download": "https://picsum.photos/id/16/1200/1800"
+    }
+  }
+}

@@ -1,0 +1,202 @@
+[
+  {
+    "rank": 1,
+    "name": "Canva",
+    "ratings": 3648233,
+    "appStore": "https://apps.apple.com/us/app/canva-ai-video-photo-editor/id897446215",
+    "asset": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/a8/87/e7/a887e71c-4fc5-781d-36b9-7c512132c496/4.png/900x1800bb.jpg",
+    "file": "Screenshots/01-canva.jpg",
+    "note": "Превью, дорожка и инструменты отделены друг от друга даже в универсальном редакторе.",
+    "index": 5
+  },
+  {
+    "rank": 2,
+    "name": "InShot",
+    "ratings": 2534567,
+    "appStore": "https://apps.apple.com/us/app/inshot-video-editor/id997362197",
+    "asset": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/b3/e1/68/b3e168f6-5fb4-a36b-7b4c-b67a0b99044f/a6c1eed2-18ab-47b2-a1b7-52439148b2e6_01-1.jpg/900x1800bb.jpg",
+    "file": "Screenshots/02-inshot.jpg",
+    "note": "Большое превью, плёнка клипов и нижний ряд действий. Сравнить плотность интерфейса.",
+    "index": 1
+  },
+  {
+    "rank": 3,
+    "name": "Picsart",
+    "ratings": 1197445,
+    "appStore": "https://apps.apple.com/us/app/picsart-ai-photo-editor-video/id587366035",
+    "asset": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/8b/27/06/8b2706a9-cee5-970d-2024-9c1d332f3fd0/2._Remove_background_Dark.jpg/900x1800bb.jpg",
+    "file": "Screenshots/03-picsart.jpg",
+    "note": "Удаление фона показано в контексте одного инструмента и с видимым результатом.",
+    "index": 2
+  },
+  {
+    "rank": 4,
+    "name": "CapCut",
+    "ratings": 1129056,
+    "appStore": "https://apps.apple.com/us/app/capcut-video-photo-editor/id1500855883",
+    "asset": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/90/d5/4b/90d54b90-e0a3-72e4-7e04-f60f498f204e/4.png/900x1800bb.jpg",
+    "file": "Screenshots/04-capcut.jpg",
+    "note": "Дорожка остаётся видимой в режиме переходов. Снизу появляется контекстный набор переходов.",
+    "index": 4
+  },
+  {
+    "rank": 5,
+    "name": "Funimate",
+    "ratings": 672591,
+    "appStore": "https://apps.apple.com/us/app/funimate-video-motion-editor/id844570015",
+    "asset": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/ae/69/eb/ae69eb2f-0c66-2f41-41f9-fa0f71366067/49ff8923-6225-44b8-8bbd-6027ad373143_EN_10_5.5_display.jpg/900x1800bb.jpg",
+    "file": "Screenshots/05-funimate.jpg",
+    "note": "Образцы цветовых эффектов рядом с превью. По стилю это более насыщенный интерфейс.",
+    "index": 3
+  },
+  {
+    "rank": 6,
+    "name": "Splice",
+    "ratings": 431730,
+    "appStore": "https://apps.apple.com/us/app/splice-video-editor-maker/id409838725",
+    "asset": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource122/v4/91/12/50/91125052-c348-515d-5933-b936c73a3cb0/6339ad05-07cb-4c91-a05a-e8bf6abd30ea_default__screenshots__iOS-5.5-in__02.jpg/900x1800bb.jpg",
+    "file": "Screenshots/06-splice.jpg",
+    "note": "Превью и положение воспроизведения первичны. Многодорожечность занимает заметную часть экрана.",
+    "index": 2
+  },
+  {
+    "rank": 7,
+    "name": "Videoshop",
+    "ratings": 363987,
+    "appStore": "https://apps.apple.com/us/app/videoshop-video-editor/id615563599",
+    "asset": "https://is1-ssl.mzstatic.com/image/thumb/Purple116/v4/89/7e/8b/897e8bed-0e0a-fa5a-57e8-83a03b1a1091/pr_source.png/900x1800bb.jpg",
+    "file": "Screenshots/07-videoshop.jpg",
+    "note": "Прямой референс на склейку. Кадры клипов дают визуальный порядок.",
+    "index": 4
+  },
+  {
+    "rank": 8,
+    "name": "Prequel",
+    "ratings": 348143,
+    "appStore": "https://apps.apple.com/us/app/prequel-photo-video-editor/id1325756279",
+    "asset": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/b5/6d/2c/b56d2ccd-d4fe-dd3f-13f8-d46bc7c84ba3/screen_6.5_4.jpg/900x1800bb.jpg",
+    "file": "Screenshots/08-prequel.jpg",
+    "note": "Кадр занимает почти весь экран. Снизу коллекция визуальных пресетов.",
+    "index": 4
+  },
+  {
+    "rank": 9,
+    "name": "VN",
+    "ratings": 327960,
+    "appStore": "https://apps.apple.com/us/app/vn-photo-video-editor/id1343581380",
+    "asset": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/1f/38/45/1f3845bd-4883-2d57-58fa-bddb8eec56eb/en_plus_01.png/900x1800bb.jpg",
+    "file": "Screenshots/09-vn.jpg",
+    "note": "Одна линия воспроизведения пересекает несколько дорожек. Полезно для ориентации, избыточно для простой склейки.",
+    "index": 10
+  },
+  {
+    "rank": 10,
+    "name": "iMovie",
+    "ratings": 326394,
+    "appStore": "https://apps.apple.com/us/app/imovie/id377298193",
+    "asset": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/e8/52/ce/e852ce67-b8a6-148f-c325-1ba829e4bc47/f73912a3-29ab-49ed-bfa1-116eac159aca_iPhone_5_U002c5_Screen_05.png/900x1800bb.jpg",
+    "file": "Screenshots/10-imovie.jpg",
+    "note": "Превью сверху, плёнка и линия воспроизведения ниже. Инструменты появляются рядом с выделенным клипом.",
+    "index": 5
+  },
+  {
+    "rank": 11,
+    "name": "VivaVideo",
+    "ratings": 279581,
+    "appStore": "https://apps.apple.com/us/app/vivavideo-video-cut-editor/id738897668",
+    "asset": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/bc/bc/8a/bcbc8ab2-49ff-6a6a-9939-5c74cb4b08d5/1_U591a_U8f68_U7f16_U8f91_U9875.jpg/900x1800bb.jpg",
+    "file": "Screenshots/11-vivavideo.jpg",
+    "note": "Вертикальное видео крупно в центре, монтажные действия внизу.",
+    "index": 1
+  },
+  {
+    "rank": 12,
+    "name": "Filmmaker Pro",
+    "ratings": 263239,
+    "appStore": "https://apps.apple.com/us/app/filmmaker-pro-video-editor/id1082956994",
+    "asset": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/32/5a/b2/325ab2e1-b654-e008-3a08-6188d3ca6bcc/9b45457f-c22d-44de-a73b-932923a9dcf9_Filmmaker_Pro_screenshot_1__5.5_U0022_English.png/900x1800bb.jpg",
+    "file": "Screenshots/12-filmmaker-pro.jpg",
+    "note": "Компактные пиктограммы и подробный таймлайн. Сравнить, где плотность начинает мешать читаемости.",
+    "index": 1
+  },
+  {
+    "rank": 13,
+    "name": "KineMaster (OLD)",
+    "ratings": 261888,
+    "appStore": "https://apps.apple.com/us/app/kinemaster-old/id1223932558",
+    "asset": "https://is1-ssl.mzstatic.com/image/thumb/Purple125/v4/4f/94/31/4f943186-792d-6ac4-2e1e-3a98974bbb5f/3abc76a7-681f-4a2b-b1cb-cb51601e8537_01-Layers.jpg/900x1800bb.jpg",
+    "file": "Screenshots/13-kinemaster-old.jpg",
+    "note": "Горизонтальный редактор в исторической версии. Много параметров одновременно.",
+    "index": 1
+  },
+  {
+    "rank": 14,
+    "name": "VivaCut",
+    "ratings": 222678,
+    "appStore": "https://apps.apple.com/us/app/vivacut-ai-video-editor/id1489090374",
+    "asset": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/ef/bd/0a/efbd0a34-8b94-e6cd-d62c-e12c078744b4/e786f0b2-361b-49fa-b81d-77f50093f107_vivacut-2.jpg/900x1800bb.jpg",
+    "file": "Screenshots/14-vivacut.jpg",
+    "note": "В режиме фильтров видны варианты обработки, общая дорожка и интенсивность.",
+    "index": 8
+  },
+  {
+    "rank": 15,
+    "name": "Video Editor · Luni",
+    "ratings": 218209,
+    "appStore": "https://apps.apple.com/us/app/video-editor/id1438312320",
+    "asset": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/9b/e7/f5/9be7f5ba-a680-f2a7-f44a-f285e6aaa8ee/1a347d5e-46d2-465f-aa09-5d541862d0e7_V1-8-Screenshot-01-EN.png/900x1800bb.jpg",
+    "file": "Screenshots/15-video-editor-luni.jpg",
+    "note": "Большое превью и короткий путь от выбранного клипа к монтажным действиям.",
+    "index": 1
+  },
+  {
+    "rank": 16,
+    "name": "Zoomerang",
+    "ratings": 174494,
+    "appStore": "https://apps.apple.com/us/app/zoomerang-ai-video-maker/id1361030006",
+    "asset": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/df/6f/a7/df6fa7af-8244-d180-cbc6-7bc8b43b932e/86080ae9-9b42-4097-9449-c9a8d04d0078_8.jpg/900x1800bb.jpg",
+    "file": "Screenshots/16-zoomerang.jpg",
+    "note": "Обрезка и разрезание выделены в отдельный режим под вертикальным превью.",
+    "index": 6
+  },
+  {
+    "rank": 17,
+    "name": "Videoleap",
+    "ratings": 146174,
+    "appStore": "https://apps.apple.com/us/app/videoleap-ai-video-editor/id1255135442",
+    "asset": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/ab/d9/ff/abd9ff8a-bf56-6659-7ec2-b5f18b09e040/586a7d77-adde-47ab-93f6-8c58164e0c09_5.5_U0027-Filters.jpg/900x1800bb.jpg",
+    "file": "Screenshots/17-videoleap.jpg",
+    "note": "Фильтры собраны в горизонтальную панель с визуальными образцами.",
+    "index": 5
+  },
+  {
+    "rank": 18,
+    "name": "Tempo",
+    "ratings": 143961,
+    "appStore": "https://apps.apple.com/us/app/tempo-music-video-maker/id1312830469",
+    "asset": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource116/v4/07/e9/b5/07e9b55e-3431-375d-b084-40b71d045d42/4b2df605-e956-45ce-9196-b35fa820f6d5_tempo5.5-1.jpg/900x1800bb.jpg",
+    "file": "Screenshots/18-tempo.jpg",
+    "note": "Выбранный эффект виден на превью. Подходит для сравнения с интерфейсом шаблонов.",
+    "index": 3
+  },
+  {
+    "rank": 19,
+    "name": "Magisto",
+    "ratings": 123389,
+    "appStore": "https://apps.apple.com/us/app/magisto-video-editor-maker/id486781045",
+    "asset": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource124/v4/2f/f5/2c/2ff52cfd-777e-a161-f3e0-0743acb2b508/-a30e-49ac35a0ee3e_iPhone_5.5_-_Magisto_Smart_Video_Editor_U002c_Video_Maker_U002c_Movie_Maker_U002c_Movie_Editor__U0026_Slideshow_with_Music_Maker_-_set_video_length.png/900x1800bb.jpg",
+    "file": "Screenshots/19-magisto.jpg",
+    "note": "Длительность выбирается из ограниченного набора, с упором на результат.",
+    "index": 2
+  },
+  {
+    "rank": 20,
+    "name": "Edits",
+    "ratings": 110907,
+    "appStore": "https://apps.apple.com/us/app/edits-video-editor/id6738967378",
+    "asset": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/b9/05/15/b9051539-69bd-863c-8f39-c1dc2f1bfebf/04_en_US_iOS69-1320x2868-Keyframes.png/900x1800bb.jpg",
+    "file": "Screenshots/20-edits.jpg",
+    "note": "Выделение и линия воспроизведения на таймлайне. У инструмента есть собственная нижняя панель.",
+    "index": 3
+  }
+]

@@ -9,6 +9,7 @@ __attribute__((weak)) UIWindow *LRTApplicationWindow(void) {
 /* `landscape` or `portrait` from the window's `orientation`; nil allows
  * every orientation the app's Info.plist does. */
 @property (nonatomic, copy) NSString *orientation;
+@property (nonatomic) BOOL statusBarHidden;
 @property (nonatomic, strong) LuaReg *disappearCallback;
 @property (nonatomic) BOOL keyboardWasVisible;
 @property (nonatomic) CGFloat keyboardRootHeight;
@@ -18,6 +19,9 @@ static void uikit_scroll_mark_keyboard(UIView *view);
 static void uikit_reload_keyboard_toolbar(UIViewController *controller);
 
 @implementation LuaHostingController
+- (BOOL)prefersStatusBarHidden {
+	return self.statusBarHidden || [super prefersStatusBarHidden];
+}
 - (BOOL)prefersInterfaceOrientationLocked {
 	return self.orientation.length > 0;
 }
@@ -231,6 +235,7 @@ static int bridge_install_scene(lua_State *L) {
 		return luaL_error(L, "UIKit.Window requires an attached UIWindowScene");
 	}
 	if ([root isKindOfClass:LuaHostingController.class]) {
+		((LuaHostingController *)root).statusBarHidden = lua_toboolean(L, 4);
 		((LuaHostingController *)root).orientation = orientation ? @(orientation) : nil;
 	}
 	window.rootViewController = root;

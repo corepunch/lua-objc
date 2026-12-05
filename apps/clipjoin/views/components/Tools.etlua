@@ -1,0 +1,7 @@
+<%- partial("ThumbnailStrip.etlua", {items = filters}) %>
+<HStack paddingHorizontal="@margin" alignment="center" maxWidth="infinity">
+	<Label text="Filters" weight="semibold" />
+	<Spacer />
+	<Label text="<%= selectedFilter %>" color="secondaryLabel" lines="1" />
+	<Button title="Done" action="doneFilters" style="glassProminent" minHeight="@touchTarget" />
+</HStack>

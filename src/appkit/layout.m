@@ -332,9 +332,13 @@ typedef struct {
 static void apply_container_relative_widths(NSView *view, CGFloat available) {
 	for (NSView *child in view.subviews) {
 		NSNumber *fraction = objc_getAssociatedObject(child, &kKeys[kContainerRelativeWidthKey]);
-		if (fraction.doubleValue > 0)
-			objc_setAssociatedObject(child, &kKeys[kFixedWidthKey],
-				@(floor(MAX(0, available) * fraction.doubleValue)), OBJC_ASSOCIATION_RETAIN);
+		if (fraction.doubleValue > 0) {
+			CGFloat width = floor(MAX(0, available) * fraction.doubleValue);
+			objc_setAssociatedObject(child, &kKeys[kFixedWidthKey], @(width), OBJC_ASSOCIATION_RETAIN);
+			CGFloat ratio = [objc_getAssociatedObject(child, &kKeys[kContainerRelativeAspectRatioKey]) doubleValue];
+			if (ratio > 0) objc_setAssociatedObject(child, &kKeys[kFixedHeightKey],
+				@(width / ratio), OBJC_ASSOCIATION_RETAIN);
+		}
 		if (![child isKindOfClass:NSScrollView.class]) apply_container_relative_widths(child, available);
 	}
 }

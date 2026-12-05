@@ -1,0 +1,22 @@
+<ScrollView id="thumbnailStrip" horizontal="true" vertical="false" maxWidth="infinity" height="@timelineHeight">
+	<HStack alignment="center" spacing="@filterGap">
+		<% for _, item in ipairs(items) do %>
+			<Button key="<%= item.id %>" action="<%= item.id %>" style="plain"
+				accessibilityLabel="<%= item.title %><%= item.selected and ', selected' or '' %>">
+				<ZStack alignment="bottomTrailing" width="@timelineHeight" height="@timelineHeight"
+					background="secondaryBackground" cornerRadius="@thumbnailCorner" clipsToBounds="true">
+					<% if item.thumbnail then %>
+						<Image src="<%= item.thumbnail %>" resizable="true" contentMode="fill" maxWidth="infinity" maxHeight="infinity" />
+					<% else %>
+						<ZStack alignment="center" maxWidth="infinity" maxHeight="infinity">
+							<SystemImage name="film" color="secondaryLabel" />
+						</ZStack>
+					<% end %>
+					<% if item.selected then %>
+						<SystemImage name="checkmark.circle.fill" color="white" padding="@rowSpacing" />
+					<% end %>
+				</ZStack>
+			</Button>
+		<% end %>
+	</HStack>
+</ScrollView>

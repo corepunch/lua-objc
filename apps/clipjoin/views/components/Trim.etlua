@@ -1,15 +1,8 @@
-<VStack alignment="leading" spacing="@rowSpacing" maxWidth="infinity" paddingHorizontal="@margin">
-	<HStack alignment="center" maxWidth="infinity">
-		<Label text="<%= trim.name %>" lines="1" weight="semibold" />
-		<Spacer />
-		<Button title="Done" action="doneTrim" style="bordered" minHeight="@touchTarget" />
-	</HStack>
-	<Label text="Start · <%= trim.startText %>" />
-	<Slider min="0" max="<%= trim.duration %>" value="<%= trim.start %>" onChange="startTrim" accessibilityLabel="Clip start" minHeight="@touchTarget" maxWidth="infinity" />
-	<Label text="End · <%= trim.finishText %>" />
-	<Slider min="0" max="<%= trim.duration %>" value="<%= trim.finish %>" onChange="endTrim" accessibilityLabel="Clip end" minHeight="@touchTarget" maxWidth="infinity" />
-	<HStack alignment="center" spacing="@rowSpacing">
-		<Button title="Reset Trim" action="resetTrim" minHeight="@touchTarget" />
-		<Button title="Remove Clip" role="destructive" action="deleteTrimmedClip" minHeight="@touchTarget" />
-	</HStack>
-</VStack>
+<TrimTimeline id="trimTimeline" height="@timelineHeight" maxWidth="infinity" onChange="setTrimRange" />
+<HStack paddingHorizontal="@margin" alignment="center" maxWidth="infinity" spacing="@rowSpacing">
+	<Label text="<%= trim.length %>" color="secondaryLabel" monospacedDigit="true" />
+	<Spacer />
+	<Button systemImage="arrow.counterclockwise" accessibilityLabel="Reset trim" action="resetTrim" minWidth="@touchTarget" minHeight="@touchTarget" />
+	<Button systemImage="trash" accessibilityLabel="Remove clip" role="destructive" action="deleteTrimmedClip" minWidth="@touchTarget" minHeight="@touchTarget" />
+	<Button title="Done" action="doneTrim" style="glassProminent" minHeight="@touchTarget" />
+</HStack>

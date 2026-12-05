@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clip Join — разбор интерфейсов</title>
+<style>
+:root{color-scheme:light dark;font:17px/1.6 system-ui;color:CanvasText;background:Canvas}
+body{margin:0 auto;padding:24px;max-width:870px}h1{font-size:clamp(28px,5vw,46px);line-height:1.15}h2{font-size:1.4rem;margin-top:2rem}th,td{text-align:left;vertical-align:top;padding:9px 14px;border-bottom:1px solid GrayText}table{border-collapse:collapse;width:100%}li{margin:0 0 .65rem}
+</style>
+<a href="index.html">← Галерея из 20 приложений</a>
+<h1>Как должен быть устроен редактор Clip Join</h1>
+<p>Превью, воспроизведение и клипы должны читаться как одна рабочая область. Сейчас между превью и клипами всегда стоит каталог фильтров, длительности живут в строках списка, а монтаж по времени не виден. Уменьшение миниатюр освобождает место, но сохраняет этот порядок элементов.</p>
+
+<h2>Что повторяется у сильных референсов</h2>
+<table>
+<tr><th>Наблюдение</th><th>Что берём в Clip Join</th><th>Где смотреть</th></tr>
+<tr><td>Превью крупное и визуально связано с местом воспроизведения на дорожке.</td><td>Превью закреплено сверху. Под ним видимый Play и время. Дорожка сразу под ними.</td><td><a href="Screenshots/02-inshot.jpg">InShot</a>, <a href="Screenshots/10-imovie.jpg">iMovie</a>, <a href="Screenshots/20-edits.jpg">Edits</a></td></tr>
+<tr><td>Клипы читаются по кадрам и по границам между ними. Выделение видно рядом с действием.</td><td>Одна горизонтальная дорожка, рамка выделения и заметный <strong>+</strong> для добавления клипа. Перестановка долгим нажатием и перетаскиванием.</td><td><a href="Screenshots/07-videoshop.jpg">Videoshop</a>, <a href="Screenshots/10-imovie.jpg">iMovie</a>, <a href="Screenshots/06-splice.jpg">Splice</a></td></tr>
+<tr><td>Инструмент открывает свой набор параметров рядом с живым превью.</td><td>Короткий нижний ряд действий. По тапу на «Фильтры» открываются все 24 варианта с квадратными миниатюрами. Пользователь сразу видит результат в том же превью.</td><td><a href="Screenshots/14-vivacut.jpg">VivaCut</a>, <a href="Screenshots/17-videoleap.jpg">Videoleap</a>, <a href="Screenshots/04-capcut.jpg">CapCut</a></td></tr>
+<tr><td>Многодорожечные редакторы дают много контроля, но занимают вертикальное место.</td><td>Для сценария «добавить, переставить, обрезать, сохранить» достаточно одной дорожки. Ручки обрезки появляются после выбора клипа.</td><td><a href="Screenshots/09-vn.jpg">VN</a>, <a href="Screenshots/13-kinemaster-old.jpg">KineMaster (OLD)</a>, <a href="Screenshots/06-splice.jpg">Splice</a></td></tr>
+</table>
+
+<h2>Решения для обсуждения на двух вариантах экрана</h2>
+<ul>
+<li><strong>Форма дорожки.</strong> Пропорциональная длительности ширина помогает точно искать место склейки. Карточки равной ширины проще перетаскивать, особенно когда встречаются клипы в долю секунды. Я бы начал с пропорциональной дорожки и сравнил её с карточками на наборе из коротких и длинных клипов.</li>
+<li><strong>Что происходит с дорожкой при выборе фильтра.</strong> Компактная панель под дорожкой сохраняет порядок клипов в поле зрения. Панель, которая занимает область дорожки на время выбора, даёт больше пространства маленькому iPhone. В обоих вариантах превью остаётся сверху.</li>
+<li><strong>Обрезка.</strong> Ручки на клипе сохраняют контекст соседних кадров. Системный экран обрезки полезен как более быстрый путь реализации для одного клипа, но требует выхода из основной композиции и доступен только в портретной ориентации. <a href="https://developer.apple.com/documentation/UIKit/UIVideoEditorController">Apple · UIVideoEditorController</a></li>
+<li><strong>Вид редактора.</strong> Стоит сравнить нейтральную тёмную рабочую область и системную светлую тему на том же материале 9:16 и 16:9. Тёмные кадры App Store показывают распространённый подход, но по ним нельзя измерить удобство.</li>
+</ul>
+
+<h2>Обрезка и размер превью</h2>
+<p>На кадре Tempo портретное видео занимает большую часть экрана, а плёнка и инструменты собраны под ним. У iMovie белая линия проходит через монтажную дорожку. У Edits она заметна на короткой полосе под узким портретным превью. По отдельным кадрам App Store нельзя увидеть, как приложения меняют размеры при переключении режима.</p>
+<p>Для Clip Join выбрана одна высота нижней зоны: клипы, обрезка и фильтры меняют её содержимое. Во время обрезки она показывает всю исходную длину клипа, две ручки и курсор. При смене режима окно превью сохраняет размер; сам кадр вписывается с сохранением пропорций.</p>
+<h2>Что берём у iOS</h2>
+<ul>
+<li><strong>Запись входит в основной сценарий.</strong> «Добавить» → «Снять видео / Фото / Файлы». Для записи — системная камера через <code>UIImagePickerController</code>. Если понадобится встроенный видоискатель или прямое управление записью, Apple показывает <code>AVCaptureSession</code>, <code>AVCaptureVideoPreviewLayer</code> и <code>AVCaptureMovieFileOutput</code> в AVCam. Оба варианта возвращают новый клип в ту же дорожку. <a href="https://developer.apple.com/documentation/AVFoundation/capture-setup">Apple · Capture setup</a> · <a href="https://developer.apple.com/documentation/avfoundation/avcam-building-a-camera-app">Apple · AVCam</a></li>
+<li><strong>Превью, кадры и экспорт.</strong> Сохраняем AVKit и AVFoundation для воспроизведения и MP4, Core Image для фильтров, PhotosUI и Files для импорта, системный Share Sheet для сохранения и отправки. Дорожку строим на UIKit <code>UICollectionView</code> с системным drag and drop. Кадры даёт <code>AVAssetImageGenerator</code>, позицию монтажа — время <code>AVPlayer</code>. <a href="https://developer.apple.com/documentation/avfoundation/avplayer">Apple · AVPlayer</a> · <a href="https://developer.apple.com/documentation/avfoundation/avassetimagegenerator">Apple · AVAssetImageGenerator</a> · <a href="https://developer.apple.com/documentation/uikit/supporting-drag-and-drop-in-collection-views">Apple · Collection View Drag and Drop</a></li>
+<li><strong>Удаление фона — идея для отдельной проверки.</strong> Начать с человека в кадре: Vision вычисляет маску в видео, Core Image смешивает кадр и новый фон. Перед добавлением в интерфейс проверяем волосы, быстрые движения, стабильность границ между кадрами и скорость на iPhone 14 Pro Max. Для произвольных объектов нужен отдельный тест. <a href="https://developer.apple.com/documentation/vision/applying-matte-effects-to-people-in-images-and-video">Apple · Matte Effects</a></li>
+</ul>
+
+<h2>Как собрана выборка</h2>
+<p>20 позиций взяты из рейтинга видеоредакторов по количеству оценок в US App Store. Затем число оценок и изображения проверены через публичный каталог Apple 5 декабря 2026 года. Это показатель накопленной популярности в США. Свежие установки и активная аудитория — другие метрики. Canva и Picsart входят в выборку как универсальные редакторы. KineMaster (OLD) — именно историческая карточка из рейтинга. На маркетинговых кадрах можно сравнить структуру экрана и визуальную иерархию. Жесты, скорость и доступность потребуют теста живого приложения.</p>
+<p><a href="https://shortlist20.com/l/video-editor-apps-iphone-us-most-rated">Источник выборки</a> · <a href="sources.json">URL карточек, оригиналов и число оценок по каждому приложению</a></p>
+</html>

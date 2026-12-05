@@ -6,12 +6,21 @@ local Video = require("apps.clipjoin.services.Video")
 local Template = require("ui.template")
 local xml = require("ui.xml")
 
+local Difference = require("ui.reorder").Difference
 local APP = "apps/clipjoin/"
+local formats = {
+	{name = "portrait", title = "Portrait", label = "9:16", ratio = 9 / 16},
+	{name = "square", title = "Square", label = "1:1", ratio = 1},
+	{name = "landscape", title = "Landscape", label = "16:9", ratio = 16 / 9},
+}
 local Controller = {}
 Controller.__index = Controller
 
 function Controller.new(video)
-	return setmetatable({store = Store(), video = video, look = "original", muted = false}, Controller)
+	return setmetatable({
+		store = Store(), video = video, look = "original", muted = false,
+		resources = xml.loadResources(APP .. "resources.xml"),
+	}, Controller)
 end
 
 function Controller:draw()
@@ -31,43 +40,85 @@ function Controller:draw()
 		end)
 	end
 
-	actions.photos = bind(function() self:import("photos") end)
-	actions.files = bind(function() self:import("files") end)
+	actions.photos = bind(function() self:import() end)
+	actions.formats = bind(function()
+		self.pendingRatio = self.ratio
+	end)
+	for _, choice in ipairs(formats) do
+		actions[choice.name] = bind(function()
+			if self.pendingRatio == choice.ratio then return end
+			self.pendingRatio = choice.ratio
+			self:refreshPreview()
+		end)
+	end
+	actions.applyFormat = bind(function()
+		if self.ratio ~= self.pendingRatio then self.output = nil end
+		self.ratio, self.pendingRatio = self.pendingRatio, nil
+	end)
+	actions.resume = bind(function()
+		local changed = self.pendingRatio ~= self.ratio
+		self.pendingRatio = nil
+		if changed then self:refreshPreview() end
+	end)
 	actions.export = bind(function() self:export() end)
-	actions.reorder = edit(function(difference)
-		Clips:reorder(difference)
-		self:refreshPreview()
+	actions.closeProject = bind(function()
+		self.confirm({
+			title = "Close project?",
+			message = "The current edit will be discarded. Your original videos stay in your library.",
+			destructive = "Discard Edit",
+			action = Model.bound(self.store, function()
+				Clips:clear()
+				self.output, self.message, self.seekRequest = nil, nil, nil
+				self.selected, self.ratio, self.pendingRatio = nil, nil, nil
+				self.look, self.muted = "original", false
+				self:refreshPreview()
+				self:draw()
+			end),
+		})
 	end)
-	actions.selectClip = bind(function(_, index)
-		self.trimming = ordered[index]
-	end)
-	actions.removeClip = edit(function(index)
+	actions.toggleFilters = bind(function() self.showsFilters = not self.showsFilters end)
+	actions.doneFilters = bind(function() self.showsFilters = false end)
+	actions.timeline = bind(function(index, destination)
 		local clip = ordered[index]
 		if not clip then return end
-		clip:delete()
-		self:refreshPreview()
+		self.selected = clip.id
+		if destination then
+			Clips:reorder(Difference.new():move(index, destination))
+			self.output = nil
+			self:refreshPreview()
+		end
+		self.seekRequest = Clips:positionOf(clip.id)
 	end)
-	actions.mute = edit(function(value)
-		self.muted = value
+	actions.toggleAudio = edit(function()
+		self.muted = not self.muted
 		self:refreshPreview()
 	end)
 
-	for _, clip in ipairs(ordered) do
+	for index, clip in ipairs(ordered) do
 		local duration = clip.finish - clip.start
+		local position = total
+		if self.selected == clip.id then
+			actions.editClip = bind(function() self:beginTrim(clip, position) end)
+		end
 		total = total + duration
 		table.insert(rows, {
-			id = clip.id, name = clip.name, length = Time.short(duration),
-			thumbnail = clip.thumbnail or "", symbol = "film",
+			id = clip.id, selected = self.selected == clip.id, thumbnail = clip.thumbnail,
+			accessibilityLabel = "Clip " .. index .. ", " .. Time.short(duration),
+			duration = duration,
+			width = math.floor(math.max(tonumber(self.resources.timelineMinWidth),
+				math.min(tonumber(self.resources.timelineMaxWidth), duration * tonumber(self.resources.timelinePointsPerSecond)))),
 		})
 	end
 
-	local filters = {}
+	local filters, selectedFilter = {}, nil
 	local thumbnails = self.filterThumbnails or {}
 	for _, look in ipairs(self.video and self.video.filters or {}) do
-		actions[look.id] = edit(function()
-			self.look = look.id
+		actions[look.id] = bind(function()
+			if self.look == look.id then return end
+			self.look, self.output = look.id, nil
 			self:refreshPreview()
 		end)
+		if self.look == look.id then selectedFilter = look.title end
 		table.insert(filters, {
 			id = look.id, title = look.title, selected = self.look == look.id,
 			thumbnail = thumbnails[look.id] or (look.id == "original" and ordered[1] and ordered[1].thumbnail),
@@ -77,45 +128,82 @@ function Controller:draw()
 	local trim
 	if self.trimming then
 		local clip = self.trimming
-		trim = {
-			name = clip.name, start = clip.start, finish = clip.finish, duration = clip.duration,
-			startText = Time.short(clip.start), finishText = Time.short(clip.finish),
-		}
-		actions.startTrim = edit(function(value)
-			clip:trim("start", value)
-			self.trimChanged = true
-		end)
-		actions.endTrim = edit(function(value)
-			clip:trim("finish", value)
+		trim = {start = clip.start, finish = clip.finish, length = Time.short(clip.finish - clip.start)}
+		actions.setTrimRange = edit(function(start, finish)
+			clip:trim(start, finish)
 			self.trimChanged = true
 		end)
 		actions.resetTrim = edit(function()
 			clip:resetTrim()
 			self.trimChanged = true
+			self.seekRequest = 0
 		end)
 		actions.doneTrim = bind(function()
-			self.trimming = nil
+			self.trimming, self.trimPreview = nil, nil
+			self.seekRequest = self.trimMoviePosition
 			if self.trimChanged then self:refreshPreview() end
 			self.trimChanged = nil
 		end)
 		actions.deleteTrimmedClip = edit(function()
 			clip:delete()
-			self.trimming, self.trimChanged = nil, nil
+			self.selected = nil
+			self.trimming, self.trimPreview, self.trimChanged, self.seekRequest = nil, nil, nil, nil
 			self:refreshPreview()
 		end)
 	end
 
+	local formatLabel
+	for _, choice in ipairs(formats) do
+		if choice.ratio == self.ratio then formatLabel = choice.label end
+	end
 	local view, refs = self.template:update({
+		formats = formats, pendingRatio = self.pendingRatio, formatLabel = formatLabel, ratio = self.ratio, selected = self.selected,
 		rows = rows, actions = actions, length = Time.short(total),
 		busy = self.busy or false, message = self.message or false,
-		filters = filters, trim = trim, muted = self.muted, exported = self.output ~= nil,
+		filters = filters, selectedFilter = selectedFilter, showsFilters = self.showsFilters == true,
+		trim = trim, muted = self.muted, exported = self.output ~= nil,
 		available = self.video ~= nil,
 	})
-	if refs and refs.preview then refs.preview.playerItem = self.preview end
+	if refs and refs.preview then
+		local item = self.preview
+		if self.trimming then item = self.trimPreview end
+		refs.preview.playerItem = item
+		local player = refs.preview.playbackPlayer
+		if refs.timeline then
+			refs.timeline.segments = rows
+			refs.timeline.player = player
+		end
+		if refs.trimTimeline and self.trimming then
+			refs.trimTimeline.file = self.trimming.file
+			refs.trimTimeline.trimStart = self.trimming.start
+			refs.trimTimeline.trimEnd = self.trimming.finish
+			refs.trimTimeline.player = player
+		end
+		if item and self.seekRequest then
+			refs.preview.position = self.seekRequest
+			self.seekRequest = nil
+		end
+	end
 	return view, refs
 end
 
+function Controller:beginTrim(clip, moviePosition)
+	local request = {}
+	self.trimming, self.trimPreview, self.trimRequest = clip, nil, request
+	self.trimMoviePosition, self.seekRequest = moviePosition, clip.start
+	self.showsFilters = false
+	-- Edit against the complete source clip so both handles can extend the range.
+	local source = {{file = clip.file, start = 0, finish = clip.duration}}
+	self.video.prepare(source, self.look, self.muted, false, Model.bound(self.store, function(result, message)
+		if self.trimRequest ~= request or self.trimming ~= clip then return end
+		self.trimPreview = result
+		if message then self.message = message end
+		self:draw()
+	end), 0)
+end
+
 function Controller:refreshPreview()
+	if self.selected then self.seekRequest = Clips:positionOf(self.selected) end
 	self.preview, self.previewRequest = nil, {}
 	local rows, request = Clips:ordered(), self.previewRequest
 	local source = rows[1] and rows[1].file
@@ -129,22 +217,37 @@ function Controller:refreshPreview()
 			end))
 		end
 	end
-	if #rows == 0 then return end
+	if #rows == 0 then
+		self.ratio, self.selected, self.pendingRatio = nil, nil, nil
+		self.look, self.muted = "original", false
+		self.showsFilters, self.seekRequest = false, nil
+		return
+	end
 	self.video.prepare(rows, self.look, self.muted, false, Model.bound(self.store, function(result, message)
 		if self.previewRequest ~= request then return end
 		self.preview = result
 		if message then self.message = message end
 		self:draw()
-	end))
+	end), self.pendingRatio or self.ratio)
 end
 
-function Controller:import(source)
+function Controller:import()
 	self.busy, self.message = "Importing videos…", nil
-	self.video.pick(source, Model.bound(self.store, function(files, message)
+	self.video.pick(Model.bound(self.store, function(files, message)
 		self.busy, self.message = nil, message
 		if files and #files > 0 then
+			if self.pendingRatio and not self.ratio then Clips:clear() end
 			Clips:append(files)
 			self.output = nil
+			if not self.ratio then
+				local source = files[1].aspectRatio or formats[1].ratio
+				self.pendingRatio = formats[1].ratio
+				for _, choice in ipairs(formats) do
+					if math.abs(math.log(source / choice.ratio)) < math.abs(math.log(source / self.pendingRatio)) then
+						self.pendingRatio = choice.ratio
+					end
+				end
+			end
 			self:refreshPreview()
 		end
 		self:draw()
@@ -163,18 +266,19 @@ function Controller:export()
 			self.output = result
 			self:draw()
 			if result then self.video.present(result) end
-		end))
+		end), self.ratio)
 end
 
 function Controller:createWindow()
 	local ns = require("ns")
+	self.confirm = ns.confirm
 	local isUIKit, native = pcall(require, "UIKitNative")
 	if isUIKit and native._pickVideos and not self.video then self.video = Video.new(native) end
 	local config, refs = xml.renderFile(APP .. "views/layouts/Window.etlua", {}, ns)
 	local window = ns.Window(config)
-	local resources = xml.loadResources(APP .. "resources.xml")
-	self.template = Template.new(refs.editor, APP .. "views/pages/Editor.etlua", ns, function() return resources end)
+	self.template = Template.new(refs.editor, APP .. "views/pages/Editor.etlua", ns, function() return self.resources end)
 	Model.bound(self.store, function() self:draw() end)()
+	if self.video then self.template.actions.photos() end
 	return window
 end
 

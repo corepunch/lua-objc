@@ -401,7 +401,7 @@ local function layoutProps(attrs)
         "padding", "paddingHorizontal", "paddingVertical", "paddingLeading", "paddingTrailing", "paddingTop", "paddingBottom",
         "spacing", "alignment", "maxRows", "fixedSize",
         "flexGrow", "flexShrink", "flexBasis",
-        "containerRelativeWidth", "stackedWidth", "trailingMaxWidthFraction", "hidden", "allowsHitTesting", "background", "tint", "cornerRadius", "clipsToBounds", "ignoresSafeArea", "safeAreaPadding", "contentMode", "onClick", "onTap", "onDrag", "onEdgeSwipe", "onScroll",
+        "containerRelativeWidth", "containerRelativeAspectRatio", "stackedWidth", "trailingMaxWidthFraction", "hidden", "allowsHitTesting", "background", "tint", "cornerRadius", "clipsToBounds", "ignoresSafeArea", "safeAreaPadding", "contentMode", "onClick", "onTap", "onDrag", "onEdgeSwipe", "onScroll",
         "opacity", "offsetX", "offsetY", "colorScheme",
         "help", "dropExternalOnly",
     }
@@ -513,6 +513,30 @@ local tracking = false
 
 local compile
 
+local function reorderAction(node)
+	local name = node.attrs.reorderContainer
+	local action = name and renderData and renderData.actions and renderData.actions[name]
+	if type(action) ~= "function" then
+		error("xml: reorderable <" .. node.tag .. "> requires a valid reorderContainer action")
+	end
+	return action
+end
+
+local function reorderItems(children)
+	local items = {}
+	local function append(values)
+		for _, child in ipairs(values) do
+			if type(child) == "table" and child.__appkitGroup then
+				append(child)
+			else
+				table.insert(items, child)
+			end
+		end
+	end
+	append(children)
+	return items
+end
+
 compile = function(nodes, ns, registry, refs)
     local views = {}
     for _, node in ipairs(nodes) do
@@ -590,25 +614,7 @@ compile = function(nodes, ns, registry, refs)
 			end
 			if view then
 				if node.attrs.reorderable == "true" and node.tag ~= "List" and not lazy then
-					local name = node.attrs.reorderContainer
-					local action = name and renderData and renderData.actions
-						and renderData.actions[name]
-					if type(action) ~= "function" then
-						error("xml: reorderable <" .. node.tag ..
-							"> requires a valid reorderContainer action")
-					end
-					local items = {}
-					local function append(childrenToAdd)
-						for _, child in ipairs(childrenToAdd) do
-							if type(child) == "table" and child.__appkitGroup then
-								append(child)
-							else
-								items[#items + 1] = child
-							end
-						end
-					end
-					append(children)
-					view = ns.attachReorder(view, items, action)
+					view = ns.attachReorder(view, reorderItems(children), reorderAction(node))
 				end
 				if tracking then
 					node.view, node.target, node.scope = view, paddedLeaves[view] or view, nodeScope
@@ -1363,7 +1369,19 @@ local TAG_SCHEMA = {
             props.accessibilityLabel = props.accessibilityLabel or props[1]
         end,
     },
-    VideoPlayer = { constructor = "VideoPlayer" },
+    VideoPlayer = {
+        constructor = "VideoPlayer",
+        props = { maximumPreviewCrop = "num" },
+    },
+    MovieTimeline = {
+        constructor = "MovieTimeline",
+        props = { spacing = "num" },
+        transform = function(props, attrs) bindActions(props, attrs, { "onChange" }) end,
+    },
+    TrimTimeline = {
+        constructor = "TrimTimeline",
+        transform = function(props, attrs) bindActions(props, attrs, { "onChange" }) end,
+    },
     Image = {
         constructor = "Image",
         props = { resizable = "bool" },
@@ -1693,6 +1711,7 @@ local TAG_SCHEMA = {
             maxHeight                  = "num",
             appearance                 = "str",
             orientation                = "str",
+            statusBarHidden            = "bool",
             tabbingMode                = "str",
             tabbingIdentifier          = "str",
             toolbarLabels              = "bool",
@@ -2616,8 +2635,16 @@ local function reconcileChildren(old, new, ns, plan)
         if not used[child] then table.insert(plan.removals, child) end
     end
     local container = old.target
+    local reorderable = new.attrs.reorderable == "true"
+    local reordered = reorderable and #oldChildren ~= #results
     for index, child in ipairs(results) do
         table.insert(plan.ops, function() ns._insertSubview(container, child.view, index) end)
+        if reorderable and not reordered then reordered = oldChildren[index].view ~= child.view end
+    end
+    if reordered then
+        local items, action = {}, reorderAction(new)
+        for _, child in ipairs(results) do table.insert(items, child.view) end
+        table.insert(plan.ops, function() ns.attachReorder(container, items, action) end)
     end
     return true
 end

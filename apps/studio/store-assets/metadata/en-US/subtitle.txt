@@ -1,1 +1,1 @@
-Build native apps in Lua
+Learn Lua by making projects

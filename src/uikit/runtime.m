@@ -43,6 +43,7 @@ static void layout_recursive(UIView *view, CGFloat width);
 @property(nonatomic) NSNumber *flexBasis;
 @property(nonatomic) BOOL fillWidth;
 @property(nonatomic) CGFloat containerRelativeWidth;
+@property(nonatomic) CGFloat containerRelativeAspectRatio;
 @property(nonatomic) CGFloat stackedWidth;
 @property(nonatomic) CGFloat trailingMaxWidthFraction;
 @property(nonatomic) BOOL allowsHitTesting;
@@ -148,6 +149,10 @@ static void layout_recursive(UIView *view, CGFloat width);
 - (void)setTrailingMaxWidthFraction:(CGFloat)value { objc_setAssociatedObject(self, &kTrailingMaxWidthFractionKey, @(MIN(1, MAX(0, value))), OBJC_ASSOCIATION_RETAIN); }
 - (CGFloat)containerRelativeWidth { return [objc_getAssociatedObject(self, &kContainerRelativeWidthKey) doubleValue]; }
 - (void)setContainerRelativeWidth:(CGFloat)value { objc_setAssociatedObject(self, &kContainerRelativeWidthKey, @(MAX(0, value)), OBJC_ASSOCIATION_RETAIN); }
+- (CGFloat)containerRelativeAspectRatio { return [objc_getAssociatedObject(self, @selector(containerRelativeAspectRatio)) doubleValue]; }
+- (void)setContainerRelativeAspectRatio:(CGFloat)value {
+	objc_setAssociatedObject(self, @selector(containerRelativeAspectRatio), @(MAX(0, value)), OBJC_ASSOCIATION_RETAIN);
+}
 - (BOOL)fillWidth {
 	return [objc_getAssociatedObject(self, &kFillWidthKey) boolValue];
 }

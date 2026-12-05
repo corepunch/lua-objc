@@ -1,0 +1,39 @@
+<% local side = resources.timelineHeight - 2 * resources.tightSpacing %>
+<HStack id="formatStrip" maxWidth="infinity" height="@timelineHeight" alignment="center" spacing="@rowSpacing">
+	<% for _, choice in ipairs(formats) do
+		local selected = choice.ratio == pendingRatio
+	%>
+		<Button maxWidth="infinity" key="<%= choice.name %>" action="<%= choice.name %>" style="plain"
+			accessibilityLabel="<%= choice.title %> <%= choice.label %><%= selected and ', selected' or '' %>">
+			<HStack maxWidth="infinity" height="@timelineHeight" alignment="center" spacing="@tightSpacing" padding="@tightSpacing" cornerRadius="@thumbnailCorner"
+				background="<%= selected and 'systemBlue' or 'secondaryBackground' %>">
+				<Spacer />
+				<ZStack width="<%= side %>" height="<%= side %>" alignment="center">
+					<ZStack width="<%= side * math.min(1, choice.ratio) %>" height="<%= side / math.max(1, choice.ratio) %>"
+						background="background" alignment="center" clipsToBounds="true">
+						<% if rows[1].thumbnail then %>
+							<Image src="<%= rows[1].thumbnail %>" resizable="true" contentMode="fit" maxWidth="infinity" maxHeight="infinity" />
+						<% else %>
+							<SystemImage name="film" color="white" />
+						<% end %>
+					</ZStack>
+				</ZStack>
+				<VStack width="@formatLabelWidth" alignment="center" spacing="@tightSpacing">
+					<% if selected then %>
+						<SystemImage name="checkmark" color="white" />
+					<% end %>
+					<Label text="<%= choice.label %>" weight="semibold" font="caption" color="label" />
+				</VStack>
+				<Spacer />
+			</HStack>
+		</Button>
+	<% end %>
+</HStack>
+<HStack paddingHorizontal="@margin" maxWidth="infinity" alignment="center" spacing="@rowSpacing">
+	<Button systemImage="xmark" accessibilityLabel="Close project" action="closeProject" style="glass" foregroundStyle="label" minWidth="@touchTarget" minHeight="@touchTarget" />
+	<Button title="<%= ratio and 'Cancel' or 'Reselect' %>" action="<%= ratio and 'resume' or 'photos' %>" style="plain" minHeight="@touchTarget" />
+	<Spacer />
+	<Label text="<%= length %>" font="caption" color="secondaryLabel" monospacedDigit="true" />
+	<Spacer />
+	<Button title="<%= ratio and 'Done' or 'Continue' %>" action="applyFormat" style="glassProminent" minHeight="@touchTarget" />
+</HStack>

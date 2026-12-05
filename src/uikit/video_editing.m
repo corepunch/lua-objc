@@ -116,8 +116,14 @@ static void video_reply_files(LuaReg *callback, NSArray<LuaVideoFile *> *files, 
 			lua_setfield(L, -2, "name");
 			lua_pushnumber(L, CMTimeGetSeconds(file.video.timeRange.duration));
 			lua_setfield(L, -2, "duration");
-			if (file.thumbnail) {
-				lua_pushstring(L, file.thumbnail.UTF8String);
+			CGRect displayed = CGRectApplyAffineTransform((CGRect){CGPointZero, file.video.naturalSize},
+				file.video.preferredTransform);
+			if (!CGRectIsEmpty(displayed)) {
+				lua_pushnumber(L, displayed.size.width / displayed.size.height);
+				lua_setfield(L, -2, "aspectRatio");
+			}
+			if (file.thumbnailSource) {
+				lua_pushstring(L, file.thumbnailSource.path.UTF8String);
 				lua_setfield(L, -2, "thumbnail");
 			}
 			lua_rawseti(L, -2, ++index);
@@ -182,7 +188,7 @@ static int bridge_load_video_files(lua_State *L) {
 	return 0;
 }
 
-@interface LuaVideoPicker : NSObject <PHPickerViewControllerDelegate, UIDocumentPickerDelegate>
+@interface LuaVideoPicker : NSObject <PHPickerViewControllerDelegate>
 @property(nonatomic, strong) LuaReg *callback;
 @end
 static char kVideoLifetimeKey;
@@ -205,27 +211,19 @@ static char kVideoLifetimeKey;
 	}];
 }
 
-- (void)documentPicker:(UIDocumentPickerViewController *)picker didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
-	LuaReg *callback = self.callback;
-	self.callback = nil;
-	video_import_urls(urls, callback);
-}
-
-- (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)picker {
-	video_reply_files(self.callback, @[], nil);
-	self.callback = nil;
-}
-
 @end
 
 static int bridge_pick_videos(lua_State *L) {
-	const char *source = luaL_checkstring(L, 1);
-	UIViewController *presenter = lua_uikit_presenter();
-	if (!presenter) return luaL_error(L, "no UIKit presenter is installed");
 	LuaVideoPicker *delegate = [LuaVideoPicker new];
-	delegate.callback = lua_reg_create(L, 2, YES);
-	UIViewController *picker;
-	if (strcmp(source, "photos") == 0) {
+	delegate.callback = lua_reg_create(L, 1, YES);
+	// The window is attached after createWindow returns.
+	dispatch_async(dispatch_get_main_queue(), ^{
+		UIViewController *presenter = lua_uikit_presenter();
+		if (!presenter) {
+			video_reply_files(delegate.callback, @[], video_error(@"Couldn’t open Photos."));
+			delegate.callback = nil;
+			return;
+		}
 		PHPickerConfiguration *config = [PHPickerConfiguration new];
 		config.filter = PHPickerFilter.videosFilter;
 		config.selectionLimit = 0;
@@ -233,17 +231,10 @@ static int bridge_pick_videos(lua_State *L) {
 		config.preferredAssetRepresentationMode = PHPickerConfigurationAssetRepresentationModeCurrent;
 		PHPickerViewController *photos = [[PHPickerViewController alloc] initWithConfiguration:config];
 		photos.delegate = delegate;
-		picker = photos;
-	} else {
-		UIDocumentPickerViewController *files = [[UIDocumentPickerViewController alloc]
-			initForOpeningContentTypes:@[UTTypeMovie] asCopy:NO];
-		files.allowsMultipleSelection = YES;
-		files.delegate = delegate;
-		picker = files;
-	}
-	picker.modalInPresentation = YES;
-	objc_setAssociatedObject(picker, &kVideoLifetimeKey, delegate, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-	[presenter presentViewController:picker animated:YES completion:nil];
+		photos.modalPresentationStyle = UIModalPresentationFullScreen;
+		objc_setAssociatedObject(photos, &kVideoLifetimeKey, delegate, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+		[presenter presentViewController:photos animated:YES completion:nil];
+	});
 	return 0;
 }
 
@@ -329,7 +320,10 @@ static int bridge_video_filter_thumbnails(lua_State *L) {
 }
 
 @interface LuaVideoPlayerView : UIView
+@property(nonatomic) CGFloat maximumPreviewCrop;
 @property(nonatomic, strong) AVPlayerItem *playerItem;
+@property(nonatomic) double position;
+@property(nonatomic, readonly) AVPlayer *playbackPlayer;
 @property(nonatomic, strong) AVPlayerViewController *playerController;
 @end
 
@@ -337,7 +331,6 @@ static int bridge_video_filter_thumbnails(lua_State *L) {
 - (instancetype)initWithFrame:(CGRect)frame {
 	self = [super initWithFrame:frame];
 	if (self) {
-		self.backgroundColor = UIColor.blackColor;
 		_playerController = [AVPlayerViewController new];
 		_playerController.player = [AVPlayer new];
 		_playerController.allowsPictureInPicturePlayback = NO;
@@ -346,7 +339,9 @@ static int bridge_video_filter_thumbnails(lua_State *L) {
 	return self;
 }
 
-- (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, kVideoPlayerIdealHeight); }
+- (CGSize)sizeThatFits:(CGSize)proposal {
+	return CGSizeMake(0, kVideoPlayerIdealHeight);
+}
 
 - (AVPlayerItem *)playerItem { return self.playerController.player.currentItem; }
 
@@ -355,6 +350,20 @@ static int bridge_video_filter_thumbnails(lua_State *L) {
 	if (item == player.currentItem) return;
 	[player pause];
 	[player replaceCurrentItemWithPlayerItem:item];
+	[self setNeedsLayout];
+}
+
+- (AVPlayer *)playbackPlayer { return self.playerController.player; }
+
+- (double)position {
+	return CMTimeGetSeconds(self.playerController.player.currentTime);
+}
+
+- (void)setPosition:(double)position {
+	if (!isfinite(position) || position < 0 || !self.playerItem) return;
+	[self.playerController.player pause];
+	[self.playerController.player seekToTime:CMTimeMakeWithSeconds(position, 60000)
+		toleranceBefore:kCMTimeZero toleranceAfter:kCMTimeZero];
 }
 
 - (void)didMoveToWindow {
@@ -380,7 +389,23 @@ static int bridge_video_filter_thumbnails(lua_State *L) {
 			[self.playerController didMoveToParentViewController:controller];
 		}
 	}
-	self.playerController.view.frame = self.bounds;
+	AVVideoComposition *composition = self.playerItem.videoComposition;
+	CGSize presentation = composition ? composition.renderSize : CGSizeZero;
+	CGRect viewport = self.bounds;
+	BOOL sized = presentation.width > 0 && presentation.height > 0 && !CGRectIsEmpty(viewport);
+	CGRect fit = sized ? AVMakeRectWithAspectRatioInsideRect(presentation, viewport) : viewport;
+	// A portrait canvas extending under the sensor housing starts at the display edge.
+	// Keep wider canvases centered, clear of the housing.
+	if ([self.ignoresSafeArea isEqualToString:@"top"] && presentation.height > presentation.width)
+		fit.origin.y = CGRectGetMinY(viewport);
+	// The fitted area fraction equals the fraction retained by a centered fill.
+	// Change only AVKit's display gravity, never the composition used for export.
+	BOOL fill = sized && self.maximumPreviewCrop > 0 &&
+		(fit.size.width / viewport.size.width) * (fit.size.height / viewport.size.height) >= 1 - self.maximumPreviewCrop;
+	AVLayerVideoGravity gravity = fill ? AVLayerVideoGravityResizeAspectFill : AVLayerVideoGravityResizeAspect;
+	if (![self.playerController.videoGravity isEqualToString:gravity])
+		self.playerController.videoGravity = gravity;
+	self.playerController.view.frame = fill ? viewport : fit;
 }
 @end
 
@@ -389,7 +414,7 @@ static int bridge_video_player(lua_State *L) {
 	return 1;
 }
 
-static AVMutableComposition *video_make_timeline(NSArray<LuaVideoSegment *> *segments, BOOL muted, NSError **error) {
+static AVMutableComposition *video_make_timeline(NSArray<LuaVideoSegment *> *segments, BOOL muted, CGFloat ratio, NSError **error) {
 	AVMutableComposition *movie = [AVMutableComposition composition];
 	AVMutableCompositionTrack *video = [movie addMutableTrackWithMediaType:AVMediaTypeVideo preferredTrackID:kCMPersistentTrackID_Invalid];
 	AVMutableCompositionTrack *audio = muted ? nil : [movie addMutableTrackWithMediaType:AVMediaTypeAudio preferredTrackID:kCMPersistentTrackID_Invalid];
@@ -402,6 +427,11 @@ static AVMutableComposition *video_make_timeline(NSArray<LuaVideoSegment *> *seg
 	CGFloat limit = MIN(1, 1920 / MAX(oriented.size.width, oriented.size.height));
 	CGSize canvas = CGSizeMake(MAX(2, floor(oriented.size.width * limit / 2) * 2),
 		MAX(2, floor(oriented.size.height * limit / 2) * 2));
+	if (ratio > 0) {
+		CGFloat shortEdge = kMovieOutputShortEdge;
+		canvas = ratio >= 1 ? CGSizeMake(round(shortEdge * ratio), shortEdge)
+			: CGSizeMake(shortEdge, round(shortEdge / ratio));
+	}
 	movie.naturalSize = canvas;
 	CMTime position = kCMTimeZero;
 	for (LuaVideoSegment *segment in segments) {
@@ -428,19 +458,24 @@ static AVMutableComposition *video_make_timeline(NSArray<LuaVideoSegment *> *seg
 		}
 		CGFloat scale = MIN(canvas.width / bounds.size.width, canvas.height / bounds.size.height);
 		transform = CGAffineTransformConcat(transform, CGAffineTransformMakeScale(scale, scale));
-		segment.transform = CGAffineTransformConcat(transform, CGAffineTransformMakeTranslation(
+		transform = CGAffineTransformConcat(transform, CGAffineTransformMakeTranslation(
 			(canvas.width - bounds.size.width * scale) / 2 - bounds.origin.x * scale,
 			(canvas.height - bounds.size.height * scale) / 2 - bounds.origin.y * scale));
+		// Track transforms use a top-left origin. Core Image uses bottom-left coordinates
+		// for both the decoded source and the finished canvas.
+		CGAffineTransform sourceFlip = CGAffineTransformMake(1, 0, 0, -1, 0, source.naturalSize.height);
+		CGAffineTransform canvasFlip = CGAffineTransformMake(1, 0, 0, -1, 0, canvas.height);
+		segment.transform = CGAffineTransformConcat(CGAffineTransformConcat(sourceFlip, transform), canvasFlip);
 		position = CMTimeAdd(position, segment.range.duration);
 	}
 	if (audio && audio.segments.count == 0) [movie removeTrack:audio];
 	return movie;
 }
 
-static void video_prepare(NSArray<LuaVideoSegment *> *segments, BOOL muted, LuaVideoLook look, BOOL exporting, LuaReg *callback) {
+static void video_prepare(NSArray<LuaVideoSegment *> *segments, BOOL muted, LuaVideoLook look, BOOL exporting, CGFloat ratio, LuaReg *callback) {
 	dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
 		NSError *error = nil;
-		AVMutableComposition *movie = video_make_timeline(segments, muted, &error);
+		AVMutableComposition *movie = video_make_timeline(segments, muted, ratio, &error);
 		if (!movie) {
 			dispatch_async(dispatch_get_main_queue(), ^{ video_reply(callback, error, nil); });
 			return;
@@ -531,7 +566,7 @@ static int bridge_prepare_video(lua_State *L) {
 		segment.range = CMTimeRangeFromTimeToTime(begin, end);
 		[segments addObject:segment];
 	}
-	video_prepare(segments, muted, look, exporting, lua_reg_create(L, 5, YES));
+	video_prepare(segments, muted, look, exporting, luaL_checknumber(L, 6), lua_reg_create(L, 5, YES));
 	return 0;
 }
 

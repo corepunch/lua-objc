@@ -130,12 +130,12 @@ class ReleaseTests(unittest.TestCase):
             package.assert_called_once_with(record, bundle, '1.2.3', profile_path)
             dmg.assert_not_called()
 
-    def test_studio_is_an_ipad_only_app_store_release(self):
+    def test_studio_is_a_universal_app_store_release(self):
         record = next(record for record in apps() if record['app'] == 'studio')
         command = compile_command(record, Path('/tmp/LuaStudio.app'))
         self.assertEqual(record['channels'], ['appStore'])
         self.assertEqual(record['identifier'], 'org.luaobjc.studio')
-        self.assertIn('DEVICE_FAMILY=2', command)
+        self.assertIn('DEVICE_FAMILY=1,2', command)
         self.assertIn('APP_BUNDLE=LuaStudio', command)
         self.assertIn('FILE_SHARING=0', command)
         self.assertNotIn('certificateSecret', record)

@@ -87,7 +87,7 @@ enum {
 	kWindowCloseKey,
 	kScrollAnchorKey,
 	kScrollOnKeyboardKey,
-	kContainerRelativeWidthKey,
+	kContainerRelativeWidthKey, kContainerRelativeAspectRatioKey,
 	kKeyCount
 };
 static char kKeys[kKeyCount];

@@ -72,6 +72,17 @@ static int bridge_UIKitReorder_attach(lua_State *L) {
 		lua_pop(L, 1);
 		[items addObject:item];
 	}
+	LuaReorderContainer *previous = objc_getAssociatedObject(container, &kReorderContainerKey);
+	for (UIView *item in previous.items) {
+		for (id<UIInteraction> interaction in item.interactions) {
+			if ([interaction isKindOfClass:UIDragInteraction.class] &&
+				((UIDragInteraction *)interaction).delegate == previous) [item removeInteraction:interaction];
+		}
+	}
+	for (id<UIInteraction> interaction in container.interactions) {
+		if ([interaction isKindOfClass:UIDropInteraction.class] &&
+			((UIDropInteraction *)interaction).delegate == previous) [container removeInteraction:interaction];
+	}
 	LuaReorderContainer *delegate = [LuaReorderContainer new];
 	delegate.container = container;
 	delegate.items = items;

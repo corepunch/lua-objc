@@ -1,4 +1,2 @@
-<Menu title="Add Videos" systemImage="plus" style="glass" minHeight="@touchTarget">
-	<MenuItem title="Choose from Photos" systemImage="photo.on.rectangle" action="photos" />
-	<MenuItem title="Choose from Files" systemImage="folder" action="files" />
-</Menu>
+<Button id="addVideos" title="<%= compact and '' or 'Choose Videos' %>" accessibilityLabel="Add videos" systemImage="plus"
+	action="photos" style="glass" foregroundStyle="label" minWidth="@touchTarget" minHeight="@touchTarget" />

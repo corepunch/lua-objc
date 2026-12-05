@@ -5,6 +5,18 @@ function Clips:ordered()
 	return self:select(nil, {order = "position"})
 end
 
+function Clips:clear()
+	for _, clip in ipairs(self:ordered()) do clip:delete() end
+end
+
+function Clips:positionOf(id)
+	local position = 0
+	for _, clip in ipairs(self:ordered()) do
+		if clip.id == id then return position end
+		position = position + clip.finish - clip.start
+	end
+end
+
 function Clips:append(files)
 	local tail = self:ordered()
 	local position = #tail > 0 and tail[#tail].position or 0
@@ -14,7 +26,7 @@ function Clips:append(files)
 		position = position + 1
 		id = id + 1
 		self:create({
-			id = id, file = file.file, name = file.name, thumbnail = file.thumbnail,
+			id = id, file = file.file, thumbnail = file.thumbnail, aspectRatio = file.aspectRatio,
 			duration = file.duration, start = 0, finish = file.duration, position = position,
 		})
 	end
@@ -28,13 +40,11 @@ function Clips:reorder(difference)
 	end
 end
 
-function Clip:trim(edge, seconds)
+function Clip:trim(start, finish)
 	local minimum = math.min(self.duration, 0.1)
-	if edge == "start" then
-		self:update({start = math.max(0, math.min(seconds, self.finish - minimum))})
-	else
-		self:update({finish = math.min(self.duration, math.max(seconds, self.start + minimum))})
-	end
+	start = math.max(0, math.min(start, self.duration - minimum))
+	finish = math.max(start + minimum, math.min(finish, self.duration))
+	self:update({start = start, finish = finish})
 end
 
 function Clip:resetTrim()

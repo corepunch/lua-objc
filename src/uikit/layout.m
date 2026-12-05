@@ -110,7 +110,9 @@ static CGFloat view_padding_top(UIView *view) {
 static CGFloat view_padding_bottom(UIView *view) {
 	NSNumber *value = objc_getAssociatedObject(view, &kPaddingBottomKey);
 	CGFloat declared = value ? value.doubleValue : view_padding_vertical(view);
-	return declared + [objc_getAssociatedObject(view, &kHostSafeAreaBottomKey) doubleValue];
+	CGFloat hosted = [objc_getAssociatedObject(view, &kHostSafeAreaBottomKey) doubleValue];
+	CGFloat safe = [view.safeAreaPadding isEqualToString:@"bottom"] ? view.safeAreaInsets.bottom : 0;
+	return declared + MAX(hosted, safe);
 }
 
 /* The part of a vertical scroll view that the tab bar, its bottom accessory,
@@ -152,9 +154,13 @@ static CGFloat view_fixed_width(UIView *view);
 static void apply_container_relative_widths(UIView *view, CGFloat available) {
 	for (UIView *child in view.subviews) {
 		NSNumber *fraction = objc_getAssociatedObject(child, &kContainerRelativeWidthKey);
-		if (fraction.doubleValue > 0)
-			objc_setAssociatedObject(child, &kFixedWidthKey,
-				@(floor(MAX(0, available) * fraction.doubleValue)), OBJC_ASSOCIATION_RETAIN);
+		if (fraction.doubleValue > 0) {
+			CGFloat width = floor(MAX(0, available) * fraction.doubleValue);
+			objc_setAssociatedObject(child, &kFixedWidthKey, @(width), OBJC_ASSOCIATION_RETAIN);
+			CGFloat ratio = child.containerRelativeAspectRatio;
+			if (ratio > 0) objc_setAssociatedObject(child, &kFixedHeightKey,
+				@(width / ratio), OBJC_ASSOCIATION_RETAIN);
+		}
 		if (![child isKindOfClass:UIScrollView.class]) apply_container_relative_widths(child, available);
 	}
 }

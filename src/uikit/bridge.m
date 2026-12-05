@@ -95,6 +95,17 @@ static const NSTimeInterval kSceneBobPeriod = 1.6;
 /* A finger drags this many points before it is a swipe and not a tap. */
 static const CGFloat kSceneSwipeDistance = 24.0;
 static const CGFloat kVideoPlayerIdealHeight = 240.0;
+static const CGFloat kMovieOutputShortEdge = 1080;
+static const CGFloat kVideoCursorWidth = 3.0;
+static const CGFloat kVideoCursorOutline = 0.5;
+static const CGFloat kVideoTrimHandleWidth = 18.0;
+static const CGFloat kVideoTrimHandleIcon = 9.0;
+static const CGFloat kVideoTrimHitWidth = 44.0;
+static const CGFloat kVideoTrimBorder = 2.0;
+static const CGFloat kVideoTrimCorner = 5.0;
+static const CGFloat kVideoTrimFramePixels = 160.0;
+static const NSUInteger kVideoTrimFrameCount = 8;
+static const double kVideoTrimMinimumSeconds = 0.1;
 static const CGFloat kVideoThumbnailPixels = 336.0;
 static const CGFloat kImageMaxWidth = 400.0;
 static const CGFloat kMenuSymbolPointSize = 17.0;
@@ -218,6 +229,7 @@ static int bridge_UIKitNavigation_pop(lua_State *L);
 #include "scene_assets.m"
 #include "presentation.m"
 #include "video_editing.m"
+#include "video_timeline.m"
 #include "../shared/parity_batch.m"
 #include "parity_batch.m"
 #pragma mark - Module registration
@@ -227,6 +239,11 @@ static const luaL_Reg bridge_lib[] = {
 	{"_loadVideoFiles", bridge_load_video_files},
 	{"_prepareVideo", bridge_prepare_video},
 	{"_videoPlayer", bridge_video_player},
+	{"_movieTimeline", bridge_movie_timeline},
+	{"_trimTimeline", bridge_trim_timeline},
+	{"_testMovieScrub", bridge_test_movie_scrub},
+	{"_testMovieMove", bridge_test_movie_move},
+	{"_testTrimAdjust", bridge_test_trim_adjust},
 	{"_videoFilters", bridge_video_filters},
 	{"_videoFilterThumbnails", bridge_video_filter_thumbnails},
 	{"_presentVideo", bridge_present_video},

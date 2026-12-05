@@ -46,6 +46,7 @@ local layout_properties = {
 	"flexBasis",
 	"fillWidth",
 	"containerRelativeWidth",
+	"containerRelativeAspectRatio",
 	"fillHeight",
 	"fitDiameter",
 	"fixedSize",
