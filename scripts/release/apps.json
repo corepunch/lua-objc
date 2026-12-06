@@ -10,6 +10,16 @@
     "submodules": ["vendor/libgit2"]
   },
   {
+    "app": "clipjoin",
+    "product": "ClipJoin",
+    "platform": "ios",
+    "channels": ["appStore"],
+    "identifier": "org.luaobjc.clipjoin",
+    "displayName": "Clip Join",
+    "assets": "apps/clipjoin/Assets.xcassets",
+    "submodules": ["vendor/libgit2"]
+  },
+  {
     "app": "diskmap",
     "product": "Diskmap",
     "platform": "macos",
