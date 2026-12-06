@@ -23,8 +23,9 @@ t.expect(window:find('ignoresSafeArea="top" safeAreaPadding="bottom"', 1, true),
 local toolsHeight = resources.timelineHeight + resources.touchTarget + 2 * resources.timelineMargin
 t.assertEqual(tonumber(resources.timelineHeight), 52, "Editing strips share a 52-point height")
 t.assertEqual(tonumber(resources.timelineMargin), 10, "Editing strips have 10 points of space on either side")
-local clipStrip = xml.describeFile(root .. "views/components/Timeline.etlua", {busy = true, resources = resources})
-local movieTimeline = xml.renderDescription(clipStrip, {MovieTimeline = function(props) return props end})
+local clipStrip = xml.describeFile(root .. "views/components/Timeline.etlua", {resources = resources})
+local movieTimeline = xml.render(assert(clipStrip.source:match("<MovieTimeline.-/>")), {resources = resources},
+	{MovieTimeline = function(props) return props end})
 t.assertEqual(movieTimeline.spacing, 3, "The timeline passes its clip spacing to UIKit")
 for _, screen in ipairs({{390, 844}, {393, 852}, {440, 956}}) do
 	t.expect(screen[2] - 34 - toolsHeight >= screen[1] * 16 / 9,
@@ -45,6 +46,14 @@ local controller = Controller.new({
 	present = function(result) presented = result end,
 })
 local data, editorSource, closePrompt
+local function editorContent()
+	return assert(editorSource:match('(<VStack id="editorContent".-\n\t</VStack>)'))
+end
+local function assertOverlay(id, expectedContent)
+	t.assertEqual(editorContent(), expectedContent, "Status leaves the editor content unchanged")
+	t.expect(editorSource:find('id="' .. id .. '"', 1, true) > editorSource:find(expectedContent, 1, true),
+		"Status is layered above the editor")
+end
 local function assertStrip(id)
 	local toolsStart = assert(editorSource:find('id="editingTools"', 1, true))
 	local stripStart = assert(editorSource:find('id="' .. id .. '"', toolsStart, true))
@@ -67,8 +76,10 @@ controller.template = {
 Model.bound(controller.store, function() controller:draw() end)()
 t.assertEqual(#data.rows, 0, "Empty editor")
 
+local emptyContent = editorContent()
 data.actions.photos()
 t.assertEqual(data.busy, "Importing videos…", "Shows loading during import")
+assertOverlay("activityOverlay", emptyContent)
 picked({{file = "portrait", name = 'Portrait <1> & "2"', duration = 5, thumbnail = "/tmp/portrait.jpg", aspectRatio = 9 / 16},
 	{file = "landscape", name = "Landscape", duration = 3, thumbnail = "/tmp/landscape.jpg", aspectRatio = 16 / 9}}, "One item could not be imported.")
 t.assertEqual(#data.rows, 2, "Keeps successfully imported clips")
@@ -157,8 +168,15 @@ t.assertEqual(controller.preview, "current", "Late results cannot change the cur
 data.actions.doneFilters()
 t.assertEqual(data.showsFilters, false, "Done closes the strip")
 t.assertEqual(data.selectedFilter, "Moon", "Closing the strip keeps the chosen filter")
+local loadedContent = editorContent()
+data.actions.photos()
+assertOverlay("activityOverlay", loadedContent)
+picked(nil, "Import failed")
+assertOverlay("messageOverlay", loadedContent)
 data.actions.toggleAudio()
+local exportContent = editorContent()
 data.actions.export()
+assertOverlay("activityOverlay", exportContent)
 t.assertEqual(prepared.rows[1].file, "landscape", "Exports in editor order")
 t.assertEqual(prepared.look, "moon", "Applies one filter to the whole movie")
 t.assertEqual(prepared.muted, true, "Passes mute to the movie service")
@@ -166,10 +184,13 @@ t.assertEqual(prepared.ratio, 16 / 9, "Export uses the chosen format")
 t.assertEqual(prepared.exporting, true, "Export requests a file")
 prepared.finish(nil, "Export failed")
 t.assertEqual(data.message, "Export failed", "Export failure returns to the editor")
+assertOverlay("messageOverlay", exportContent)
 data.actions.export()
+assertOverlay("activityOverlay", exportContent)
 prepared.finish("movie")
 t.assertEqual(presented, "movie", "Presents exported movie")
 t.assertEqual(data.exported, true, "Offers to share the same file")
+t.expect(not editorSource:find('id="activityOverlay"', 1, true), "Successful export closes the overlay")
 data.actions.timeline(1)
 data.actions.editClip()
 data.actions.deleteTrimmedClip()

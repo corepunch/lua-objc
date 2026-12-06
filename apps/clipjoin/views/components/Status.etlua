@@ -1,0 +1,19 @@
+<% if busy then %>
+	<ZStack id="activityOverlay" maxWidth="infinity" maxHeight="infinity" alignment="center">
+		<ZStack id="activityScrim" maxWidth="infinity" maxHeight="infinity" background="background" opacity="@statusScrimOpacity" />
+		<HStack maxWidth="@statusMaxWidth" alignment="center" spacing="@rowSpacing" padding="@margin"
+			background="secondaryBackground" cornerRadius="@statusCorner">
+			<ProgressView />
+			<Label text="<%= busy %>" />
+		</HStack>
+	</ZStack>
+<% elseif message then %>
+	<VStack id="messageOverlay" maxWidth="infinity" maxHeight="infinity" alignment="center"
+		safeAreaPadding="top" padding="@margin" allowsHitTesting="false">
+		<HStack maxWidth="@statusMaxWidth" alignment="center" padding="@margin"
+			background="secondaryBackground" cornerRadius="@statusCorner">
+			<Label text="<%= message %>" lines="3" color="label" />
+		</HStack>
+		<Spacer />
+	</VStack>
+<% end %>

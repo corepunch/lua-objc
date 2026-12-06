@@ -1,38 +1,26 @@
-<VStack maxWidth="infinity" maxHeight="infinity" alignment="center" spacing="0">
-	<% if message or busy then %>
-		<VStack safeAreaPadding="top" maxWidth="infinity" spacing="@rowSpacing" paddingHorizontal="@margin" paddingBottom="@rowSpacing">
-			<% if message then %>
-				<Label text="<%= message %>" lines="3" color="secondaryLabel" />
-			<% end %>
-			<% if busy then %>
-				<HStack alignment="center" spacing="@rowSpacing" minHeight="@touchTarget">
-					<ProgressView />
-					<Label text="<%= busy %>" />
-				</HStack>
-			<% end %>
-		</VStack>
-	<% end %>
-	<% if not available then %>
-		<ContentUnavailable title="Open Clip Join on iPhone or iPad" systemImage="film" />
-	<% elseif #rows == 0 then %>
-		<ContentUnavailable title="Join your videos" systemImage="film.stack" description="Choose clips, put them in order, and share one video.">
-			<% if not busy then %>
+<ZStack maxWidth="infinity" maxHeight="infinity" alignment="center">
+	<VStack id="editorContent" maxWidth="infinity" maxHeight="infinity" alignment="center" spacing="0">
+		<% if not available then %>
+			<ContentUnavailable title="Open Clip Join on iPhone or iPad" systemImage="film" />
+		<% elseif #rows == 0 then %>
+			<ContentUnavailable title="Join your videos" systemImage="film.stack" description="Choose clips, put them in order, and share one video.">
 				<%- partial("../components/Import.etlua") %>
-			<% end %>
-		</ContentUnavailable>
-	<% else %>
-		<VideoPlayer id="preview" maxWidth="infinity" maxHeight="infinity" minHeight="@previewMinHeight"
-			maximumPreviewCrop="@maximumPreviewCrop" ignoresSafeArea="top" background="secondaryBackground" accessibilityLabel="Movie preview" />
-		<VStack id="editingTools" maxWidth="infinity" alignment="center" paddingTop="@timelineMargin" spacing="@timelineMargin">
-			<% if pendingRatio then %>
-				<%- partial("../components/Format.etlua", {resources = resources, rows = rows, length = length, formats = formats, ratio = ratio, pendingRatio = pendingRatio}) %>
-			<% elseif trim and not busy then %>
-				<%- partial("../components/Trim.etlua", {trim = trim}) %>
-			<% elseif showsFilters and not busy then %>
-				<%- partial("../components/Tools.etlua", {selectedFilter = selectedFilter, filters = filters}) %>
-			<% else %>
-				<%- partial("../components/Timeline.etlua", {length = length, busy = busy, selected = selected, formatLabel = formatLabel, muted = muted, exported = exported}) %>
-			<% end %>
-		</VStack>
-	<% end %>
-</VStack>
+			</ContentUnavailable>
+		<% else %>
+			<VideoPlayer id="preview" maxWidth="infinity" maxHeight="infinity" minHeight="@previewMinHeight"
+				maximumPreviewCrop="@maximumPreviewCrop" ignoresSafeArea="top" background="secondaryBackground" accessibilityLabel="Movie preview" />
+			<VStack id="editingTools" maxWidth="infinity" alignment="center" paddingTop="@timelineMargin" spacing="@timelineMargin">
+				<% if pendingRatio then %>
+					<%- partial("../components/Format.etlua", {resources = resources, rows = rows, length = length, formats = formats, ratio = ratio, pendingRatio = pendingRatio}) %>
+				<% elseif trim then %>
+					<%- partial("../components/Trim.etlua", {trim = trim}) %>
+				<% elseif showsFilters then %>
+					<%- partial("../components/Tools.etlua", {selectedFilter = selectedFilter, filters = filters}) %>
+				<% else %>
+					<%- partial("../components/Timeline.etlua", {length = length, selected = selected, formatLabel = formatLabel, muted = muted, exported = exported}) %>
+				<% end %>
+			</VStack>
+		<% end %>
+	</VStack>
+	<%- partial("../components/Status.etlua", {busy = busy, message = message}) %>
+</ZStack>

@@ -2,6 +2,11 @@
 local Controller = require("apps.clipjoin.Controller")
 local Smoke = {}
 
+local function geometry(view)
+	local frame = view.frame
+	return ("%g,%g,%g,%g"):format(frame.origin.x, frame.origin.y, frame.size.width, frame.size.height)
+end
+
 local function report(result)
 	local file = assert(io.open(assert(os.getenv("CLIPJOIN_REPORT_PATH")), "w"))
 	file:write(result)
@@ -147,7 +152,22 @@ function Smoke:createWindow()
 					require("ns")._captureInternal()
 				end)
 			else
+				local preview, timeline = refs.preview, refs.timeline
+				local previewFrame, toolsFrame = geometry(preview), geometry(refs.editingTools)
 				self.template.actions.export()
+				local exporting = self.template.refs
+				local overlay, scrim = exporting.activityOverlay, exporting.activityScrim
+				assert(overlay and exporting.preview == preview and exporting.timeline == timeline,
+					"Export overlays the retained preview and timeline")
+				assert(geometry(exporting.preview) == previewFrame and geometry(exporting.editingTools) == toolsFrame,
+					"Export must preserve the layout of the preview and tools")
+				require("UIKitNative")._timerAfter(0, function()
+					if self.template.refs.activityOverlay ~= overlay then return end
+					local size = overlay.frame.size
+					local toolbarY = size.height - self.resources.touchTarget / 2
+					assert(require("UIKitNative")._hitTestTarget(overlay, scrim,
+						size.width / 2, toolbarY), "The activity overlay must block touches on the tools")
+				end)
 			end
 		end
 		return view, refs

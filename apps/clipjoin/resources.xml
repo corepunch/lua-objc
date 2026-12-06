@@ -8,6 +8,9 @@
 	<Number id="previewMinHeight" value="108" />
 	<Number id="filterGap" value="6" />
 	<Number id="thumbnailCorner" value="6" />
+	<Number id="statusCorner" value="16" />
+	<Number id="statusMaxWidth" value="360" />
+	<Number id="statusScrimOpacity" value="0.24" />
 	<Number id="tightSpacing" value="4" />
 	<Number id="timelineHeight" value="52" />
 	<Number id="timelineMargin" value="10" />
