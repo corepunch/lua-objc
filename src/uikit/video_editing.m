@@ -116,12 +116,6 @@ static void video_reply_files(LuaReg *callback, NSArray<LuaVideoFile *> *files, 
 			lua_setfield(L, -2, "name");
 			lua_pushnumber(L, CMTimeGetSeconds(file.video.timeRange.duration));
 			lua_setfield(L, -2, "duration");
-			CGRect displayed = CGRectApplyAffineTransform((CGRect){CGPointZero, file.video.naturalSize},
-				file.video.preferredTransform);
-			if (!CGRectIsEmpty(displayed)) {
-				lua_pushnumber(L, displayed.size.width / displayed.size.height);
-				lua_setfield(L, -2, "aspectRatio");
-			}
 			if (file.thumbnailSource) {
 				lua_pushstring(L, file.thumbnailSource.path.UTF8String);
 				lua_setfield(L, -2, "thumbnail");
@@ -461,75 +455,162 @@ static AVMutableComposition *video_make_timeline(NSArray<LuaVideoSegment *> *seg
 		transform = CGAffineTransformConcat(transform, CGAffineTransformMakeTranslation(
 			(canvas.width - bounds.size.width * scale) / 2 - bounds.origin.x * scale,
 			(canvas.height - bounds.size.height * scale) / 2 - bounds.origin.y * scale));
-		// Track transforms use a top-left origin. Core Image uses bottom-left coordinates
-		// for both the decoded source and the finished canvas.
-		CGAffineTransform sourceFlip = CGAffineTransformMake(1, 0, 0, -1, 0, source.naturalSize.height);
-		CGAffineTransform canvasFlip = CGAffineTransformMake(1, 0, 0, -1, 0, canvas.height);
-		segment.transform = CGAffineTransformConcat(CGAffineTransformConcat(sourceFlip, transform), canvasFlip);
+		segment.transform = transform;
 		position = CMTimeAdd(position, segment.range.duration);
 	}
 	if (audio && audio.segments.count == 0) [movie removeTrack:audio];
 	return movie;
 }
 
+// Copy compressed samples only when one track transform and sample description
+// can represent the entire result. Trims and frame changes need a render.
+static BOOL video_can_copy(NSArray<LuaVideoSegment *> *segments, CGSize canvas, BOOL muted) {
+	AVAssetTrack *first = segments.firstObject.file.video;
+	CGAffineTransform orientation = first.preferredTransform;
+	CGRect bounds = CGRectApplyAffineTransform((CGRect){CGPointZero, first.naturalSize}, orientation);
+	CGSize size = bounds.size;
+	if (!CGPointEqualToPoint(bounds.origin, CGPointZero) || size.width > canvas.width || size.height > canvas.height ||
+		fabs(size.width * canvas.height - size.height * canvas.width) > MAX(canvas.width, canvas.height)) return NO;
+
+	NSArray *videoFormats = first.formatDescriptions;
+	if (videoFormats.count != 1) return NO;
+	FourCharCode codec = CMFormatDescriptionGetMediaSubType((__bridge CMFormatDescriptionRef)videoFormats.firstObject);
+	if (codec != kCMVideoCodecType_H264 && codec != kCMVideoCodecType_HEVC) return NO;
+
+	NSArray *audioFormats = nil;
+	for (LuaVideoSegment *segment in segments) {
+		LuaVideoFile *file = segment.file;
+		if (!CMTimeRangeEqual(segment.range, file.video.timeRange) ||
+			!CGAffineTransformEqualToTransform(orientation, file.video.preferredTransform) ||
+			![videoFormats isEqualToArray:file.video.formatDescriptions]) return NO;
+		if (muted || !file.audio) continue;
+		NSArray *formats = file.audio.formatDescriptions;
+		if (formats.count != 1 ||
+			CMFormatDescriptionGetMediaSubType((__bridge CMFormatDescriptionRef)formats.firstObject) != kAudioFormatMPEG4AAC ||
+			(audioFormats && ![audioFormats isEqualToArray:formats])) return NO;
+		audioFormats = formats;
+	}
+	return YES;
+}
+
+static void video_export(AVAsset *movie, AVVideoComposition *composition, NSString *preset,
+	void (^completion)(LuaVideoFile *, NSError *)) {
+	AVAssetExportSession *exporter = [[AVAssetExportSession alloc] initWithAsset:movie presetName:preset];
+	if (![exporter.supportedFileTypes containsObject:AVFileTypeMPEG4]) {
+		completion(nil, video_error(@"Couldn’t create an MP4 from these clips."));
+		return;
+	}
+	NSError *directoryError = nil;
+	LuaVideoFile *output = [LuaVideoFile exportFile:&directoryError];
+	if (!output) {
+		completion(nil, directoryError);
+		return;
+	}
+	exporter.videoComposition = composition;
+	exporter.outputURL = output.url;
+	exporter.outputFileType = AVFileTypeMPEG4;
+	exporter.shouldOptimizeForNetworkUse = YES;
+	[exporter exportAsynchronouslyWithCompletionHandler:^{
+		NSError *failure = exporter.status == AVAssetExportSessionStatusCompleted ? nil :
+			(exporter.error ?: video_error(@"Couldn’t export the movie."));
+		completion(failure ? nil : output, failure);
+	}];
+}
+
+static void video_make_composition(AVMutableComposition *movie, AVMutableCompositionTrack *track,
+	NSArray<LuaVideoSegment *> *segments, LuaVideoLook look, BOOL exporting,
+	void (^completion)(AVMutableVideoComposition *, NSError *)) {
+	CGRect canvas = {CGPointZero, movie.naturalSize};
+	if (exporting && look == VideoOriginal) {
+		// AVFoundation can apply layout and letterboxing in its compositor without a CI request per frame.
+		AVMutableVideoComposition *composition = [AVMutableVideoComposition videoComposition];
+		composition.renderSize = canvas.size;
+		NSMutableArray *instructions = [NSMutableArray arrayWithCapacity:segments.count];
+		float framesPerSecond = 0;
+		for (LuaVideoSegment *segment in segments) {
+			AVMutableVideoCompositionLayerInstruction *layer = [AVMutableVideoCompositionLayerInstruction
+				videoCompositionLayerInstructionWithAssetTrack:track];
+			[layer setTransform:segment.transform atTime:segment.timeline.start];
+			AVMutableVideoCompositionInstruction *instruction = [AVMutableVideoCompositionInstruction videoCompositionInstruction];
+			instruction.timeRange = segment.timeline;
+			instruction.backgroundColor = UIColor.blackColor.CGColor;
+			instruction.layerInstructions = @[layer];
+			[instructions addObject:instruction];
+			framesPerSecond = MAX(framesPerSecond, segment.file.video.nominalFrameRate);
+		}
+		composition.frameDuration = CMTimeMakeWithSeconds(1.0 / (framesPerSecond > 0 ? MIN(60, framesPerSecond) : 30), 60000);
+		composition.instructions = instructions;
+		completion(composition, nil);
+		return;
+	}
+
+	// Track transforms use a top-left origin. Core Image uses bottom-left coordinates.
+	CGAffineTransform canvasFlip = CGAffineTransformMake(1, 0, 0, -1, 0, canvas.size.height);
+	for (LuaVideoSegment *segment in segments) {
+		CGAffineTransform sourceFlip = CGAffineTransformMake(1, 0, 0, -1, 0, segment.file.video.naturalSize.height);
+		segment.transform = CGAffineTransformConcat(CGAffineTransformConcat(sourceFlip, segment.transform), canvasFlip);
+	}
+	CIImage *background = [[CIImage imageWithColor:CIColor.blackColor] imageByCroppingToRect:canvas];
+	[AVMutableVideoComposition videoCompositionWithAsset:movie applyingCIFiltersWithHandler:^(AVAsynchronousCIImageFilteringRequest *request) {
+		LuaVideoSegment *segment = segments.lastObject;
+		for (LuaVideoSegment *candidate in segments) {
+			if (CMTimeRangeContainsTime(candidate.timeline, request.compositionTime)) {
+				segment = candidate;
+				break;
+			}
+		}
+		CIImage *frame = [request.sourceImage imageByApplyingTransform:segment.transform];
+		frame = [[video_filter(frame, look) imageByCompositingOverImage:background] imageByCroppingToRect:canvas];
+		[request finishWithImage:frame context:nil];
+	} completionHandler:^(AVMutableVideoComposition *composition, NSError *error) {
+		composition.renderSize = canvas.size;
+		completion(composition, error);
+	}];
+}
+
 static void video_prepare(NSArray<LuaVideoSegment *> *segments, BOOL muted, LuaVideoLook look, BOOL exporting, CGFloat ratio, LuaReg *callback) {
 	dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+		void (^reply)(id, NSError *) = ^(id result, NSError *error) {
+			dispatch_async(dispatch_get_main_queue(), ^{
+				video_reply(callback, error, result ? ^(lua_State *L) { push_objc(L, result, "nsobject"); } : nil);
+			});
+		};
 		NSError *error = nil;
 		AVMutableComposition *movie = video_make_timeline(segments, muted, ratio, &error);
 		if (!movie) {
-			dispatch_async(dispatch_get_main_queue(), ^{ video_reply(callback, error, nil); });
+			reply(nil, error);
 			return;
 		}
-		CGRect canvas = {CGPointZero, movie.naturalSize};
-		CIImage *background = [[CIImage imageWithColor:CIColor.blackColor] imageByCroppingToRect:canvas];
-		[AVMutableVideoComposition videoCompositionWithAsset:movie applyingCIFiltersWithHandler:^(AVAsynchronousCIImageFilteringRequest *request) {
-			LuaVideoSegment *segment = segments.lastObject;
-			for (LuaVideoSegment *candidate in segments) {
-				if (CMTimeRangeContainsTime(candidate.timeline, request.compositionTime)) {
-					segment = candidate;
-					break;
+		AVMutableCompositionTrack *track = (AVMutableCompositionTrack *)[movie tracksWithMediaType:AVMediaTypeVideo].firstObject;
+		dispatch_block_t render = ^{
+			video_make_composition(movie, track, segments, look, exporting, ^(AVMutableVideoComposition *composition, NSError *failure) {
+				if (!composition) {
+					reply(nil, failure ?: video_error(@"Couldn’t prepare the video."));
+				} else if (exporting) {
+					video_export(movie, composition, AVAssetExportPresetHighestQuality, ^(LuaVideoFile *output, NSError *exportError) {
+						reply(output, exportError);
+					});
+				} else {
+					AVPlayerItem *item = [AVPlayerItem playerItemWithAsset:movie];
+					item.videoComposition = composition;
+					reply(item, nil);
 				}
-			}
-			CIImage *frame = [request.sourceImage imageByApplyingTransform:segment.transform];
-			frame = [[video_filter(frame, look) imageByCompositingOverImage:background] imageByCroppingToRect:canvas];
-			[request finishWithImage:frame context:nil];
-		} completionHandler:^(AVMutableVideoComposition *composition, NSError *compositionError) {
-			if (!composition) {
-				dispatch_async(dispatch_get_main_queue(), ^{ video_reply(callback, compositionError ?: video_error(@"Couldn’t prepare the video."), nil); });
-				return;
-			}
-			composition.renderSize = canvas.size;
-			if (!exporting) {
-				AVPlayerItem *item = [AVPlayerItem playerItemWithAsset:movie];
-				item.videoComposition = composition;
-				dispatch_async(dispatch_get_main_queue(), ^{
-					video_reply(callback, nil, ^(lua_State *L) { push_objc(L, item, "nsobject"); });
-				});
-				return;
-			}
-			AVAssetExportSession *exporter = [[AVAssetExportSession alloc] initWithAsset:movie presetName:AVAssetExportPresetHighestQuality];
-			if (![exporter.supportedFileTypes containsObject:AVFileTypeMPEG4]) {
-				dispatch_async(dispatch_get_main_queue(), ^{ video_reply(callback, video_error(@"Couldn’t create an MP4 from these clips."), nil); });
-				return;
-			}
-			NSError *directoryError = nil;
-			LuaVideoFile *output = [LuaVideoFile exportFile:&directoryError];
-			if (!output) {
-				dispatch_async(dispatch_get_main_queue(), ^{ video_reply(callback, directoryError, nil); });
-				return;
-			}
-			exporter.videoComposition = composition;
-			exporter.outputURL = output.url;
-			exporter.outputFileType = AVFileTypeMPEG4;
-			exporter.shouldOptimizeForNetworkUse = YES;
-			[exporter exportAsynchronouslyWithCompletionHandler:^{
-				NSError *failure = exporter.status == AVAssetExportSessionStatusCompleted ? nil :
-					(exporter.error ?: video_error(@"Couldn’t export the movie."));
-				dispatch_async(dispatch_get_main_queue(), ^{
-					video_reply(callback, failure, failure ? nil : ^(lua_State *L) { push_objc(L, output, "nsobject"); });
-				});
-			}];
-		}];
+			});
+		};
+		if (exporting && look == VideoOriginal && video_can_copy(segments, movie.naturalSize, muted)) {
+			track.preferredTransform = segments.firstObject.file.video.preferredTransform;
+			video_export(movie, nil, AVAssetExportPresetPassthrough, ^(LuaVideoFile *output, NSError *failure) {
+				if (output) {
+					reply(output, nil);
+					return;
+				}
+				// AVFoundation may reject a compatible-looking stream. Retry through the compositor.
+				track.preferredTransform = CGAffineTransformIdentity;
+				render();
+			});
+		} else {
+			render();
+		}
 	});
 }
 

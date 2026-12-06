@@ -31,9 +31,9 @@
 </HStack>
 <HStack paddingHorizontal="@margin" maxWidth="infinity" alignment="center" spacing="@rowSpacing">
 	<Button systemImage="xmark" accessibilityLabel="Close project" action="closeProject" style="glass" foregroundStyle="label" minWidth="@touchTarget" minHeight="@touchTarget" />
-	<Button title="<%= ratio and 'Cancel' or 'Reselect' %>" action="<%= ratio and 'resume' or 'photos' %>" style="plain" minHeight="@touchTarget" />
+	<Button title="Cancel" action="resume" style="plain" minHeight="@touchTarget" />
 	<Spacer />
 	<Label text="<%= length %>" font="caption" color="secondaryLabel" monospacedDigit="true" />
 	<Spacer />
-	<Button title="<%= ratio and 'Done' or 'Continue' %>" action="applyFormat" style="glassProminent" minHeight="@touchTarget" />
+	<Button title="Done" action="applyFormat" style="glassProminent" minHeight="@touchTarget" />
 </HStack>

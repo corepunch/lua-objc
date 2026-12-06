@@ -11,7 +11,7 @@
 				maximumPreviewCrop="@maximumPreviewCrop" ignoresSafeArea="top" background="secondaryBackground" accessibilityLabel="Movie preview" />
 			<VStack id="editingTools" maxWidth="infinity" alignment="center" paddingTop="@timelineMargin" spacing="@timelineMargin">
 				<% if pendingRatio then %>
-					<%- partial("../components/Format.etlua", {resources = resources, rows = rows, length = length, formats = formats, ratio = ratio, pendingRatio = pendingRatio}) %>
+					<%- partial("../components/Format.etlua", {resources = resources, rows = rows, length = length, formats = formats, pendingRatio = pendingRatio}) %>
 				<% elseif trim then %>
 					<%- partial("../components/Trim.etlua", {trim = trim}) %>
 				<% elseif showsFilters then %>
@@ -22,5 +22,5 @@
 			</VStack>
 		<% end %>
 	</VStack>
-	<%- partial("../components/Status.etlua", {busy = busy, message = message}) %>
+	<%- partial("../components/Status.etlua", {exporting = exporting, message = message}) %>
 </ZStack>

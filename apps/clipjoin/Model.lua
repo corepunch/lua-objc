@@ -26,7 +26,7 @@ function Clips:append(files)
 		position = position + 1
 		id = id + 1
 		self:create({
-			id = id, file = file.file, thumbnail = file.thumbnail, aspectRatio = file.aspectRatio,
+			id = id, file = file.file, thumbnail = file.thumbnail,
 			duration = file.duration, start = 0, finish = file.duration, position = position,
 		})
 	end

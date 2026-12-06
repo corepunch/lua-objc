@@ -28,8 +28,10 @@ function Smoke.new()
 			native._loadVideoFiles(paths, done)
 		end,
 		prepare = function(clips, look, muted, exporting, done, ratio)
+			local started = exporting and native._uptime()
 			native._prepareVideo(clips, look, muted, exporting, function(result, error)
 				if error then report(error) end
+				if result and started then print(("Export completed in %.3f s"):format(native._uptime() - started)) end
 				done(result, error)
 			end, ratio)
 		end,
@@ -64,16 +66,16 @@ function Smoke:createWindow()
 		if self.message then
 			report(self.message)
 		end
-		if self.pendingRatio then
-			if os.getenv("CLIPJOIN_FORMAT_PANEL") then
+		if os.getenv("CLIPJOIN_FORMAT_PANEL") and refs.formatStrip then
+			if self.preview and not self.didPreview then
+				self.didPreview = true
+				assert(refs.preview.playerItem == self.preview, "The format panel keeps the inline preview")
 				report("Format ready")
 				require("ns")._captureInternal()
-			elseif not self.didChoose then
-				self.didChoose = true
-				self.template.actions[os.getenv("CLIPJOIN_FORMAT") or "portrait"]()
-				self.template.actions.applyFormat()
 			end
-		elseif not self.busy and refs.timeline and not self.didTest then
+		elseif os.getenv("CLIPJOIN_FORMAT_PANEL") and refs.timeline then
+			self.template.actions.formats()
+		elseif not self.busy and refs.timeline and not self.didTest and not os.getenv("CLIPJOIN_STRAIGHT_EXPORT") then
 			self.didTest = true
 			require("UIKitNative")._testMovieMove(refs.timeline, 2, 1)
 			assert(self.template.bindings.rows[1].id == 2, "The first native move should lead with clip two")

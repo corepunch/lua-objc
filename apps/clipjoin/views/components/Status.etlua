@@ -1,10 +1,10 @@
-<% if busy then %>
+<% if exporting then %>
 	<ZStack id="activityOverlay" maxWidth="infinity" maxHeight="infinity" alignment="center">
 		<ZStack id="activityScrim" maxWidth="infinity" maxHeight="infinity" background="background" opacity="@statusScrimOpacity" />
 		<HStack maxWidth="@statusMaxWidth" alignment="center" spacing="@rowSpacing" padding="@margin"
 			background="secondaryBackground" cornerRadius="@statusCorner">
 			<ProgressView />
-			<Label text="<%= busy %>" />
+			<Label text="Exporting video…" />
 		</HStack>
 	</ZStack>
 <% elseif message then %>

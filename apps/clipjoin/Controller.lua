@@ -159,7 +159,7 @@ function Controller:draw()
 	local view, refs = self.template:update({
 		formats = formats, pendingRatio = self.pendingRatio, formatLabel = formatLabel, ratio = self.ratio, selected = self.selected,
 		rows = rows, actions = actions, length = Time.short(total),
-		busy = self.busy or false, message = self.message or false,
+		exporting = self.busy == "export", message = self.message or false,
 		filters = filters, selectedFilter = selectedFilter, showsFilters = self.showsFilters == true,
 		trim = trim, muted = self.muted, exported = self.output ~= nil,
 		available = self.video ~= nil,
@@ -232,22 +232,13 @@ function Controller:refreshPreview()
 end
 
 function Controller:import()
-	self.busy, self.message = "Importing videos…", nil
+	self.busy, self.message = "import", nil
 	self.video.pick(Model.bound(self.store, function(files, message)
 		self.busy, self.message = nil, message
 		if files and #files > 0 then
-			if self.pendingRatio and not self.ratio then Clips:clear() end
 			Clips:append(files)
 			self.output = nil
-			if not self.ratio then
-				local source = files[1].aspectRatio or formats[1].ratio
-				self.pendingRatio = formats[1].ratio
-				for _, choice in ipairs(formats) do
-					if math.abs(math.log(source / choice.ratio)) < math.abs(math.log(source / self.pendingRatio)) then
-						self.pendingRatio = choice.ratio
-					end
-				end
-			end
+			self.ratio = self.ratio or formats[1].ratio
 			self:refreshPreview()
 		end
 		self:draw()
@@ -259,7 +250,7 @@ function Controller:export()
 		self.video.present(self.output)
 		return
 	end
-	self.busy, self.message = "Exporting video…", nil
+	self.busy, self.message = "export", nil
 	self.video.prepare(Clips:ordered(), self.look, self.muted, true,
 		Model.bound(self.store, function(result, message)
 			self.busy, self.message = nil, message
