@@ -724,7 +724,7 @@ static int reel_accumulator_gc(lua_State *L) {
 
 #pragma mark - Movie
 
-// H.264 in a QuickTime movie, Rec. 709 tagged, with an optional audio file
+// H.264 in a QuickTime or MP4 movie, Rec. 709 tagged, with an optional audio file
 // muxed in at the end. Frames arrive from Lua one at a time.
 @interface ReelMovie : NSObject
 @property (nonatomic, strong) AVAssetWriter *writer;
@@ -777,7 +777,9 @@ static int reel_movie(lua_State *L) {
 	NSURL *url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:path]];
 	[NSFileManager.defaultManager removeItemAtURL:url error:nil];
 	NSError *error = nil;
-	AVAssetWriter *writer = [AVAssetWriter assetWriterWithURL:url fileType:AVFileTypeQuickTimeMovie error:&error];
+	AVFileType fileType = [url.pathExtension.lowercaseString isEqualToString:@"mp4"]
+		? AVFileTypeMPEG4 : AVFileTypeQuickTimeMovie;
+	AVAssetWriter *writer = [AVAssetWriter assetWriterWithURL:url fileType:fileType error:&error];
 	if (!writer) return luaL_error(L, "cannot write %s: %s", path, error.localizedDescription.UTF8String);
 	AVAssetWriterInput *video = [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeVideo outputSettings:@{
 		AVVideoCodecKey: AVVideoCodecTypeH264, AVVideoWidthKey: @(width), AVVideoHeightKey: @(height),

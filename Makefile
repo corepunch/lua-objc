@@ -389,6 +389,15 @@ promo-reel: $(LUA_OBJC_BIN) $(FRAMEWORK_MODULES) $(NATIVE_PLUGINS)
 promo-reel-captures: $(LUA_OBJC_BIN) $(FRAMEWORK_MODULES) $(NATIVE_PLUGINS)
 	./$(LUA_OBJC_BIN) reels/promo/capture.lua
 
+.PHONY: clipjoin-reel clipjoin-reel-stills
+clipjoin-reel: $(LUA_OBJC_BIN) $(FRAMEWORK_MODULES) build/ReelNative.dylib
+	@mkdir -p build/videos
+	./$(LUA_OBJC_BIN) reels/clipjoin/init.lua render "$(or $(OUT),build/videos/Clip-Join-Promo.mp4)"
+
+clipjoin-reel-stills: $(LUA_OBJC_BIN) $(FRAMEWORK_MODULES) build/ReelNative.dylib
+	@mkdir -p "$(or $(OUT),build/videos/clipjoin-steps)"
+	./$(LUA_OBJC_BIN) reels/clipjoin/init.lua steps "$(or $(OUT),build/videos/clipjoin-steps)"
+
 .PHONY: adventure-arena-tour-captures
 adventure-arena-tour-captures: ios-host ios-packager
 	sh apps/adventure-arena/tour/capture.sh

@@ -526,6 +526,12 @@ t.assertEqual(decoded, 5, "the frame reader decodes every frame")
 local fr2, fg2, fb2 = firstFrame:pixel(30, 15)
 t.expect(near(fr2, 0x33 / 255, 0.05) and near(fg2, 0x66 / 255, 0.05) and near(fb2, 0x99 / 255, 0.05),
 	"decoded frames keep their colour")
+local mp4Path = dir .. "/tiny.mp4"
+t.assertEqual(movieReel:movie(mp4Path, { to = 0.2, audio = wavPath }), 2, "MP4 output writes the requested video frames")
+local mp4 = assert(io.open(mp4Path, "rb"))
+local header = mp4:read(12)
+mp4:close()
+t.expect(header:sub(5, 8) == "ftyp" and header:sub(9, 12) ~= "qt  ", "MP4 uses the MPEG-4 container")
 
 os.execute("rm -rf " .. dir)
 os.exit(t.summary() and 0 or 1)

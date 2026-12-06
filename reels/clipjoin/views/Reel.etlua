@@ -1,0 +1,62 @@
+<Reel width="1080" height="1920" fps="60" duration="<%= T.duration %>" bpm="120"
+	shutter="0.65" subframes="<%= samples %>" background="#070B16">
+	<Palette name="accent" colors="#93F0FF #68AEFF #9694FF" />
+	<Style name="hero" size="140" weight="heavy" color="#F6FAFF" tracking="-0.055" />
+	<Style name="heroAccent" size="140" weight="heavy" gradient="accent" tracking="-0.055" />
+	<Style name="title" size="94" weight="bold" color="#F6FAFF" tracking="-0.046" />
+	<Style name="detail" size="36" weight="medium" color="#B5C9E6" tracking="-0.012" />
+	<Style name="compact" size="45" weight="bold" color="#ECF7FF" tracking="-0.03" />
+	<Style name="step" size="37" weight="bold" color="#081426" />
+	<Style name="wordmark" size="147" weight="heavy" color="#F6FAFF" tracking="-0.055" />
+
+	<Group resolution="0.25">
+		<Glow x="940" y="920" radius="1110" color="#263D8C" alpha="0.6" />
+		<Glow x="106" y="1385" radius="710" color="#146278" alpha="0.38" />
+	</Group>
+
+	<Scene from="0" to="3.04">
+		<Group x="85" y="117" motion="enter{at=0.02,y=20,fade=0.22,sound=false}">
+			<Image src="apps/clipjoin/Assets.xcassets/AppIcon.appiconset/AppIcon.png" width="70" height="70" radius="16" />
+			<Text text="Clip Join" style="compact" x="93" y="52" />
+		</Group>
+		<Text text="Join your" style="hero" align="leading" x="82" y="417" at="0.08" stagger="0.055" exit="2.64" />
+		<Text text="clips." style="heroAccent" align="leading" x="82" y="557" at="0.26" exit="2.66" />
+		<Draw with="opener" />
+	</Scene>
+
+	<Draw with="picker" from="<%= T.picker %>" to="6.95" />
+	<Draw with="editor" from="<%= T.assembly %>" to="18.05" />
+	<Draw with="assembly" from="<%= T.assembly %>" to="7.5" />
+
+	<% local captions = {
+		{from = T.picker, to = 6.37, step = 1, title = "Pick your clips", detail = "Browse Videos or Collections."},
+		{from = 6.69, to = 8.86, title = "Clips in order", detail = "Drag to rearrange."},
+		{from = 8.90, to = 12.49, title = "Try a filter", detail = "One look for the whole video."},
+		{from = 12.52, to = T.share, step = 2, title = "Tap Export", detail = "Clip Join makes one MP4."},
+		{from = T.share, to = T.closing, step = 3, title = "Share your video", detail = "Choose where to send or save it."},
+	} %>
+	<% for _, beat in ipairs(captions) do %>
+		<Scene from="<%= beat.from %>" to="<%= beat.to %>">
+			<% if beat.step then %>
+				<Group x="116" y="127" motion="pop(<%= beat.from + 0.035 %>, {from=0.60, response=0.41, damping=0.67, sound=false})">
+					<Circle radius="30" color="#9BEDFF" />
+					<Text text="<%= beat.step %>" style="step" align="center" x="0" y="13" />
+				</Group>
+			<% end %>
+			<Text text="<%= beat.title %>" style="title" align="leading" x="86" y="237"
+				at="<%= beat.from + 0.06 %>" stagger="0.045" exit="<%= beat.to - 0.18 %>" />
+			<Text text="<%= beat.detail %>" style="detail" align="leading" x="90" y="298"
+				at="<%= beat.from + 0.24 %>" stagger="0.027" exit="<%= beat.to - 0.12 %>" />
+		</Scene>
+	<% end %>
+
+	<Scene from="<%= T.closing %>" to="<%= T.duration %>">
+		<Group x="540" y="810" motion="pop(<%= T.closing %>, {from=0.66,response=0.48,damping=0.59,turn=0.08,sound=false})">
+			<Image src="apps/clipjoin/Assets.xcassets/AppIcon.appiconset/AppIcon.png" x="-148" y="-148"
+				width="296" height="296" radius="66" shadow="0.85" />
+		</Group>
+		<Text text="Clip Join" style="wordmark" align="center" x="540" y="1145" at="17.75" stagger="0.06" />
+		<Text text="For iPhone and iPad" style="detail" align="center" x="540" y="1230" at="18.03" stagger="0.045" />
+	</Scene>
+	<Rect width="1080" height="1920" color="#070B16" alpha="progress(t,19.65,20)" />
+</Reel>
