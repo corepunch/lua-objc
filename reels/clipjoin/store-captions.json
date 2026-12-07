@@ -1,0 +1,12 @@
+{
+  "en-US": {"join":["Merge your","clips"],"text":["Add your","own text"],"stickers":["Add fun","stickers"],"filters":["Try 23","filters"],"trim":["Trim the","best bits"],"format":["Frame it","your way"]},
+  "de-DE": {"join":["Clips","zusammenfügen"],"text":["Eigenen Text","hinzufügen"],"stickers":["Mit Stickern","verzieren"],"filters":["23 Filter","ausprobieren"],"trim":["Das Beste","herausschneiden"],"format":["Format frei","wählen"]},
+  "es-ES": {"join":["Une tus","vídeos"],"text":["Añade tu","propio texto"],"stickers":["Decora con","pegatinas"],"filters":["Prueba","23 filtros"],"trim":["Recorta","lo mejor"],"format":["Elige tu","formato"]},
+  "fr-FR": {"join":["Assemble","tes vidéos"],"text":["Ajoute","ton texte"],"stickers":["Décore avec","des stickers"],"filters":["Essaie","23 filtres"],"trim":["Garde","le meilleur"],"format":["Choisis","ton format"]},
+  "it": {"join":["Unisci","i tuoi video"],"text":["Aggiungi","il tuo testo"],"stickers":["Decora con","gli sticker"],"filters":["Prova","23 filtri"],"trim":["Tieni solo","il meglio"],"format":["Scegli","il formato"]},
+  "pt-BR": {"join":["Junte seus","vídeos"],"text":["Adicione","seu texto"],"stickers":["Decore com","figurinhas"],"filters":["Experimente","23 filtros"],"trim":["Recorte","o melhor"],"format":["Escolha","o formato"]},
+  "ru": {"join":["Соединяйте","видеоклипы"],"text":["Добавляйте","свой текст"],"stickers":["Украшайте","стикерами"],"filters":["Попробуйте","23 фильтра"],"trim":["Оставляйте","лучшее"],"format":["Выбирайте","формат"]},
+  "ja": {"join":["動画を","つなげる"],"text":["好きな文字を","入れる"],"stickers":["ステッカーで","飾る"],"filters":["23種類の","フィルター"],"trim":["見せたい部分を","切り出す"],"format":["画面比率を","選ぶ"]},
+  "ko": {"join":["영상을","하나로"],"text":["나만의 문구","추가하기"],"stickers":["스티커로","꾸미기"],"filters":["필터","23가지"],"trim":["좋은 장면만","잘라내기"],"format":["화면 비율을","원하는 대로"]},
+  "zh-Hans": {"join":["把多个片段","拼成一条视频"],"text":["添加","你的文字"],"stickers":["用趣味贴纸","装饰视频"],"filters":["试试","23 款滤镜"],"trim":["剪出","精彩片段"],"format":["选择","画面比例"]}
+}
