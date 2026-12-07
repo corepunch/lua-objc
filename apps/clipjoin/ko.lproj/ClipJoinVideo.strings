@@ -1,0 +1,14 @@
+"Video" = "동영상";
+"Couldn’t load a selected video." = "선택한 동영상을 불러올 수 없습니다.";
+"This file doesn’t contain a playable video." = "이 파일에 재생할 수 있는 동영상이 없습니다.";
+"Couldn’t open Photos." = "사진 앱을 열 수 없습니다.";
+"Keep some video in each clip." = "각 클립에 동영상 일부를 남겨 주세요.";
+"A clip has invalid dimensions." = "클립 크기가 올바르지 않습니다.";
+"Couldn’t create an MP4 from these clips." = "이 클립으로 MP4를 만들 수 없습니다.";
+"Couldn’t export the movie." = "동영상을 내보낼 수 없습니다.";
+"Couldn’t render the video overlays." = "동영상 오버레이를 렌더링할 수 없습니다.";
+"Couldn’t prepare the video." = "동영상을 준비할 수 없습니다.";
+"Playback position" = "재생 위치";
+"Trim start" = "자르기 시작";
+"Trim end" = "자르기 끝";
+"%@ s" = "%@초";

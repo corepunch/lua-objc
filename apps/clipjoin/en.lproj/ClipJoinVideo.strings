@@ -1,0 +1,14 @@
+"Video" = "Video";
+"Couldn’t load a selected video." = "Couldn’t load a selected video.";
+"This file doesn’t contain a playable video." = "This file doesn’t contain a playable video.";
+"Couldn’t open Photos." = "Couldn’t open Photos.";
+"Keep some video in each clip." = "Keep some video in each clip.";
+"A clip has invalid dimensions." = "A clip has invalid dimensions.";
+"Couldn’t create an MP4 from these clips." = "Couldn’t create an MP4 from these clips.";
+"Couldn’t export the movie." = "Couldn’t export the movie.";
+"Couldn’t render the video overlays." = "Couldn’t render the video overlays.";
+"Couldn’t prepare the video." = "Couldn’t prepare the video.";
+"Playback position" = "Playback position";
+"Trim start" = "Trim start";
+"Trim end" = "Trim end";
+"%@ s" = "%@ s";

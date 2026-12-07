@@ -2,7 +2,7 @@
 	<HStack alignment="center" spacing="@filterGap">
 		<% for _, item in ipairs(items) do %>
 			<Button key="<%= item.id %>" action="<%= item.id %>" style="plain"
-				accessibilityLabel="<%= item.title %><%= item.selected and ', selected' or '' %>">
+				accessibilityLabel="<%= t.a11y(item.title, item.selected) %>">
 				<ZStack alignment="bottomTrailing" width="@timelineHeight" height="@timelineHeight"
 					background="secondaryBackground" cornerRadius="@thumbnailCorner" clipsToBounds="true">
 					<% if item.thumbnail then %>

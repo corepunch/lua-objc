@@ -1,0 +1,14 @@
+"Video" = "動画";
+"Couldn’t load a selected video." = "選択した動画を読み込めませんでした。";
+"This file doesn’t contain a playable video." = "このファイルには再生できる動画がありません。";
+"Couldn’t open Photos." = "写真アプリを開けませんでした。";
+"Keep some video in each clip." = "各クリップに動画を少し残してください。";
+"A clip has invalid dimensions." = "クリップのサイズが無効です。";
+"Couldn’t create an MP4 from these clips." = "これらのクリップからMP4を作成できませんでした。";
+"Couldn’t export the movie." = "動画を書き出せませんでした。";
+"Couldn’t render the video overlays." = "動画のオーバーレイを描画できませんでした。";
+"Couldn’t prepare the video." = "動画を準備できませんでした。";
+"Playback position" = "再生位置";
+"Trim start" = "トリミングの開始位置";
+"Trim end" = "トリミングの終了位置";
+"%@ s" = "%@秒";

@@ -1,22 +1,25 @@
 <MovieTimeline id="timeline" onChange="timeline" maxWidth="infinity" height="@timelineHeight"
 	spacing="@timelineSpacing" />
-<HStack id="movieControls" maxWidth="@readableWidth" alignment="center" paddingHorizontal="@rowSpacing" spacing="@tightSpacing">
-	<Button id="formatButton" accessibilityLabel="Video format <%= formatLabel %>"
+<HStack id="movieControls" maxWidth="@readableWidth" alignment="center" paddingHorizontal="@rowSpacing" spacing="@toolbarSpacing">
+	<Button id="formatButton" accessibilityLabel="<%= t("format", formatLabel) %>"
 		systemImage="aspectratio" action="formats"
 		style="glass" foregroundStyle="label" minWidth="@touchTarget" minHeight="@touchTarget" />
-	<Button systemImage="scissors" accessibilityLabel="Edit selected clip" <% if selected then %>action="editClip"<% end %> disabled="<%= not selected %>"
+	<Button systemImage="scissors" accessibilityLabel="<%= t("editClip") %>" <% if selected then %>action="editClip"<% end %> disabled="<%= not selected %>"
 		style="glass" foregroundStyle="label" minWidth="@touchTarget" minHeight="@touchTarget" />
-	<%- partial("Import.etlua", {compact = true}) %>
+	<%- partial("Import.etlua", {t = t, compact = true}) %>
 	<Spacer />
 	<Label text="<%= length %>" font="caption" monospacedDigit="true" lines="1" />
 	<Spacer />
-	<Button id="filtersButton" accessibilityLabel="Filters"
+	<Button id="filtersButton" accessibilityLabel="<%= t("filters") %>"
 		systemImage="camera.filters" action="toggleFilters"
 		style="glass" foregroundStyle="label" minWidth="@touchTarget" minHeight="@touchTarget" />
-	<Button id="audioButton" accessibilityLabel="<%= muted and 'Unmute movie' or 'Mute movie' %>"
+	<Button id="overlaysButton" accessibilityLabel="<%= t("overlay") %>"
+		systemImage="textformat" action="overlays"
+		style="glass" foregroundStyle="label" minWidth="@touchTarget" minHeight="@touchTarget" />
+	<Button id="audioButton" accessibilityLabel="<%= muted and t("unmute") or t("mute") %>"
 		systemImage="<%= muted and 'speaker.slash' or 'speaker.wave.2' %>" action="toggleAudio"
 		style="glass" foregroundStyle="label" minWidth="@touchTarget" minHeight="@touchTarget" />
-	<Button id="exportButton" accessibilityLabel="<%= exported and 'Share video' or 'Export video' %>"
+	<Button id="exportButton" accessibilityLabel="<%= exported and t("share") or t("export") %>"
 		systemImage="square.and.arrow.up" action="export" style="glassProminent"
 		minWidth="@touchTarget" minHeight="@touchTarget" />
 </HStack>

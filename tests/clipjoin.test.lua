@@ -4,8 +4,18 @@ local t = require("TestKit")
 local Model = require("data.model")
 local Clips = require("apps.clipjoin.Model")
 local Controller = require("apps.clipjoin.Controller")
+local Localization = require("apps.clipjoin.helpers.Localization")
 local Time = require("apps.clipjoin.helpers.Time")
 local xml = require("ui.xml")
+
+-- The macOS headless runner cannot load the UIKit compositor.
+local native = assert(io.open("src/uikit/video_editing.m"))
+local compositor = native:read("*a")
+native:close()
+t.expect(compositor:find("MAX(canvas.width / bounds.size.width, canvas.height / bounds.size.height)", 1, true),
+	"The shared preview and export transform covers both canvas edges")
+t.expect(compositor:find("size.width * canvas.height != size.height * canvas.width", 1, true),
+	"Tracks with any aspect-ratio mismatch must render the crop")
 
 local root = "apps/clipjoin/"
 local plist = assert(io.open(root .. "Info.plist"))
@@ -23,7 +33,7 @@ t.expect(window:find('ignoresSafeArea="top" safeAreaPadding="bottom"', 1, true),
 local toolsHeight = resources.timelineHeight + resources.touchTarget + 2 * resources.timelineMargin
 t.assertEqual(tonumber(resources.timelineHeight), 52, "Editing strips share a 52-point height")
 t.assertEqual(tonumber(resources.timelineMargin), 10, "Editing strips have 10 points of space on either side")
-local clipStrip = xml.describeFile(root .. "views/components/Timeline.etlua", {resources = resources})
+local clipStrip = xml.describeFile(root .. "views/components/Timeline.etlua", {resources = resources, t = Localization.new({"en"}), formatLabel = "9:16"})
 local movieTimeline = xml.render(assert(clipStrip.source:match("<MovieTimeline.-/>")), {resources = resources},
 	{MovieTimeline = function(props) return props end})
 t.assertEqual(movieTimeline.spacing, 3, "The timeline passes its clip spacing to UIKit")
@@ -115,6 +125,8 @@ data.actions.formats()
 assertStrip("formatStrip")
 local _, tiles = editorSource:gsub('src="/tmp/landscape.jpg"', "")
 t.assertEqual(tiles, 3, "Each format shows the opening frame")
+local _, filledTiles = editorSource:gsub('<Image src="/tmp/landscape%.jpg" resizable="true" contentMode="fill"', "")
+t.assertEqual(filledTiles, 3, "Each format tile fills its frame with the opening clip")
 data.actions.landscape()
 t.assertEqual(data.ratio, 9 / 16, "Trying a format preserves the edit")
 data.actions.resume()
@@ -137,6 +149,7 @@ assertStrip("trimTimeline")
 t.assertEqual(controller.trimMoviePosition, 3, "Remembers the clip position in the movie")
 t.assertEqual(controller.seekRequest, 0, "Opening trim seeks within the source clip")
 t.assertEqual(prepared.rows[1].finish, 5, "Trim preview loads the complete source clip")
+t.assertEqual(prepared.ratio, 16 / 9, "Trim preview uses the same canvas as the landscape edit")
 t.expect(editorSource:find('id="preview" maxWidth="infinity" maxHeight="infinity"', 1, true), "Preview fills the space above tools")
 local sourcePreview = prepared.finish
 data.actions.setTrimRange(2, 1)

@@ -1,2 +1,2 @@
-<Button id="addVideos" title="<%= compact and '' or 'Choose Videos' %>" accessibilityLabel="Add videos" systemImage="plus"
+<Button id="addVideos" title="<%= compact and '' or t("choose") %>" accessibilityLabel="<%= t("add") %>" systemImage="plus"
 	action="photos" style="glass" foregroundStyle="label" minWidth="@touchTarget" minHeight="@touchTarget" />

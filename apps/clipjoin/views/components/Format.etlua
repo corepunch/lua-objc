@@ -4,7 +4,7 @@
 		local selected = choice.ratio == pendingRatio
 	%>
 		<Button maxWidth="infinity" key="<%= choice.name %>" action="<%= choice.name %>" style="plain"
-			accessibilityLabel="<%= choice.title %> <%= choice.label %><%= selected and ', selected' or '' %>">
+			accessibilityLabel="<%= t.a11y(t("formatChoice", choice.title, choice.label), selected) %>">
 			<HStack maxWidth="infinity" height="@timelineHeight" alignment="center" spacing="@tightSpacing" padding="@tightSpacing" cornerRadius="@thumbnailCorner"
 				background="<%= selected and 'systemBlue' or 'secondaryBackground' %>">
 				<Spacer />
@@ -12,7 +12,7 @@
 					<ZStack width="<%= side * math.min(1, choice.ratio) %>" height="<%= side / math.max(1, choice.ratio) %>"
 						background="background" alignment="center" clipsToBounds="true">
 						<% if rows[1].thumbnail then %>
-							<Image src="<%= rows[1].thumbnail %>" resizable="true" contentMode="fit" maxWidth="infinity" maxHeight="infinity" />
+							<Image src="<%= rows[1].thumbnail %>" resizable="true" contentMode="fill" maxWidth="infinity" maxHeight="infinity" />
 						<% else %>
 							<SystemImage name="film" color="white" />
 						<% end %>
@@ -30,10 +30,10 @@
 	<% end %>
 </HStack>
 <HStack paddingHorizontal="@margin" maxWidth="infinity" alignment="center" spacing="@rowSpacing">
-	<Button systemImage="xmark" accessibilityLabel="Close project" action="closeProject" style="glass" foregroundStyle="label" minWidth="@touchTarget" minHeight="@touchTarget" />
-	<Button title="Cancel" action="resume" style="plain" minHeight="@touchTarget" />
+	<Button systemImage="xmark" accessibilityLabel="<%= t("close") %>" action="closeProject" style="glass" foregroundStyle="label" minWidth="@touchTarget" minHeight="@touchTarget" />
+	<Button title="<%= t("cancel") %>" action="resume" style="plain" minHeight="@touchTarget" />
 	<Spacer />
 	<Label text="<%= length %>" font="caption" color="secondaryLabel" monospacedDigit="true" />
 	<Spacer />
-	<Button title="Done" action="applyFormat" style="glassProminent" minHeight="@touchTarget" />
+	<Button title="<%= t("done") %>" action="applyFormat" style="glassProminent" minHeight="@touchTarget" />
 </HStack>

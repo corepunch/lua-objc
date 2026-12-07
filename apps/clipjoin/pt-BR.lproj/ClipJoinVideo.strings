@@ -1,0 +1,14 @@
+"Video" = "Vídeo";
+"Couldn’t load a selected video." = "Não foi possível carregar um dos vídeos selecionados.";
+"This file doesn’t contain a playable video." = "Este arquivo não contém um vídeo reproduzível.";
+"Couldn’t open Photos." = "Não foi possível abrir o app Fotos.";
+"Keep some video in each clip." = "Mantenha um trecho de vídeo em cada clipe.";
+"A clip has invalid dimensions." = "Um clipe tem dimensões inválidas.";
+"Couldn’t create an MP4 from these clips." = "Não foi possível criar um MP4 com esses clipes.";
+"Couldn’t export the movie." = "Não foi possível exportar o vídeo.";
+"Couldn’t render the video overlays." = "Não foi possível renderizar as sobreposições do vídeo.";
+"Couldn’t prepare the video." = "Não foi possível preparar o vídeo.";
+"Playback position" = "Posição da reprodução";
+"Trim start" = "Início do corte";
+"Trim end" = "Fim do corte";
+"%@ s" = "%@ s";

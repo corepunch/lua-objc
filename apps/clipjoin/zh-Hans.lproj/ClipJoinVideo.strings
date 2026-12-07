@@ -1,0 +1,14 @@
+"Video" = "视频";
+"Couldn’t load a selected video." = "无法加载所选视频。";
+"This file doesn’t contain a playable video." = "此文件不包含可播放的视频。";
+"Couldn’t open Photos." = "无法打开“照片”。";
+"Keep some video in each clip." = "请在每个片段中保留一部分视频。";
+"A clip has invalid dimensions." = "有一个片段的尺寸无效。";
+"Couldn’t create an MP4 from these clips." = "无法将这些片段生成 MP4。";
+"Couldn’t export the movie." = "无法导出视频。";
+"Couldn’t render the video overlays." = "无法渲染视频的叠加内容。";
+"Couldn’t prepare the video." = "无法准备视频。";
+"Playback position" = "播放位置";
+"Trim start" = "修剪起点";
+"Trim end" = "修剪终点";
+"%@ s" = "%@ 秒";

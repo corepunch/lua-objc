@@ -234,6 +234,13 @@ static int bridge_UIKitNavigation_pop(lua_State *L);
 #include "parity_batch.m"
 #pragma mark - Module registration
 
+static int bridge_bundle_preferred_languages(lua_State *L) {
+	NSBundle *bundle = NSBundle.mainBundle;
+	// Without localizations this is a development host, not a localized app.
+	push_objc_value(L, bundle.localizations.count > 1 ? bundle.preferredLocalizations : @[]);
+	return 1;
+}
+
 static const luaL_Reg bridge_lib[] = {
 	{"_pickVideos", bridge_pick_videos},
 	{"_loadVideoFiles", bridge_load_video_files},
@@ -352,6 +359,7 @@ static const luaL_Reg bridge_lib[] = {
 	{"_timerAfter", bridge_timer_after},
 	{"_uptime", bridge_uptime},
 	{"preferredLanguages", bridge_preferred_languages},
+	{"bundlePreferredLanguages", bridge_bundle_preferred_languages},
 	{"_httpRequest", bridge_http_request},
 	{"_httpCancel", bridge_http_cancel},
 	{"_jsonParse", bridge_json_parse},

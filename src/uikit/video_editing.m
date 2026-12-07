@@ -7,6 +7,7 @@
 #import <simd/simd.h>
 
 #include "video_filters.m"
+#include "video_overlays.m"
 
 static NSURL *video_temp_url(NSString *extension) {
 	NSString *name = [NSUUID.UUID.UUIDString stringByAppendingPathExtension:extension];
@@ -54,8 +55,35 @@ static NSURL *video_temp_url(NSString *extension) {
 }
 @end
 
+static NSString *video_localized(NSString *english) {
+	return [NSBundle.mainBundle localizedStringForKey:english value:english table:@"ClipJoinVideo"];
+}
+
+static NSString *video_timeline_time(double seconds) {
+	static NSNumberFormatter *format;
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		format = [NSNumberFormatter new];
+		NSString *language = NSBundle.mainBundle.preferredLocalizations.firstObject;
+		if (language.length && ![language isEqualToString:@"Base"]) {
+			format.locale = [NSLocale localeWithLocaleIdentifier:language];
+		}
+		format.numberStyle = NSNumberFormatterDecimalStyle;
+		format.maximumFractionDigits = 2;
+	});
+	return [NSString stringWithFormat:video_localized(@"%@ s"), [format stringFromNumber:@(seconds)]];
+}
+
 static NSError *video_error(NSString *message) {
-	return [NSError errorWithDomain:@"LuaVideoEditing" code:1 userInfo:@{NSLocalizedDescriptionKey: message}];
+	return [NSError errorWithDomain:@"LuaVideoEditing" code:1 userInfo:@{NSLocalizedDescriptionKey: video_localized(message)}];
+}
+
+static NSError *video_error_underlying(NSString *message, NSError *underlying) {
+	if (!underlying) return video_error(message);
+	if ([underlying.domain isEqualToString:@"LuaVideoEditing"]) return underlying;
+	return [NSError errorWithDomain:@"LuaVideoEditing" code:1 userInfo:@{
+		NSLocalizedDescriptionKey: video_localized(message), NSUnderlyingErrorKey: underlying
+	}];
 }
 
 static void video_reply(LuaReg *callback, NSError *error, void (^pushResult)(lua_State *)) {
@@ -73,7 +101,7 @@ static void video_reply(LuaReg *callback, NSError *error, void (^pushResult)(lua
 static LuaVideoFile *video_copy_file(NSURL *source, NSString *name, NSError **error) {
 	LuaVideoFile *file = [LuaVideoFile copySource:source error:error];
 	if (!file) return nil;
-	file.name = name.length ? name : @"Video";
+	file.name = name.length ? name : video_localized(@"Video");
 	return file;
 }
 
@@ -82,7 +110,7 @@ static void video_generate_thumbnails(LuaVideoFile *file, dispatch_block_t compl
 
 static void video_load_file(LuaVideoFile *file, NSError *copyError, LuaVideoLoaded completion) {
 	if (!file) {
-		completion(nil, copyError ?: video_error(@"Couldn’t load a selected video."));
+		completion(nil, video_error_underlying(@"Couldn’t load a selected video.", copyError));
 		return;
 	}
 	file.asset = [AVURLAsset URLAssetWithURL:file.url options:@{AVURLAssetPreferPreciseDurationAndTimingKey: @YES}];
@@ -90,13 +118,13 @@ static void video_load_file(LuaVideoFile *file, NSError *copyError, LuaVideoLoad
 		file.video = tracks.firstObject;
 		double seconds = file.video ? CMTimeGetSeconds(file.video.timeRange.duration) : 0;
 		if (!isfinite(seconds) || seconds <= 0) {
-			completion(nil, error ?: video_error(@"This file doesn’t contain a playable video."));
+			completion(nil, video_error_underlying(@"This file doesn’t contain a playable video.", error));
 			return;
 		}
 		[file.asset loadTracksWithMediaType:AVMediaTypeAudio completionHandler:^(NSArray<AVAssetTrack *> *audio, NSError *audioError) {
 			file.audio = audio.firstObject;
 			if (audioError) {
-				completion(nil, audioError);
+				completion(nil, video_error_underlying(@"Couldn’t load a selected video.", audioError));
 				return;
 			}
 			video_generate_thumbnails(file, ^{ completion(file, nil); });
@@ -412,20 +440,9 @@ static AVMutableComposition *video_make_timeline(NSArray<LuaVideoSegment *> *seg
 	AVMutableComposition *movie = [AVMutableComposition composition];
 	AVMutableCompositionTrack *video = [movie addMutableTrackWithMediaType:AVMediaTypeVideo preferredTrackID:kCMPersistentTrackID_Invalid];
 	AVMutableCompositionTrack *audio = muted ? nil : [movie addMutableTrackWithMediaType:AVMediaTypeAudio preferredTrackID:kCMPersistentTrackID_Invalid];
-	CGSize first = segments.firstObject.file.video.naturalSize;
-	CGRect oriented = CGRectApplyAffineTransform((CGRect){CGPointZero, first}, segments.firstObject.file.video.preferredTransform);
-	if (CGRectIsEmpty(oriented)) {
-		*error = video_error(@"The first clip has invalid dimensions.");
-		return nil;
-	}
-	CGFloat limit = MIN(1, 1920 / MAX(oriented.size.width, oriented.size.height));
-	CGSize canvas = CGSizeMake(MAX(2, floor(oriented.size.width * limit / 2) * 2),
-		MAX(2, floor(oriented.size.height * limit / 2) * 2));
-	if (ratio > 0) {
-		CGFloat shortEdge = kMovieOutputShortEdge;
-		canvas = ratio >= 1 ? CGSizeMake(round(shortEdge * ratio), shortEdge)
-			: CGSizeMake(shortEdge, round(shortEdge / ratio));
-	}
+	CGFloat shortEdge = kMovieOutputShortEdge;
+	CGSize canvas = ratio >= 1 ? CGSizeMake(round(shortEdge * ratio), shortEdge)
+		: CGSizeMake(shortEdge, round(shortEdge / ratio));
 	movie.naturalSize = canvas;
 	CMTime position = kCMTimeZero;
 	for (LuaVideoSegment *segment in segments) {
@@ -450,7 +467,8 @@ static AVMutableComposition *video_make_timeline(NSArray<LuaVideoSegment *> *seg
 			*error = video_error(@"A clip has invalid dimensions.");
 			return nil;
 		}
-		CGFloat scale = MIN(canvas.width / bounds.size.width, canvas.height / bounds.size.height);
+		// Fill the canvas with the oriented clip, cropping equal amounts from opposite edges.
+		CGFloat scale = MAX(canvas.width / bounds.size.width, canvas.height / bounds.size.height);
 		transform = CGAffineTransformConcat(transform, CGAffineTransformMakeScale(scale, scale));
 		transform = CGAffineTransformConcat(transform, CGAffineTransformMakeTranslation(
 			(canvas.width - bounds.size.width * scale) / 2 - bounds.origin.x * scale,
@@ -470,7 +488,7 @@ static BOOL video_can_copy(NSArray<LuaVideoSegment *> *segments, CGSize canvas, 
 	CGRect bounds = CGRectApplyAffineTransform((CGRect){CGPointZero, first.naturalSize}, orientation);
 	CGSize size = bounds.size;
 	if (!CGPointEqualToPoint(bounds.origin, CGPointZero) || size.width > canvas.width || size.height > canvas.height ||
-		fabs(size.width * canvas.height - size.height * canvas.width) > MAX(canvas.width, canvas.height)) return NO;
+		size.width * canvas.height != size.height * canvas.width) return NO;
 
 	NSArray *videoFormats = first.formatDescriptions;
 	if (videoFormats.count != 1) return NO;
@@ -481,6 +499,7 @@ static BOOL video_can_copy(NSArray<LuaVideoSegment *> *segments, CGSize canvas, 
 	for (LuaVideoSegment *segment in segments) {
 		LuaVideoFile *file = segment.file;
 		if (!CMTimeRangeEqual(segment.range, file.video.timeRange) ||
+			!CGSizeEqualToSize(file.video.naturalSize, first.naturalSize) ||
 			!CGAffineTransformEqualToTransform(orientation, file.video.preferredTransform) ||
 			![videoFormats isEqualToArray:file.video.formatDescriptions]) return NO;
 		if (muted || !file.audio) continue;
@@ -503,7 +522,7 @@ static void video_export(AVAsset *movie, AVVideoComposition *composition, NSStri
 	NSError *directoryError = nil;
 	LuaVideoFile *output = [LuaVideoFile exportFile:&directoryError];
 	if (!output) {
-		completion(nil, directoryError);
+		completion(nil, video_error_underlying(@"Couldn’t export the movie.", directoryError));
 		return;
 	}
 	exporter.videoComposition = composition;
@@ -512,17 +531,18 @@ static void video_export(AVAsset *movie, AVVideoComposition *composition, NSStri
 	exporter.shouldOptimizeForNetworkUse = YES;
 	[exporter exportAsynchronouslyWithCompletionHandler:^{
 		NSError *failure = exporter.status == AVAssetExportSessionStatusCompleted ? nil :
-			(exporter.error ?: video_error(@"Couldn’t export the movie."));
+			video_error_underlying(@"Couldn’t export the movie.", exporter.error);
 		completion(failure ? nil : output, failure);
 	}];
 }
 
 static void video_make_composition(AVMutableComposition *movie, AVMutableCompositionTrack *track,
 	NSArray<LuaVideoSegment *> *segments, LuaVideoLook look, BOOL exporting,
+	NSArray<LuaVideoOverlay *> *overlays,
 	void (^completion)(AVMutableVideoComposition *, NSError *)) {
 	CGRect canvas = {CGPointZero, movie.naturalSize};
-	if (exporting && look == VideoOriginal) {
-		// AVFoundation can apply layout and letterboxing in its compositor without a CI request per frame.
+	if (exporting && look == VideoOriginal && overlays.count == 0) {
+		// AVFoundation can crop to the canvas without a CI request per frame.
 		AVMutableVideoComposition *composition = [AVMutableVideoComposition videoComposition];
 		composition.renderSize = canvas.size;
 		NSMutableArray *instructions = [NSMutableArray arrayWithCapacity:segments.count];
@@ -544,6 +564,12 @@ static void video_make_composition(AVMutableComposition *movie, AVMutableComposi
 		return;
 	}
 
+	CIImage *foreground = video_overlay_image(overlays, canvas.size);
+	if (overlays.count && !foreground) {
+		completion(nil, video_error(@"Couldn’t render the video overlays."));
+		return;
+	}
+
 	// Track transforms use a top-left origin. Core Image uses bottom-left coordinates.
 	CGAffineTransform canvasFlip = CGAffineTransformMake(1, 0, 0, -1, 0, canvas.size.height);
 	for (LuaVideoSegment *segment in segments) {
@@ -561,6 +587,7 @@ static void video_make_composition(AVMutableComposition *movie, AVMutableComposi
 		}
 		CIImage *frame = [request.sourceImage imageByApplyingTransform:segment.transform];
 		frame = [[video_filter(frame, look) imageByCompositingOverImage:background] imageByCroppingToRect:canvas];
+		if (foreground) frame = [foreground imageByCompositingOverImage:frame];
 		[request finishWithImage:frame context:nil];
 	} completionHandler:^(AVMutableVideoComposition *composition, NSError *error) {
 		composition.renderSize = canvas.size;
@@ -568,7 +595,8 @@ static void video_make_composition(AVMutableComposition *movie, AVMutableComposi
 	}];
 }
 
-static void video_prepare(NSArray<LuaVideoSegment *> *segments, BOOL muted, LuaVideoLook look, BOOL exporting, CGFloat ratio, LuaReg *callback) {
+static void video_prepare(NSArray<LuaVideoSegment *> *segments, BOOL muted, LuaVideoLook look, BOOL exporting,
+	CGFloat ratio, NSArray<LuaVideoOverlay *> *overlays, LuaReg *callback) {
 	dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
 		void (^reply)(id, NSError *) = ^(id result, NSError *error) {
 			dispatch_async(dispatch_get_main_queue(), ^{
@@ -578,14 +606,14 @@ static void video_prepare(NSArray<LuaVideoSegment *> *segments, BOOL muted, LuaV
 		NSError *error = nil;
 		AVMutableComposition *movie = video_make_timeline(segments, muted, ratio, &error);
 		if (!movie) {
-			reply(nil, error);
+			reply(nil, video_error_underlying(@"Couldn’t prepare the video.", error));
 			return;
 		}
 		AVMutableCompositionTrack *track = (AVMutableCompositionTrack *)[movie tracksWithMediaType:AVMediaTypeVideo].firstObject;
 		dispatch_block_t render = ^{
-			video_make_composition(movie, track, segments, look, exporting, ^(AVMutableVideoComposition *composition, NSError *failure) {
+			video_make_composition(movie, track, segments, look, exporting, overlays, ^(AVMutableVideoComposition *composition, NSError *failure) {
 				if (!composition) {
-					reply(nil, failure ?: video_error(@"Couldn’t prepare the video."));
+					reply(nil, video_error_underlying(@"Couldn’t prepare the video.", failure));
 				} else if (exporting) {
 					video_export(movie, composition, AVAssetExportPresetHighestQuality, ^(LuaVideoFile *output, NSError *exportError) {
 						reply(output, exportError);
@@ -597,7 +625,7 @@ static void video_prepare(NSArray<LuaVideoSegment *> *segments, BOOL muted, LuaV
 				}
 			});
 		};
-		if (exporting && look == VideoOriginal && video_can_copy(segments, movie.naturalSize, muted)) {
+		if (exporting && look == VideoOriginal && overlays.count == 0 && video_can_copy(segments, movie.naturalSize, muted)) {
 			track.preferredTransform = segments.firstObject.file.video.preferredTransform;
 			video_export(movie, nil, AVAssetExportPresetPassthrough, ^(LuaVideoFile *output, NSError *failure) {
 				if (output) {
@@ -624,6 +652,8 @@ static int bridge_prepare_video(lua_State *L) {
 	luaL_argcheck(L, look < VideoLookCount, 2, "unknown video filter");
 	BOOL muted = lua_toboolean(L, 3);
 	BOOL exporting = lua_toboolean(L, 4);
+	CGFloat ratio = luaL_checknumber(L, 6);
+	luaL_argcheck(L, isfinite(ratio) && ratio > 0, 6, "expected a positive video aspect ratio");
 	NSMutableArray *segments = [NSMutableArray arrayWithCapacity:(NSUInteger)count];
 	for (lua_Integer i = 1; i <= count; i++) {
 		lua_rawgeti(L, 1, i);
@@ -647,7 +677,8 @@ static int bridge_prepare_video(lua_State *L) {
 		segment.range = CMTimeRangeFromTimeToTime(begin, end);
 		[segments addObject:segment];
 	}
-	video_prepare(segments, muted, look, exporting, luaL_checknumber(L, 6), lua_reg_create(L, 5, YES));
+	NSArray<LuaVideoOverlay *> *overlays = video_read_overlays(L);
+	video_prepare(segments, muted, look, exporting, ratio, overlays, lua_reg_create(L, 5, YES));
 	return 0;
 }
 

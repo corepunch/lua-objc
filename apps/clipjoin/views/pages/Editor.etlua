@@ -1,26 +1,35 @@
 <ZStack maxWidth="infinity" maxHeight="infinity" alignment="center">
 	<VStack id="editorContent" maxWidth="infinity" maxHeight="infinity" alignment="center" spacing="0">
 		<% if not available then %>
-			<ContentUnavailable title="Open Clip Join on iPhone or iPad" systemImage="film" />
+			<ContentUnavailable title="<%= t("unavailable") %>" systemImage="film" />
 		<% elseif #rows == 0 then %>
-			<ContentUnavailable title="Join your videos" systemImage="film.stack" description="Choose clips, put them in order, and share one video.">
-				<%- partial("../components/Import.etlua") %>
+			<ContentUnavailable title="<%= t("welcome") %>" systemImage="film.stack" description="<%= t("welcomeDetail") %>">
+				<%- partial("../components/Import.etlua", {t = t}) %>
 			</ContentUnavailable>
 		<% else %>
-			<VideoPlayer id="preview" maxWidth="infinity" maxHeight="infinity" minHeight="@previewMinHeight"
-				maximumPreviewCrop="@maximumPreviewCrop" ignoresSafeArea="top" background="secondaryBackground" accessibilityLabel="Movie preview" />
+			<ZStack maxWidth="infinity" maxHeight="infinity" minHeight="@previewMinHeight" ignoresSafeArea="top" alignment="center">
+				<VideoPlayer id="preview" maxWidth="infinity" maxHeight="infinity" minHeight="@previewMinHeight"
+					maximumPreviewCrop="@maximumPreviewCrop" ignoresSafeArea="top" background="secondaryBackground" accessibilityLabel="<%= t("preview") %>" />
+				<% if overlayMode == "place" then %>
+					<ZStack id="overlayDragSurface" maxWidth="infinity" maxHeight="infinity" background="clear" onDrag="dragOverlay" />
+				<% end %>
+			</ZStack>
 			<VStack id="editingTools" maxWidth="infinity" alignment="center" paddingTop="@timelineMargin" spacing="@timelineMargin">
 				<% if pendingRatio then %>
-					<%- partial("../components/Format.etlua", {resources = resources, rows = rows, length = length, formats = formats, pendingRatio = pendingRatio}) %>
+					<%- partial("../components/Format.etlua", {t = t, resources = resources, rows = rows, length = length, formats = formats, pendingRatio = pendingRatio}) %>
 				<% elseif trim then %>
-					<%- partial("../components/Trim.etlua", {trim = trim}) %>
+					<%- partial("../components/Trim.etlua", {t = t, trim = trim}) %>
+				<% elseif overlayMode then %>
+					<%- partial("../components/Overlays.etlua", {t = t, overlayMode = overlayMode, overlayItems = overlayItems,
+						overlayDraft = overlayDraft, canSaveOverlayText = canSaveOverlayText, overlayEditing = overlayEditing,
+						overlaySelected = overlaySelected, overlayFull = overlayFull, stickers = stickers}) %>
 				<% elseif showsFilters then %>
-					<%- partial("../components/Tools.etlua", {selectedFilter = selectedFilter, filters = filters}) %>
+					<%- partial("../components/Tools.etlua", {t = t, selectedFilter = selectedFilter, filters = filters}) %>
 				<% else %>
-					<%- partial("../components/Timeline.etlua", {length = length, selected = selected, formatLabel = formatLabel, muted = muted, exported = exported}) %>
+					<%- partial("../components/Timeline.etlua", {t = t, length = length, selected = selected, formatLabel = formatLabel, muted = muted, exported = exported}) %>
 				<% end %>
 			</VStack>
 		<% end %>
 	</VStack>
-	<%- partial("../components/Status.etlua", {exporting = exporting, message = message}) %>
+	<%- partial("../components/Status.etlua", {t = t, exporting = exporting, message = message}) %>
 </ZStack>

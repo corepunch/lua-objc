@@ -344,7 +344,7 @@ typedef NS_ENUM(NSInteger, LuaTrimPart) { LuaTrimScrub, LuaTrimStart, LuaTrimEnd
 	[self addGestureRecognizer:_pan];
 	[self addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(tap:)]];
 	NSMutableArray *adjusters = [NSMutableArray arrayWithCapacity:3];
-	NSArray *labels = @[@"Playback position", @"Trim start", @"Trim end"];
+	NSArray *labels = @[video_localized(@"Playback position"), video_localized(@"Trim start"), video_localized(@"Trim end")];
 	for (NSInteger part = LuaTrimScrub; part <= LuaTrimEnd; part++) {
 		LuaTrimAccessibilityElement *adjuster = [[LuaTrimAccessibilityElement alloc] initWithAccessibilityContainer:self];
 		adjuster.timeline = self;
@@ -431,7 +431,7 @@ typedef NS_ENUM(NSInteger, LuaTrimPart) { LuaTrimScrub, LuaTrimStart, LuaTrimEnd
 	NSArray *positions = @[@(position), @(self.trimStart), @(self.trimEnd)];
 	NSArray *pixels = @[@(cursor), @(left), @(right)];
 	for (LuaTrimAccessibilityElement *item in _adjusters) {
-		item.accessibilityValue = [NSString stringWithFormat:@"%.2f seconds", [positions[item.part] doubleValue]];
+		item.accessibilityValue = video_timeline_time([positions[item.part] doubleValue]);
 		CGFloat x = [pixels[item.part] doubleValue] - kVideoTrimHitWidth / 2;
 		item.accessibilityFrameInContainerSpace = CGRectIntersection(self.bounds,
 			CGRectMake(x, 0, kVideoTrimHitWidth, height));
@@ -445,7 +445,7 @@ typedef NS_ENUM(NSInteger, LuaTrimPart) { LuaTrimScrub, LuaTrimStart, LuaTrimEnd
 	_playhead.frame = CGRectMake(cursor - kVideoCursorWidth / 2, 0, kVideoCursorWidth, CGRectGetHeight(self.bounds));
 	[CATransaction commit];
 	LuaTrimAccessibilityElement *scrubber = _adjusters[LuaTrimScrub];
-	scrubber.accessibilityValue = [NSString stringWithFormat:@"%.2f seconds", position];
+	scrubber.accessibilityValue = video_timeline_time(position);
 	scrubber.accessibilityFrameInContainerSpace = CGRectIntersection(self.bounds,
 		CGRectMake(cursor - kVideoTrimHitWidth / 2, 0, kVideoTrimHitWidth, CGRectGetHeight(self.bounds)));
 }

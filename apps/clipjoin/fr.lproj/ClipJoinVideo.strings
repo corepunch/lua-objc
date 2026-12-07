@@ -1,0 +1,14 @@
+"Video" = "Vidéo";
+"Couldn’t load a selected video." = "Impossible de charger une vidéo sélectionnée.";
+"This file doesn’t contain a playable video." = "Ce fichier ne contient pas de vidéo lisible.";
+"Couldn’t open Photos." = "Impossible d’ouvrir Photos.";
+"Keep some video in each clip." = "Conservez une partie de la vidéo dans chaque clip.";
+"A clip has invalid dimensions." = "Les dimensions d’un clip ne sont pas valides.";
+"Couldn’t create an MP4 from these clips." = "Impossible de créer un fichier MP4 à partir de ces clips.";
+"Couldn’t export the movie." = "Impossible d’exporter la vidéo.";
+"Couldn’t render the video overlays." = "Impossible d’afficher les incrustations dans la vidéo.";
+"Couldn’t prepare the video." = "Impossible de préparer la vidéo.";
+"Playback position" = "Position de lecture";
+"Trim start" = "Début de la coupe";
+"Trim end" = "Fin de la coupe";
+"%@ s" = "%@ s";

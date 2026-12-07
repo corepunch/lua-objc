@@ -2,7 +2,7 @@
 <HStack paddingHorizontal="@margin" alignment="center" maxWidth="infinity" spacing="@rowSpacing">
 	<Label text="<%= trim.length %>" color="secondaryLabel" monospacedDigit="true" />
 	<Spacer />
-	<Button systemImage="arrow.counterclockwise" accessibilityLabel="Reset trim" action="resetTrim" minWidth="@touchTarget" minHeight="@touchTarget" />
-	<Button systemImage="trash" accessibilityLabel="Remove clip" role="destructive" action="deleteTrimmedClip" minWidth="@touchTarget" minHeight="@touchTarget" />
-	<Button title="Done" action="doneTrim" style="glassProminent" minHeight="@touchTarget" />
+	<Button systemImage="arrow.counterclockwise" accessibilityLabel="<%= t("reset") %>" action="resetTrim" minWidth="@touchTarget" minHeight="@touchTarget" />
+	<Button systemImage="trash" accessibilityLabel="<%= t("removeClip") %>" role="destructive" action="deleteTrimmedClip" minWidth="@touchTarget" minHeight="@touchTarget" />
+	<Button title="<%= t("done") %>" action="doneTrim" style="glassProminent" minHeight="@touchTarget" />
 </HStack>

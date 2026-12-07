@@ -4,7 +4,7 @@
 		<HStack maxWidth="@statusMaxWidth" alignment="center" spacing="@rowSpacing" padding="@margin"
 			background="secondaryBackground" cornerRadius="@statusCorner">
 			<ProgressView />
-			<Label text="Exporting video…" />
+			<Label text="<%= t("exporting") %>" />
 		</HStack>
 	</ZStack>
 <% elseif message then %>

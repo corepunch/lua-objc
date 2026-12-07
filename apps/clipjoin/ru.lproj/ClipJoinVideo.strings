@@ -1,0 +1,14 @@
+"Video" = "Видео";
+"Couldn’t load a selected video." = "Не удалось загрузить одно из выбранных видео.";
+"This file doesn’t contain a playable video." = "В этом файле нет видео, которое можно воспроизвести.";
+"Couldn’t open Photos." = "Не удалось открыть приложение «Фото».";
+"Keep some video in each clip." = "Оставьте часть видео в каждом клипе.";
+"A clip has invalid dimensions." = "У одного из клипов недопустимые размеры.";
+"Couldn’t create an MP4 from these clips." = "Не удалось создать файл MP4 из этих клипов.";
+"Couldn’t export the movie." = "Не удалось экспортировать видео.";
+"Couldn’t render the video overlays." = "Не удалось обработать наложения на видео.";
+"Couldn’t prepare the video." = "Не удалось подготовить видео.";
+"Playback position" = "Позиция воспроизведения";
+"Trim start" = "Начало обрезки";
+"Trim end" = "Конец обрезки";
+"%@ s" = "%@ с";

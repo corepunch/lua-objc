@@ -1,0 +1,80 @@
+<% if overlayMode == "text" then %>
+	<HStack id="overlayTextStrip" height="@timelineHeight" paddingHorizontal="@margin" maxWidth="infinity" alignment="center">
+		<TextField id="overlayTextField" placeholder="<%= t("placeholder") %>" text="<%= overlayDraft %>"
+			onChange="overlayTextChanged" onCommand="overlayTextCommand" accessibilityLabel="<%= t("videoText") %>"
+			minHeight="@touchTarget" maxWidth="infinity" />
+	</HStack>
+	<HStack maxWidth="infinity" paddingHorizontal="@margin" spacing="@rowSpacing" alignment="center">
+		<Button title="<%= t("cancel") %>" action="cancelOverlayEdit" style="plain" minHeight="@touchTarget" />
+		<Spacer />
+		<Button title="<%= overlayEditing and t("save") or t("addText") %>" action="saveOverlayText"
+			disabled="<%= not canSaveOverlayText %>" style="glassProminent" minHeight="@touchTarget" />
+	</HStack>
+<% elseif overlayMode == "stickers" then %>
+	<ScrollView id="overlayStickerStrip" horizontal="true" vertical="false" height="@timelineHeight" maxWidth="infinity">
+		<HStack paddingHorizontal="@rowSpacing" spacing="@filterGap" alignment="center">
+			<% for _, sticker in ipairs(stickers) do %>
+				<Button key="<%= sticker.id %>" action="sticker_<%= sticker.id %>" style="plain" width="@timelineHeight"
+					height="@timelineHeight" accessibilityLabel="<%= t(sticker.id) %>">
+					<Label text="<%= sticker.text %>" size="27" width="@timelineHeight" height="@timelineHeight" alignment="center"
+						background="secondaryBackground" cornerRadius="@thumbnailCorner" />
+				</Button>
+			<% end %>
+		</HStack>
+	</ScrollView>
+	<HStack maxWidth="infinity" paddingHorizontal="@margin" alignment="center">
+		<Button systemImage="chevron.left" accessibilityLabel="<%= t("back") %>" action="cancelOverlayEdit" style="glass"
+			minWidth="@touchTarget" minHeight="@touchTarget" />
+		<Spacer />
+		<Label text="<%= t("chooseSticker") %>" weight="semibold" />
+		<Spacer />
+	</HStack>
+<% elseif overlayMode == "place" then %>
+	<HStack id="overlayPlacementStrip" height="@timelineHeight" maxWidth="infinity" paddingHorizontal="@rowSpacing"
+		alignment="center" spacing="@tightSpacing">
+		<% for _, control in ipairs({
+			{"arrow.left", "left", "moveOverlayLeft"},
+			{"arrow.up", "up", "moveOverlayUp"},
+			{"arrow.down", "down", "moveOverlayDown"},
+			{"arrow.right", "right", "moveOverlayRight"},
+			{"minus", "smaller", "shrinkOverlay"},
+			{"plus", "larger", "growOverlay"},
+		}) do %>
+			<Button systemImage="<%= control[1] %>" accessibilityLabel="<%= t(control[2]) %>" action="<%= control[3] %>"
+				style="glass" minWidth="@touchTarget" minHeight="@touchTarget" />
+		<% end %>
+	</HStack>
+	<HStack maxWidth="infinity" paddingHorizontal="@rowSpacing" spacing="@tightSpacing" alignment="center">
+		<Button systemImage="chevron.left" accessibilityLabel="<%= t("back") %>" action="backToOverlays" style="glass"
+			minWidth="@touchTarget" minHeight="@touchTarget" />
+		<Button systemImage="pencil" accessibilityLabel="<%= overlaySelected.kind == 'text' and t("editText") or t("changeSticker") %>" action="editOverlay" style="glass"
+			minWidth="@touchTarget" minHeight="@touchTarget" />
+		<Button systemImage="trash" accessibilityLabel="<%= t("removeOverlay") %>" action="deleteOverlay" role="destructive" style="glass"
+			minWidth="@touchTarget" minHeight="@touchTarget" />
+		<Spacer />
+		<Label text="<%= t("drag") %>" font="caption" color="secondaryLabel" lines="1" />
+		<Spacer />
+		<Button title="<%= t("done") %>" action="doneOverlays" style="glassProminent" minHeight="@touchTarget" />
+	</HStack>
+<% else %>
+	<% if #overlayItems > 0 then %>
+		<ScrollView id="overlayLayerStrip" horizontal="true" vertical="false" height="@timelineHeight" maxWidth="infinity">
+			<HStack paddingHorizontal="@rowSpacing" spacing="@filterGap" alignment="center">
+				<% for _, item in ipairs(overlayItems) do %>
+					<Button key="<%= item.id %>" title="<%= item.short %>" action="chooseOverlay_<%= item.id %>" style="glass"
+						accessibilityLabel="<%= item.label %>" minWidth="@touchTarget" minHeight="@touchTarget" />
+				<% end %>
+			</HStack>
+		</ScrollView>
+	<% else %>
+		<MovieTimeline id="timeline" onChange="timeline" maxWidth="infinity" height="@timelineHeight" spacing="@timelineSpacing" />
+	<% end %>
+	<HStack maxWidth="infinity" paddingHorizontal="@rowSpacing" spacing="@tightSpacing" alignment="center">
+		<Button title="<%= t("text") %>" systemImage="textformat" action="newOverlayText" style="glass"
+			disabled="<%= overlayFull %>" minWidth="@touchTarget" minHeight="@touchTarget" />
+		<Button title="<%= t("sticker") %>" systemImage="face.smiling" action="newOverlaySticker" style="glass"
+			disabled="<%= overlayFull %>" minWidth="@touchTarget" minHeight="@touchTarget" />
+		<Spacer />
+		<Button title="<%= t("done") %>" action="doneOverlays" style="glassProminent" minHeight="@touchTarget" />
+	</HStack>
+<% end %>

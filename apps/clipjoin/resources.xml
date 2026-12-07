@@ -12,6 +12,8 @@
 	<Number id="statusMaxWidth" value="360" />
 	<Number id="statusScrimOpacity" value="0.24" />
 	<Number id="tightSpacing" value="4" />
+	<Number id="toolbarSpacing" value="2" />
+
 	<Number id="timelineHeight" value="52" />
 	<Number id="timelineMargin" value="10" />
 	<Number id="timelineSpacing" value="3" />
