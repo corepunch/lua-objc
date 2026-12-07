@@ -36,7 +36,7 @@
 			<VStack spacing="0" maxWidth="infinity" alignment="center">
 			<VStack padding="<%= CHAT.inset %>" spacing="<%= CHAT.spacing %>" maxWidth="<%= CHAT.column %>" alignment="leading">
 				<% if #messages == 0 then %>
-				<Label text="Build your iPhone app here" size="20" weight="semibold" />
+				<Label text="Make an app or a game" size="20" weight="semibold" />
 				<Label text="Describe a change, edit the source, or start from a template. Add your OpenRouter key in Settings to use the agent." lines="0" color="secondary" maxWidth="infinity" />
 				<% end %>
 				<%- partial("../components/Turns.etlua", { messages = messages, agent = agent, brand = brand, metrics = CHAT }) %>

@@ -42,7 +42,7 @@ local rail = assert(workspace:match('(<VStack id="rail".-)<VStack id="sidePane"'
 t.expect(rail:find('id="rail" tint="systemBlue" width="68"', 1, true) ~= nil, "the rail is a narrow icon column")
 t.expect(not rail:find('background=', 1, true), "the rail rests on the canvas")
 t.expect(not rail:find('title=', 1, true), "rail items are icon-only")
-for _, name in ipairs({ "Lua Studio", "Preview, selected", "Files", "Source Control", "Projects", "Templates", "Examples", "Plugins", "Settings" }) do
+for _, name in ipairs({ "Luapp", "Preview, selected", "Files", "Source Control", "Projects", "Templates", "Examples", "Plugins", "Settings" }) do
 	t.expect(rail:find('accessibilityLabel="' .. name .. '"', 1, true) ~= nil, "icon-only " .. name .. " keeps an accessible name")
 end
 t.expect(not rail:find('accessibilityLabel="Chat', 1, true) and not rail:find('accessibilityLabel="Code"', 1, true),

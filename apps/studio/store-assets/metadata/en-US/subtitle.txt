@@ -1,1 +1,1 @@
-Learn Lua by making projects
+Make Native Apps & Games

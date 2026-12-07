@@ -1,0 +1,13 @@
+<Group from="<%= at %>" to="<%= untilTime %>">
+	<Group motion="enter{at=<%= at %>,x=36,fade=.20,sound=false}">
+		<Rect x="169" y="138" width="752" height="164" radius="46" color="#3151DF" />
+		<Text text="<%= request[1] %>" style="gameMessage" align="leading" x="206" y="208" at="<%= at + .07 %>" stagger=".01" />
+		<Text text="<%= request[2] %>" style="gameMessage" align="leading" x="206" y="260" at="<%= at + .11 %>" stagger=".01" />
+	</Group>
+	<Group motion="enter{at=<%= replyAt %>,y=28,fade=.21,sound=false}">
+		<Chip symbol="sparkles" x="68" y="370" size="59" color="#7454E6" />
+		<Text text="Luapp" style="gameAuthor" align="leading" x="118" y="382" at="<%= replyAt %>" />
+		<Text text="<%= reply[1] %>" style="gameMessage" align="leading" x="118" y="451" at="<%= replyAt + .03 %>" stagger=".013" />
+		<Text text="<%= reply[2] %>" style="gameMessage" align="leading" x="118" y="503" at="<%= replyAt + .07 %>" stagger=".013" />
+	</Group>
+</Group>

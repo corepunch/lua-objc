@@ -1,9 +1,9 @@
-Collect five coins, then open the level file and move one. Run the game again to see how your edit changes the course. Lua Studio lets you learn programming by playing, reading and changing the same project.
+Make native apps and 3D games with AI, right on your iPhone or iPad. Describe what you want to make, see the files the AI changes, and run your project inside Luapp.
 
-Start with a 3D platformer, a racing game, a habit tracker or a blank app. Explore the Lua logic and etlua views, edit syntax-highlighted source and run it on your device. On a phone, tap the Studio capsule to reach your tools. On a tablet, keep your workspace beside the running project.
+Start with a blank app, a habit tracker, a 3D platformer, or a racing game. Ask the assistant to change a screen or move a coin, then try the result on your device. Open any project source file to see how it works and make your own edits.
 
-Save milestones with local Git commits. Share a source ZIP or connect GitHub to publish your code. Projects run inside Studio. Exports contain source only.
+Your projects use native iOS controls, with Lua for logic and etlua templates for layouts. Save milestones with local Git commits, export a ZIP of your source, or push it to GitHub. Running projects happens inside Luapp. Creating a standalone signed app from the source requires a separate build on a Mac.
 
-Want help with an edit? Describe it to the optional coding assistant and inspect the changed files. This requires your own OpenRouter API key. Requests share messages and relevant source with OpenRouter and the selected model provider. Provider charges may apply.
+To turn on AI, connect your own OpenRouter API key. AI requests send your messages and relevant source to OpenRouter and the model provider you select. Provider charges may apply.
 
-The included projects and editor work without an account. Requires iOS or iPadOS 26.5 or later.
+The editor and included projects work without an account. Requires iOS or iPadOS 26.5 or later.

@@ -1,1 +1,1 @@
-programming,editor,3d,platformer,racing,templates,etlua,git,source,education,coding
+vibe coding,creator,prototype,3d,platformer,racing,editor,templates,git,source,developer

@@ -7,7 +7,7 @@
   -- the status bar. Studio controls take the brand tint; the previewed app
   -- keeps its own accent, so the tint is set per column, never on the canvas.
 %>
-<Window title="Lua Studio" width="1366" height="900" minWidth="980" minHeight="640">
+<Window title="Luapp" width="1366" height="900" minWidth="980" minHeight="640">
 	<ZStack id="canvas" maxWidth="infinity" maxHeight="infinity" background="secondaryBackground">
 		<%- partial("../components/Sky.etlua", {canvas = canvas}) %>
 		<VStack id="workspace" maxWidth="infinity" maxHeight="infinity" />

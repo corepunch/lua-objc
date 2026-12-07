@@ -88,21 +88,28 @@ expect(shots.map(&:deleted) == [nil, true, nil, nil, nil], "Only a completed dup
 puts "Studio Fastlane contracts passed"
 
 require "digest"
-shots = Dir[StudioRelease::ASSETS.join("screenshots/en-US/*.png")].map do |path|
-  {locale: "en-US", state: "COMPLETE", checksum: Digest::MD5.file(path).hexdigest}
-end
-report = {attachedBuildNumber: "3", expectedBuildNumber: "3", screenshots: shots}
 evidence = {
   "privacyPolicySHA256" => Digest::SHA256.file(StudioRelease::ROOT.join("apps/studio/PRIVACY.md")).hexdigest,
   "privacyAnswersSHA256" => Digest::SHA256.file(StudioRelease::ASSETS.join("app-privacy.json")).hexdigest,
   "liveAgentPassed" => true, "reviewAccessConfigured" => true, "gitHubIntegrationPassed" => true, "githubReviewAccessConfigured" => true
 }
-expect(StudioRelease.submission_blockers(report, evidence).empty?, "Verified preparation should be ready")
-expect(StudioRelease.submission_blockers(report.merge(attachedBuildNumber: "2"), evidence).length == 1, "An old attached build must block preparation")
-expect(StudioRelease.submission_blockers(report.merge(screenshots: []), evidence).length == 1, "Missing screenshots must block preparation")
-expect(StudioRelease.submission_blockers(report, evidence.merge("privacyPolicySHA256" => "old")).length == 1, "A stale policy receipt must not pass")
-expect(StudioRelease.submission_blockers(report, evidence.merge("reviewAccessConfigured" => false)).length == 1, "Reviewer access must not be assumed")
-expect(StudioRelease.submission_blockers(report.merge(screenshots: [{locale: "en-US", state: "UPLOAD_COMPLETE", checksum: nil}]), evidence).length == 1, "Processing screenshots must report a blocker without crashing")
+Dir.mktmpdir do |folder|
+  capture = Pathname.new(folder).join("ipad.png")
+  capture.binwrite("local screenshot fixture")
+  shots = [{locale: "en-US", state: "COMPLETE", checksum: Digest::MD5.file(capture).hexdigest}]
+  report = {attachedBuildNumber: "3", expectedBuildNumber: "3", screenshots: shots}
+  with_stub(:screenshot_files, -> { [capture] }) do
+    expect(StudioRelease.submission_blockers(report, evidence).empty?, "Verified preparation should be ready")
+    expect(StudioRelease.submission_blockers(report.merge(attachedBuildNumber: "2"), evidence).length == 1, "An old attached build must block preparation")
+    expect(StudioRelease.submission_blockers(report.merge(screenshots: []), evidence).length == 1, "Missing uploaded screenshots must block preparation")
+    expect(StudioRelease.submission_blockers(report, evidence.merge("privacyPolicySHA256" => "old")).length == 1, "A stale policy receipt must not pass")
+    expect(StudioRelease.submission_blockers(report, evidence.merge("reviewAccessConfigured" => false)).length == 1, "Reviewer access must not be assumed")
+    expect(StudioRelease.submission_blockers(report.merge(screenshots: [{locale: "en-US", state: "UPLOAD_COMPLETE", checksum: nil}]), evidence).length == 1, "Processing screenshots must report a blocker without crashing")
+  end
+  with_stub(:screenshot_files, -> { [] }) do
+    expect(StudioRelease.submission_blockers(report, evidence).length == 1, "Missing local screenshots must block preparation")
+  end
+end
 
 options = StudioRelease.submission_options({submit_for_review: false, automatic_release: true}, "4")
 expect(options[:submit_for_review] && options[:automatic_release] == false, "Submission requires review while keeping manual release")

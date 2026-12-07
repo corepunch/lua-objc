@@ -117,7 +117,7 @@ function Reel.writeWav(path, sampleRate, left, right)
 	Reel.native().writeWav(path, sampleRate, left, right)
 end
 
--- movie(path, {from, to, audio, progress}): H.264 frames from `from` to
+-- movie(path, {from, to, bitrate, audio, progress}): H.264 frames from `from` to
 -- `to`, with `audio` (a sound file) muxed in as AAC.
 function Reel:movie(path, options)
 	options = options or {}
@@ -125,7 +125,7 @@ function Reel:movie(path, options)
 	local from, to = options.from or 0, options.to or scene.duration
 	if to <= from then error("reel: nothing to render between " .. from .. " and " .. to, 2) end
 	local movie = Reel.native().movie({ path = path, width = scene.width, height = scene.height, fps = scene.fps,
-		audio = options.audio })
+		bitrate = options.bitrate, audio = options.audio })
 	local canvas, accumulator = self:canvas(), self:accumulator()
 	local first, last = math.floor(from * scene.fps + 0.5), math.floor(to * scene.fps + 0.5) - 1
 	for frame = first, last do

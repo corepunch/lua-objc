@@ -1,0 +1,121 @@
+<Reel width="1080" height="1920" fps="30" duration="<%= duration %>" bpm="120"
+	shutter="0.62" subframes="<%= samples %>" background="#100D20">
+	<Palette name="brand" colors="#FFD0A5 #FFABBE #B09CFF" />
+	<Style name="hero" size="124" weight="heavy" color="#FFFAF5" tracking="-0.058" />
+	<Style name="warm" size="124" weight="heavy" gradient="brand" tracking="-0.058" />
+	<Style name="mini" size="38" weight="bold" color="#FFE3D9" tracking="-0.023" />
+	<Style name="sub" size="44" weight="semibold" color="#E6DFFA" tracking="-0.018" />
+	<Style name="gameMessage" size="43" weight="medium" color="#FFFAF8" tracking="-0.018" />
+	<Style name="gameAuthor" size="36" weight="bold" color="#FFFAF8" tracking="-0.018" />
+	<Style name="gameMeta" size="33" weight="semibold" color="#CDC1E5" tracking="-0.018" />
+	<Style name="wordmark" size="182" weight="heavy" color="#FFFAF6" tracking="-0.061" />
+
+	<Group resolution="0.25">
+		<Glow x="330 + 160 * sin(t * .41)" y="770 + 86 * t" radius="1460" color="#653BA0" alpha="0.62" />
+		<Glow x="920" y="1060 - 31 * t" radius="906" color="#9A4862" alpha="0.57" />
+		<Glow x="105" y="1625" radius="950" color="#253875" alpha="0.53" />
+	</Group>
+
+	<Scene from="0" to="3.08">
+		<Group x="86" y="114" motion="enter{at=0.07,y=20,fade=0.28,sound=false}">
+			<Image src="apps/studio/Assets.xcassets/AppIcon.appiconset/AppIcon.png" width="72" height="72" radius="17" />
+			<Text text="Luapp" style="mini" align="leading" x="95" y="51" />
+		</Group>
+		<Text text="Build and run" style="hero" align="leading" x="79" y="406" at="0.19" stagger=".075" exit="2.64" />
+		<Text text="on your iPhone." style="warm" align="leading" x="75" y="541" at="0.48" stagger=".075" exit="2.66" />
+		<Text text="Native apps and games with AI." style="sub" align="leading" x="84" y="636" at="0.87" exit="2.68" />
+		<Draw with="open" />
+	</Scene>
+
+	<Scene from="2.9" to="<%= T.dive + .20 %>">
+		<SceneView id="luapp-phone" resolution=".75"
+			alpha="progress(t, 2.9, 3.26) * (1 - progress(t, T.dive - .16, T.dive + .20)) * (1 - .73 * progress(t, T.followup, T.followup + .20) * (1 - progress(t, T.edit - .14, T.edit + .27)))">
+			<Camera position="path(t, {{2.9,{0,.17,4.30}},{3.55,{0,.22,3.98}},{T.reply,{0,.20,4.04}},{T.edit,{0,.15,3.95}},{T.tilt,{0,.04,3.20}},{T.dive + .14,{0,-.17,.77}}})"
+				lookAt="path(t, {{2.9,{0,.17,0}},{T.reply,{0,.20,0}},{T.edit,{0,.17,0}},{T.dive + .14,{0,-.17,0}}})"
+				fieldOfView="29" zNear="0.04" />
+			<Light type="directional" rotation="-28 -26 0" intensity="980" color="#F6D9EA" />
+			<Light type="directional" rotation="8 54 0" intensity="650" color="#CBD2FF" />
+			<Light type="ambient" color="#FFE4D9" intensity="350" />
+			<%- partial("../../promo/views/devices/Phone.etlua", {
+				id = "device", density = 1.7, finish = "#A492B1",
+				position = "path(t, {{2.9,{0,-.74,0}},{3.65,{-.035,-.19,0}},{T.reply,{.015,-.17,0}},{T.dismiss,{.015,-.17,0}},{T.dismiss + .52,{0,.005,0}},{T.followup,{0,.005,0}},{T.edit + .47,{.15,-.33,0}},{T.updated + .65,{.15,-.36,0}},{T.tilt,{0,-.17,0}}})",
+				rotation = "path(t, {{2.9,{-11,42,12}},{3.65,{3,-12,4}},{T.send,{0,7,-2}},{T.reply,{1,-2,0}},{T.tested,{1,0,0}},{T.edit + .50,{-5,-18,-9}},{T.updated + .60,{-3,16,5}},{T.tilt + .08,{0,0,0}}})",
+				screen = '<Draw with="screen" />',
+			}) %>
+		</SceneView>
+	</Scene>
+
+	<Scene from="3.05" to="<%= T.reply %>">
+		<Text text="Say what" style="hero" align="leading" x="80" y="276" at="3.12" stagger=".074" exit="<%= T.reply - .39 %>" />
+		<Text text="you want." style="warm" align="leading" x="78" y="406" at="3.34" stagger=".074" exit="<%= T.reply - .36 %>" />
+	</Scene>
+
+	<Draw with="chat" from="<%= T.followup %>" to="<%= T.edit + .04 %>" />
+	<Scene from="<%= T.reply %>" to="<%= T.followup %>">
+		<Text text="See what" style="hero" align="leading" x="80" y="276" at="<%= T.reply + .06 %>" stagger=".065" exit="<%= T.followup - .34 %>" />
+		<Text text="changed." style="warm" align="leading" x="78" y="406" at="<%= T.reply + .25 %>" exit="<%= T.followup - .31 %>" />
+	</Scene>
+	<Scene from="<%= T.followup %>" to="<%= T.edit %>">
+		<Text text="Ask a" style="hero" align="leading" x="80" y="276" at="<%= T.followup + .07 %>" stagger=".065" exit="<%= T.edit - .32 %>" />
+		<Text text="follow-up." style="warm" align="leading" x="77" y="406" at="<%= T.followup + .22 %>" exit="<%= T.edit - .28 %>" />
+	</Scene>
+
+	<Scene from="<%= T.edit %>" to="<%= T.tilt %>">
+		<Text text="Run it live" style="hero" align="leading" x="80" y="276" at="<%= T.edit + .08 %>" stagger=".075" exit="<%= T.tilt - .40 %>" />
+		<Text text="on iPhone." style="warm" align="leading" x="76" y="407" at="<%= T.edit + .32 %>" exit="<%= T.tilt - .37 %>" />
+		<Text text="Preview it as you build." style="sub" align="leading" x="87" y="466" at="<%= T.edit + .66 %>" exit="<%= T.tilt - .33 %>" />
+		<Draw with="editor" />
+	</Scene>
+
+	<Draw with="game" from="<%= T.dive - .08 %>" to="<%= T.close + .20 %>" />
+	<Rect width="1080" height="1920" color="#FFF2DC"
+		alpha="0.57 * exp(-max(0, t - T.dive) / .084) * step(t - T.dive)" />
+	<Rect width="1080" height="1920" color="#D8DDFF"
+		alpha="0.46 * exp(-max(0, t - T.racing) / .075) * step(t - T.racing)" />
+	<Rect width="1080" height="1030" color="#FFE2C9"
+		alpha="0.29 * exp(-max(0, t - T.gameChange) / .13) * step(t - T.gameChange)" />
+	<Rect width="1080" height="1030" color="#EDF0FF"
+		alpha="0.25 * exp(-max(0, t - T.racingChange) / .12) * step(t - T.racingChange)" />
+	<Scene from="<%= T.dive %>" to="<%= T.close %>">
+		<Group x="346 - 291 * progress(t, T.gameChat, T.gameChat + .42) * (1 - progress(t, T.gameDismiss, T.gameDismiss + .43))" y="66"
+			motion="enter{at=<%= T.dive + .37 %>,y=-22,fade=.20,sound=false}, leave{at=<%= T.close - .29 %>,y=-18,fade=true,sound=false}">
+			<Rect width="387" height="75" radius="37" color="#161126EE" />
+			<Circle x="39" y="38" radius="8" color="#8FEEB8" />
+			<Text text="Running on iPhone" style="gameMeta" align="leading" x="66" y="49" at="<%= T.dive + .40 %>" stagger=".017" />
+		</Group>
+		<Group x="733" y="1741" motion="enter{at=<%= T.dive + .45 %>,y=28,fade=.18,sound=false}, leave{at=<%= T.gameChat %>,duration=.2,y=36,fade=true,sound=false}">
+			<Rect width="291" height="79" radius="39" color="#201831" />
+			<Symbol name="sparkles" x="48" y="41" size="31" color="#EAD6FF" />
+			<Text text="Ask Luapp" style="gameMeta" align="leading" x="80" y="51" at="<%= T.dive + .48 %>" stagger=".017" />
+		</Group>
+		<Group x="54" y="1073" motion="enter{at=<%= T.gameChat %>,y=360,fade=.33,sound=false}, leave{at=<%= T.gameDismiss %>,duration=.43,y=849,fade=true,sound=false}">
+			<Rect width="972" height="767" radius="52" color="#231C37" />
+			<Rect x="50" y="104" width="872" height="2" color="#4F406B" />
+			<Text text="Example chat" style="gameMeta" align="leading" x="52" y="77" at="<%= T.gameChat + .19 %>" stagger=".023" />
+			<%- partial("GameChat.etlua", {
+				at = T.gameChat + .23, untilTime = T.racing, replyAt = T.gameChange - .22,
+				request = {"Give this platformer", "a sunset sky."},
+				reply = {"Sunset is live.", "Keep jumping between islands."},
+			}) %>
+			<%- partial("GameChat.etlua", {
+				at = T.racing + .08, untilTime = T.close, replyAt = T.racingChange - .22,
+				request = {"Paint my race car white.", "Keep the same track."},
+				reply = {"Your car is white now.", "Take it for a spin."},
+			}) %>
+			<Rect x="50" y="624" width="872" height="92" radius="46" color="#362A4D" />
+			<Text text="Describe a change" style="gameMeta" align="leading" x="87" y="682" at="<%= T.gameChat + .27 %>" stagger=".022" />
+			<Chip symbol="arrow.up" x="864" y="670" size="60" color="#674BC7" />
+		</Group>
+	</Scene>
+
+	<Scene from="<%= T.close %>" to="<%= duration %>">
+		<Group x="540" y="743" motion="pop(<%= T.close + .09 %>, {from=.58,response=.52,damping=.62,turn=.15,sound=false})">
+			<Image src="apps/studio/Assets.xcassets/AppIcon.appiconset/AppIcon.png" x="-159" y="-159"
+				width="318" height="318" radius="71" shadow=".85" />
+		</Group>
+		<Text text="Luapp" style="wordmark" align="center" x="540" y="1128" at="<%= T.close + .32 %>" />
+		<Text text="Build with AI. Run on iPhone." style="sub" align="center" x="540" y="1227" at="<%= T.close + .69 %>" stagger=".052" />
+		<Text text="Git and GitHub out of the box." style="mini" align="center" x="540" y="1352" at="<%= T.close + 1.03 %>" stagger=".049" />
+		<Text text="Also on iPad" style="gameMeta" align="center" x="540" y="1455" at="<%= T.close + 1.30 %>" stagger=".047" />
+	</Scene>
+</Reel>

@@ -75,7 +75,7 @@ end
 function GitHub:push(versions,author,done)
 	local token=self.device.credentials.read()
 	if not token or token=="" then done(nil,"Connect your GitHub account first"); return end
-	local commit,err=versions:record("Publish from Lua Studio",author)
+	local commit,err=versions:record("Publish from Luapp",author)
 	if commit==nil then done(nil,err); return end
 	return versions.repo:push("origin",{username="x-access-token",token=token},done)
 end

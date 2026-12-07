@@ -1,4 +1,4 @@
-# Lua Studio
+# Luapp
 
 A standalone Lua app development workspace: an interactive UIKit preview of the
 project, an OpenRouter coding agent, and an editable local project. The device
@@ -149,16 +149,16 @@ the Studio-only target remains independent of those dependencies.
 
 ## App Store release
 
-[Lua Studio: Code & Games](https://appstoreconnect.apple.com/apps/6831704812/distribution)
-has app ID `6831704812` and bundle ID `org.luaobjc.studio`. The installed name
-is Lua Studio. Version 1.0.0 build 5 was submitted on December 5, 2026 for
+[Luapp: AI App Builder](https://appstoreconnect.apple.com/apps/6831704812/distribution)
+has app ID `6831704812` and bundle ID `org.luaobjc.studio`.
+Version 1.0.0 build 5 was submitted on December 5, 2026 for
 iPhone and iPad with automatic release after approval. Use the universal
 `ios` record in `scripts/release/apps.json` and the `corepunch` profile in
 `asc`. Check the live review state before making further changes.
 
-The six screenshots per device are in the local build output
-`build/studio-store-5/{iPhone,iPad}/selected`. The four older screenshots in
-`store-assets/screenshots` belong to build 4. Do not upload those over build 5.
+The submitted screenshots are in the local build output
+`build/studio-store-5/{iPhone,iPad}/selected`. The refreshed Luapp iPad gallery
+is in `build/luapp-ipad-gallery/screenshots`. Generated media stays local.
 
 ### Historical Fastlane workflow through build 4
 
@@ -191,8 +191,9 @@ recorded product blockers remain.
 The native build continues to use the repository Makefiles; there is no Xcode
 project for Fastlane gym. The signed IPA is
 `build/release/studio/LuaStudio-1.0.0.ipa`, with its dSYM under
-`build/release/studio/symbols/`. Fastlane text metadata, review notes, and original
-iPad screenshots live in `store-assets/`. The existing runtime rocket is supplied
+`build/release/studio/symbols/`. Fastlane text metadata and review notes live in
+`store-assets/`. The historical capture lane reads local screenshots from
+`store-assets/screenshots/`. The existing runtime rocket is supplied
 through an AppIcon asset catalog. `PrivacyInfo.xcprivacy` is copied to the app
 bundle root, outside the Lua workspace.
 
@@ -222,8 +223,8 @@ release remains manual. The local submission receipt is
 
 The four App Store screenshots are native **2752 × 2064 landscape** captures:
 the source workspace in light and dark appearances, an assistant edit with its
-diff, and GitHub setup. `make studio-test` checks their PNG dimensions before
-upload; `studio_readiness` checks the uploaded files against their local hashes.
+diff, and GitHub setup. `studio_readiness` checks the uploaded files against
+their local hashes.
 
 Build **4** includes the verified libgit2 GitHub account, repository and
 destination-branch publishing flow. The real assistant has passed an
@@ -316,7 +317,7 @@ libgit2 pushes to a local bare repository and rejects conflicting history.
 Every project owns `Documents/<project>/.git` from creation. The shared
 `Workspace.create` service writes the starting source, initializes the repository
 through the libgit2 `Git` module ([src/plugins/git](../../src/plugins/git/README.md)),
-and makes the initial commit as "Lua Studio" before registering the project.
+and makes the initial commit as "Luapp" before registering the project.
 Blank, template, and generated project creation must use this service.
 `Workspace.open` also establishes history when materializing bundled projects;
 later opens preserve both history and uncommitted edits. Studio materializes only the selected project and closes its Git handle when

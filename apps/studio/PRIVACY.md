@@ -1,10 +1,10 @@
-# Lua Studio Privacy Policy
+# Luapp Privacy Policy
 
 Effective date: November 6, 2026
 
-Lua Studio is a free iPad workspace for creating native app projects. Project
+Luapp (formerly Lua Studio) is a free workspace for creating native apps and games on iPhone and iPad. Project
 source, icons, Git history, starter-app data, and preferences stay in the app's
-local container. Removing the app removes these files, subject to iPadOS backups.
+local container. Removing the app removes these files, subject to iOS and iPadOS backups.
 The developer operates no backend for this app and receives no project content.
 There is no advertising, analytics, tracking, in-app purchase, or subscription.
 
@@ -21,7 +21,7 @@ OpenRouter authenticates requests using your API key; requests can be associated
 with your OpenRouter account. Provider retention and use depend on the selected
 provider and your account settings. See [OpenRouter's privacy policy](https://openrouter.ai/privacy)
 and [provider data practices](https://openrouter.ai/docs/guides/privacy/provider-logging).
-Provider charges may apply; Lua Studio does not sell AI credits.
+Provider charges may apply. Luapp does not sell AI credits.
 
 The API key is stored in this device's Keychain, accessible while the device is
 unlocked. It is not placed in project files, Git history, or project exports.
@@ -58,14 +58,14 @@ email before publishing. Local application data and Studio settings are excluded
 
 A public repository makes its source and commit history public. GitHub handles
 the uploaded content and account data under [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
-Lua Studio does not receive a copy. Removing a token does not delete content
+Luapp does not receive a copy. Removing a token does not delete content
 already published to GitHub; manage that content on GitHub.
 
 ## Dictation, attachments, and sharing
 
 Pressing the microphone requests Apple's microphone and speech-recognition
 permissions. Audio is processed by Apple's Speech service according to system
-availability and permissions; recognition may use Apple's servers. Lua Studio
+availability and permissions. Recognition may use Apple's servers. Luapp
 does not save audio recordings. Recognized text becomes an editable draft and
 is sent to the AI service only if you press Send.
 
@@ -75,7 +75,7 @@ and Export create a ZIP containing project source, its manifest and app icon.
 Runtime data, Git history, Studio settings, and API keys are excluded. Your
 chosen share destination handles the exported files under its own policies.
 
-Lua Studio uses file timestamps for project history and a monotonic clock for
+Luapp uses file timestamps for project history and a monotonic clock for
 runtime timing. Git commit timestamps are included when you publish history to
 GitHub. These values are not used for advertising or tracking.
 

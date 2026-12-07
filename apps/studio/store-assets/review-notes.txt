@@ -1,7 +1,10 @@
-Build 5 supports both phones and tablets. In response to 5.2.5 we removed the product term from the listing name. For 2.5.2, please consider the educational code-development exception. Studio runs editable Lua exercises in its bundled interpreter. The device outline is a layout tool for the student's own source. Studio does not load signed builds, distribute binaries, or submit other apps for review. ZIP export and Git publishing share source. Optional assistant edits remain visible and editable in Code.
+Version 1.0.0 (build 5) runs on iPhone and iPad and appears as Lua Studio on the device. We removed Apple's product names from the App Store name and subtitle in response to guideline 5.2.5.
 
-Try without an account:
-1. Open Habit Tracker from Projects. Toggle a habit and explore Stats.
-2. On tablet choose Files and select Model.lua. On phone tap the Studio capsule and open Code. Edit a label in a view template and run the project.
-3. Return to Projects, start a new project with the 3-D Platformer template, name it Coin Quest and create it. Play the level, then inspect catalog/levels/meadow.lua and change the coin positions. The same workflow applies to Racing.
-4. Settings explains data sharing for the optional OpenRouter assistant. GitHub publishing is optional and supports sign-in or a personal access token. Local coding and Git require neither service.
+For guideline 2.5.2, please evaluate the educational programming workflow. The app includes source projects that people can read, edit and test to see how their changes affect the result. The device outline shows the running source project inside the editor. Projects use the app's bundled Lua interpreter and native UIKit controls. Sharing a project exports its editable source and assets. Creating a separate signed app from that source requires a separate Mac build and signing process.
+
+Try a source edit without signing in:
+1. Open Habit Tracker from Projects. The running project shows a heading that reads Today.
+2. On iPad, open Files in the workspace rail. On iPhone, tap the conversation capsule, tap Code, then open the file menu. In either file list, choose views/Today.etlua.
+3. Change the text in the heading from Today to My Habits. Tap the play button to save and run the project. On iPhone, go back from Code and tap Done to return to the running project. The heading now reads My Habits.
+
+The optional AI assistant edits the same source files. Review generated changes in the conversation and open the affected files in Code. Settings explains what is sent to OpenRouter and the selected model provider. GitHub source publishing is optional and can be tested using Sign in with GitHub and a test repository under your own GitHub account.

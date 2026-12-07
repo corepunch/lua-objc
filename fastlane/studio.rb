@@ -76,10 +76,14 @@ module StudioRelease
     end
   end
 
+  def self.screenshot_files
+    Dir[ASSETS.join("screenshots", CONFIG.fetch("locale"), "*.png")]
+  end
+
   def self.submission_blockers(report, evidence)
     blockers = []
     blockers << "Attach the current verified build." unless report[:attachedBuildNumber] == report[:expectedBuildNumber]
-    expected = Dir[ASSETS.join("screenshots", CONFIG.fetch("locale"), "*.png")].map { |path| Digest::MD5.file(path).hexdigest }.sort
+    expected = screenshot_files.map { |path| Digest::MD5.file(path).hexdigest }.sort
     actual = report[:screenshots].select { |shot| shot[:locale] == CONFIG.fetch("locale") }.map { |shot| shot[:checksum].to_s }.sort
     blockers << "Upload and finish processing the current screenshots." unless !expected.empty? && expected == actual && report[:screenshots].all? { |shot| shot[:state] == "COMPLETE" }
     {"privacyPolicySHA256" => ROOT.join("apps/studio/PRIVACY.md"),

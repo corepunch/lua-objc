@@ -66,6 +66,7 @@ platform :ios do
 
   desc "Upload captured iPad screenshots with Fastlane deliver"
   lane :studio_screenshots do
+    UI.user_error!("Place the local captures under apps/studio/store-assets/screenshots first") if StudioRelease.screenshot_files.empty?
     studio_auth
     deliver(**studio_store_options, skip_binary_upload: true, skip_metadata: true,
             skip_screenshots: false, overwrite_screenshots: true, screenshot_processing_timeout: 600)

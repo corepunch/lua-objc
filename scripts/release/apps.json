@@ -5,7 +5,7 @@
     "platform": "ios",
     "channels": ["appStore"],
     "identifier": "org.luaobjc.studio",
-    "displayName": "Lua Studio",
+    "displayName": "Luapp",
     "assets": "apps/studio/Assets.xcassets",
     "submodules": ["vendor/libgit2"]
   },

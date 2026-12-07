@@ -65,7 +65,7 @@ function Device.new(ns)
 		},
 		transport = function(payload, key, completion)
 			return ns.http({method = "POST", url = "https://openrouter.ai/api/v1/chat/completions", headers = {
-				Authorization = "Bearer " .. key, ["Content-Type"] = "application/json", ["X-Title"] = "Lua Studio",
+				Authorization = "Bearer " .. key, ["Content-Type"] = "application/json", ["X-Title"] = "Luapp",
 			}, body = json.encode(payload)}, function(response, err)
 				if err then completion(nil, "OpenRouter request failed: " .. tostring(err) .. ". Try again or choose another model in Settings."); return end
 				local status = response.status

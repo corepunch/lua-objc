@@ -13,7 +13,7 @@ PROFILE ?=
 IPAD_DEVICE ?=
 DEVICE_TYPE ?= iPad
 APP_ENTRY ?= $(APP_DIR)/init.lua
-APP_DISPLAY_NAME ?= $(if $(filter studio,$(APP)),Lua Studio,$(if $(filter adventure-arena,$(APP)),Elsewhere,$(if $(filter clipjoin,$(APP)),Clip Join,$(APP))))
+APP_DISPLAY_NAME ?= $(if $(filter studio,$(APP)),Luapp,$(if $(filter adventure-arena,$(APP)),Elsewhere,$(if $(filter clipjoin,$(APP)),Clip Join,$(APP))))
 APP_BUNDLE ?= $(if $(filter studio,$(APP)),LuaStudio,$(APP))
 # Apps that support both iPhone and iPad development builds.
 ifneq ($(filter studio adventure-arena clipjoin,$(APP)),)

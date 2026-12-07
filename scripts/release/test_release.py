@@ -136,6 +136,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(record['channels'], ['appStore'])
         self.assertEqual(record['identifier'], 'org.luaobjc.studio')
         self.assertIn('DEVICE_FAMILY=1,2', command)
+        self.assertIn('APP_DISPLAY_NAME=Luapp', command)
         self.assertIn('APP_BUNDLE=LuaStudio', command)
         self.assertIn('FILE_SHARING=0', command)
         self.assertNotIn('certificateSecret', record)

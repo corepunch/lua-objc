@@ -3,7 +3,7 @@
 local Versions = {}
 Versions.__index = Versions
 
-local AUTHOR = { name = "Lua Studio", email = "studio@lua-objc.local" }
+local AUTHOR = { name = "Luapp", email = "studio@lua-objc.local" }
 
 -- `git` is require("Git"); `root` is the project's absolute folder path.
 -- Opens the repository at root, creating it on first use.

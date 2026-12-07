@@ -8,6 +8,7 @@ for _, layout in ipairs({"layouts/PhoneProjects", "sections/Workspace"}) do
 	root.projects, root.status = {}, "Offline"
 	local path = "apps/studio/views/" .. layout .. ".etlua"
 	local empty = xml.describeFile(path, root:workspaceData()).source
+	t.expect(empty:find('text="Luapp"', 1, true), "Luapp name appears on the welcome screen")
 	t.expect(empty:find("first project", 1, true) and empty:find("Offline"), "empty state and status")
 	for i = 1, 5 do table.insert(root.projects, {id=i, title=string.rep("A & B ", 20) .. i}) end
 	root.actions = root:workspaceActions()

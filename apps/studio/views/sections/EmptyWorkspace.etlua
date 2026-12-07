@@ -8,7 +8,7 @@
 		<ZStack maxWidth="infinity" maxHeight="infinity" background="background">
 			<VStack alignment="center" spacing="<%= m.gap %>" paddingHorizontal="<%= m.padding %>" maxWidth="infinity">
 				<%- partial("../components/Rocket.etlua", {size = m.mark}) %>
-				<Label text="Lua Studio" size="<%= m.title %>" weight="bold" />
+				<Label text="Luapp" size="<%= m.title %>" weight="bold" />
 				<VStack maxWidth="<%= m.buttonWidth %>">
 					<Button title="New Project" systemImage="plus" style="borderedProminent" weight="semibold" action="newProject" height="<%= m.buttonHeight %>" maxWidth="infinity" />
 				</VStack>

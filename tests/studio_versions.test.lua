@@ -78,7 +78,7 @@ t.expect(io.open(workspace.root .. "/views/Window.etlua") == nil, "deleted files
 local history = versions:log()
 t.assertEqual(#history, 3, "each change is one commit after inception")
 t.assertEqual(history[1].id, second, "history is newest first")
-t.assertEqual(history[1].author, "Lua Studio", "Studio authors its commits")
+t.assertEqual(history[1].author, "Luapp", "Luapp authors its commits")
 t.assertEqual(#versions:log(1), 1, "history can be limited")
 versions:close()
 
