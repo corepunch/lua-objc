@@ -1,0 +1,5 @@
+<Page title="@leaderboard">
+  <ContentUnavailable title="@gameCenterUnavailable" systemImage="trophy" description="@gameCenterUnavailableDetail">
+    <Text id="localTotal" text="<%= score %>" />
+  </ContentUnavailable>
+</Page>

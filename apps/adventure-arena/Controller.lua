@@ -1,4 +1,7 @@
 local Session = require("apps.adventure-arena.zilscript.zilscript.reader.Session")
+local Model = require("data.model")
+local BookScores = require("apps.adventure-arena.models.BookScores")
+local GameCenter = require("apps.adventure-arena.services.GameCenter")
 local JsonDocument = require("apps.adventure-arena.services.JsonDocument")
 local Store = require("apps.adventure-arena.Store")
 local Words = require("apps.adventure-arena.services.Words")
@@ -30,7 +33,8 @@ function Controller.new(options)
 		end,
 	}
 	local self = setmetatable({ ns = ns, sessionModel = sessionModel }, Controller)
-	local resources = Words.load
+	local language = Words.language(options.language)
+	local function resources() return Words.load(language) end
 	self.resources = resources
 	local function mountTemplate(host, template)
 		return Template.new(host, VIEWS .. template .. ".etlua", ns, resources)
@@ -45,8 +49,10 @@ function Controller.new(options)
 	local documents = options.documents or {}
 	self.store = Store.new {
 		games = options.games,
+		language = language,
 		documents = {saves = documents.saves or document(DOCUMENTS.saves), reading = documents.reading or document(DOCUMENTS.reading)},
 	}
+	self.gameCenter = GameCenter.new(options.gameCenter or ns.gameCenter, resources().leaderboardId)
 	self.readingOptions = ReadingSettingsController.new {
 		mountTemplate = mountTemplate,
 		onChange = function() self.sessionController:applyReadingSettings() end,
@@ -60,6 +66,7 @@ function Controller.new(options)
 		push = function(id, state) return self:pushPage(id, state) end,
 		back = function() return self:back() end,
 		openCatalogPage = function(id) return self:openCatalogPage(id) end,
+		openLeaderboard = function() return self:openLeaderboard() end,
 		openSession = function(id, fresh) return self.sessionController:show(id, fresh) end,
 		openGuide = function() self.onboarding:openGuide(self.window) end,
 		mountReadingOptions = function(host) self:mountReadingOptions(host) end,
@@ -68,6 +75,7 @@ function Controller.new(options)
 	local function back() return self:back() end
 	self.sessionController = SessionController.new {
 		model = sessionModel,
+		language = language,
 		push = push,
 		back = back,
 		ns = ns,
@@ -88,6 +96,7 @@ function Controller.new(options)
 			end)
 		end,
 		onClose = function() self.pages:refresh() end,
+		onScore = function() self.gameCenter:update(BookScores:total()) end,
 		renderTemplate = function(template, data)
 			return self:render(template, data)
 		end,
@@ -101,6 +110,7 @@ function Controller.new(options)
 	}
 	self.onboarding = options.onboarding or OnboardingController.new {
 		store = documents.onboarding or document(DOCUMENTS.onboarding),
+		language = language,
 		resources = resources,
 		ns = ns,
 		presentSheet = function(sheet, detents)
@@ -171,6 +181,16 @@ function Controller:renderHome(template)
 	return config
 end
 
+function Controller:openLeaderboard()
+	Model.bind(self.store)
+	local score = BookScores:total()
+	self.gameCenter:open(score, function()
+		self:push("pages/LeaderboardUnavailable", {
+			score = string.format(self.resources().totalBookScore, score),
+		})
+	end)
+end
+
 -- The reading options are shared with the in-book sheet: mounted once per
 -- host the Settings page draws.
 function Controller:mountReadingOptions(host)
@@ -187,6 +207,8 @@ end
 
 function Controller:createWindow()
 	self.window = self.ns.Window(self:renderHome("layouts/Window"))
+	self.gameCenter:update(BookScores:total())
+	self.gameCenter:start()
 	-- Headless runs drive the tour themselves; a live launch shows it once.
 	if not rawget(_G, "__headless") and self.onboarding:needed() then
 		self.onboarding:open(self.window)

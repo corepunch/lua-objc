@@ -48,6 +48,7 @@
     "identifier": "org.luaobjc.adventure-arena",
     "displayName": "Elsewhere",
     "assets": "apps/adventure-arena/Assets.xcassets",
+    "entitlements": "apps/adventure-arena/AppStore.entitlements",
     "profileSecret": "ADVENTURE_ARENA_APPSTORE_PROFILE",
     "certificateSecret": "APPSTORE_CERTIFICATE_P12",
     "certificatePasswordSecret": "APPSTORE_CERTIFICATE_PASSWORD",

@@ -1,0 +1,135 @@
+<Resources>
+	<String id="moveCount_one" value="%d Zug" />
+	<String id="moveCount_other" value="%d Züge" />
+	<String id="timeCount" value="Zeit %d" />
+	<String id="pointCount_one" value="%d Punkt" />
+	<String id="pointCount_other" value="%d Punkte" />
+	<String id="ratingsCount_one" value="%d Bewertung" />
+	<String id="ratingsCount_other" value="%d Bewertungen" />
+	<String id="discover" value="Entdecken" />
+	<String id="leaderboard" value="Bestenliste" />
+	<String id="gameCenterUnavailable" value="Game Center nicht verfügbar" />
+	<String id="gameCenterUnavailableDetail" value="Melde dich in den Einstellungen bei Game Center an und versuche es erneut." />
+	<String id="totalBookScore" value="Deine Punktzahl aus allen Büchern: %d" />
+	<String id="search" value="Suchen" />
+	<String id="settings" value="Einstellungen" />
+	<String id="back" value="Zurück" />
+	<String id="done" value="Fertig" />
+	<String id="noAdventures" value="Keine Abenteuer" />
+	<String id="emptyCatalog" value="Das Regal ist leer. Schreibe eine ZIL-Geschichte oder komme später wieder." />
+	<String id="writeAdventure" value="Abenteuer schreiben" />
+	<String id="continueReading" value="Weiterlesen" />
+	<String id="topRated" value="Am besten bewertet" />
+	<String id="topRatedDetail" value="Die beliebtesten Abenteuer" />
+	<String id="seeAll" value="Alle %s anzeigen" />
+	<String id="featured" value="Empfohlene Abenteuer" />
+	<String id="noRatings" value="Noch keine Bewertungen" />
+	<String id="outOfFive" value="%s von 5" />
+	<String id="startOver" value="Neu beginnen" />
+	<String id="startOverLabel" value="Neu beginnen" />
+	<String id="continue" value="Fortsetzen" />
+	<String id="startReading" value="Lesen beginnen" />
+	<String id="continueBook" value="%s fortsetzen" />
+	<String id="readBook" value="%s lesen" />
+	<String id="factRating" value="Bewertung" />
+	<String id="factDifficulty" value="Schwierigkeit" />
+	<String id="factGenre" value="Genre" />
+	<String id="factReleased" value="Erschienen" />
+	<String id="infocomLevel" value="Infocom-Schwierigkeitsgrad" />
+	<String id="privacyPolicy" value="Datenschutz" />
+	<String id="factAdventure" value="Abenteuer" />
+	<String id="aboutStory" value="Über diese Geschichte" />
+	<String id="ratingsAndReviews" value="Bewertungen und Rezensionen" />
+	<String id="moreIn" value="Mehr aus %s" />
+	<String id="create" value="Erstellen" />
+	<String id="createDetail" value="Bring deine eigene ZIL-Geschichte in die Arena. Werkzeuge zum Schreiben folgen." />
+	<String id="searchPlaceholder" value="Titel, Autoren, Genres" />
+	<String id="searchLabel" value="Abenteuer suchen" />
+	<String id="noResults" value="Keine Ergebnisse" />
+	<String id="noResultsFor" value="Keine Abenteuer für „%s“ gefunden. Versuche einen Titel, Autor oder ein Genre." />
+	<String id="readingOptionsDetail" value="So werden alle Geschichten angezeigt. Du kannst diese Optionen auch beim Lesen über die Texttaste oben auf der Seite ändern." />
+	<String id="help" value="Hilfe" />
+	<String id="helpDetail" value="Was eine interaktive Geschichte ist, wie du ihre Seiten liest und wie du sagst, was du tust." />
+	<String id="howToPlay" value="Spielanleitung" />
+	<String id="gamesInProgress" value="Laufende Spiele" />
+	<String id="noGamesInProgress" value="Keine laufenden Spiele" />
+	<String id="continueAt" value="%s fortsetzen, %s" />
+	<String id="continueAtStatus" value="%s fortsetzen, %s. %s" />
+	<String id="moreFor" value="Mehr für %s" />
+	<String id="removeFromProgress" value="Aus laufenden Spielen entfernen" />
+	<String id="themesAndSettingsButton" value="Designs und Einstellungen" />
+	<String id="couldNotStart" value="Abenteuer konnte nicht gestartet werden" />
+	<String id="placeholder" value="Was tust du?" />
+	<String id="command" value="Befehl" />
+	<String id="send" value="Befehl senden" />
+	<String id="dictate" value="Befehl diktieren" />
+	<String id="stopDictation" value="Diktat stoppen" />
+	<String id="score" value="Punktzahl" />
+	<String id="points" value="Punkte" />
+	<String id="scoreOf" value="Punktzahl %d von %d" />
+	<String id="scoreOnly" value="Punktzahl %d" />
+	<String id="youSaid" value="Du: %s" />
+	<String id="dictationListening" value="Ich höre zu … Tippe auf Stopp, wenn du fertig bist." />
+	<String id="dictationStarting" value="Warten auf Mikrofonzugriff …" />
+	<String id="dictationProcessing" value="Wird transkribiert …" />
+	<String id="dictationUnavailable" value="Diktieren ist nicht verfügbar. Prüfe den Mikrofon- und Spracherkennungszugriff in den Einstellungen." />
+	<String id="themesAndSettings" value="Designs und Einstellungen" />
+	<String id="textSize" value="Textgröße" />
+	<String id="smallerText" value="Kleinere Schrift" />
+	<String id="largerText" value="Größere Schrift" />
+	<String id="theme" value="Design" />
+	<String id="themeLabel" value="Design %s" />
+	<String id="selected" value=", ausgewählt" />
+	<String id="theme_paper" value="Papier" />
+	<String id="theme_original" value="Original" />
+	<String id="theme_quiet" value="Ruhig" />
+	<String id="theme_night" value="Nacht" />
+	<String id="font" value="Schrift" />
+	<String id="fontSerif" value="Serif" />
+	<String id="fontSans" value="Sans" />
+	<String id="fontRounded" value="Abgerundet" />
+	<String id="fontMono" value="Mono" />
+	<String id="lineSpacing" value="Zeilenabstand" />
+	<String id="spacingCompact" value="Kompakt" />
+	<String id="spacingNormal" value="Normal" />
+	<String id="spacingRelaxed" value="Weit" />
+	<String id="justify" value="Blocksatz" />
+	<String id="previewTitle" value="Westlich des Hauses" />
+	<String id="previewBody" value="Du stehst auf einem offenen Feld westlich eines weißen Hauses, dessen Vordertür vernagelt ist. Hier steht ein kleiner Briefkasten." />
+	<String id="guideStep" value="%d von %d" />
+	<String id="skip" value="Überspringen" />
+	<String id="readerShot" value="Die Leseansicht. %s" />
+	<String id="browseLibrary" value="Bibliothek durchstöbern" />
+	<String id="next" value="Weiter" />
+	<String id="getStarted" value="Los geht’s" />
+	<String id="welcomeTitle" value="Ein Buch, das antwortet" />
+	<String id="welcomeDetail" value="Elsewhere ist ein Regal voller interaktiver Geschichten. Jede öffnet sich wie ein Buch und versetzt dich mitten hinein: Du bist die Hauptfigur." />
+	<String id="interactiveTitle" value="Ein Buch zum Spielen." />
+	<String id="interactiveDetail" value="Ein gedrucktes Buch erzählt allen dieselbe Geschichte. Hier wartet die Geschichte auf dich: Sag, was du tust, und sie erzählt, was als Nächstes geschieht. Dein Fortschritt wird nach jedem Zug gespeichert." />
+	<String id="readTitle" value="Eine Seite lesen" />
+	<String id="readHeadingTitle" value="Die Überschrift zeigt deinen Standort" />
+	<String id="readHeadingDetail" value="Jeder neue Ort beginnt mit seinem Namen und dem, was du dort vorfindest." />
+	<String id="readChevronTitle" value="Der Pfeil markiert deine Züge" />
+	<String id="readChevronDetail" value="Deine Handlung, getrennt von der Antwort der Geschichte." />
+	<String id="playTitle" value="So wird gespielt" />
+	<String id="playTypeTitle" value="Tippe ein, was du tust" />
+	<String id="playTypeDetail" value="Ein oder zwei Wörter reichen: SCHAU, NIMM BUCH, NORDEN." />
+	<String id="playLookTitle" value="Sieh dich um und prüfe dein Inventar" />
+	<String id="playLookDetail" value="SCHAU beschreibt deinen Standort. INVENTAR zeigt, was du bei dir trägst." />
+	<String id="playDictationTitle" value="Sag, was du tust" />
+	<String id="playDictationDetail" value="Tippe auf das Mikrofon und sprich einen Befehl. Tippe auf Stopp und dann auf Senden." />
+	<String id="audienceTitle" value="Wer spielt?" />
+	<String id="audienceDetail" value="Wir zeigen dir zuerst das passende Regal. Du kannst dies später ändern." />
+	<String id="audienceKids" value="Kinder" />
+	<String id="audienceKidsDetail" value="Behutsame Welten und einfache Rätsel." />
+	<String id="audienceParents" value="Eltern" />
+	<String id="audienceParentsDetail" value="Das ganze Regal, einschließlich düsterer Klassiker." />
+	<String id="audienceTogether" value="Zusammen" />
+	<String id="audienceTogetherDetail" value="Geschichten zum Vorlesen." />
+	<String id="worldsTitle" value="Welten, die du magst" />
+	<String id="worldsDetail" value="Wähle so viele du möchtest. Wir beginnen mit einer Geschichte aus diesen Regalen." />
+	<String id="chooseHero" value="Figur auswählen" />
+	<String id="cancelHeroSetup" value="Abbrechen" />
+	<String id="heroSelected" value="Ausgewählt" />
+	<String id="heroContinue" value="Weiter" />
+</Resources>

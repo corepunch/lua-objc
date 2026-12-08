@@ -1,5 +1,6 @@
 local Model = require("data.model")
-local Session = require("apps.adventure-arena.zilscript.zilscript.reader.Session")
+local BookScores = require("apps.adventure-arena.models.BookScores")
+local ReaderStatus = require("apps.adventure-arena.helpers.ReaderStatus")
 
 -- Autosaves, one per adventure: the command history and random seed that
 -- replay the story, plus what the library shows about it (room and score)
@@ -36,7 +37,7 @@ function SavedGames:persist()
 	if not (document and document.save) then return end
 	local games = {}
 	for _, record in ipairs(self:list()) do table.insert(games, record) end
-	document.save({ games = games })
+	document.save({ games = games, bestScores = BookScores:document() })
 end
 
 -- Browsing a book isn't a save. An RPG's confirmed pre-game selection,
@@ -50,8 +51,9 @@ function SavedGames:record(snapshot)
 	local existing = self:find(snapshot.gameId)
 	if existing then existing:delete() end
 	self:create(record)
+	local improved = BookScores:record(record)
 	self:persist()
-	return true
+	return true, improved
 end
 
 function SavedGames:remove(gameId)
@@ -77,23 +79,23 @@ end
 -- Where a saved story stands, in the words a reader uses: the room, then
 -- the status line and how far the score has come. Nil when its adventure
 -- has left the catalog.
-function SavedGame:progress()
+function SavedGame:progress(strings)
 	local game = self:adventure()
 	if not game then return nil end
 	local score, maxScore = tonumber(self.score) or 0, tonumber(self.maxScore) or 0
 	return {
 		game = game,
 		place = self.room or game.title,
-		status = Session.statusLine(game, score, maxScore, tonumber(self.moves) or 0),
+		status = ReaderStatus.saved(strings, game.statusLine, score, maxScore, tonumber(self.moves) or 0),
 		progress = maxScore > 0 and math.max(0, math.min(1, score / maxScore)) or 0,
 	}
 end
 
 -- Every story in progress, newest first.
-function SavedGames:inProgress()
+function SavedGames:inProgress(strings)
 	local entries = {}
 	for _, record in ipairs(self:list()) do
-		local entry = record:progress()
+		local entry = record:progress(strings)
 		if entry then table.insert(entries, entry) end
 	end
 	return entries

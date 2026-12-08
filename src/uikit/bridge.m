@@ -228,6 +228,7 @@ static int bridge_UIKitNavigation_pop(lua_State *L);
 #include "../shared/scene_view.m"
 #include "scene_assets.m"
 #include "presentation.m"
+#include "game_center.m"
 #include "video_editing.m"
 #include "video_timeline.m"
 #include "../shared/parity_batch.m"
@@ -418,5 +419,7 @@ int luaopen_UIKitNative(lua_State *L) {
 #include "structs.m"
 #undef GEN_STRUCT_REGISTER
 	luaL_newlib(L, bridge_lib);
+	luaL_newlib(L, gameCenter_lib);
+	lua_setfield(L, -2, "gameCenter");
 	return 1;
 }

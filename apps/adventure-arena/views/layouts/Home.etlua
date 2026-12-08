@@ -1,5 +1,6 @@
 <NavigationStack id="navigation" title="@discover" largeTitle="true" titleDisplayMode="inlineLarge">
   <Toolbar>
+    <ToolbarItem id="globalLeaderboard" placement="topBarTrailing" icon="trophy" label="@leaderboard" action="openLeaderboard" />
     <ToolbarItem id="findStories" placement="topBarTrailing" icon="magnifyingglass" label="@search" action="openSearch" />
     <ToolbarItem id="catalogSettings" placement="topBarTrailing" icon="gearshape" label="@settings" action="openSettings" />
   </Toolbar>

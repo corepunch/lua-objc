@@ -10,6 +10,7 @@ local games = {}
 for index = 1, 30 do
 	table.insert(games, {
 		id = "game." .. index,
+		featuredOrder = index <= 8 and 9 - index or nil,
 		title = "Adventure " .. index,
 		author = index % 2 == 0 and "Infocom" or "Studio Null",
 		genre = genres[(index % #genres) + 1],
@@ -22,6 +23,11 @@ end
 local Store = require("apps.adventure-arena.Store")
 Store.new { games = games }
 local library = Adventures
+
+local featured = library:featured()
+t.assertEqual(#featured, 6, "Discover limits featured books to six")
+t.assertEqual(featured[1].id, "game.8", "editorial rank leads the featured shelf")
+t.assertEqual(featured[6].id, "game.3", "lower-ranked books stay off the featured shelf")
 
 local shelves = library:shelves()
 t.assertEqual(#shelves, 3, "unused collections never produce empty shelves")

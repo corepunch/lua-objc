@@ -15,6 +15,7 @@ function Controller.new(options)
 		model = options.model or Onboarding.new(options.store and options.store.load and options.store.load(),
 			{ touch = options.ns ~= nil and options.ns.platform == "UIKit" }),
 		store = options.store,
+		language = options.language or "en",
 		adventures = Adventures,
 		presentSheet = assert(options.presentSheet, "sheet presenter is required"),
 		dismissSheet = assert(options.dismissSheet, "sheet dismisser is required"),
@@ -35,7 +36,7 @@ end
 
 function Controller:presentation()
 	local resources = self.resources()
-	local page = self.model:presentation(self.adventures, resources)
+	local page = self.model:presentation(self.adventures, resources, self.language)
 	page.resources = resources
 	page.actions = {
 		next = function() self:advance() end,

@@ -13,6 +13,14 @@ function ReaderStatus.progress(strings, statusLine, score, maxScore, moves)
 	return maxScore > 0 and string.format(strings.scoreOf, score, maxScore) or string.format(strings.scoreOnly, score)
 end
 
+function ReaderStatus.saved(strings, statusLine, score, maxScore, moves)
+	local status = ReaderStatus.progress(strings, statusLine, score, maxScore, moves)
+	if statusLine == "moves" then return status end
+	local count = statusLine == "time" and string.format(strings.timeCount, moves)
+		or Plurals.format(strings, "moveCount", moves)
+	return status .. " · " .. count
+end
+
 function ReaderStatus.toast(strings, change)
 	return (change > 0 and "+" or "−") .. Plurals.format(strings, "pointCount", math.abs(change))
 end

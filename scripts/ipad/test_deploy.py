@@ -44,6 +44,7 @@ class DiscoveryTests(unittest.TestCase):
         plan = subprocess.check_output(
             ['make', '-n', 'ipad-simulator', 'APP=adventure-arena'], text=True)
         self.assertIn('--device-family 1,2', plan)
+        self.assertIn('--binary build/ipad/iphonesimulator-arm64/org.luaobjc.adventure-arena/LuaStudio', plan)
         with TemporaryDirectory() as directory:
             root = Path(directory)
             bundle = root / 'AdventureArena.app'
@@ -84,6 +85,14 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(entitlements['com.apple.developer.team-identifier'], 'TEAM')
         with self.assertRaises(ValueError):
             signing_entitlements('PREFIX.org.luaobjc.studio', 'TEAM', ['OTHER.*'])
+
+    def test_game_center_entitlement_in_simulator_and_development_builds(self):
+        requested = plistlib.loads(Path('apps/adventure-arena/AppStore.entitlements').read_bytes())
+        identifier = 'org.luaobjc.adventure-arena'
+        simulator = entitlements(identifier, requested)
+        development = signing_entitlements('PREFIX.' + identifier, 'TEAM', ['PREFIX.*'], requested)
+        for signature in (simulator, development):
+            self.assertIs(signature['com.apple.developer.game-center'], True)
 
     def test_ipad_ignores_iphone(self):
         self.assertEqual(select_device([device('phone', 'iPhone'), device('tablet')], 'iPad'), 'tablet')

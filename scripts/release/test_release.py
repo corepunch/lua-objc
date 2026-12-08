@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import re
 import subprocess
 import tempfile
 import unittest
@@ -347,14 +348,15 @@ class ReleaseTests(unittest.TestCase):
             catalog = (app / 'Catalog.lua').read_text()
 
             self.assertEqual({path.name for path in (stories / 'books').iterdir()}, ORIGINAL_BOOKS)
-            self.assertEqual({line.split('"')[1].removeprefix('books.')
-                              for line in catalog.splitlines() if 'id = "' in line}, ORIGINAL_BOOKS)
+            self.assertEqual(set(re.findall(r'id = Library\.storyId\("en", "([a-z-]+)"\)', catalog)), ORIGINAL_BOOKS)
             self.assertNotIn('infocom.', catalog)
             self.assertNotIn('battleworld', catalog)
             self.assertFalse((stories / 'infocom').exists())
             self.assertFalse((stories / 'prototypes').exists())
             self.assertFalse((app / 'assets/zork1.jpg').exists())
             self.assertTrue((stories / 'zork/LICENSE-ZORK-MIT').is_file())
+            self.assertTrue((stories / 'zork-de/LICENSE-ZORK-MIT').is_file())
+            self.assertTrue((stories / 'books-de/Catalog.lua').is_file())
             for line in catalog.splitlines():
                 if 'cover = "' in line:
                     self.assertTrue((workspace / line.split('"')[1]).is_file(), line)

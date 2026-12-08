@@ -6,7 +6,7 @@ return {
 	settings = {
 		view = "pages/Settings",
 		data = function(self)
-			local entries = SavedGames:inProgress()
+			local entries = SavedGames:inProgress(self.app.resources())
 			local handlers = {}
 			for index, entry in ipairs(entries) do
 				local id = entry.game.id

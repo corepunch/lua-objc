@@ -8,8 +8,11 @@ local words = require("apps.adventure-arena.services.Words").load()
 
 Store.new({ games = originals })
 local featured = Adventures:featured()
-t.assertEqual(#featured, 3, "all three featured stories ship in the Originals-only catalog")
-for index, id in ipairs({ "books.pocket-weather", "books.last-broadcast", "books.silent-vector" }) do
+t.assertEqual(#featured, 6, "all six featured stories ship in the Originals-only catalog")
+for index, id in ipairs({
+	"books.pocket-weather", "books.last-broadcast", "books.silent-vector",
+	"books.wondertown", "books.limehouse-killings", "books.house-of-the-ebb",
+}) do
 	t.assertEqual(featured[index].id, id, "the release catalog preserves the featured order")
 end
 Store.new({ games = {} })

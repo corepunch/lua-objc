@@ -7,6 +7,7 @@ ARCH ?= arm64
 IOS_MIN ?= 26.5
 APP ?= studio
 APP_DIR := apps/$(APP)
+APP_ENTITLEMENTS := $(wildcard $(APP_DIR)/AppStore.entitlements)
 BUNDLE_ID ?= $(if $(filter studio,$(APP)),org.luaobjc.studio,org.luaobjc.$(APP))
 TEAM ?=
 PROFILE ?=
@@ -25,6 +26,8 @@ FILE_SHARING ?= 1
 DEPLOY_DEVICE := $(if $(filter iPhone,$(DEVICE_TYPE)),$(DEVICE),$(IPAD_DEVICE))
 SDK_PATH := $(shell xcrun --sdk $(SDK) --show-sdk-path)
 ROOT := build/ipad/$(SDK)-$(ARCH)
+# Simulator entitlements are linked into the executable for this bundle ID.
+RUNTIME := $(ROOT)/$(if $(filter iphonesimulator,$(SDK)),$(BUNDLE_ID)/)LuaStudio
 BUNDLE := $(ROOT)/$(APP_BUNDLE).app
 LUA := vendor/lua-5.4.8/src
 LUA_SOURCES := $(filter-out $(LUA)/lua.c $(LUA)/luac.c,$(wildcard $(LUA)/*.c))
@@ -42,14 +45,14 @@ $(LIBGIT2): scripts/libgit2/libgit2.mk scripts/libgit2/git2_features.h scripts/l
 FRAMEWORKS := -lz -framework UIKit -framework Foundation -framework CoreGraphics \
 	-framework CoreText \
 	-framework QuartzCore -framework Symbols -framework UserNotifications -framework Security -framework WebKit -framework SceneKit -framework GameController \
-	-framework UniformTypeIdentifiers -framework AVFoundation -framework AVKit -framework PhotosUI -framework CoreImage -framework CoreMedia -framework Speech
+	-framework UniformTypeIdentifiers -framework AVFoundation -framework AVKit -framework PhotosUI -framework CoreImage -framework CoreMedia -framework Speech -framework GameKit
 ifeq ($(SDK),iphonesimulator)
 SIM_ENTITLEMENTS := $(ROOT)/$(BUNDLE_ID).entitlements.plist
 SIM_DER := $(SIM_ENTITLEMENTS:.plist=.der)
 SIM_LINK_FLAGS := -Wl,-sectcreate,__TEXT,__entitlements,$(SIM_ENTITLEMENTS) -Wl,-sectcreate,__TEXT,__ents_der,$(SIM_DER)
-$(SIM_ENTITLEMENTS): scripts/ipad/simulator_entitlements.py
+$(SIM_ENTITLEMENTS): scripts/ipad/simulator_entitlements.py $(APP_ENTITLEMENTS)
 	@mkdir -p $(@D)
-	python3 $< --identifier $(BUNDLE_ID) --out $@
+	python3 $< --identifier $(BUNDLE_ID) --out $@ $(if $(APP_ENTITLEMENTS),--entitlements "$(APP_ENTITLEMENTS)")
 $(SIM_DER): $(SIM_ENTITLEMENTS)
 	derq query -f xml -i $< -o $@
 endif
@@ -69,9 +72,10 @@ $(ROOT)/native/%.o: %.m ios/LuaRuntime/LuaRuntime.h $(FRAGMENTS) build/generated
 $(ROOT)/native/%.o: %.c scripts/ipad/build.mk
 	@mkdir -p $(@D)
 	xcrun --sdk $(SDK) clang $(FLAGS) -Ivendor/libgit2/include -c $< -o $@
-$(ROOT)/LuaStudio: $(OBJECTS) $(NATIVE_OBJECTS) $(LIBGIT2) scripts/ipad/build.mk $(SIM_ENTITLEMENTS) $(SIM_DER)
+$(RUNTIME): $(OBJECTS) $(NATIVE_OBJECTS) $(LIBGIT2) scripts/ipad/build.mk $(SIM_ENTITLEMENTS) $(SIM_DER)
+	@mkdir -p $(@D)
 	xcrun --sdk $(SDK) clang $(FLAGS) $(NATIVE_OBJECTS) $(OBJECTS) $(LIBGIT2) $(FRAMEWORKS) $(SIM_LINK_FLAGS) -o $@
-app: $(ROOT)/LuaStudio
+app: $(RUNTIME)
 	python3 scripts/ipad/bundle.py --binary $< --bundle $(BUNDLE) --sdk $(SDK) \
 		--identifier $(BUNDLE_ID) --minimum $(IOS_MIN) --app "$(APP_DIR)" \
 		--entry "$(APP_ENTRY)" --display-name "$(APP_DISPLAY_NAME)" \
@@ -84,4 +88,4 @@ run: app
 	python3 scripts/ipad/deploy.py --simulator --device-type "$(DEVICE_TYPE)" --bundle $(BUNDLE) $(if $(DEPLOY_DEVICE),--device "$(DEPLOY_DEVICE)")
 deploy: app
 	@test "$(SDK)" = iphoneos || { echo 'Deploy requires SDK=iphoneos'; exit 1; }
-	python3 scripts/ipad/deploy.py --device-type "$(DEVICE_TYPE)" --bundle $(BUNDLE) $(if $(DEPLOY_DEVICE),--device "$(DEPLOY_DEVICE)") $(if $(TEAM),--team "$(TEAM)") $(if $(PROFILE),--profile "$(PROFILE)")
+	python3 scripts/ipad/deploy.py --device-type "$(DEVICE_TYPE)" --bundle $(BUNDLE) $(if $(DEPLOY_DEVICE),--device "$(DEPLOY_DEVICE)") $(if $(TEAM),--team "$(TEAM)") $(if $(PROFILE),--profile "$(PROFILE)") $(if $(APP_ENTITLEMENTS),--entitlements "$(APP_ENTITLEMENTS)")

@@ -1,7 +1,9 @@
+local Library = require("apps.adventure-arena.Library")
+
 -- The Arena Originals in editorial order.
 local games = {
 	{
-		id = "books.blackwood-horror",
+		id = Library.storyId("en", "blackwood-horror"),
 		collection = "Arena Originals",
 		difficulty = "Standard",
 		title = "Sanitarium",
@@ -18,7 +20,8 @@ local games = {
 		cover = "apps/adventure-arena/assets/sanitarium.jpg",
 	},
 	{
-		id = "books.wondertown",
+		id = Library.storyId("en", "wondertown"),
+		featuredOrder = 4,
 		collection = "Arena Originals",
 		difficulty = "Introductory",
 		title = "The Last Toymaker's Apprentice",
@@ -35,7 +38,8 @@ local games = {
 		cover = "apps/adventure-arena/assets/wondertown.jpg",
 	},
 	{
-		id = "books.limehouse-killings",
+		id = Library.storyId("en", "limehouse-killings"),
+		featuredOrder = 5,
 		collection = "Arena Originals",
 		difficulty = "Standard",
 		title = "The Limehouse Killings",
@@ -52,7 +56,7 @@ local games = {
 		cover = "apps/adventure-arena/assets/limehouse.jpg",
 	},
 	{
-		id = "books.pocket-weather",
+		id = Library.storyId("en", "pocket-weather"),
 		featuredOrder = 1,
 		statusLine = "moves",
 		collection = "Arena Originals",
@@ -71,7 +75,7 @@ local games = {
 		reviews = {},
 	},
 	{
-		id = "books.silent-vector",
+		id = Library.storyId("en", "silent-vector"),
 		featuredOrder = 3,
 		statusLine = "moves",
 		collection = "Arena Originals",
@@ -90,7 +94,7 @@ local games = {
 		reviews = {},
 	},
 	{
-		id = "books.last-broadcast",
+		id = Library.storyId("en", "last-broadcast"),
 		featuredOrder = 2,
 		statusLine = "moves",
 		collection = "Arena Originals",
@@ -109,7 +113,7 @@ local games = {
 		reviews = {},
 	},
 	{
-		id = "books.bell-grew-leaves",
+		id = Library.storyId("en", "bell-grew-leaves"),
 		collection = "Arena Originals",
 		difficulty = "Introductory",
 		statusLine = "moves",
@@ -127,7 +131,7 @@ local games = {
 		cover = "apps/adventure-arena/zilscript/books/bell-grew-leaves/cover.jpg",
 	},
 	{
-		id = "books.borrowed-tomorrows",
+		id = Library.storyId("en", "borrowed-tomorrows"),
 		collection = "Arena Originals",
 		difficulty = "Introductory",
 		statusLine = "moves",
@@ -145,7 +149,8 @@ local games = {
 		cover = "apps/adventure-arena/assets/borrowed-tomorrows.jpg",
 	},
 	{
-		id = "books.house-of-the-ebb",
+		id = Library.storyId("en", "house-of-the-ebb"),
+		featuredOrder = 6,
 		collection = "Arena Originals",
 		difficulty = "Standard",
 		statusLine = "moves",
@@ -162,7 +167,7 @@ local games = {
 		cover = "apps/adventure-arena/assets/house-of-the-ebb.jpg",
 	},
 	{
-		id = "books.museum-unsent-signals",
+		id = Library.storyId("en", "museum-unsent-signals"),
 		collection = "Arena Originals",
 		difficulty = "Standard",
 		statusLine = "moves",
@@ -180,7 +185,7 @@ local games = {
 		cover = "apps/adventure-arena/assets/museum-unsent-signals.jpg",
 	},
 	{
-		id = "books.station-minus-one",
+		id = Library.storyId("en", "station-minus-one"),
 		collection = "Arena Originals",
 		difficulty = "Standard",
 		statusLine = "moves",
@@ -198,7 +203,7 @@ local games = {
 		cover = "apps/adventure-arena/zilscript/books/station-minus-one/cover.jpg",
 	},
 	{
-		id = "books.the-midnight-ledger",
+		id = Library.storyId("en", "the-midnight-ledger"),
 		collection = "Arena Originals",
 		difficulty = "Standard",
 		statusLine = "moves",
@@ -216,7 +221,7 @@ local games = {
 		cover = "apps/adventure-arena/assets/the-midnight-ledger.jpg",
 	},
 	{
-		id = "books.blackout-at-meridian",
+		id = Library.storyId("en", "blackout-at-meridian"),
 		collection = "Arena Originals",
 		difficulty = "Standard",
 		statusLine = "moves",

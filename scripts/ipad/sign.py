@@ -14,10 +14,11 @@ def matches(pattern, identifier):
     return pattern == identifier or (pattern.endswith('.*') and identifier.startswith(pattern[:-1]))
 
 
-def signing_entitlements(identifier, team, allowed_groups):
+def signing_entitlements(identifier, team, allowed_groups, requested=None):
     if not any(matches(group, identifier) for group in allowed_groups):
         raise ValueError('Provisioning profile does not allow the app Keychain group ' + identifier)
     return {
+        **(requested or {}),
         'application-identifier': identifier,
         'com.apple.developer.team-identifier': team,
         'keychain-access-groups': [identifier],
@@ -31,7 +32,9 @@ def main():
     parser.add_argument('--team')
     parser.add_argument('--device')
     parser.add_argument('--profile', type=Path)
+    parser.add_argument('--entitlements', type=Path)
     args = parser.parse_args()
+    requested = plistlib.loads(args.entitlements.read_bytes()) if args.entitlements else {}
     app = args.app.resolve()
     bundle_id = plistlib.loads((app / 'Info.plist').read_bytes())['CFBundleIdentifier']
     entitlement_path = app.parent / (app.stem + '.entitlements.plist')
@@ -49,6 +52,7 @@ def main():
                        'Library/MobileDevice/Provisioning Profiles'):
             paths.extend((Path.home() / folder).glob('*.mobileprovision'))
     candidates = []
+    missing_capabilities = False
     for path in paths:
         decoded = subprocess.run(['security', 'cms', '-D', '-i', str(path)], capture_output=True)
         if decoded.returncode:
@@ -74,14 +78,20 @@ def main():
         certificates = {hashlib.sha1(cert).hexdigest().upper() for cert in profile.get('DeveloperCertificates', [])}
         available = sorted(valid & certificates)
         if available:
+            if any(entitlements.get(name) != value for name, value in requested.items()):
+                missing_capabilities = True
+                continue
             candidates.append((profile['ExpirationDate'], str(path), available[0], identifier, team, groups))
+    if not candidates and missing_capabilities:
+        raise SystemExit('Install a development profile for ' + bundle_id +
+                         ' that supports the capabilities in ' + str(args.entitlements))
     if not candidates:
         raise SystemExit('No matching development profile and signing identity for ' + bundle_id +
                          '. Install a valid profile/certificate or pass PROFILE=/path/to/profile.mobileprovision'
                          ' (and TEAM=... if needed). Simulator builds need neither.')
     _, profile, identity, identifier, team, groups = max(candidates)
     shutil.copy2(profile, app / 'embedded.mobileprovision')
-    entitlement_path.write_bytes(plistlib.dumps(signing_entitlements(identifier, team, groups)))
+    entitlement_path.write_bytes(plistlib.dumps(signing_entitlements(identifier, team, groups, requested)))
     subprocess.run(['codesign', '--force', '--sign', identity, '--entitlements', str(entitlement_path),
                     '--generate-entitlement-der', str(app)], check=True)
     subprocess.run(['codesign', '--verify', '--strict', str(app)], check=True)

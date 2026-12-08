@@ -32,9 +32,11 @@ def prepare_workspace(workspace):
     keep_only(app / 'assets', ORIGINAL_COVERS)
 
     stories = app / 'zilscript'
-    keep_only(stories, {'books', 'zilscript', 'zork', 'LICENSE'})
-    books = stories / 'books'
-    keep_only(books, ORIGINAL_BOOKS)
-    for book in books.iterdir():
-        runtime_files = {path.name for path in book.glob('*.zil')}
-        keep_only(book, runtime_files | {'cover.jpg', 'portraits', 'portraits-color'})
+    keep_only(stories, {'books', 'books-de', 'zilscript', 'zork', 'zork-de', 'LICENSE'})
+    for edition, files in (('books', set()), ('books-de', {'Catalog.lua'})):
+        books = stories / edition
+        keep_only(books, ORIGINAL_BOOKS | files)
+        for book in books.iterdir():
+            if book.is_dir():
+                runtime_files = {path.name for path in book.glob('*.zil')}
+                keep_only(book, runtime_files | {'cover.jpg', 'portraits', 'portraits-color'})

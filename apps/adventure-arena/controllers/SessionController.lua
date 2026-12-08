@@ -38,11 +38,13 @@ function Controller.new(options)
 		haptics = options.haptics,
 		-- The Speech module, or nil where dictation is unavailable.
 		speechModule = options.speech,
+		language = options.language or "en",
 		after = options.after or function() end,
 		reduceMotion = options.reduceMotion or function()
 			return type(options.ns.reduceMotion) == "function" and options.ns.reduceMotion() == true
 		end,
 		onClose = options.onClose or function() end,
+		onScore = options.onScore or function() end,
 		speech = nil,
 		dictationPrefix = "",
 		-- What the reader shows besides the story: the command being typed,
@@ -166,7 +168,7 @@ function Controller:openReader(game, saved)
 	if self.speechModule then
 		self.speech = self.speechModule.recognizer(function(state, text, message)
 			if self.actions == actions then self:onSpeechEvent(state, text, message) end
-		end, "en-US")
+		end, self.language == "de" and "de-DE" or "en-US")
 	end
 	self.draft, self.dictationStatus, self.toast = "", "", nil
 	local pageRefs
@@ -443,12 +445,13 @@ function Controller:submitCommand(command)
 	self:renderTranscript()
 	self:scrollToEntry(firstNew)
 	self:announceScore(self.model:presentation().scoreChange)
-	SavedGames:record(self.model:snapshot())
+	local _, improved = SavedGames:record(self.model:snapshot())
+	if improved then self.onScore() end
 	return ok, err
 end
 
 -- Points are a moment: a success haptic and a glass capsule over the page
--- that fades after a beat, as Game Center achievements announce themselves.
+-- that fades after a beat.
 function Controller:announceScore(change)
 	if not self.refs or type(change) ~= "number" or change == 0 then return end
 	self.toast = ReaderStatus.toast(self.resources(), change)

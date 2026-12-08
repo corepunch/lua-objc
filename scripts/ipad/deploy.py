@@ -55,6 +55,7 @@ def main():
     parser.add_argument('--device-type', choices=('iPhone', 'iPad'), default='iPad')
     parser.add_argument('--team')
     parser.add_argument('--profile')
+    parser.add_argument('--entitlements')
     parser.add_argument('--simulator', action='store_true')
     args = parser.parse_args()
     bundle = args.bundle.resolve()
@@ -91,6 +92,8 @@ def main():
         sign += ['--team', args.team]
     if args.profile:
         sign += ['--profile', args.profile]
+    if args.entitlements:
+        sign += ['--entitlements', args.entitlements]
     run(*sign)
     run('xcrun', 'devicectl', 'device', 'install', 'app', '--device', device, bundle)
     run('xcrun', 'devicectl', 'device', 'process', 'launch', '--device', device, '--terminate-existing', identifier)

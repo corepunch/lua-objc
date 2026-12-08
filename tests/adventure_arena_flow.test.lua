@@ -86,8 +86,11 @@ for _, size in ipairs({ { 640, 720 }, { 420, 360 }, { 1000, 900 } }) do
 end
 local homeRendering = rendered
 local featured = catalog:featured()
-t.assertEqual(#featured, 3, "the release catalog has three flagships")
-for index, expected in ipairs({ "books.pocket-weather", "books.last-broadcast", "books.silent-vector" }) do
+t.assertEqual(#featured, 6, "the release catalog has six featured books")
+for index, expected in ipairs({
+	"books.pocket-weather", "books.last-broadcast", "books.silent-vector",
+	"books.wondertown", "books.limehouse-killings", "books.house-of-the-ebb",
+}) do
 	local game = featured[index]
 	t.assertEqual(game.id, expected, "flagships follow their editorial order")
 	local ref = "featured_" .. index
@@ -98,7 +101,7 @@ for index, expected in ipairs({ "books.pocket-weather", "books.last-broadcast", 
 	controller.navigation:pop()
 	rendered = homeRendering
 end
-t.assertEqual(refs.featured_4, nil, "the featured shelf contains exactly the curated titles")
+t.assertEqual(refs.featured_7, nil, "the featured shelf contains exactly the curated titles")
 local firstShelf = catalog:genreShelves()[1]
 local firstBook = firstShelf.games[1]
 t.expect(refs.genre_1 == nil and refs.seeAll_1 == nil, "shelves replace the genre tiles and See All buttons")

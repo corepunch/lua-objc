@@ -3,7 +3,7 @@ local Adventures = Model:extend("adventures")
 
 -- Shelves stay browsable at 20-30 titles: a carousel longer than this is a
 -- list nobody finishes, so the shelf heading opens the full collection.
-local LIBRARY = { shelf = 10, chart = 5, related = 6 }
+local LIBRARY = { shelf = 10, featured = 6, chart = 5, related = 6 }
 local DISCOVER_SHELF_ORDER = { "Read with Kids", "Detective", "Horror" }
 
 -- Symbols for the onboarding genre choices.
@@ -22,7 +22,9 @@ local GENRE_SYMBOLS = {
 	["Superhero RPG"] = "bolt.fill",
 	["Superhelden-Rollenspiel"] = "bolt.fill",
 	["Kinderabenteuer"] = "cloud.sun.fill",
+	["Science-Fiction-Horror"] = "waveform",
 	["Science-Fiction"] = "sparkles",
+	["Übernatürliche Spannung"] = "eye.fill",
 	["Супергеройская ролевая игра"] = "bolt.fill",
 }
 
@@ -58,9 +60,8 @@ function Adventures:shelves()
 end
 
 function Adventures:featured()
-	local games = self:select(function(game) return game.featuredOrder ~= nil end)
-	table.sort(games, function(a, b) return a.featuredOrder < b.featuredOrder end)
-	return games
+	return self:select(function(game) return game.featuredOrder ~= nil end,
+		{ order = "featuredOrder", limit = LIBRARY.featured })
 end
 
 function Adventures:genreShelves()
@@ -137,22 +138,33 @@ function Adventures:related(id, limit)
 	return related
 end
 
+local GERMAN_CASE = {
+	["Ä"] = "ä", ["Ö"] = "ö", ["Ü"] = "ü", ["ẞ"] = "ß",
+	["ä"] = "ä", ["ö"] = "ö", ["ü"] = "ü",
+}
+
+local function searchCase(text)
+	text = text:lower()
+	for from, to in pairs(GERMAN_CASE) do text = text:gsub(from, to) end
+	return text
+end
+
 local function searchable(game)
-	return table.concat({
+	return searchCase(table.concat({
 		game.title or "", game.author or "", game.genre or "", collectionOf(game), table.concat(game.categories or {}, " "),
 		game.shortDescription or "", tostring(game.year or ""), game.difficulty or "",
-	}, " "):lower()
+	}, " "))
 end
 
 -- Every query word must match somewhere, so "zork wizard" narrows instead of
 -- widening. Title matches rank first; ties keep catalog order.
 function Adventures:search(query)
 	local terms = {}
-	for term in tostring(query or ""):lower():gmatch("%S+") do table.insert(terms, term) end
+	for term in searchCase(tostring(query or "")):gmatch("%S+") do table.insert(terms, term) end
 	if #terms == 0 then return {} end
 	local matches = {}
 	for index, game in ipairs(self:all()) do
-		local text, title, matched = searchable(game), (game.title or ""):lower(), true
+		local text, title, matched = searchable(game), searchCase(game.title or ""), true
 		local titleHits = 0
 		for _, term in ipairs(terms) do
 			if not text:find(term, 1, true) then matched = false break end

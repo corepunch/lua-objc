@@ -201,7 +201,7 @@ end
 -- What one page says. A guide page has a screenshot and, where it explains
 -- parts of the reader, a legend: one row for each part. `primary` names the
 -- action of the button at the foot: next, done, startStory or browse.
-function Onboarding:page(recommendation, strings)
+function Onboarding:page(recommendation, strings, language, hasWorlds)
 	local step = self.step
 	local page = { id = step, primary = "next", action = strings.next }
 	if step == "welcome" then
@@ -243,7 +243,7 @@ function Onboarding:page(recommendation, strings)
 	elseif step == "worlds" then
 		page.symbol = "globe.desk.fill"
 		page.title = strings.worldsTitle
-		page.detail = strings.worldsDetail
+		page.detail = hasWorlds and strings.worldsDetail or strings.emptyCatalog
 	elseif step == "ready" then
 		page.symbol = "sparkles"
 		if recommendation then
@@ -251,18 +251,20 @@ function Onboarding:page(recommendation, strings)
 			page.detail = recommendation.shortDescription
 			page.primary, page.action = "startStory", strings.startReading
 		else
-			page.title = strings.readyTitle
-			page.detail = strings.readyDetail
+			page.title = strings.noAdventures
+			page.detail = strings.emptyCatalog
 			page.primary, page.action = "browse", strings.browseLibrary
 		end
 	end
+	if language == "de" then page.image, page.darkImage = nil, nil end
 	if self.guideOnly and self:isLast() then page.primary, page.action = "done", strings.done end
 	return page
 end
 
 -- One payload per screen so the template never branches on controller state.
-function Onboarding:presentation(adventures, strings)
+function Onboarding:presentation(adventures, strings, language)
 	local index = self:stepIndex()
+	local worlds = self:worlds(adventures)
 	local recommendation = self.step == "ready" and self:recommend(adventures) or nil
 	local audience = {}
 	for _, option in ipairs(AUDIENCE) do
@@ -283,10 +285,10 @@ function Onboarding:presentation(adventures, strings)
 		isLast = self:isLast(),
 		-- A reopened guide is closed, not skipped: there is nothing after it.
 		dismissTitle = self.guideOnly and strings.done or strings.skip,
-		page = self:page(recommendation, strings),
+		page = self:page(recommendation, strings, language, #worlds > 0),
 		audience = audience,
 		audienceId = self.audience,
-		worlds = self:worlds(adventures),
+		worlds = worlds,
 		recommendation = recommendation,
 	}
 end

@@ -1,0 +1,118 @@
+_G.__headless = true
+local t = require("TestKit")
+local Words = require("apps.adventure-arena.services.Words")
+local Plurals = require("apps.adventure-arena.helpers.Plurals")
+
+t.assertEqual(Words.language({ "fr-FR", "de-DE", "en-US" }), "de", "first supported language wins")
+t.assertEqual(Words.language({ "en-GB", "de-DE" }), "en", "English remains preferred when first")
+t.assertEqual(Words.language({ "fr-FR" }), "en", "unsupported languages use English")
+t.assertEqual(Words.language("de-AT"), "de", "explicit locale is normalized")
+local english, german = Words.load("en"), Words.load("de")
+t.assertEqual(english.discover, "Discover", "English resources remain available")
+t.assertEqual(german.discover, "Entdecken", "German resources load")
+t.assertEqual(german.privacyPolicyURL, english.privacyPolicyURL, "untranslated values inherit the base")
+t.assertEqual(Plurals.format(german, "moveCount", 1), "1 Zug", "German singular")
+t.assertEqual(Plurals.format(german, "moveCount", 2), "2 Züge", "German plural")
+for id in pairs(english) do t.expect(german[id] ~= nil, "German resources include " .. id) end
+local Onboarding = require("apps.adventure-arena.models.Onboarding")
+local emptyCatalog = { genres = function() return {} end, all = function() return {} end }
+local guide = Onboarding.new()
+local guidePage = guide:presentation(emptyCatalog, german, "de").page
+t.expect(guidePage.image == nil and guidePage.symbol ~= nil, "German guide does not show English screenshots")
+guide.step = "worlds"
+t.assertEqual(guide:presentation(emptyCatalog, german, "de").page.detail, german.emptyCatalog, "empty worlds explain the empty catalog")
+guide.step = "ready"
+local emptyPage = guide:presentation(emptyCatalog, german, "de").page
+t.assertEqual(emptyPage.title, german.noAdventures, "empty library is not presented as ready to browse")
+t.assertEqual(emptyPage.primary, "browse", "empty library remains navigable")
+local ns = require("AppKit")
+local Session = require("apps.adventure-arena.zilscript.zilscript.reader.Session")
+local SessionController = require("apps.adventure-arena.controllers.SessionController")
+local Store = require("apps.adventure-arena.Store")
+local Library = require("apps.adventure-arena.Library")
+local Adventures = require("apps.adventure-arena.models.Adventures")
+local SavedGames = require("apps.adventure-arena.models.SavedGames")
+local Template = require("ui.template")
+local xml = require("ui.xml")
+t.assertEqual(Library.storyId("en", "sample"), "books.sample", "English stories use the English library")
+t.assertEqual(Library.storyId("de", "sample"), "books-de.sample", "German stories use a separate path and save ID")
+Store.new { language = "de-DE" }
+local house = Adventures:find(Library.storyId("de", "house-of-the-ebb"))
+local vector = Adventures:find(Library.storyId("de", "silent-vector"))
+t.assertEqual(house and house.title, "Das Haus der Ebbe", "the reviewed German edition is in the German library")
+t.assertEqual(vector and vector.title, "Der stille Vektor", "the German science-fiction edition is in the library")
+local featured = Adventures:featured()
+t.assertEqual(featured[1] and featured[1].id, vector and vector.id, "featured books follow their editorial order")
+for _, book in ipairs(Adventures:all()) do
+	t.expect(book.id:find("^books%-de%."), "German edition only includes German book entries")
+	local cover = io.open(book.cover, "rb")
+	t.expect(cover ~= nil, "German cover is bundled for " .. book.title)
+	if cover then cover:close() end
+end
+t.assertEqual(Adventures:find(Library.storyId("en", "pocket-weather")), nil, "German does not fall back to English books")
+Store.new { language = "en-GB" }
+t.expect(Adventures:find(Library.storyId("en", "pocket-weather")) ~= nil, "English loads the English catalog")
+Store.new { games = { { id = "books-de.test", title = "Ärger auf der großen Straße", genre = "Krimi" } } }
+t.assertEqual(#Adventures:search("ÄRGER GROẞEN"), 1, "search supports decomposed umlauts and uppercase sharp s")
+t.assertEqual(#Adventures:search("STRAẞE ärger"), 1, "search folds German case in query and catalog")
+local languageUsed
+local speech = { recognizer = function(_, locale) languageUsed = locale; return {} end }
+local game = { id = "books-de.test", title = "Buchtitel", description = "Eine Geschichte" }
+Store.new { games = { game } }
+SavedGames:record { gameId = game.id, commands = { "schau" }, moves = 1, score = 2, maxScore = 5 }
+t.assertEqual(SavedGames:inProgress(german)[1].status, "Punktzahl 2 von 5 · 1 Zug", "German saves display localized progress")
+SavedGames:remove(game.id)
+local controller = SessionController.new {
+	language = "de", resources = function() return german end, speech = speech,
+	model = Session.new { engineFactory = function() return { start = function()
+		return { resume = function() return "" end, exits = function() return {} end,
+			roomName = function() return "Raum" end }, "Buchtitel\nEin Abenteuer\nAusgabe 1\n\nRaum\nDu trittst ein."
+	end } end },
+	push = function(_, data) return xml.renderFile("apps/adventure-arena/views/pages/Session.etlua", data, ns) end,
+	back = function() end, ns = ns, renderTemplate = function() end,
+	mountTemplate = function(host, name)
+		return Template.new(host, "apps/adventure-arena/views/" .. name .. ".etlua", ns, function() return german end)
+	end,
+	presentSheet = function() end, dismissSheet = function() end,
+	haptics = { impact = function() end, notification = function() end },
+	after = function() end, reduceMotion = function() return true end,
+}
+t.expect(controller:show(game.id), "German reader opens")
+t.assertEqual(controller.model:presentation().entries[1].kind, "banner", "the German edition line keeps its title page")
+t.assertEqual(languageUsed, "de-DE", "dictation recognizes German commands")
+
+local ZILRuntime = require("apps.adventure-arena.services.ZILRuntime")
+local root = "apps/adventure-arena/zilscript/"
+local fixture = { id = Library.storyId("de", "fixture"), title = "Parser-Test", startFile = "parser-german.zil" }
+local entry = root .. "books-de/fixture/" .. fixture.startFile
+local opened = {}
+local openFile = io.open
+local function readBundled(path)
+	opened[path] = true
+	local source = path == entry and root .. "tests/fixtures/parser-german/" .. fixture.startFile or path
+	local file, err = openFile(source, "rb")
+	if not file then return nil, err end
+	local data = file:read("a")
+	file:close()
+	return data
+end
+local session = Session.new { engineFactory = function(book, seed)
+	return ZILRuntime.new(book, readBundled, seed)
+end }
+t.expect(session:start(fixture), "the app runtime opens a German book from books-de")
+t.expect(opened[entry] and opened[root .. "zork-de/main.zil"], "the app reads the German story and parser sources")
+t.expect(not opened[root .. "zork/main.zil"], "the German book never loads the English parser")
+local success, response = session:submit("NIMM DIE KISTE")
+t.expect(success and response:find("Genommen", 1, true), "the app runtime accepts German commands")
+local snapshot = session:snapshot()
+t.expect(session:start(fixture, snapshot), "the German command history replays within its own edition")
+t.assertEqual(session:snapshot().commands[1], "NIMM DIE KISTE", "replay preserves the recorded German command")
+t.expect(session:start(house), "the registered German story opens in the app runtime")
+t.assertEqual(session:presentation().entries[1].title, house.title, "the title page displays the German book title")
+t.expect(session:submit("Norden"), "the registered German story accepts movement")
+t.assertEqual(session:presentation().roomTitle, "Die Wartehalle", "the reader enters the localized room")
+t.expect(session:start(vector), "the German science-fiction edition opens in the app runtime")
+t.assertEqual(session:presentation().roomTitle, "Schlafkoje", "the reader opens in the German room")
+local reset, resetText = session:submit("Drücke Schalter")
+t.expect(reset and resetText:find("Der Schutzschalter rastet ein", 1, true), "the German command resets the station breaker")
+os.exit(t.summary() and 0 or 1)

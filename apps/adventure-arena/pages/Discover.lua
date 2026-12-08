@@ -5,7 +5,7 @@ return {
 	discover = {
 		view = "pages/Adventures",
 		data = function(self)
-			local games, inProgress = Adventures:all(), SavedGames:inProgress()
+			local games, inProgress = Adventures:all(), SavedGames:inProgress(self.app.resources())
 			local shelves, topRated = Adventures:genreShelves(), Adventures:topRated()
 			for _, shelf in ipairs(Adventures:shelves()) do table.insert(shelves, shelf) end
 			local handlers = {}
@@ -28,6 +28,7 @@ return {
 		openCreate = function(self) self.app.openCatalogPage("create") end,
 		openSearch = function(self) self.app.openCatalogPage("search") end,
 		openSettings = function(self) self.app.openCatalogPage("settings") end,
-		queries = { openCreate = true, openSearch = true, openSettings = true },
+		openLeaderboard = function(self) self.app.openLeaderboard() end,
+		queries = { openCreate = true, openSearch = true, openSettings = true, openLeaderboard = true },
 	},
 }
