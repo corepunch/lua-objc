@@ -4,7 +4,7 @@ local Adventures = Model:extend("adventures")
 -- Shelves stay browsable at 20-30 titles: a carousel longer than this is a
 -- list nobody finishes, so the shelf heading opens the full collection.
 local LIBRARY = { shelf = 10, featured = 6, chart = 5, related = 6 }
-local DISCOVER_SHELF_ORDER = { "Read with Kids", "Detective", "Horror" }
+local DISCOVER_SHELF_ORDER = { "Read with Kids", "Mit Kindern lesen", "Detective", "Krimi", "Horror" }
 
 -- Symbols for the onboarding genre choices.
 local GENRE_SYMBOLS = {
@@ -25,6 +25,7 @@ local GENRE_SYMBOLS = {
 	["Science-Fiction-Horror"] = "waveform",
 	["Science-Fiction"] = "sparkles",
 	["Übernatürliche Spannung"] = "eye.fill",
+	["Viktorianischer Krimi"] = "magnifyingglass",
 	["Супергеройская ролевая игра"] = "bolt.fill",
 }
 

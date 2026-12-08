@@ -2,6 +2,12 @@
 
 Draft for the release that ships playable German editions of the complete Originals catalog. The current App Store listing is English. This copy has not been uploaded.
 
+Stage localized English and German screenshots and App Previews from the final
+build in the editable App Store Connect version. Verify the media for each
+supported device and locale, then share the direct version link, playable
+previews and screenshot contact sheets for approval. Submission to Apple
+requires explicit approval of the staged media.
+
 ## German (de-DE)
 
 **Name** · Elsewhere: Textabenteuer

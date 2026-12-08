@@ -39,10 +39,21 @@ t.assertEqual(Library.storyId("de", "sample"), "books-de.sample", "German storie
 Store.new { language = "de-DE" }
 local house = Adventures:find(Library.storyId("de", "house-of-the-ebb"))
 local vector = Adventures:find(Library.storyId("de", "silent-vector"))
+local limehouse = Adventures:find(Library.storyId("de", "limehouse-killings"))
+local weather = Adventures:find(Library.storyId("de", "pocket-weather"))
+local tomorrow = Adventures:find(Library.storyId("de", "borrowed-tomorrows"))
 t.assertEqual(house and house.title, "Das Haus der Ebbe", "the reviewed German edition is in the German library")
 t.assertEqual(vector and vector.title, "Der stille Vektor", "the German science-fiction edition is in the library")
-local featured = Adventures:featured()
-t.assertEqual(featured[1] and featured[1].id, vector and vector.id, "featured books follow their editorial order")
+t.assertEqual(limehouse and limehouse.title, "Die Morde von Limehouse", "the German detective edition is in the library")
+t.assertEqual(weather and weather.title, "Das kleine Wetterbüro", "the German children's edition is in the library")
+t.assertEqual(tomorrow and tomorrow.title, "Die Bibliothek der geliehenen Morgen", "the German fantasy edition is in the library")
+t.assertEqual(tomorrow and tomorrow.featuredOrder, nil, "the additional original is not one of the featured six")
+t.assertEqual(Adventures:genreShelves()[1].title, "Mit Kindern lesen", "the German family shelf leads the genre shelves")
+local previousRank = 0
+for _, book in ipairs(Adventures:featured()) do
+	t.expect(book.featuredOrder > previousRank, "featured books follow their editorial order")
+	previousRank = book.featuredOrder
+end
 for _, book in ipairs(Adventures:all()) do
 	t.expect(book.id:find("^books%-de%."), "German edition only includes German book entries")
 	local cover = io.open(book.cover, "rb")
@@ -115,4 +126,14 @@ t.expect(session:start(vector), "the German science-fiction edition opens in the
 t.assertEqual(session:presentation().roomTitle, "Schlafkoje", "the reader opens in the German room")
 local reset, resetText = session:submit("Drücke Schalter")
 t.expect(reset and resetText:find("Der Schutzschalter rastet ein", 1, true), "the German command resets the station breaker")
+t.expect(session:start(limehouse), "the German detective edition opens in the app runtime")
+local read, telegram = session:submit("Lies das Telegramm")
+t.expect(read and telegram:find("Lady Ashworths Nachricht lautet", 1, true), "the German command reveals the opening clue")
+t.expect(session:start(weather), "the German children's edition opens in the app runtime")
+t.assertEqual(session:presentation().roomTitle, "Wetterpost", "the German children's edition opens at the weather post")
+local hasCard, weatherCard = session:submit("Heb die Wetterkarte auf")
+t.expect(hasCard and weatherCard:find("Genommen", 1, true), "the German phrasal verb picks up the weather card")
+t.expect(session:start(tomorrow), "the German fantasy edition opens in the app runtime")
+local openCabinet, opening = session:submit("Öffne den Ausleihschrank")
+t.expect(openCabinet and opening:find("liegt ein einzelnes Morgenblatt", 1, true), "the German command uncovers tomorrow's page")
 os.exit(t.summary() and 0 or 1)
