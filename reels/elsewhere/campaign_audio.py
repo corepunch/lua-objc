@@ -171,16 +171,21 @@ def arrange(bus, duration, starts):
                 bus.pluck(at, midi + 12, .05, .2 + .15 * index, 2.4)
             bus.bass(at, root, 1.6, .12)
             continue
-        sixteenths = part in ('drop', 'peak')
-        steps = 16 if sixteenths else 8
-        for step in range(steps):
-            note = chord[ARPEGGIO[step % 8]] + 12
-            moment = at + step * BAR / steps
-            bus.pluck(moment, note, .03 if part == 'intro' else .034, .3 if step % 2 else .7, .32 if sixteenths else .55)
+        for step in range(16):
+            moment = at + step * BAR / 16
+            part = section(moment, starts)
+            sixteenths = part in ('drop', 'peak')
+            if not sixteenths and step % 2:
+                continue
+            note_index = step if sixteenths else step // 2
+            note = chord[ARPEGGIO[note_index % 8]] + 12
+            bus.pluck(moment, note, .03 if part == 'intro' else .034,
+                      .3 if note_index % 2 else .7, .32 if sixteenths else .55)
             if part == 'peak' and step % 2 == 0:
                 bus.pluck(moment, note + 12, .016, .8, .25)
         for beat in range(4):
             moment = at + beat * BEAT
+            part = section(moment, starts)
             if part in ('drop', 'peak') or (part in ('verse', 'outro') and beat % 2 == 0) or (part == 'intro' and beat == 0):
                 bus.kick(moment, .55 if part != 'intro' else .4)
             if part in ('verse', 'drop', 'peak') and beat % 2:
@@ -194,7 +199,7 @@ def arrange(bus, duration, starts):
                 bus.bass(moment + BEAT / 2, root + (12 if beat % 2 else 0), BEAT * .45, .13)
             elif part in ('verse', 'outro'):
                 bus.bass(moment, root, BEAT * .9, .14)
-        if part == 'break':
+        if section(at, starts) == 'break':
             for step in range(8):
                 bus.clap(at + BAR - BEAT * 2 + step * BEAT / 4, .05 + .02 * step)
     for step in range(4):
@@ -217,13 +222,8 @@ def design(bus, cues):
             bus.blip(at, .1, 520, 1250)
         elif kind == 'reply':
             bus.blip(at, .04, 1600, 1500, .05, .6)
-        elif kind == 'tick':
-            bus.blip(at, .035, 2400, 2200, .03, .4)
         elif kind == 'card':
             bus.whoosh(at + .1, .06)
-        elif kind == 'points':
-            for index, midi in enumerate((84, 88, 91, 96)):
-                bus.pluck(at + index * .06, midi, .045, .3 + .13 * index, .7)
         elif kind == 'logo':
             bus.impact(at, .55)
 

@@ -6,7 +6,10 @@ local Plurals = require("apps.adventure-arena.helpers.Plurals")
 t.assertEqual(Words.language({ "fr-FR", "de-DE", "en-US" }), "de", "first supported language wins")
 t.assertEqual(Words.language({ "en-GB", "de-DE" }), "en", "English remains preferred when first")
 t.assertEqual(Words.language({ "fr-FR" }), "en", "unsupported languages use English")
-t.assertEqual(Words.language("de-AT"), "de", "explicit locale is normalized")
+for _, locale in ipairs({ "de-DE", "de-AT", "de-CH" }) do
+	t.assertEqual(Words.language(locale), "de", locale .. " selects German")
+end
+t.assertEqual(Words.language({ "de-CH", "en-US" }), "de", "Swiss German wins over secondary English")
 local english, german = Words.load("en"), Words.load("de")
 t.assertEqual(english.discover, "Discover", "English resources remain available")
 t.assertEqual(german.discover, "Entdecken", "German resources load")
@@ -56,10 +59,25 @@ for _, book in ipairs(Adventures:featured()) do
 end
 for _, book in ipairs(Adventures:all()) do
 	t.expect(book.id:find("^books%-de%."), "German edition only includes German book entries")
-	local cover = io.open(book.cover, "rb")
+	local cover = book.cover and io.open(book.cover, "rb")
 	t.expect(cover ~= nil, "German cover is bundled for " .. book.title)
 	if cover then cover:close() end
+	local root = "apps/adventure-arena/zilscript/" .. book.id:gsub("%.", "/")
+	local story = io.open(root .. "/" .. book.startFile, "rb")
+	t.expect(story ~= nil, "German entry point exists for " .. book.title)
+	if story then story:close() end
 end
+t.expect(Adventures:find(Library.storyId("de", "last-door-of-battleworld")) ~= nil,
+	"the development catalog includes the localized fan adventure")
+local catalogModule = "apps.adventure-arena.Catalog"
+local developmentCatalog = package.loaded[catalogModule]
+package.loaded[catalogModule] = require("apps.adventure-arena.OriginalCatalog")
+local germanRelease = {}
+for _, book in ipairs(Library.catalog("de")) do germanRelease[book.id] = book end
+package.loaded[catalogModule] = developmentCatalog
+t.expect(germanRelease[Library.storyId("de", "blackout-at-meridian")] ~= nil, "the release includes German Meridian")
+t.assertEqual(germanRelease[Library.storyId("de", "last-door-of-battleworld")], nil,
+	"the release excludes fan adventures from the German catalog")
 t.assertEqual(Adventures:find(Library.storyId("en", "pocket-weather")), nil, "German does not fall back to English books")
 Store.new { language = "en-GB" }
 t.expect(Adventures:find(Library.storyId("en", "pocket-weather")) ~= nil, "English loads the English catalog")

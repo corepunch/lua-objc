@@ -24,7 +24,7 @@ APP = HERE.parents[1] / 'apps/adventure-arena'
 ICON = APP / 'Assets.xcassets/AppIcon.appiconset/AppIcon.png'
 W, H, FPS = 1080, 1920, 30
 SIZE = W, H
-# Every cut lands on a bar and every UI event on a beat or an eighth of this tempo.
+# Cuts land on beats and major interface changes can use eighth notes.
 BPM = 120
 BEAT = 60 / BPM
 BAR = 4 * BEAT
@@ -40,12 +40,15 @@ COMPOSER = (22, 22, 24)
 TOOLBAR_HEIGHT = 183
 # The kinetic titles of the opening, the library and the closer share one center line.
 TITLE_CENTER = 880
-CARD = (48, 1424, 1032, 1800)
-CARD_RADIUS = 56
-CARD_SHOTS = ('hero', 'choice', 'payoff', 'solo')
+OVERLAY = (48, 1228, 1032, 1800)
+OVERLAY_SHOTS = ('hero', 'choice', 'payoff', 'solo')
 FLIGHT = .32
 SCROLL = .38
 WHIP = {'in': .2, 'out': .1}
+READER_SHOTS = ('door', 'demo')
+FOCUS_HALF = .30
+FOCUS_BLEND_HALF = .10
+FOCUS_BLUR = 34
 WALL = {'columns': 6, 'cover': (300, 450), 'pitch': (330, 480), 'canvas': (1980, 2640), 'angle': -12}
 
 
@@ -205,6 +208,31 @@ def whip(t, duration, enter, leave):
     return scale, blur
 
 
+def reader_boundary(shots, index):
+    if not 0 < index < len(shots):
+        return False
+    outgoing, incoming = shots[index - 1:index + 1]
+    return (('file' in outgoing and incoming['id'] in READER_SHOTS)
+            or ('file' in incoming and outgoing['id'] in READER_SHOTS))
+
+
+def defocus(image, amount):
+    if amount <= 0:
+        return image
+    return zoomed(image, 1 + .08 * amount).filter(ImageFilter.GaussianBlur(FOCUS_BLUR * amount))
+
+
+def focus_mix(outgoing, incoming, delta):
+    """Defocus the outgoing shot, dissolve at peak blur, then refocus the incoming shot."""
+    ramp = FOCUS_HALF - FOCUS_BLEND_HALF
+    mix = smooth(progress(delta, -FOCUS_BLEND_HALF, 2 * FOCUS_BLEND_HALF))
+    if mix <= 0:
+        return defocus(outgoing, smooth(progress(delta, -FOCUS_HALF, ramp)))
+    if mix >= 1:
+        return defocus(incoming, smooth(1 - progress(delta, FOCUS_BLEND_HALF, ramp)))
+    return Image.blend(defocus(outgoing, 1), defocus(incoming, 1), mix)
+
+
 def pulse(moment):
     """Footage breathes with the kick: a hard push on each bar and a lighter one mid-bar."""
     bar = moment - floor(moment / BAR) * BAR
@@ -232,7 +260,7 @@ class Line:
 
 @dataclass(frozen=True)
 class Sheet:
-    """One transcript surface: the full-screen reader page or the game card over footage."""
+    """Transcript layout for the full-screen reader or text over footage."""
     width: int
     height: int
     body: tuple
@@ -244,7 +272,7 @@ class Sheet:
     composer: tuple
     input_size: int
     anchor: str
-    glass: bool
+    overlay: bool
 
     def style(self, kind):
         return dict(self.styles)[kind]
@@ -255,10 +283,10 @@ PAGE_SHEET = Sheet(W, H, (TOOLBAR_HEIGHT, 1672), 86,
                     ('action', (MEDIUM, 56, MUTED)), ('reply', (REGULAR, 63, WHITE)),
                     ('item', (REGULAR, 47, MUTED))),
                    35, 36, (28, 40), (56, 1692, 1024, 1839), 48, 'top', False)
-CARD_SHEET = Sheet(CARD[2] - CARD[0], CARD[3] - CARD[1], (80, 262), 44,
-                   (('story', (REGULAR, 52, BRIGHT)), ('reply', (REGULAR, 52, BRIGHT)),
-                    ('action', (MEDIUM, 46, (196, 196, 202)))),
-                   12, 0, (4, 6), (24, 274, 960, 352), 42, 'bottom', True)
+OVERLAY_SHEET = Sheet(OVERLAY[2] - OVERLAY[0], OVERLAY[3] - OVERLAY[1], (22, 458), 44,
+                      (('story', (HEAVY, 52, BRIGHT)), ('reply', (HEAVY, 52, BRIGHT)),
+                       ('action', (HEAVY, 46, BRIGHT))),
+                      12, 0, (4, 6), (24, 470, 960, 548), 46, 'bottom', True)
 
 
 @lru_cache(maxsize=256)
@@ -290,6 +318,11 @@ def words_of(lines):
             offset += len(word) + 1
 
 
+def reader_text(draw, sheet, position, text, face, color, anchor, opacity=1):
+    draw.text(position, text, font=face, fill=rgba(color, opacity), anchor=anchor,
+              stroke_width=3 if sheet.overlay else 0, stroke_fill=rgba((10, 10, 14), .8 * opacity))
+
+
 def draw_entry(draw, sheet, row, t, y, opacity=1):
     """Prose arrives word by word, rising into place; saved commands keep their chevron."""
     face, color, lines, _ = entry(sheet, row.text, row.kind)
@@ -311,7 +344,7 @@ def draw_entry(draw, sheet, row, t, y, opacity=1):
         if shown <= 0:
             continue
         left = x + (indent if index == 0 else 0) + face.getlength(lines[index][:offset])
-        draw.text((left, y + index * leading + rise), word, font=face, fill=rgba(color, shown * opacity), anchor='la')
+        reader_text(draw, sheet, (left, y + index * leading + rise), word, face, color, 'la', shown * opacity)
     if command:
         chevron(draw, sheet.margin + 5, ink_center(face, lines[0], y), rgba(color, first * opacity))
 
@@ -357,20 +390,19 @@ def composer(draw, sheet, placeholder, typed, t, send_at):
     left, top, right, bottom = sheet.composer
     height = bottom - top
     middle = (top + bottom) / 2
-    if sheet.glass:
-        draw.rounded_rectangle(sheet.composer, radius=height // 2, fill=(255, 255, 255, 30),
-                               outline=(255, 255, 255, 44), width=2)
-    else:
+    if not sheet.overlay:
         draw.rounded_rectangle(sheet.composer, radius=height // 2, fill=COMPOSER, outline=BORDER, width=3)
-    face = font(REGULAR, sheet.input_size)
-    text_x = left + round(height * .34)
+    face = font(HEAVY if sheet.overlay else REGULAR, sheet.input_size)
+    text_x = sheet.margin if sheet.overlay else left + round(height * .34)
     button = right - round(height * .52)
     radius = round(height * .31)
     if typed is not None:
-        draw.text((text_x, middle), typed, font=face, fill=BRIGHT, anchor='lm')
+        reader_text(draw, sheet, (text_x, middle), typed, face, BRIGHT, 'lm')
         caret = round(text_x + face.getlength(typed) + 5)
         draw.line((caret, middle - face.size * .52, caret, middle + face.size * .52),
-                  fill=rgba(ACCENT, .65 + .32 * sin(t * 16)), width=4)
+                  fill=rgba(BRIGHT if sheet.overlay else ACCENT, .65 + .32 * sin(t * 16)), width=4)
+        if sheet.overlay:
+            return
         pop = 1 + .28 * sin(3.1416 * progress(t, send_at - .12, .24))
         r = round(radius * pop)
         draw.ellipse((button - r, middle - r, button + r, middle + r), fill=ACCENT)
@@ -379,8 +411,10 @@ def composer(draw, sheet, placeholder, typed, t, send_at):
                   width=6, joint='curve')
         draw.line((button, middle - arrow, button, middle + arrow), fill='white', width=6)
         return
+    if sheet.overlay:
+        return
     shown = progress(t, send_at + .05, .2) if send_at is not None and t >= send_at else 1
-    draw.text((text_x, middle), placeholder, font=face, fill=rgba(MUTED, shown), anchor='lm')
+    reader_text(draw, sheet, (text_x, middle), placeholder, face, MUTED, 'lm', shown)
     stroke = 4
     mic = round(height * .14)
     draw.rounded_rectangle((button - mic * .45, middle - mic * 1.15, button + mic * .45, middle + mic * .25),
@@ -415,7 +449,7 @@ def transcript_layer(sheet, rows, t, placeholder):
         elif -height < y < body.height:
             draw_entry(draw, sheet, row, t, round(y))
         y += height
-    fade_edges(body, 30, 0 if sheet.glass else 36)
+    fade_edges(body, 30, 0 if sheet.overlay else 36)
     layer.alpha_composite(body, (0, body_top))
     controls = ImageDraw.Draw(layer)
     sent = max((row.send for row in rows if row.send is not None and row.send <= t), default=None)
@@ -426,14 +460,14 @@ def transcript_layer(sheet, rows, t, placeholder):
         face, color, lines, _ = entry(sheet, row.text, row.kind)
         p = out_cubic(progress(t, row.send, FLIGHT))
         left, top, right, bottom = sheet.composer
-        start = (left + round((bottom - top) * .34), (top + bottom) / 2)
+        start = (sheet.margin if sheet.overlay else left + round((bottom - top) * .34), (top + bottom) / 2)
         end = (sheet.margin + 35, ink_center(face, lines[0], body_top + slot))
         size = sheet.input_size + (face.size - sheet.input_size) * p
-        face_now = font(MEDIUM, size)
+        face_now = font(HEAVY if sheet.overlay else MEDIUM, size)
         x = start[0] + (end[0] - start[0]) * p
         middle = start[1] + (end[1] - start[1]) * p
         tint = tuple(round(a + (b - a) * p) for a, b in zip(BRIGHT, color))
-        controls.text((x, middle), lines[0] if p > .5 else row.text, font=face_now, fill=tint, anchor='lm')
+        reader_text(controls, sheet, (x, middle), lines[0] if p > .5 else row.text, face_now, tint, 'lm')
         chevron(controls, sheet.margin + 5, end[1], rgba(color, progress(t, row.send + FLIGHT * .5, FLIGHT * .5)))
     return layer
 
@@ -466,43 +500,6 @@ def toolbar(layer, rows, room, t):
     layer.alpha_composite(title, (190, 69))
 
 
-def sparkles(draw, x, y, size, color):
-    for cx, cy, r in ((x, y, size), (x + size * .95, y - size * .85, size * .48)):
-        points = []
-        for step in range(8):
-            angle = radians(step * 45 - 90)
-            reach = r if step % 2 == 0 else r * .28
-            points.append((cx + reach * cos(angle), cy + reach * sin(angle)))
-        draw.polygon(points, fill=color)
-
-
-@lru_cache(maxsize=4)
-def toast_art(text):
-    face = font(SANS, 50)
-    width = round(face.getlength(text)) + 170
-    art = Image.new('RGBA', (width, 112))
-    draw = ImageDraw.Draw(art)
-    draw.rounded_rectangle((0, 0, width - 1, 111), radius=56, fill=(48, 48, 52, 246), outline=(255, 255, 255, 46),
-                           width=2)
-    sparkles(draw, 62, 60, 22, ACCENT)
-    draw.text((112, 56), text, font=face, fill=BRIGHT, anchor='lm')
-    return art
-
-
-def toast(frame, text, t, at):
-    """The reader's score toast pops over the toolbar, where the app's toast layer shows a score change."""
-    if t < at:
-        return
-    art = toast_art(text)
-    # The room title steps aside so the toast owns the toolbar's center.
-    cover = Image.new('RGB', (700, 96), PAGE)
-    frame.paste(cover, (190, 66), Image.new('L', cover.size, round(255 * progress(t, at, .12))))
-    scale = .55 + .45 * out_back(progress(t, at, .36), 2.4)
-    image = art.resize((round(art.width * scale), round(art.height * scale)), Image.Resampling.BICUBIC)
-    image = fade(image, progress(t, at, .1))
-    frame.paste(image, (round(W / 2 - image.width / 2), round(114 - image.height / 2)), image)
-
-
 def reader_page(rows, room, placeholder, t):
     frame = Image.new('RGB', SIZE, PAGE)
     layer = transcript_layer(PAGE_SHEET, rows, t, placeholder)
@@ -512,11 +509,13 @@ def reader_page(rows, room, placeholder, t):
 
 
 # Each page types its command, sends it on a beat and answers on the next one.
-DOOR = {'type': (0, .4), 'send': .5, 'reply': 1.0}
-DEMO = {'type': (.12, .72), 'send': 1.0, 'reply': 1.5, 'item': 1.75,
-        'montage': (2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 4.75, 5.0), 'points': 5.25}
-SOLO = {'type': (.1, .52), 'send': .75, 'reply': 1.0}
-CARD_ENTER = {'hero': .1, 'payoff': 0, 'solo': 0}
+LISTEN = {'type': (.25, .74), 'send': 1.0, 'reply': 1.5, 'reveal': 2.0}
+DEMO = {'type': (.28, .74), 'send': 1.0, 'reply': 1.25, 'item': 1.5}
+DEMO_NEXT = {'type': (1.71, 1.96), 'send': 2.0, 'reply': 2.25}
+SOLO = {'type': (.68, 1.48), 'send': 1.75, 'reply': 2.25}
+SOLO_NEXT = {'type': (3.0, 3.43), 'send': 3.5, 'reply': 4.0}
+OVERLAY_ENTER = {'hero': .1, 'payoff': 0, 'solo': 0}
+PAYOFF_TEXT_EXIT = (2.35, .35)
 
 
 def command(text, script):
@@ -524,104 +523,68 @@ def command(text, script):
     return Line(text, 'action', start, end - start, script['send'])
 
 
-def door_page(t, copy):
+def door_rows(copy):
     rows = [Line(text, kind) for kind, text in copy['door_history']]
-    rows += [Line(copy['lines']['whisper']), command(copy['door_move'], DOOR),
-             Line(copy['lines']['outcome'], 'reply', DOOR['reply'], .45)]
-    return reader_page(rows, copy['door_title'], copy['placeholder'], t)
+    return rows + [Line(copy['lines']['whisper']), command(copy['door_move'], LISTEN),
+                   Line(copy['lines']['outcome'], 'reply', LISTEN['reply'], .22),
+                   Line(copy['door_reveal'], 'story', LISTEN['reveal'], .35)]
 
 
-def prophecy_page(t, copy):
-    rows = [Line(copy['prophecy_story']), command(copy['prophecy_action'], DOOR),
-            Line(copy['prophecy_reply'], 'reply', DOOR['reply'], .6)]
-    return reader_page(rows, copy['prophecy_room'], copy['placeholder'], t)
-
-
-def montage(copy):
-    """Later turns arrive in beat-sized bursts, each starting with the reader's command."""
-    bursts = []
-    for kind, text in copy['weather_scroll']:
-        if kind == 'action' or not bursts:
-            bursts.append([])
-        bursts[-1].append((kind, text))
-    if len(bursts) != len(DEMO['montage']):
-        raise ValueError('Each montage beat needs exactly one command')
-    rows = []
-    for at, burst in zip(DEMO['montage'], bursts):
-        for order, (kind, text) in enumerate(burst):
-            rows.append(Line(text, kind, at + .06 * order, .28))
-    return rows
+def door_page(t, copy):
+    return reader_page(door_rows(copy), copy['door_title'], copy['placeholder'], t)
 
 
 def demo_rows(copy):
     rows = [Line(text, kind) for kind, text in copy['weather_history']]
-    rows += [command(copy['demo_move'], DEMO), Line(copy['demo_reply'], 'reply', DEMO['reply'], .1),
-             Line(copy['item'], 'item', DEMO['item'], .25)]
-    return rows + montage(copy)
+    return rows + [command(copy['demo_move'], DEMO), Line(copy['demo_reply'], 'reply', DEMO['reply'], .1),
+                   Line(copy['item'], 'item', DEMO['item'], .18), command(copy['demo_next_move'], DEMO_NEXT),
+                   Line(copy['demo_next_room'], 'scene', DEMO_NEXT['reply'], .12),
+                   Line(copy['demo_next_reply'], 'story', DEMO_NEXT['reply'] + .10, .18)]
 
 
 def demo_page(t, copy):
-    frame = reader_page(demo_rows(copy), copy['reader_room'], copy['placeholder'], t)
-    toast(frame, copy['points'], t, DEMO['points'])
-    return frame
+    return reader_page(demo_rows(copy), copy['reader_room'], copy['placeholder'], t)
 
 
-# Game card over footage -----------------------------------------------------
+# Transcript over footage ----------------------------------------------------
 
-def speech_line(config, copy, cue):
+def speech_line(config, copy, name):
+    cue = next(cue for cue in config['speech'] if cue['id'] == name)
     shot = next(shot for shot in config['shots'] if shot['id'] == cue['shot'])
     start = cue['at'] - shot['in']
-    return Line(copy['lines'][cue['id']], 'story', start, .8 * (cue['until'] - cue['at']))
+    return Line(copy['lines'][name], 'story', start, .8 * (cue['until'] - cue['at']))
 
 
-def card_script(name, config, copy):
-    """Room and rows of the card; a card that continues from the previous shot keeps its rows."""
-    spoken = {cue['id']: speech_line(config, copy, cue) for cue in config['speech']}
-    held = lambda key: Line(copy['lines'][key])
+def footage_rows(name, config, copy):
+    """The overlay carries game text. The family's discussion stays in the source audio."""
     if name == 'hero':
-        return copy['door_title'], [spoken['whisper'], spoken['knock']]
+        return [speech_line(config, copy, 'whisper')]
     if name == 'choice':
-        return copy['door_title'], [held('whisper'), held('knock'), spoken['listen']]
+        return [Line(copy['lines']['whisper'])]
     if name == 'payoff':
-        return copy['prophecy_room'], [Line(copy['prophecy_reply'], 'reply'), spoken['prophecy']]
-    return copy['solo_room'], [command(copy['solo_move'], SOLO),
-                               Line(copy['solo_reply'], 'reply', SOLO['reply'], .5)]
+        return [Line(copy['door_reveal'], 'story'), speech_line(config, copy, 'prophecy')]
+    return [Line(copy['solo_story'], 'story', .12, .36), command(copy['solo_move'], SOLO),
+            Line(copy['solo_reply'], 'reply', SOLO['reply'], .36), command(copy['solo_next_move'], SOLO_NEXT),
+            Line(copy['solo_next_reply'], 'reply', SOLO_NEXT['reply'], .42)]
 
 
-@lru_cache(maxsize=1)
-def card_mask():
-    return rounded_mask((CARD_SHEET.width, CARD_SHEET.height), CARD_RADIUS)
-
-
-def game_card(frame, name, t, config, copy):
-    """The same frosted card, in the same place, carries the story over every piece of footage."""
-    enter = CARD_ENTER.get(name)
+def footage_transcript(frame, name, t, config, copy):
+    """Composite only transcript ink over the footage."""
+    enter = OVERLAY_ENTER.get(name)
     offset, opacity = 0, 1
     if enter is not None:
         if t < enter:
             return frame
         p = progress(t, enter, .42)
-        offset = round(190 * (1 - out_back(p, 1.4)))
+        offset = round(24 * (1 - out_cubic(p)))
         opacity = bound(p * 3)
-    left, top, right, bottom = CARD
-    top += offset
-    bottom += offset
-    if top >= H:
-        return frame
-    box = (left, top, right, min(H, bottom))
-    glass = frame.crop(box).filter(ImageFilter.GaussianBlur(26))
-    glass = Image.blend(glass, Image.new('RGB', glass.size, (12, 12, 16)), .55)
-    mask = card_mask().crop((0, 0, glass.width, glass.height))
-    frame.paste(glass, box[:2], mask.point(lambda a: round(a * opacity)))
-    room, rows = card_script(name, config, copy)
-    layer = transcript_layer(CARD_SHEET, rows, t, copy['placeholder'])
-    draw = ImageDraw.Draw(layer)
-    draw.rounded_rectangle((0, 0, CARD_SHEET.width - 1, CARD_SHEET.height - 1), radius=CARD_RADIUS,
-                           outline=(255, 255, 255, 46), width=2)
-    sparkles(draw, 58, 44, 12, rgba(ACCENT))
-    draw.text((84, 44), room, font=font(SANS, 36), fill=rgba(MUTED), anchor='lm')
-    layer = fade(layer, opacity)
-    frame.paste(layer, (left, top), layer)
+    if name == 'payoff':
+        opacity *= 1 - smooth(progress(t, *PAYOFF_TEXT_EXIT))
+        if opacity == 0:
+            return frame
+    left, top, _, _ = OVERLAY
+    layer = fade(transcript_layer(OVERLAY_SHEET, footage_rows(name, config, copy), t, copy['placeholder']), opacity)
+    frame.paste(layer, (left, top + offset), layer)
     return frame
 
 
@@ -649,12 +612,12 @@ end
 
 def shelf(locale):
     """One cover per story, in the cut's language where an edition exists; featured stories lead."""
-    books = dict(load_catalog('en-US'))
-    books.update(load_catalog(locale))
+    books = load_catalog('en-US')
+    localized = load_catalog(locale)
     featured = ('pocket-weather', 'borrowed-tomorrows', 'house-of-the-ebb')
     order = [story for story in featured if story in books]
     order += [story for story in books if story not in order]
-    return tuple(books[story] for story in order)
+    return tuple(localized.get(story, books[story]) for story in order)
 
 
 def column_covers(covers, column):
@@ -685,7 +648,7 @@ def wall_strip(covers):
 
 def wall_speed(t):
     """Covers rush in, ease off while the heading reads, then floor it into the closer."""
-    return 420 + 3600 * exp(-t / .32) + 7400 * in_cubic((t - 3.8) / 2.2)
+    return 620 + 3100 * exp(-t / .23) + 6500 * in_cubic((t - 2.1) / .9)
 
 
 @lru_cache(maxsize=512)
@@ -715,8 +678,9 @@ def wall_frame(t, covers):
             window = window.resize((strip.width, max(1, canvas_height // smear)), Image.Resampling.BOX)
             window = window.resize((strip.width, canvas_height), Image.Resampling.BILINEAR)
         canvas.paste(window, (column * WALL['pitch'][0] + 15, 0))
-    zoom = 1 + 1.5 * in_cubic((t - 4.0) / 2.0)
-    angle = radians(WALL['angle'] + 5 * in_cubic((t - 4.0) / 2.0))
+    exit_progress = in_cubic((t - 2.2) / .8)
+    zoom = 1 + 1.5 * exit_progress
+    angle = radians(WALL['angle'] + 5 * exit_progress)
     a, b = cos(angle) / zoom, sin(angle) / zoom
     matrix = (a, b, canvas_width / 2 - a * W / 2 - b * H / 2,
               -b, a, canvas_height / 2 + b * W / 2 - a * H / 2)
@@ -724,14 +688,15 @@ def wall_frame(t, covers):
 
 
 def library_titles(frame, t, copy):
-    dim = .62 * smooth(progress(t, .3, .3)) * (1 - smooth(progress(t, 3.7, .4)))
+    leave = 2.5
+    dim = .62 * smooth(progress(t, .18, .24)) * (1 - smooth(progress(t, leave, .33)))
     if dim:
         frame = Image.blend(frame, Image.new('RGB', SIZE, PAGE), dim)
     lines = wrap(copy['library_title'], font(HEAVY, 132), 940)
     face = fit(lines, HEAVY, 132, 940)
     step = round(face.size * 1.08)
     top = TITLE_CENTER - step * (len(lines) - 1) / 2 + face.size * .36
-    _, opacity = slam(t, .25, 3.75)
+    _, opacity = slam(t, .14, leave)
     place(frame, sprite(copy['discover'].upper(), SANS, 40, (170, 205, 255)), W / 2, top - face.size * 1.05,
           1, opacity)
     order = 0
@@ -739,7 +704,7 @@ def library_titles(frame, t, copy):
         x = W / 2 - face.getlength(line) / 2
         for word in line.split():
             width = face.getlength(word)
-            scale, opacity = slam(t, .5 + .25 * order, 3.75)
+            scale, opacity = slam(t, .3 + .2 * order, leave)
             place(frame, sprite(word, HEAVY, face.size), x + width / 2, top + index * step, scale, opacity)
             x += width + face.getlength(' ')
             order += 1
@@ -786,7 +751,7 @@ def end_card(frame, t, copy):
 
 # Edit -----------------------------------------------------------------------
 
-def paint(frame, index, local, locale, config, starts):
+def paint_scene(frame, index, local, locale, config, starts):
     shots = config['shots']
     shot = shots[index]
     name = shot['id']
@@ -794,28 +759,44 @@ def paint(frame, index, local, locale, config, starts):
     duration = shot['duration']
     if name == 'door':
         base = door_page(local, copy)
-    elif name == 'prophecy-page':
-        base = prophecy_page(local, copy)
     elif name == 'demo':
         base = demo_page(local, copy)
     elif name == 'library':
         base = wall_frame(local, copy['catalog'])
     else:
         base = frame
-    scale, blur = whip(local, duration, index > 0, index < len(shots) - 1)
+    scale, blur = whip(local, duration, index > 0 and not reader_boundary(shots, index),
+                       index < len(shots) - 1 and not reader_boundary(shots, index + 1))
     if 'file' in shot:
         scale *= (1 + .05 * local / duration) * pulse(starts[name] + local)
         if index == 0:
             scale *= 1 + .14 * (1 - out_cubic(local / .9))
     base = camera(base, scale, blur)
-    if name in CARD_SHOTS:
-        base = game_card(base, name, local, config, copy)
+    if name in OVERLAY_SHOTS:
+        base = footage_transcript(base, name, local, config, copy)
     if name == 'hero':
+        wordmark = 'Elsewhere'
+        size = 52
+        x = OVERLAY[0] + OVERLAY_SHEET.margin + font(SANS, size).getlength(wordmark) / 2
+        place(base, sprite(wordmark, SANS, size), x, 146)
         title_block(base, copy['hook'], local, (0, BEAT), leave=1.75)
     elif name == 'library':
         base = library_titles(base, local, copy)
     elif name == 'close':
         base = end_card(base, local, copy)
+    return base
+
+
+def paint(frame, index, local, locale, config, starts, edges):
+    base = paint_scene(frame, index, local, locale, config, starts)
+    if index in edges and local < FOCUS_HALF:
+        outgoing, _ = edges[index]
+        return focus_mix(outgoing, base, local)
+    if index + 1 in edges:
+        delta = local - config['shots'][index]['duration']
+        if delta > -FOCUS_HALF:
+            _, incoming = edges[index + 1]
+            return focus_mix(base, incoming, delta)
     return base
 
 
@@ -833,44 +814,61 @@ def sound_cues(config, starts):
     cues = []
     for shot in config['shots'][1:]:
         cues.append(('whoosh', starts[shot['id']] - .12))
-    typing = [('door', DOOR), ('prophecy-page', DOOR), ('demo', DEMO), ('solo', SOLO)]
+    typing = [('door', LISTEN), ('demo', DEMO), ('demo', DEMO_NEXT), ('solo', SOLO), ('solo', SOLO_NEXT)]
     for name, script in typing:
         start, end = script['type']
         cues += [('type', starts[name] + start + (end - start) * i / 9) for i in range(10)]
         cues.append(('send', starts[name] + script['send']))
         cues.append(('reply', starts[name] + script['reply']))
     cues.append(('reply', starts['demo'] + DEMO['item']))
-    cues += [('tick', starts['demo'] + at) for at in DEMO['montage']]
-    cues.append(('points', starts['demo'] + DEMO['points']))
-    for name, at in CARD_ENTER.items():
+    for name, at in OVERLAY_ENTER.items():
         cues.append(('card', starts[name] + at))
     cues.append(('logo', starts['close'] + END_CARD['at']))
     return sorted(cues, key=lambda cue: cue[1])
 
 
-def video_frames(ffmpeg, shot, clips):
+def video_frames(ffmpeg, shot, clips, first=0, count=None):
     """Decode the shared source in edit order without writing intermediate stills."""
-    count = round(FPS * shot['duration'])
+    if count is None:
+        count = round(FPS * shot['duration']) - first
     if 'file' not in shot:
         for _ in range(count):
             yield None
         return
     filename = clips / shot['file']
+    end = first + count
     command = [ffmpeg, '-nostdin', '-v', 'error', '-ss', str(shot['in']), '-i', str(filename), '-map', '0:v:0', '-an',
-               '-vf', f'fps={FPS},scale={W}:{H}:flags=lanczos,setsar=1', '-frames:v', str(count),
+               '-vf', f'fps={FPS},scale={W}:{H}:flags=lanczos,setsar=1', '-frames:v', str(end),
                '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']
     with subprocess.Popen(command, stdout=subprocess.PIPE) as stream:
-        for _ in range(count):
+        for number in range(end):
             pixels = stream.stdout.read(W * H * 3)
             if len(pixels) != W * H * 3:
                 raise ValueError(f'{filename} ends before the selected cut')
-            yield Image.frombytes('RGB', SIZE, pixels)
+            if number >= first:
+                yield Image.frombytes('RGB', SIZE, pixels)
         if stream.wait():
             raise RuntimeError(f'Cannot decode {filename}')
 
 
+def focus_edges(ffmpeg, clips, config, locale, starts):
+    """Keep the adjoining edge frames available while both shots are in the dissolve."""
+    shots = config['shots']
+    edges = {}
+    for index in range(1, len(shots)):
+        if not reader_boundary(shots, index):
+            continue
+        last = round(FPS * shots[index - 1]['duration']) - 1
+        outgoing, = video_frames(ffmpeg, shots[index - 1], clips, first=last, count=1)
+        incoming, = video_frames(ffmpeg, shots[index], clips, count=1)
+        edges[index] = (paint_scene(outgoing, index - 1, last / FPS, locale, config, starts),
+                        paint_scene(incoming, index, 0, locale, config, starts))
+    return edges
+
+
 def stills(ffmpeg, clips, config, locale, output, times):
     starts, duration = timeline(config)
+    edges = focus_edges(ffmpeg, clips, config, locale, starts)
     output.mkdir(parents=True, exist_ok=True)
     for t in times:
         if not 0 <= t < duration:
@@ -878,14 +876,9 @@ def stills(ffmpeg, clips, config, locale, output, times):
         index = max(i for i, shot in enumerate(config['shots']) if starts[shot['id']] <= t)
         shot = config['shots'][index]
         local = t - starts[shot['id']]
-        frame = None
-        if 'file' in shot:
-            pixels = subprocess.check_output([ffmpeg, '-nostdin', '-v', 'error', '-ss', str(shot['in'] + local),
-                                              '-i', str(clips / shot['file']), '-map', '0:v:0', '-frames:v', '1',
-                                              '-vf', f'scale={W}:{H}:flags=lanczos', '-f', 'rawvideo',
-                                              '-pix_fmt', 'rgb24', '-'])
-            frame = Image.frombytes('RGB', SIZE, pixels)
-        paint(frame, index, local, locale, config, starts).save(output / f'{locale}-{t:05.2f}.jpg', quality=91)
+        first = min(int(local * FPS), round(shot['duration'] * FPS) - 1)
+        frame, = video_frames(ffmpeg, shot, clips, first=first, count=1)
+        paint(frame, index, local, locale, config, starts, edges).save(output / f'{locale}-{t:05.2f}.jpg', quality=91)
 
 
 def render(ffmpeg, clips, config, locale, output):
@@ -893,6 +886,7 @@ def render(ffmpeg, clips, config, locale, output):
     if target.exists():
         raise FileExistsError(f'Choose a new output directory to preserve {target}')
     starts, duration = timeline(config)
+    edges = focus_edges(ffmpeg, clips, config, locale, starts)
     output.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix='elsewhere-campaign-', dir=output) as temp:
         temporary = Path(temp)
@@ -907,7 +901,7 @@ def render(ffmpeg, clips, config, locale, output):
             try:
                 for index, shot in enumerate(config['shots']):
                     for number, source in enumerate(video_frames(ffmpeg, shot, clips)):
-                        frame = paint(source, index, number / FPS, locale, config, starts)
+                        frame = paint(source, index, number / FPS, locale, config, starts, edges)
                         encoder.stdin.write(frame.tobytes())
             finally:
                 encoder.stdin.close()
