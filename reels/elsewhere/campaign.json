@@ -1,36 +1,28 @@
 {
   "shots": [
-    {"id": "hero", "file": "family-hero-v2.mp4", "in": 0, "duration": 4.7},
-    {"id": "door-choice", "duration": 2.2},
-    {"id": "choice", "file": "kids-make-the-choice-v2.mp4", "in": 0.1, "duration": 3.2},
-    {"id": "door-answer", "duration": 2.8},
-    {"id": "prophecy-page", "duration": 2.4},
-    {"id": "payoff", "file": "family-payoff-v2.mp4", "in": 0, "duration": 6.04},
-    {"id": "demo", "duration": 11.6},
-    {"id": "solo", "file": "solo-couch.mp4", "in": 0.1, "duration": 4.7},
-    {"id": "library", "duration": 7.2},
-    {"id": "close", "file": "family-payoff.mp4", "in": 3.0, "duration": 2.9}
+    {"id": "hero", "file": "family-hero-v2.mp4", "in": 0.6, "duration": 4.0},
+    {"id": "choice", "file": "kids-make-the-choice-v2.mp4", "in": 0.3, "duration": 2.0},
+    {"id": "door", "duration": 2.0},
+    {"id": "prophecy-page", "duration": 2.0},
+    {"id": "payoff", "file": "family-payoff-v2.mp4", "in": 0, "duration": 2.0},
+    {"id": "demo", "duration": 6.0},
+    {"id": "solo", "file": "solo-couch.mp4", "in": 0.1, "duration": 2.0},
+    {"id": "library", "duration": 6.0},
+    {"id": "close", "file": "family-payoff.mp4", "in": 2.0, "duration": 4.0}
   ],
   "speech": [
-    {"id": "whisper", "shot": "hero", "start": 0.83, "until": 2.68},
-    {"id": "knock", "shot": "hero", "start": 3.16, "until": 4.05},
-    {"id": "listen", "shot": "choice", "start": 0.56, "until": 2.15},
-    {"id": "prophecy", "shot": "payoff", "start": 0.16, "until": 1.56}
+    {"id": "whisper", "shot": "hero", "at": 0.83, "until": 2.68},
+    {"id": "knock", "shot": "hero", "at": 3.16, "until": 4.05},
+    {"id": "listen", "shot": "choice", "at": 0.66, "until": 2.25},
+    {"id": "prophecy", "shot": "payoff", "at": 0.16, "until": 1.56}
   ],
   "locales": {
     "en-US": {
       "hook": ["One story.", "Three heroes."],
-      "tag": "AN INTERACTIVE ADVENTURE",
       "placeholder": "What do you do?",
       "discover": "Discover",
       "library_title": "Play original adventures",
-      "lines": {
-        "whisper": "Someone's whispering behind the door.",
-        "knock": "Should we knock?",
-        "listen": "Let's listen first.",
-        "prophecy": "The prophecy is true.",
-        "outcome": "A voice whispers your names."
-      },
+      "lines": {"whisper": "Someone's whispering behind the door.", "knock": "Should we knock?", "listen": "Let's listen first.", "prophecy": "The prophecy is true.", "outcome": "A voice whispers your names."},
       "door_title": "The hallway",
       "door_history": [
         ["story", "The house has gone quiet."],
@@ -73,27 +65,25 @@
         ["scene", "Button Rookery"],
         ["story", "Lemon soap drifts up through the Button Rookery. Aster the rook stands on the vane's counterweight."],
         ["action", "Give the button to Aster"],
-        ["reply", "“A fair exchange! You may turn the vane now.”"]
+        ["reply", "“A fair exchange! You may turn the vane now.”"],
+        ["action", "East"],
+        ["scene", "Weathercock Perch"],
+        ["action", "Turn the vane"],
+        ["reply", "You turn the vane gently, then let it find its own answer. The breeze runs from the hollow toward the rain garden, away from the parade. You have measured a safe route."]
       ],
       "solo_room": "Study",
       "solo_move": "Open window with lockpick set",
       "solo_reply": "The latch clicks open. You can reach the garden.",
       "ending": ["Read together.", "Decide together."],
-      "cta": "For iPhone and iPad"
+      "cta": "For iPhone and iPad",
+      "points": "+3 points"
     },
     "de-DE": {
       "hook": ["Eine Geschichte.", "Drei Helden."],
-      "tag": "EIN INTERAKTIVES ABENTEUER",
       "placeholder": "Was tust du?",
       "discover": "Entdecken",
       "library_title": "Spiele Originalabenteuer",
-      "lines": {
-        "whisper": "Hinter der Tür flüstert jemand.",
-        "knock": "Wollen wir klopfen?",
-        "listen": "Erst mal lauschen.",
-        "prophecy": "Die Prophezeiung ist wahr.",
-        "outcome": "Eine Stimme flüstert eure Namen."
-      },
+      "lines": {"whisper": "Hinter der Tür flüstert jemand.", "knock": "Wollen wir klopfen?", "listen": "Erst mal lauschen.", "prophecy": "Die Prophezeiung ist wahr.", "outcome": "Eine Stimme flüstert eure Namen."},
       "door_title": "Der Flur",
       "door_history": [
         ["story", "Im Haus ist es still geworden."],
@@ -136,13 +126,18 @@
         ["scene", "Krähennest"],
         ["story", "Zitronenseife duftet im Krähennest. Krähe Aster steht auf dem Gegengewicht der Wetterfahne."],
         ["action", "Gib Aster den Knopf"],
-        ["reply", "„Ein fairer Tausch! Jetzt kannst du die Wetterfahne drehen.“"]
+        ["reply", "„Ein fairer Tausch! Jetzt kannst du die Wetterfahne drehen.“"],
+        ["action", "Osten"],
+        ["scene", "Wetterhahnsteg"],
+        ["action", "Dreh die Wetterfahne"],
+        ["reply", "Du drehst die Wetterfahne behutsam und lässt sie dann selbst antworten. Der Wind weht von der Mulde zum Regengarten, vom Umzug weg. Du hast einen sicheren Weg gemessen."]
       ],
       "solo_room": "Arbeitszimmer",
       "solo_move": "Öffne das Fenster mit den Dietrichen",
       "solo_reply": "Der Riegel springt mit einem Klicken auf. Der Weg zum Garten ist frei.",
       "ending": ["Gemeinsam lesen.", "Zusammen entscheiden."],
-      "cta": "Für iPhone und iPad"
+      "cta": "Für iPhone und iPad",
+      "points": "+3 Punkte"
     }
   }
 }

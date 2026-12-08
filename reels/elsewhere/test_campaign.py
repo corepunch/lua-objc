@@ -4,142 +4,124 @@ from unittest.mock import patch
 
 from PIL import Image, ImageChops
 
-from campaign import (APP, COMPACT_LOG, COMPOSER_TOP, FULL_LOG, HERE, LOG_HEADER, LOG_TOP_PADDING,
-                      MUTED, SIZE, WHITE, Line, actor_frame, demo_frame, door_frame, library_frame,
-                      library_scroll, load_catalog, log_entry, log_layer, mixed_shelf, paint,
-                      printed_characters, timeline)
+from campaign import (APP, BAR, BEAT, BORDER, CARD, COMPOSER, CARD_SHOTS, DEMO, DOOR, FPS, HERE, PAGE_SHEET, SIZE, SOLO, WALL,
+                      Line, column_covers, entry, game_card, ink_center, load_catalog, paint, shelf, sound_cues,
+                      timeline, transcript_layer, wall_frame, wall_speed, wall_travel)
+from campaign_audio import section
 
 
 CONFIG = json.loads((HERE / 'campaign.json').read_text())
+SHOTS = {shot['id']: shot for shot in CONFIG['shots']}
+BACKGROUND = (53, 74, 89)
+CHROME = (COMPOSER, BORDER)
+
+
+def on_grid(seconds, step):
+    return abs(seconds / step - round(seconds / step)) < 1e-6
 
 
 class CampaignTest(unittest.TestCase):
-    def test_shared_edit_and_localized_lines(self):
+    def test_thirty_second_edit_cuts_on_bars(self):
         starts, duration = timeline(CONFIG)
-        self.assertEqual(round(starts['demo']*30),640)
-        self.assertEqual(round(duration*30),1432)
+        self.assertEqual(round(duration * FPS), 30 * FPS)
+        self.assertTrue(all(on_grid(start, BAR) for start in starts.values()))
         for shot in CONFIG['shots']:
             if 'file' in shot:
                 self.assertTrue((HERE / 'videos' / shot['file']).is_file())
-        for before, after in zip(CONFIG['shots'], CONFIG['shots'][1:]):
-            self.assertFalse('file' in before and 'file' in after)
+        for cue in CONFIG['speech']:
+            shot = SHOTS[cue['shot']]
+            self.assertGreaterEqual(cue['at'] - shot['in'], 0)
+            self.assertLessEqual(cue['until'] - shot['in'], shot['duration'])
         for copy in CONFIG['locales'].values():
-            self.assertEqual(set(copy['lines'])-{'outcome'}, {cue['id'] for cue in CONFIG['speech']})
-        payoff = next(shot for shot in CONFIG['shots'] if shot['id'] == 'payoff')
-        self.assertEqual((payoff['in'],round(payoff['duration']*30)),(0,181))
-        self.assertEqual(CONFIG['shots'][-1]['file'],'family-payoff.mp4')
+            self.assertEqual(set(copy['lines']) - {'outcome'}, {cue['id'] for cue in CONFIG['speech']})
 
-    def test_command_moves_from_input_to_log(self):
-        row = Line('Nimm die Wetterkarte', 'action', 0, 1, 1.2)
-        heights = []
-        for t in (1.1, 1.48, 1.9):
-            layer = log_layer('Wetterpost', 'Was tust du?', [row], FULL_LOG, t)
-            heights.append(next(y for y in range(220,1780)
-                                if any(layer.getpixel((x,y))[:3] in (WHITE,MUTED) for x in range(140,650,2))))
-        self.assertGreater(heights[0] - heights[2], 80)
-        self.assertGreater(heights[0], heights[1])
-        self.assertGreater(heights[1], heights[2])
+    def test_interface_moves_land_on_eighth_notes(self):
+        moments = [DOOR['send'], DOOR['reply'], SOLO['send'], DEMO['send'], DEMO['reply'], DEMO['item'],
+                   DEMO['points'], *DEMO['montage']]
+        self.assertTrue(all(on_grid(moment, BEAT / 2) for moment in moments))
+        starts, _ = timeline(CONFIG)
+        cues = sound_cues(CONFIG, starts)
+        for name, script in (('door', DOOR), ('prophecy-page', DOOR), ('demo', DEMO), ('solo', SOLO)):
+            self.assertIn(('send', starts[name] + script['send']), cues)
+        whooshes = [at for kind, at in cues if kind == 'whoosh']
+        self.assertEqual(len(whooshes), len(CONFIG['shots']) - 1)
 
-    def test_quotes_print_in_the_shared_transcript(self):
-        background = Image.new('RGB', SIZE)
-        for copy in CONFIG['locales'].values():
-            with patch('campaign.transcript') as transcript:
-                actor_frame(background, 'hero', 1.4, copy, CONFIG['speech'])
-                _, _, _, rows, bounds, t = transcript.call_args.args
-                self.assertEqual(bounds, COMPACT_LOG)
-                self.assertEqual(rows[0].text, copy['lines']['whisper'])
-                quote = rows[0]
-                self.assertLess(0, printed_characters(quote.text, t, quote.start, quote.duration))
-                self.assertLess(printed_characters(quote.text, t, quote.start, quote.duration), len(quote.text))
-                door_frame(0.9, copy, True)
-                self.assertEqual(transcript.call_args.args[4], FULL_LOG)
-                self.assertGreater(transcript.call_args.args[6], 186)
+    def test_score_sections_follow_the_edit(self):
+        starts, _ = timeline(CONFIG)
+        self.assertEqual(section(0, starts), 'intro')
+        self.assertEqual(section(starts['demo'], starts), 'drop')
+        self.assertEqual(section(starts['solo'], starts), 'break')
+        self.assertEqual(section(starts['library'], starts), 'peak')
+        self.assertEqual(section(starts['close'] + BAR, starts), 'end')
 
-    def test_opening_and_closer_title_the_full_frame(self):
-        background = Image.new('RGB',SIZE,(53,74,89))
+    def test_command_flies_from_composer_into_the_log(self):
+        row = Line('Nimm die Wetterkarte', 'action', 0, .5, .6)
+        tops = []
+        for t in (.55, .72, 1.0):
+            layer = transcript_layer(PAGE_SHEET, [row], t, 'Was tust du?')
+            tops.append(next(y for y in range(190, 1850)
+                             if any(layer.getpixel((x, y))[3] > 200 and layer.getpixel((x, y))[:3] not in CHROME
+                                    for x in range(140, 650, 2))))
+        self.assertGreater(tops[0], 1600)
+        self.assertGreater(tops[0], tops[1])
+        self.assertGreater(tops[1], tops[2])
+        self.assertLess(tops[2], 300)
+
+    def test_command_chevron_centers_on_the_first_line(self):
+        row = Line('Öffne das Fenster mit den Dietrichen und schau in den Garten hinaus', 'action')
+        with patch('campaign.chevron') as chevron:
+            transcript_layer(PAGE_SHEET, [row], 0, 'Was tust du?')
+        face, _, lines, _ = entry(PAGE_SHEET, row.text, row.kind)
+        self.assertGreater(len(lines), 1)
+        self.assertEqual(chevron.call_args_list[0].args[2], ink_center(face, lines[0], PAGE_SHEET.pad[0]))
+
+    def test_card_holds_one_place_over_all_footage(self):
+        starts, _ = timeline(CONFIG)
+        index = {shot['id']: i for i, shot in enumerate(CONFIG['shots'])}
         for locale in CONFIG['locales']:
-            for scene in ('hero','close'):
-                frame = paint(background.copy(),{'id': scene},0,locale,CONFIG)
-                diff = ImageChops.difference(background,frame)
-                wordmark = diff.crop((0,0,SIZE[0],500)).getbbox()
-                self.assertIsNotNone(wordmark)
-                self.assertLess(wordmark[2],SIZE[0]/3)
-                left, top, right, bottom = diff.crop((0,500,*SIZE)).getbbox()
-                self.assertAlmostEqual((left+right)/2,SIZE[0]/2,delta=12)
-                self.assertGreater(top+500,800)
-                self.assertLess(bottom+500,1600)
+            for name in CARD_SHOTS:
+                background = Image.new('RGB', SIZE, BACKGROUND)
+                last = SHOTS[name]['duration'] - 1 / FPS
+                frame = paint(background.copy(), index[name], last, locale, CONFIG, starts)
+                box = ImageChops.difference(background, frame).getbbox()
+                self.assertEqual(box, CARD, (locale, name))
 
-    def test_platform_line_types_in_the_closer(self):
-        background = Image.new('RGB',SIZE,(53,74,89))
-        for locale in CONFIG['locales']:
-            before, partial, complete = [paint(background.copy(),{'id':'close'},t,locale,CONFIG)
-                                         for t in (0,1.1,2.4)]
-            early = ImageChops.difference(before,partial).getbbox()
-            full = ImageChops.difference(before,complete).getbbox()
-            self.assertEqual(early[0],full[0])
-            self.assertLess(early[2],full[2])
-            self.assertAlmostEqual((full[0]+full[2])/2,SIZE[0]/2,delta=8)
-
-    def test_weather_response_stays_above_the_composer(self):
-        for copy in CONFIG['locales'].values():
-            with patch('campaign.transcript') as transcript:
-                demo_frame(5.1, copy)
-            _, _, _, rows, bounds, _, scroll = transcript.call_args.args
-            width = bounds[2]-bounds[0]
-            heights = [log_entry(row.text,row.kind,width)[3] for row in rows[:-1]]
-            bottom = LOG_HEADER + LOG_TOP_PADDING + sum(heights) - scroll
-            self.assertLess(bottom,COMPOSER_TOP)
-
-    def test_weather_scroll_reveals_later_rooms_and_the_trade(self):
-        for copy in CONFIG['locales'].values():
-            with patch('campaign.transcript') as transcript:
-                demo_frame(6.6,copy)
-                initial = transcript.call_args.args[6]
-                demo_frame(11,copy)
-                _, _, room, rows, bounds, _, final = transcript.call_args.args
-            width = bounds[2]-bounds[0]
-            height = sum(log_entry(row.text,row.kind,width)[3] for row in rows)
-            self.assertGreater(final-initial,COMPOSER_TOP-LOG_HEADER)
-            self.assertLess(LOG_HEADER+LOG_TOP_PADDING+height-final,COMPOSER_TOP)
-            self.assertEqual(room,next(row.text for row in reversed(rows) if row.kind == 'scene'))
-            self.assertEqual(rows[-1].text,copy['weather_scroll'][-1][1])
-
-    def test_command_chevron_aligns_with_the_first_line(self):
-        row = Line('Öffne das Fenster mit den Dietrichen', 'action')
-        for bounds, top in ((FULL_LOG,LOG_TOP_PADDING),(COMPACT_LOG,15)):
-            face, _, lines, _ = log_entry(row.text,row.kind,bounds[2]-bounds[0])
-            self.assertGreater(len(lines),1)
-            _, ink_top, _, ink_bottom = face.getbbox(lines[0],anchor='lt')
-            with patch('campaign.chevron') as chevron:
-                log_layer('Wetterpost','Was tust du?', [row], bounds, 0)
-            self.assertEqual(chevron.call_args_list[0].args[2],round(top+(ink_top+ink_bottom)/2))
-
-    def test_shelf_contains_all_release_covers_and_repeats_the_featured_row(self):
-        available = set(load_catalog('en-US')+load_catalog('de-DE'))
-        for locale,copy in CONFIG['locales'].items():
-            covers = mixed_shelf(locale)
-            self.assertEqual(set(covers),available)
-            self.assertEqual(len(covers)%3,0)
-            self.assertTrue(all((APP/cover).is_file() for cover in covers))
-            self.assertEqual(covers[:3],tuple(load_catalog(locale)[:3]))
-            self.assertEqual(set(covers[-3:]),set(covers[:3]))
-            before,after = [library_frame(t,copy,covers,7.2) for t in (0,7)]
-            self.assertIsNotNone(ImageChops.difference(before,after).getbbox())
-
-    def test_covers_enter_in_sequence_while_the_shelf_keeps_moving(self):
+    def test_card_continues_through_the_cut_into_the_kids_answer(self):
         copy = CONFIG['locales']['en-US']
-        covers = mixed_shelf('en-US')
-        with patch('campaign.shelf_cover',return_value=Image.new('RGBA',(280,420),'white')) as cover:
-            before = library_frame(.25,copy,covers,7.2)
-            visible = {call.args[0] for call in cover.call_args_list}
-            self.assertTrue(set(covers[9:11]).issubset(visible))
-            self.assertNotIn(covers[11],visible)
-            cover.reset_mock()
-            after = library_frame(.52,copy,covers,7.2)
-            self.assertIn(covers[11],{call.args[0] for call in cover.call_args_list})
-            self.assertIsNone(ImageChops.difference(before.crop((0,0,1080,350)),after.crop((0,0,1080,350))).getbbox())
-        steps = [library_scroll(t,7.2,len(covers)//3) for t in (3.4,3.5,3.6,3.7,3.8)]
-        self.assertTrue(all(24 <= b-a <= 25 for a,b in zip(steps,steps[1:])))
+        background = Image.new('RGB', SIZE, BACKGROUND)
+        before = game_card(background.copy(), 'hero', SHOTS['hero']['duration'] - 1 / FPS, CONFIG, copy)
+        after = game_card(background.copy(), 'choice', 0, CONFIG, copy)
+        self.assertIsNone(ImageChops.difference(before, after).getbbox())
+        entering = game_card(background.copy(), 'payoff', .1, CONFIG, copy)
+        self.assertNotEqual(ImageChops.difference(background, entering).getbbox(), CARD)
+
+    def test_shelf_has_one_edition_of_each_story(self):
+        english, german = load_catalog('en-US'), load_catalog('de-DE')
+        for locale in CONFIG['locales']:
+            covers = shelf(locale)
+            self.assertEqual(len(covers), len(set(covers)))
+            self.assertEqual(len(covers), len(set(english) | set(german)))
+            self.assertTrue(all((APP / cover).is_file() for cover in covers))
+        self.assertEqual(set(shelf('en-US')), set(english.values()))
+        self.assertTrue(set(german.values()) <= set(shelf('de-DE')))
+
+    def test_neighboring_wall_columns_never_line_up_the_same_cover(self):
+        covers = shelf('de-DE')
+        columns = [column_covers(covers, column) for column in range(WALL['columns'])]
+        for column in columns:
+            self.assertTrue(all(a != b for a, b in zip(column, column[1:] + column[:1])))
+        for left, right in zip(columns, columns[1:]):
+            self.assertTrue(all(a != b for a, b in zip(left, right)))
+
+    def test_wall_rushes_in_settles_for_the_heading_then_floors_it(self):
+        self.assertGreater(wall_speed(0), 3000)
+        self.assertLess(wall_speed(2), 700)
+        self.assertGreater(wall_speed(5.9), 5000)
+        travel = [wall_travel(frame) for frame in range(0, 180, 15)]
+        self.assertTrue(all(b > a for a, b in zip(travel, travel[1:])))
+        covers = shelf('en-US')
+        first, second = wall_frame(2, covers), wall_frame(2 + 1 / FPS, covers)
+        self.assertIsNotNone(ImageChops.difference(first, second).getbbox())
 
 
 if __name__ == '__main__':
