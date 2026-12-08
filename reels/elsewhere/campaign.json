@@ -79,7 +79,7 @@
       "solo_move": "Open window with lockpick set",
       "solo_reply": "The latch clicks open. You can reach the garden.",
       "ending": ["Read together.", "Decide together."],
-      "cta": "FOR IPHONE AND IPAD"
+      "cta": "For iPhone and iPad"
     },
     "de-DE": {
       "hook": ["Eine Geschichte.", "Drei Helden."],
@@ -142,7 +142,7 @@
       "solo_move": "Öffne das Fenster mit den Dietrichen",
       "solo_reply": "Der Riegel springt mit einem Klicken auf. Der Weg zum Garten ist frei.",
       "ending": ["Gemeinsam lesen.", "Zusammen entscheiden."],
-      "cta": "FÜR IPHONE UND IPAD"
+      "cta": "Für iPhone und iPad"
     }
   }
 }

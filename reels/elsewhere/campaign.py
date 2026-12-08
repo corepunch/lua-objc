@@ -22,7 +22,6 @@ from campaign_audio import mix
 
 HERE = Path(__file__).resolve().parent
 APP = HERE.parents[1] / 'apps/adventure-arena'
-ICON = APP / 'Assets.xcassets/AppIcon.appiconset/AppIcon.png'
 W, H, FPS = 1080, 1920, 30
 SIZE = W, H
 SYSTEM_FONT = '/System/Library/Fonts/SFNS.ttf'
@@ -87,13 +86,6 @@ def wrap(text, face, width):
     return lines
 
 
-def label(draw, x, y, text, color=MUTED, size=28, alpha=1):
-    face = font(SANS, size)
-    for letter in text:
-        draw.text((x, y), letter, font=face, fill=rgba(color, alpha), anchor='lt')
-        x += draw.textlength(letter, font=face) + 2
-
-
 def titles(draw, lines, y, size, face, color, x=92, width=896, alpha=1):
     typeface = fit(draw, lines, face, size, width)
     for i, line in enumerate(lines):
@@ -101,11 +93,22 @@ def titles(draw, lines, y, size, face, color, x=92, width=896, alpha=1):
                   fill=rgba(color, alpha), anchor='lt')
 
 
-@lru_cache(maxsize=1)
-def headline_scrim():
-    strip = Image.new('RGBA', (1, H))
-    strip.putdata([rgba((13, 11, 9), .46 * (1 - ease(y/460))) for y in range(H)])
-    return strip.resize(SIZE)
+def brand_title(frame, lines, y, *, alpha=1, cta=None, t=0):
+    overlay = Image.new('RGBA',SIZE)
+    draw = ImageDraw.Draw(overlay)
+    headline = fit(draw,lines,SANS,78,820)
+    step = round(headline.size*1.12)
+    text_style = dict(fill=rgba(WHITE,alpha),stroke_width=3,stroke_fill=rgba(PAGE,.67*alpha))
+    draw.text((92,72),'Elsewhere',font=font(SANS,34),anchor='lt',**text_style)
+    for index,line in enumerate(lines):
+        draw.text((W//2,y+index*step),line,font=headline,anchor='mt',**text_style)
+    if cta:
+        face_type,size,color = LINE_STYLES['story']
+        face = font(face_type,size)
+        x = round((W-face.getlength(cta))/2)
+        print_line(draw,[cta],t,Line(cta,start=.62,duration=1.04),x,y+len(lines)*step+28,face,color,shadow=True)
+    frame.paste(overlay,(0,0),overlay)
+    return frame
 
 
 @dataclass(frozen=True)
@@ -265,11 +268,7 @@ def actor_frame(frame, scene, t, copy, speech):
     if scene == 'hero':
         hook = 1 - cue(t, 2.45, .35)
         if hook:
-            overlay = headline_scrim().copy()
-            draw = ImageDraw.Draw(overlay)
-            draw.text((92,72),'Elsewhere',font=font(SANS,34),fill=rgba(WHITE,hook),anchor='lt')
-            titles(draw,copy['hook'],138,74,SANS,WHITE,alpha=hook)
-            frame.paste(overlay,(0,0),overlay)
+            brand_title(frame,copy['hook'],990,alpha=hook)
     if scene == 'solo':
         rows = [Line(copy['solo_move'],'action',.28,1.34,1.73),
                 Line(copy['solo_reply'],'reply',2.30,.83)]
@@ -331,15 +330,6 @@ def demo_frame(t, copy):
         if t >= 8.79:
             room = next(row.text for row in reversed(later) if row.kind == 'scene')
     return transcript(Image.new('RGB',SIZE,PAGE),copy,room,rows,FULL_LOG,t,scroll)
-
-
-@lru_cache(maxsize=1)
-def app_mark():
-    source = ImageOps.fit(Image.open(ICON).convert('RGBA'), (112,112), Image.Resampling.LANCZOS)
-    cut = Image.new('L',source.size)
-    ImageDraw.Draw(cut).rounded_rectangle((0,0,111,111),radius=26,fill=255)
-    source.putalpha(cut)
-    return source
 
 
 @lru_cache(maxsize=2)
@@ -424,21 +414,6 @@ def library_frame(t, copy, covers, duration):
     return frame
 
 
-def laughing_close(source, copy):
-    frame = Image.new('RGB',SIZE,PAGE)
-    draw = ImageDraw.Draw(frame)
-    mark = app_mark()
-    frame.paste(mark,(92,142),mark)
-    draw.text((232,167),'Elsewhere',font=font(SANS,72),fill=WHITE,anchor='lt')
-    # The tighter crop keeps all three faces and places the obscured arm outside the frame.
-    photo = source.crop((0,305,W,964))
-    frame.paste(photo,(0,420))
-    titles(draw,copy['ending'],1246,105,SANS,WHITE)
-    draw.line((92,1620,988,1620),fill=BORDER,width=2)
-    label(draw,93,1671,copy['cta'],WHITE,size=29)
-    return frame
-
-
 def paint(frame, shot, instant, locale, config):
     copy = config['locales'][locale]
     name = shot['id']
@@ -451,7 +426,7 @@ def paint(frame, shot, instant, locale, config):
     if name == 'library':
         return library_frame(instant,copy,copy['catalog'],shot['duration'])
     if name == 'close':
-        return laughing_close(frame,copy)
+        return brand_title(frame,copy['ending'],1236,cta=copy['cta'],t=instant)
     return actor_frame(frame, name, instant, copy, config['speech'])
 
 

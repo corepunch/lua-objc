@@ -6,7 +6,8 @@ from PIL import Image, ImageChops
 
 from campaign import (APP, COMPACT_LOG, COMPOSER_TOP, FULL_LOG, HERE, LOG_HEADER, LOG_TOP_PADDING,
                       MUTED, SIZE, WHITE, Line, actor_frame, demo_frame, door_frame, library_frame,
-                      load_catalog, log_entry, log_layer, mixed_shelf, printed_characters, timeline)
+                      library_scroll, load_catalog, log_entry, log_layer, mixed_shelf, paint,
+                      printed_characters, timeline)
 
 
 CONFIG = json.loads((HERE / 'campaign.json').read_text())
@@ -54,6 +55,31 @@ class CampaignTest(unittest.TestCase):
                 self.assertEqual(transcript.call_args.args[4], FULL_LOG)
                 self.assertGreater(transcript.call_args.args[6], 186)
 
+    def test_opening_and_closer_title_the_full_frame(self):
+        background = Image.new('RGB',SIZE,(53,74,89))
+        for locale in CONFIG['locales']:
+            for scene in ('hero','close'):
+                frame = paint(background.copy(),{'id': scene},0,locale,CONFIG)
+                diff = ImageChops.difference(background,frame)
+                wordmark = diff.crop((0,0,SIZE[0],500)).getbbox()
+                self.assertIsNotNone(wordmark)
+                self.assertLess(wordmark[2],SIZE[0]/3)
+                left, top, right, bottom = diff.crop((0,500,*SIZE)).getbbox()
+                self.assertAlmostEqual((left+right)/2,SIZE[0]/2,delta=12)
+                self.assertGreater(top+500,800)
+                self.assertLess(bottom+500,1600)
+
+    def test_platform_line_types_in_the_closer(self):
+        background = Image.new('RGB',SIZE,(53,74,89))
+        for locale in CONFIG['locales']:
+            before, partial, complete = [paint(background.copy(),{'id':'close'},t,locale,CONFIG)
+                                         for t in (0,1.1,2.4)]
+            early = ImageChops.difference(before,partial).getbbox()
+            full = ImageChops.difference(before,complete).getbbox()
+            self.assertEqual(early[0],full[0])
+            self.assertLess(early[2],full[2])
+            self.assertAlmostEqual((full[0]+full[2])/2,SIZE[0]/2,delta=8)
+
     def test_weather_response_stays_above_the_composer(self):
         for copy in CONFIG['locales'].values():
             with patch('campaign.transcript') as transcript:
@@ -88,30 +114,32 @@ class CampaignTest(unittest.TestCase):
                 log_layer('Wetterpost','Was tust du?', [row], bounds, 0)
             self.assertEqual(chevron.call_args_list[0].args[2],round(top+(ink_top+ink_bottom)/2))
 
-    def test_release_covers_are_paged_in_three_by_three_grids(self):
+    def test_shelf_contains_all_release_covers_and_repeats_the_featured_row(self):
         available = set(load_catalog('en-US')+load_catalog('de-DE'))
         for locale,copy in CONFIG['locales'].items():
             covers = mixed_shelf(locale)
             self.assertEqual(set(covers),available)
-            self.assertEqual(len(covers)%9,0)
+            self.assertEqual(len(covers)%3,0)
             self.assertTrue(all((APP/cover).is_file() for cover in covers))
             self.assertEqual(covers[:3],tuple(load_catalog(locale)[:3]))
+            self.assertEqual(set(covers[-3:]),set(covers[:3]))
             before,after = [library_frame(t,copy,covers,7.2) for t in (0,7)]
             self.assertIsNotNone(ImageChops.difference(before,after).getbbox())
 
-    def test_covers_pop_into_stationary_slots_one_at_a_time(self):
+    def test_covers_enter_in_sequence_while_the_shelf_keeps_moving(self):
         copy = CONFIG['locales']['en-US']
         covers = mixed_shelf('en-US')
         with patch('campaign.shelf_cover',return_value=Image.new('RGBA',(280,420),'white')) as cover:
-            library_frame(0,copy,covers,7.2)
-            self.assertEqual(cover.call_count,1)
+            before = library_frame(.25,copy,covers,7.2)
+            visible = {call.args[0] for call in cover.call_args_list}
+            self.assertTrue(set(covers[9:11]).issubset(visible))
+            self.assertNotIn(covers[11],visible)
             cover.reset_mock()
-            page = library_frame(3,copy,covers,7.2)
-            self.assertEqual(cover.call_count,9)
-            self.assertTrue(all(page.getpixel((x,602)) == (255,255,255) for x in (221,540,859)))
-            cover.reset_mock()
-            library_frame(3.61,copy,covers,7.2)
-            cover.assert_called_once_with(covers[9])
+            after = library_frame(.52,copy,covers,7.2)
+            self.assertIn(covers[11],{call.args[0] for call in cover.call_args_list})
+            self.assertIsNone(ImageChops.difference(before.crop((0,0,1080,350)),after.crop((0,0,1080,350))).getbbox())
+        steps = [library_scroll(t,7.2,len(covers)//3) for t in (3.4,3.5,3.6,3.7,3.8)]
+        self.assertTrue(all(24 <= b-a <= 25 for a,b in zip(steps,steps[1:])))
 
 
 if __name__ == '__main__':
