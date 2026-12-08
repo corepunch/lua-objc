@@ -25,3 +25,5 @@ promo-shots/
 *.webm
 *.mkv
 *.avi
+# Selected source footage for the Elsewhere campaign renderer.
+!/reels/elsewhere/videos/*.mp4

@@ -5,7 +5,7 @@ import unittest
 
 from PIL import Image, ImageChops
 
-from store_media import COPY, callout, capture_files, gallery_card, timing
+from store_media import COPY, FLIGHT_FRAMES, camera_filter, capture_files, flight_frames, gallery_card, timing
 
 
 class StoreMediaTest(unittest.TestCase):
@@ -30,20 +30,30 @@ class StoreMediaTest(unittest.TestCase):
             self.assertNotEqual(cards[0].getpixel((330, 100)), cards[1].getpixel((330, 100)))
             self.assertIsNotNone(ImageChops.difference(cards[2], cards[3]).getbbox())
 
-    def test_typing_changes_the_overlay_and_cannot_follow_submit(self):
-        for copy in COPY.values():
-            label, command = copy['input']
-            initial = callout(760, label, command[:3], '#F0BC87', active=True)
-            finished = callout(760, label, command, '#F0BC87')
-            self.assertIsNotNone(ImageChops.difference(initial.convert('RGB'), finished.convert('RGB')).getbbox())
+    def test_camera_uses_one_recording_and_keeps_cue_order(self):
+        expression, _, _ = camera_filter((886, 1920), 4, 7, 7.65)
+        self.assertIn('zoompan=', expression)
+        self.assertEqual(expression.count('[0:v]'), 1)
+        self.assertNotIn('overlay=', expression)
         with TemporaryDirectory() as work:
             source = Path(work)
             (source / 'timing.json').write_text(json.dumps({'typing': 4, 'submit': 7}))
-            self.assertEqual(timing(source, 18), (4, 7, 10, 18))
-            self.assertEqual(timing(source, 40), (4, 7, 10, 26))
+            self.assertEqual(timing(source, 18), (4, 7, 7.65, 18))
+            self.assertEqual(timing(source, 40), (4, 7, 7.65, 26))
             (source / 'timing.json').write_text(json.dumps({'typing': 9, 'submit': 7}))
             with self.assertRaises(ValueError):
                 timing(source, 18)
+
+    def test_command_lifts_and_lands(self):
+        with TemporaryDirectory() as work:
+            path = Path(work)
+            flight_frames(path, (480, 600), 'Take a card', (25, 510), (27, 160), 21)
+            self.assertEqual(len(list(path.glob('*.png'))), FLIGHT_FRAMES)
+            first, middle, last = (Image.open(path / f'{i:03}.png').getchannel('A').getbbox()
+                                   for i in (0, FLIGHT_FRAMES // 2, FLIGHT_FRAMES - 1))
+            self.assertGreater(first[1], middle[1])
+            self.assertGreater(middle[1], last[1])
+            self.assertGreater(middle[0], first[0])
 
 
 if __name__ == '__main__':

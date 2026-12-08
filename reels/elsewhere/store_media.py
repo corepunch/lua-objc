@@ -3,13 +3,15 @@
 
 Each <locale>/<device> capture directory needs five native PNGs in story order
 (Discover, reader, typing, reply, book detail) named 01-*.png through 05-*.png.
-For video, add source.mp4 and optionally timing.json with typing, submit, and
-end times in seconds. Rendering uses Pillow, plus FFmpeg for video.
+For video, add source.mp4 and optionally timing.json with typing, submit, land,
+and end times in seconds. Set land to the first settled transcript frame.
+Rendering uses Pillow, plus FFmpeg for video.
 """
 
 import argparse
 from hashlib import md5
 import json
+from math import pi, sin
 from pathlib import Path
 import re
 import subprocess
@@ -43,6 +45,7 @@ PAPER, GOLD, MINT = '#FFF7E9', '#F0BC87', '#A2E2C8'
 FONT = Path('/System/Library/Fonts/Supplemental')
 SERIF, UI = FONT / 'Georgia Bold.ttf', FONT / 'Arial Bold.ttf'
 FPS = 30
+FLIGHT_FRAMES = 18
 
 
 def face(path, size):
@@ -67,7 +70,7 @@ def capture_files(directory):
     return paths
 
 
-def callout(width, label, text, accent, *, active=False):
+def callout(width, label, text, accent):
     height = round(width * .218)
     image = Image.new('RGBA', (width, height))
     draw = ImageDraw.Draw(image)
@@ -78,9 +81,6 @@ def callout(width, label, text, accent, *, active=False):
     line = fitting(draw, text, SERIF, round(width * .080), width - 2 * edge - 12)
     baseline = round(height * .47)
     draw.text((edge, baseline), text, fill=PAPER, font=line, anchor='lt')
-    if active:
-        caret = edge + round(draw.textlength(text, font=line)) + 6
-        draw.line((caret, baseline, caret, baseline + round(height * .35)), fill=accent, width=3)
     return image
 
 
@@ -149,49 +149,128 @@ def timing(source, recording_duration):
     if not 15 <= duration <= min(recording_duration, 30):
         raise ValueError(f'{source}: export must be 15–30 seconds and fit within the recording')
     start, submit = (float(points[key]) for key in ('typing', 'submit'))
-    if not 0 < start < submit < duration - 1:
-        raise ValueError(f'{source}: expected typing and submit within the recording')
-    return start, submit, min(submit + 3, duration), duration
+    land = float(points.get('land', submit + .65))
+    if not 0 < start < submit < land < duration - 1:
+        raise ValueError(f'{source}: expected typing, submit, and settled transcript in that order')
+    return start, submit, land, duration
 
 
-def preview(source, output, size, copy, ffmpeg):
+def camera_filter(size, start, submit, land):
+    w, h = size
+    phone = w == 886
+    sw, sh, sy = (812, 1760, 144) if phone else (1110, 1480, 109)
+    sx = (w - sw) // 2
+    typing_scale = .92 if phone else 1.38
+    reply_scale = .60 if phone else .92
+    reply_anchor = .44 if phone else .02
+
+    def ease(at, seconds):
+        progress = f'clip((on/{FPS}-{at})/{seconds},0,1)'
+        return f'({progress})*({progress})*(3-2*({progress}))'
+
+    arrival = ease(round(start - .30, 2), .55)
+    departure = ease(round(submit - .72, 2), .50)
+    reply_start = round(land + .16, 2)
+    reply_in = ease(reply_start, .45)
+    reply_out = ease(round(land + 2.4, 2), .5)
+    # Keep the composer in view as the real keyboard pushes it up. A crop
+    # anchored to the bottom follows the field in both keyboard states.
+    zoom = f'1+{typing_scale}*({arrival})*(1-({departure}))+{reply_scale}*({reply_in})*(1-({reply_out}))'
+    x = '(iw-iw/zoom)*.012'
+    y = f'(ih-ih/zoom)*if(gte(on/{FPS},{reply_start}),{reply_anchor},1)'
+    return (f'[0:v]setpts=PTS-STARTPTS,fps={FPS},scale={sw*2}:{sh*2}:flags=lanczos,'
+            f"zoompan=z='{zoom}':x='{x}':y='{y}':d=1:s={sw}x{sh}:fps={FPS},"
+            f'setsar=1,pad={w}:{h}:{sx}:{sy}:color=0x1A1023[base]'), sx, sy
+
+
+def flight_geometry(size, locale):
+    if size[0] == 886:
+        return (88, 1241, 362, 54), (92, 1268), (108, 1072), 32
+    target_y = 615 if locale == 'de-DE' else 584
+    return (71, 1104, 251, 42), (75, 1127), (84, target_y), 21
+
+
+def flight_frames(directory, size, command, origin, destination, base_size):
+    width, _ = size
+
+    def point(t):
+        p = t * t * (3 - 2 * t)
+        arc = sin(pi * t)
+        return (origin[0] + (destination[0] - origin[0]) * p + width * .133 * arc,
+                origin[1] + (destination[1] - origin[1]) * p - 36 * arc)
+
+    for frame in range(FLIGHT_FRAMES):
+        t = frame / (FLIGHT_FRAMES - 1)
+        lift = sin(pi * t)
+        x, y = point(t)
+        image = Image.new('RGBA', size)
+        draw = ImageDraw.Draw(image)
+        for delay, radius in ((.18, 3), (.09, 5)):
+            if t > delay:
+                tx, ty = point(t - delay)
+                draw.ellipse((tx-radius, ty-radius, tx+radius, ty+radius), fill=(240, 188, 135, round(165 * lift)))
+        font = face(SERIF, base_size + round(21 * lift))
+        bounds = draw.textbbox((x, y), command, font=font, anchor='lm')
+        padding = round(12 * lift)
+        chip = (bounds[0]-padding, bounds[1]-padding, bounds[2]+padding, bounds[3]+padding)
+        if padding:
+            draw.rounded_rectangle(chip, radius=padding, fill=(37, 26, 47, round(239 * lift)),
+                                   outline=(240, 188, 135, round(236 * lift)), width=2)
+        draw.text((x, y), command, font=font, fill=PAPER, anchor='lm')
+        image.save(directory / f'{frame:03}.png')
+
+
+def preview(source, output, size, locale, ffmpeg):
+    copy = COPY[locale]
     video = source / 'source.mp4'
     metadata = subprocess.run([ffmpeg, '-hide_banner', '-i', str(video)], capture_output=True, text=True).stderr
     match = re.search(r'Duration: (\d+):(\d+):(\d+(?:\.\d+)?)', metadata)
     if not match:
         raise ValueError(f'Cannot read recording {video}')
     hours, minutes, seconds = map(float, match.groups())
-    start, submit, reply_end, duration = timing(source, hours * 3600 + minutes * 60 + seconds)
-
-    w, h = size
-    sw, sh, sy = (812, 1760, 144) if w == 886 else (1110, 1480, 109)
-    sx = (w - sw) // 2
-    width = round(w * .865)
-    panel_y = round(h * .445)
+    start, submit, land, source_end = timing(source, hours * 3600 + minutes * 60 + seconds)
+    send_at = round(submit - .06, 2)
+    arrival = send_at + FLIGHT_FRAMES / FPS
+    duration = min(30, source_end - land + arrival)
     final = output / 'Elsewhere-App-Preview.mp4'
-    with TemporaryDirectory(prefix='elsewhere-actions-') as scratch:
+    output.mkdir(parents=True, exist_ok=True)
+    base, x, height = camera_filter(size, start, submit, land)
+    with TemporaryDirectory(prefix='elsewhere-preview-') as scratch:
         work = Path(scratch)
-        label, command = copy['input']
-        for i in range(round((submit - start) * FPS)):
-            visible = min(len(command), round(i / max(1, FPS * min(1.35, (submit - start) * .75)) * len(command)))
-            callout(width, label, command[:visible], GOLD, active=visible < len(command)).save(work / f'{i:03}.png')
-        label, reply = copy['reply']
-        callout(width, label, reply, MINT).save(work / 'reply.png')
-        headline = copy['headlines'][1]
-        caption = Image.new('RGBA', (w, sy))
-        draw = ImageDraw.Draw(caption)
-        draw.text((sx, round(sy * .13)), copy['badge'], font=face(UI, 24), fill=GOLD, anchor='lt')
-        draw.text((sx, round(sy * .43)), headline, font=face(SERIF, 51), fill=PAPER, anchor='lt')
-        caption.save(work / 'headline.png')
-        base = f'[0:v]setpts=PTS-STARTPTS,fps={FPS},scale={sw}:{sh}:flags=lanczos,setsar=1,pad={w}:{h}:{sx}:{sy}:color=0x1A1023[base]'
-        slide = f'{panel_y}+20*max(0,1-(t-{start})/0.18)'
-        filters = [base, '[base][3:v]overlay=0:0[title]', f'[1:v]setpts=PTS+{start}/TB[typing]',
-                   f"[title][typing]overlay=(W-w)/2:y='{slide}':eof_action=pass:repeatlast=0:enable='gte(t,{start})*lt(t,{submit})'[action]",
-                   f"[action][2:v]overlay=(W-w)/2:{panel_y}:enable='gte(t,{submit})*lt(t,{reply_end})'[out]"]
-        subprocess.run([ffmpeg, '-nostdin', '-v', 'error', '-n', '-i', str(video), '-framerate', str(FPS),
-                        '-i', str(work / '%03d.png'), '-i', str(work / 'reply.png'), '-i', str(work / 'headline.png'),
+        mask, origin, destination, letter_size = flight_geometry(size, locale)
+        flight_frames(work, size, copy['input'][1], origin, destination, letter_size)
+        mx, my, mw, mh = mask
+        inputs = [ffmpeg, '-nostdin', '-v', 'error', '-n', '-i', str(video),
+                  '-framerate', str(FPS), '-i', str(work / '%03d.png')]
+        # Stretch a short portion of the live pre-send clip while the command
+        # moves. Cut back once the native transcript has scrolled into place.
+        filters = [base, '[base]split=3[ready][transition][result]',
+                   f'[ready]trim=end={send_at},setpts=PTS-STARTPTS[before]',
+                   f'[transition]trim=start={submit-.20}:end={send_at},setpts=4*(PTS-STARTPTS),fps={FPS},'
+                   f'tpad=stop_mode=clone:stop_duration=0.3,trim=end_frame={FLIGHT_FRAMES},'
+                   f'drawbox=x={mx}:y={my}:w={mw}:h={mh}:color=0x19191B:t=fill[clear]',
+                   '[clear][1:v]overlay=0:0:shortest=1[flight]',
+                   f'[result]trim=start={land}:end={source_end},setpts=PTS-STARTPTS[after]',
+                   '[before][flight][after]concat=n=3:v=1:a=0[edit]']
+        previous = 'edit'
+        reply_end = min(arrival + 4, duration)
+        beats = ((0, start, copy['headlines'][1]), (start, arrival, copy['headlines'][2]),
+                 (arrival, reply_end, copy['headlines'][3]), (reply_end, duration + 1, copy['headlines'][4]))
+        for i, (begin, end, headline) in enumerate(beats, 2):
+            path = work / f'caption-{i}.png'
+            caption = Image.new('RGBA', (size[0], height))
+            draw = ImageDraw.Draw(caption)
+            draw.text((x, round(height * .13)), copy['badge'], font=face(UI, 24), fill=GOLD, anchor='lt')
+            draw.text((x, round(height * .43)), headline, font=face(SERIF, 51), fill=PAPER, anchor='lt')
+            caption.save(path)
+            inputs += ['-i', str(path)]
+            current = f'caption{i}'
+            filters.append(f"[{previous}][{i}:v]overlay=0:0:enable='gte(t,{begin})*lt(t,{end})'[{current}]")
+            previous = current
+        subprocess.run(inputs + [
                         '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo', '-filter_complex_threads', '2',
-                        '-filter_complex', ';'.join(filters), '-map', '[out]', '-map', '4:a', '-t', str(duration), '-shortest',
+                        '-filter_complex', ';'.join(filters), '-map', f'[{previous}]',
+                        '-map', f'{len(beats) + 2}:a', '-t', str(duration), '-shortest', '-r', str(FPS), '-fps_mode', 'cfr',
                         '-c:v', 'libx264', '-threads', '4', '-preset', 'fast', '-profile:v', 'high', '-level:v', '4.0',
                         '-pix_fmt', 'yuv420p', '-b:v', '11M', '-maxrate', '12M', '-bufsize', '24M', '-c:a', 'aac',
                         '-b:a', '256k', '-movflags', '+faststart', str(final)], check=True)
@@ -212,7 +291,7 @@ def main():
     parser.add_argument('--out', required=True, type=Path)
     parser.add_argument('--locale', choices=COPY, action='append')
     parser.add_argument('--family', choices=FAMILIES, action='append')
-    parser.add_argument('--video', action='store_true', help='also render the App Preview and its frame-zero poster')
+    parser.add_argument('--kind', choices=('gallery', 'preview', 'all'), default='gallery')
     parser.add_argument('--ffmpeg', default='ffmpeg')
     args = parser.parse_args()
     for locale in args.locale or COPY:
@@ -220,9 +299,10 @@ def main():
             source = args.captures / locale / family
             target = args.out / locale / family
             gallery_size, video_size = FAMILIES[family]
-            gallery(source, target, gallery_size, COPY[locale])
-            if args.video:
-                preview(source, target, video_size, COPY[locale], args.ffmpeg)
+            if args.kind != 'preview':
+                gallery(source, target, gallery_size, COPY[locale])
+            if args.kind != 'gallery':
+                preview(source, target, video_size, locale, args.ffmpeg)
 
 
 if __name__ == '__main__':

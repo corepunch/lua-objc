@@ -1,0 +1,148 @@
+{
+  "shots": [
+    {"id": "hero", "file": "family-hero-v2.mp4", "in": 0, "duration": 4.7},
+    {"id": "door-choice", "duration": 2.2},
+    {"id": "choice", "file": "kids-make-the-choice-v2.mp4", "in": 0.1, "duration": 3.2},
+    {"id": "door-answer", "duration": 2.8},
+    {"id": "prophecy-page", "duration": 2.4},
+    {"id": "payoff", "file": "family-payoff-v2.mp4", "in": 0, "duration": 6.04},
+    {"id": "demo", "duration": 11.6},
+    {"id": "solo", "file": "solo-couch.mp4", "in": 0.1, "duration": 4.7},
+    {"id": "library", "duration": 7.2},
+    {"id": "close", "file": "family-payoff.mp4", "in": 3.0, "duration": 2.9}
+  ],
+  "speech": [
+    {"id": "whisper", "shot": "hero", "start": 0.83, "until": 2.68},
+    {"id": "knock", "shot": "hero", "start": 3.16, "until": 4.05},
+    {"id": "listen", "shot": "choice", "start": 0.56, "until": 2.15},
+    {"id": "prophecy", "shot": "payoff", "start": 0.16, "until": 1.56}
+  ],
+  "locales": {
+    "en-US": {
+      "hook": ["One story.", "Three heroes."],
+      "tag": "AN INTERACTIVE ADVENTURE",
+      "placeholder": "What do you do?",
+      "discover": "Discover",
+      "library_title": "Play original adventures",
+      "lines": {
+        "whisper": "Someone's whispering behind the door.",
+        "knock": "Should we knock?",
+        "listen": "Let's listen first.",
+        "prophecy": "The prophecy is true.",
+        "outcome": "A voice whispers your names."
+      },
+      "door_title": "The hallway",
+      "door_history": [
+        ["story", "The house has gone quiet."],
+        ["story", "A lantern flickers at the end of the hall."],
+        ["action", "Walk toward the light"],
+        ["story", "The flame leans toward a closed door."],
+        ["action", "Look through the keyhole"],
+        ["story", "You see a sliver of light. Then it goes dark."],
+        ["action", "Move closer"]
+      ],
+      "door_move": "Listen at the door",
+      "prophecy_room": "Bell Court",
+      "prophecy_story": "The wooden bell stands at the edge of the fog. Its roots are thirsty.",
+      "prophecy_action": "Ring the bell",
+      "prophecy_reply": "Three leaves sail into the fog. Three white leaves turn over in answer.",
+      "reader_room": "Dispatch Post",
+      "weather_history": [
+        ["story", "Your first forecast got away from you. Nimbus, the town's only rain cloud, is hiding."],
+        ["action", "Look around"],
+        ["story", "Rain beads on the Dispatch Post bell. Mica taps one foot beside an unfinished forecast."],
+        ["story", "An unused weather card waits beside the bell."],
+        ["action", "Examine the bell"],
+        ["story", "One corner of a blank weather card sticks out from under its base."]
+      ],
+      "demo_move": "Take the weather card",
+      "demo_reply": "Taken.",
+      "item": "Weather card added to your inventory",
+      "weather_scroll": [
+        ["action", "West"],
+        ["scene", "Steam Kitchen"],
+        ["story", "A kettle puffs in the Steam Kitchen. Baker Pip hums badly, with excellent rhythm."],
+        ["action", "West"],
+        ["scene", "Pocket Laundry"],
+        ["story", "Pegs click in the Pocket Laundry. A laundry apron hangs beside it, its pockets bulging."],
+        ["action", "Examine the apron"],
+        ["story", "A brass button and a soft ribbon tumble free."],
+        ["action", "Take the brass button"],
+        ["reply", "Taken."],
+        ["action", "North"],
+        ["scene", "Button Rookery"],
+        ["story", "Lemon soap drifts up through the Button Rookery. Aster the rook stands on the vane's counterweight."],
+        ["action", "Give the button to Aster"],
+        ["reply", "“A fair exchange! You may turn the vane now.”"]
+      ],
+      "solo_room": "Study",
+      "solo_move": "Open window with lockpick set",
+      "solo_reply": "The latch clicks open. You can reach the garden.",
+      "ending": ["Read together.", "Decide together."],
+      "cta": "FOR IPHONE AND IPAD"
+    },
+    "de-DE": {
+      "hook": ["Eine Geschichte.", "Drei Helden."],
+      "tag": "EIN INTERAKTIVES ABENTEUER",
+      "placeholder": "Was tust du?",
+      "discover": "Entdecken",
+      "library_title": "Spiele Originalabenteuer",
+      "lines": {
+        "whisper": "Hinter der Tür flüstert jemand.",
+        "knock": "Wollen wir klopfen?",
+        "listen": "Erst mal lauschen.",
+        "prophecy": "Die Prophezeiung ist wahr.",
+        "outcome": "Eine Stimme flüstert eure Namen."
+      },
+      "door_title": "Der Flur",
+      "door_history": [
+        ["story", "Im Haus ist es still geworden."],
+        ["story", "Am Ende des Flurs flackert eine Laterne."],
+        ["action", "Geh zum Licht"],
+        ["story", "Die Flamme neigt sich zu einer geschlossenen Tür."],
+        ["action", "Schau durchs Schlüsselloch"],
+        ["story", "Du siehst einen Lichtspalt. Dann wird es dunkel."],
+        ["action", "Geh näher ran"]
+      ],
+      "door_move": "Lausch an der Tür",
+      "prophecy_room": "Glockenhof",
+      "prophecy_story": "Die hölzerne Glocke steht am Rand des Nebels. Ihre Wurzeln sind durstig.",
+      "prophecy_action": "Läute die Glocke",
+      "prophecy_reply": "Drei Blätter segeln in den Nebel. Drei weiße Blätter wenden sich als Antwort.",
+      "reader_room": "Wetterpost",
+      "weather_history": [
+        ["story", "Deine erste Wettervorhersage ist dir davongelaufen. Nimbus, die einzige Regenwolke der Stadt, hat sich versteckt."],
+        ["action", "Schau dich um"],
+        ["story", "Auf der Glocke der Wetterpost perlt Regen. Mica steht neben einer unfertigen Vorhersage und wippt ungeduldig mit dem Fuß."],
+        ["story", "Neben der Glocke liegt eine unbeschriebene Wetterkarte."],
+        ["action", "Untersuche die Glocke"],
+        ["story", "Unter ihrem Fuß schaut eine Ecke einer unbeschriebenen Wetterkarte hervor."]
+      ],
+      "demo_move": "Nimm die Wetterkarte",
+      "demo_reply": "Genommen.",
+      "item": "Wetterkarte im Inventar",
+      "weather_scroll": [
+        ["action", "Westen"],
+        ["scene", "Dampfküche"],
+        ["story", "In der Dampfküche dampft ein Kessel. Bäcker Pip summt fürchterlich, aber mit ausgezeichnetem Rhythmus."],
+        ["action", "Westen"],
+        ["scene", "Kleine Wäscherei"],
+        ["story", "In der kleinen Wäscherei klappern Wäscheklammern. Daneben hängt eine Waschschürze, deren Taschen prall gefüllt sind."],
+        ["action", "Untersuche die Schürze"],
+        ["story", "Ein Messingknopf und ein weiches Band fallen heraus."],
+        ["action", "Nimm den Messingknopf"],
+        ["reply", "Genommen."],
+        ["action", "Norden"],
+        ["scene", "Krähennest"],
+        ["story", "Zitronenseife duftet im Krähennest. Krähe Aster steht auf dem Gegengewicht der Wetterfahne."],
+        ["action", "Gib Aster den Knopf"],
+        ["reply", "„Ein fairer Tausch! Jetzt kannst du die Wetterfahne drehen.“"]
+      ],
+      "solo_room": "Arbeitszimmer",
+      "solo_move": "Öffne das Fenster mit den Dietrichen",
+      "solo_reply": "Der Riegel springt mit einem Klicken auf. Der Weg zum Garten ist frei.",
+      "ending": ["Gemeinsam lesen.", "Zusammen entscheiden."],
+      "cta": "FÜR IPHONE UND IPAD"
+    }
+  }
+}
