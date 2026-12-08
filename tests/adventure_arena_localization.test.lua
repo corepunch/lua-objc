@@ -45,11 +45,13 @@ local vector = Adventures:find(Library.storyId("de", "silent-vector"))
 local limehouse = Adventures:find(Library.storyId("de", "limehouse-killings"))
 local weather = Adventures:find(Library.storyId("de", "pocket-weather"))
 local tomorrow = Adventures:find(Library.storyId("de", "borrowed-tomorrows"))
+local sanitarium = Adventures:find(Library.storyId("de", "blackwood-horror"))
 t.assertEqual(house and house.title, "Das Haus der Ebbe", "the reviewed German edition is in the German library")
 t.assertEqual(vector and vector.title, "Der stille Vektor", "the German science-fiction edition is in the library")
 t.assertEqual(limehouse and limehouse.title, "Die Morde von Limehouse", "the German detective edition is in the library")
 t.assertEqual(weather and weather.title, "Das kleine Wetterbüro", "the German children's edition is in the library")
 t.assertEqual(tomorrow and tomorrow.title, "Die Bibliothek der geliehenen Morgen", "the German fantasy edition is in the library")
+t.assertEqual(sanitarium and sanitarium.title, "Sanatorium", "the German horror edition is in the library")
 t.assertEqual(tomorrow and tomorrow.featuredOrder, nil, "the additional original is not one of the featured six")
 t.assertEqual(Adventures:genreShelves()[1].title, "Mit Kindern lesen", "the German family shelf leads the genre shelves")
 local previousRank = 0
@@ -75,6 +77,7 @@ package.loaded[catalogModule] = require("apps.adventure-arena.OriginalCatalog")
 local germanRelease = {}
 for _, book in ipairs(Library.catalog("de")) do germanRelease[book.id] = book end
 package.loaded[catalogModule] = developmentCatalog
+t.expect(germanRelease[Library.storyId("de", "blackwood-horror")] ~= nil, "the release includes German Sanatorium")
 t.expect(germanRelease[Library.storyId("de", "blackout-at-meridian")] ~= nil, "the release includes German Meridian")
 t.assertEqual(germanRelease[Library.storyId("de", "last-door-of-battleworld")], nil,
 	"the release excludes fan adventures from the German catalog")
@@ -140,6 +143,8 @@ t.expect(session:start(house), "the registered German story opens in the app run
 t.assertEqual(session:presentation().entries[1].title, house.title, "the title page displays the German book title")
 t.expect(session:submit("Norden"), "the registered German story accepts movement")
 t.assertEqual(session:presentation().roomTitle, "Die Wartehalle", "the reader enters the localized room")
+t.expect(session:start(sanitarium), "the German Sanatorium opens in the app runtime")
+t.expect(session:presentation().roomTitle:find("Sanatorium", 1, true) ~= nil, "Sanatorium starts in a German room")
 t.expect(session:start(vector), "the German science-fiction edition opens in the app runtime")
 t.assertEqual(session:presentation().roomTitle, "Schlafkoje", "the reader opens in the German room")
 local reset, resetText = session:submit("Drücke Schalter")
