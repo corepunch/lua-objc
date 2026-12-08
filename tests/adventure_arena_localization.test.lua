@@ -73,10 +73,27 @@ t.expect(Adventures:find(Library.storyId("de", "last-door-of-battleworld")) ~= n
 	"the development catalog includes the localized fan adventure")
 local catalogModule = "apps.adventure-arena.Catalog"
 local developmentCatalog = package.loaded[catalogModule]
-package.loaded[catalogModule] = require("apps.adventure-arena.OriginalCatalog")
+local releaseCatalog = require("apps.adventure-arena.OriginalCatalog")
+package.loaded[catalogModule] = releaseCatalog
+local localizedCatalog = Library.catalog("de")
 local germanRelease = {}
-for _, book in ipairs(Library.catalog("de")) do germanRelease[book.id] = book end
+for _, book in ipairs(localizedCatalog) do germanRelease[book.id] = book end
 package.loaded[catalogModule] = developmentCatalog
+local englishRelease = {}
+for _, book in ipairs(releaseCatalog) do
+	local slug = book.id:match("^books%.(.+)$")
+	englishRelease[slug] = book
+	local localized = germanRelease[Library.storyId("de", slug)]
+	t.expect(localized ~= nil, "the release includes a German edition of " .. book.title)
+	if localized then
+		t.assertEqual(localized.featuredOrder, book.featuredOrder, localized.title .. " preserves its featured order")
+	end
+end
+t.assertEqual(#localizedCatalog, #releaseCatalog, "the German and English releases have the same number of books")
+t.expect(germanRelease[Library.storyId("de", "wondertown")].cover ~= englishRelease.wondertown.cover,
+	"the Toymaker uses its German cover")
+t.expect(germanRelease[Library.storyId("de", "bell-grew-leaves")].cover ~= englishRelease["bell-grew-leaves"].cover,
+	"the Bell uses its German cover")
 t.expect(germanRelease[Library.storyId("de", "blackwood-horror")] ~= nil, "the release includes German Sanatorium")
 t.expect(germanRelease[Library.storyId("de", "blackout-at-meridian")] ~= nil, "the release includes German Meridian")
 t.assertEqual(germanRelease[Library.storyId("de", "last-door-of-battleworld")], nil,
@@ -145,6 +162,14 @@ t.expect(session:submit("Norden"), "the registered German story accepts movement
 t.assertEqual(session:presentation().roomTitle, "Die Wartehalle", "the reader enters the localized room")
 t.expect(session:start(sanitarium), "the German Sanatorium opens in the app runtime")
 t.expect(session:presentation().roomTitle:find("Sanatorium", 1, true) ~= nil, "Sanatorium starts in a German room")
+for _, edition in ipairs({
+	{ slug = "bell-grew-leaves", room = "Glockenhof" },
+	{ slug = "wondertown", room = "Werkstattboden" },
+}) do
+	local book = germanRelease[Library.storyId("de", edition.slug)]
+	t.expect(session:start(book), book.title .. " opens through the app runtime")
+	t.assertEqual(session:presentation().roomTitle, edition.room, book.title .. " starts in its German opening room")
+end
 t.expect(session:start(vector), "the German science-fiction edition opens in the app runtime")
 t.assertEqual(session:presentation().roomTitle, "Schlafkoje", "the reader opens in the German room")
 local reset, resetText = session:submit("Drücke Schalter")
