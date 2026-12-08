@@ -7,6 +7,8 @@ local shots = {}
 local palette = { ink = "#080D1C", ice = "#9BEDFF", blue = "#55A9FF", paper = "#F5FCFF" }
 local phone = { x = 186, y = 326, scale = 708 / 660 }
 local picker = { x = 89, y = 568, scale = 902 / 660, top = 72 }
+local openingCard = { width = 282, height = 512, radius = 34 }
+local openingCardShadow = { dy = 16, blur = 25, color = { 0, 0, 0, 0.64 } }
 local choices = {
 	{ name = "waterfall", x = 550, y = 510, target = 328, width = 105 },
 	{ name = "forest", x = 110, y = 731, target = 453, width = 130 },
@@ -18,11 +20,13 @@ local function sprite(image)
 	return { image = image, w = w, h = h }
 end
 
-local function cover(pen, asset, x, y, w, h, radius, rotation, alpha, border)
+local function cover(pen, asset, x, y, w, h, radius, rotation, alpha, border, shadow)
 	pen:place({ x = x, y = y, rotation = rotation, alpha = alpha, anchor = {w / 2, h / 2} }, function()
 		local frame = Shape.roundedRect(0, 0, w, h, radius)
 		local zoom = math.max(w / asset.w, h / asset.h)
+		if shadow then pen:shadow(shadow) end
 		pen:fill(frame, palette.ink)
+		if shadow then pen:shadow() end
 		pen:save()
 		pen:clip(frame)
 		pen.canvas:image(asset.image, (w - asset.w * zoom) / 2, (h - asset.h * zoom) / 2,
@@ -54,16 +58,13 @@ function shots.opener.draw(pen, t, node)
 	local marks = {
 		{ 270, 1104, -0.15, "mountains" },
 		{ 814, 1108, 0.13, "forest" },
-		{ 540, 1024, -0.015, "waterfall" },
+		{ 540, 1024, -0.015, "waterfall", shadow = openingCardShadow },
 	}
 	local out = ease(t, T.picker - 0.38, T.picker + 0.16, "inOutCubic")
-	for i, mark in ipairs(marks) do
-		local at = (i - 1) * 0.125
-		local land = C.spring(t - at, 0.58, 0.67)
-		local width = i == 3 and 330 or 282
+	for _, mark in ipairs(marks) do
 		cover(pen, node.assets[mark[4]], mark[1] + (mark[1] - 540) * 0.31 * out,
-			mark[2] + 550 * (1 - land) + 240 * out, width, i == 3 and 602 or 512,
-			34, mark[3] * land + 0.12 * out, ease(t, at, at + 0.15, "outQuart") * (1 - out), "#A9E9FF")
+			mark[2] + 240 * out, openingCard.width, openingCard.height,
+			openingCard.radius, mark[3] + 0.12 * out, 1 - out, "#A9E9FF", mark.shadow)
 	end
 end
 

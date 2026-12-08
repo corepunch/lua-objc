@@ -15,12 +15,12 @@
 	</Group>
 
 	<Scene from="0" to="3.04">
-		<Group x="85" y="117" motion="enter{at=0.02,y=20,fade=0.22,sound=false}">
+		<Group x="85" y="117">
 			<Image src="apps/clipjoin/Assets.xcassets/AppIcon.appiconset/AppIcon.png" width="70" height="70" radius="16" />
-			<Text text="Clip Join" style="compact" x="93" y="52" />
+			<Text text="Clip Join" style="compact" align="leading" x="93" y="52" at="-1" stagger="0" />
 		</Group>
-		<Text text="Join your" style="hero" align="leading" x="82" y="417" at="0.08" stagger="0.055" exit="2.64" />
-		<Text text="clips." style="heroAccent" align="leading" x="82" y="557" at="0.26" exit="2.66" />
+		<Text text="Join your" style="hero" align="leading" x="82" y="417" at="-1" stagger="0" exit="2.64" />
+		<Text text="clips." style="heroAccent" align="leading" x="82" y="557" at="-1" exit="2.66" />
 		<Draw with="opener" />
 	</Scene>
 
