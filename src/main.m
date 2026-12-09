@@ -87,7 +87,7 @@ enum {
 	kWindowCloseKey,
 	kScrollAnchorKey,
 	kScrollOnKeyboardKey,
-	kContainerRelativeWidthKey, kContainerRelativeAspectRatioKey,
+	kContainerRelativeWidthKey, kContainerRelativeAspectRatioKey, kViewAspectRatioKey,
 	kKeyCount
 };
 static char kKeys[kKeyCount];
@@ -224,6 +224,10 @@ static const NSTimeInterval kScrollToAnimationDuration = 0.2;
 #define kLazyRowHeight                   44
 #define kLazyItemSpacing                  8
 #define kLazyMinimumItemWidth             1
+#define kLazyLayoutGuardPixels            1
+#define kAsyncImageMaxPixelSize          480
+#define kAsyncImageCacheBytes            (16 * 1024 * 1024)
+#define kAsyncImageMaxResponseBytes      (512 * 1024)
 #define kLazyStackColumns                 1
 #define kLazyGridColumns                  2
 #define kOutlineRowHeight              24
@@ -315,6 +319,7 @@ static const NSTimeInterval kScrollToAnimationDuration = 0.2;
 
 /* ----- Misc ----- */
 #define kFallbackBackingScale            2.0
+#define kToolbarAvatarSize               26.0
 #define kFSWatcherLatency                0.2
 
 #define LUA_OBJC_HTTP_USER_AGENT \
@@ -377,6 +382,7 @@ static void bridge_set_optional_callback(
 #include "shared/webview.m"
 
 #include "appkit/workspace.m"
+#include "appkit/browser_authorization.m"
 #include "appkit/constructors.m"
 #include "appkit/charts.m"
 #include "appkit/waveform.m"
@@ -481,6 +487,7 @@ static const luaL_Reg bridge_lib[] = {
 	{"_window", bridge_window},
 	{"_setWindowWorkspace", bridge_set_window_workspace},
 	{"_image", bridge_image},
+	{"_asyncImage", bridge_async_image},
 	{"_systemImage", bridge_system_image},
 	{"_systemColor", bridge_system_color},
 	{"_textAlignment", bridge_text_alignment},
@@ -569,6 +576,8 @@ static const luaL_Reg bridge_lib[] = {
 	{"_credentialRemove", bridge_credential_remove},
 	{"_jsonEncode", bridge_json_encode},
 	{"_openPath", bridge_open_path},
+	{"_authorizeBrowser", bridge_authorize_browser},
+	{"_cancelBrowserAuthorization", bridge_cancel_browser_authorization},
 	{"_printHTML", bridge_print_html},
 	{"_moveToTrash", bridge_move_to_trash},
 	{"_moveItem", bridge_move_item},

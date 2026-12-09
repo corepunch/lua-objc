@@ -1,0 +1,6 @@
+<Button id="youtubeAttribution" style="plain" action="browse" accessibilityLabel="Developed with YouTube, browse videos"
+	help="Browse YouTube videos" width="@brandWidth" height="@brandHeight" flexShrink="0">
+	<Image path="apps/youtube/assets/developed-with-youtube-dark.png"
+		darkPath="apps/youtube/assets/developed-with-youtube-light.png"
+		contentMode="fill" width="@brandWidth" height="@brandHeight" />
+</Button>

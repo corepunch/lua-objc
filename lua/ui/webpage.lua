@@ -83,7 +83,7 @@ function WebPage:observe(callback)
 end
 
 -- Load a URL
-function WebPage:loadURL(url)
+function WebPage:loadURL(url, headers)
 	if url and url ~= "" then
 		self.url = url
 		self.title = "Loading..."
@@ -104,7 +104,7 @@ function WebPage:loadURL(url)
 		notifyObservers(self, "title")
 		notifyObservers(self, "progress")
 		notifyObservers(self, "isLoading")
-		if self._nativeAction then self._nativeAction("load", url) end
+		if self._nativeAction then self._nativeAction("load", url, headers) end
 	end
 end
 
@@ -265,6 +265,8 @@ function WebPage.install(ns, bridge, applyLayout)
 	--- @prop page table optional. Observable `ui.webpage` state object.
 	--- @prop url string optional. Initial URL when no page object is supplied.
 	--- @prop allowsMagnification boolean optional. Pinch to magnify (macOS).
+	--- @prop allowsMediaAutoplay boolean optional. Allows a page to start media without a gesture inside the view.
+	--- @prop suspendsMediaWhenHidden boolean optional. Suspends media while the containing macOS window or tab is hidden.
 	--- @prop contentBackground string optional. `hidden` shows the window's background behind the page.
 	--- @example <WebView page="page" />
 	--- @platform AppKit and UIKit WKWebView.
@@ -276,8 +278,9 @@ function WebPage.install(ns, bridge, applyLayout)
 		local view = bridge._webView(url, function(event, value)
 			local target = weakPage[1]
 			if target then target:_nativeEvent(event, value) end
-		end)
+		end, props.allowsMediaAutoplay == true)
 		view.allowsBackForwardNavigationGestures = props.allowsBackForwardNavigation ~= false
+		if ns.platform == "AppKit" and props.suspendsMediaWhenHidden then view.suspendsMediaWhenHidden = true end
 		if props.allowsMagnification ~= nil then
 			bridge._webViewAction(view, "allowsMagnification", props.allowsMagnification)
 		end

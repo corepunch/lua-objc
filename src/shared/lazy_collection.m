@@ -16,10 +16,27 @@
 @property(nonatomic) NSInteger columns;
 @property(nonatomic) CGFloat rowHeight;
 @property(nonatomic) CGFloat spacing;
+@property(nonatomic) CGFloat minimumColumnWidth;
+@property(nonatomic) CGFloat itemAspectRatio;
+@property(nonatomic) CGFloat itemFooterHeight;
 @property(nonatomic) NSUInteger createdViews;
+- (NSInteger)columnsForWidth:(CGFloat)width;
+- (CGSize)itemSizeForWidth:(CGFloat)width scale:(CGFloat)scale;
 @end
 
 @implementation LuaLazyCollectionSource
+- (NSInteger)columnsForWidth:(CGFloat)width {
+	if (self.minimumColumnWidth <= 0) return self.columns;
+	return MAX(self.columns, (NSInteger)floor((width + self.spacing) / (self.minimumColumnWidth + self.spacing)));
+}
+- (CGSize)itemSizeForWidth:(CGFloat)width scale:(CGFloat)scale {
+	NSInteger columns = [self columnsForWidth:width];
+	CGFloat gaps = self.spacing * (columns - 1);
+	CGFloat itemWidth = MAX(kLazyMinimumItemWidth, floor(MAX(0, width - gaps) * scale / columns) / scale);
+	CGFloat itemHeight = self.itemAspectRatio > 0
+		? ceil(itemWidth / self.itemAspectRatio) + self.itemFooterHeight : self.rowHeight;
+	return CGSizeMake(itemWidth, itemHeight);
+}
 /* The view Lua builds for the item shown at `position`, or nil. */
 - (id)viewForItemAt:(NSInteger)position {
 	lua_State *L = lua_reg_live_state(self.factory);
@@ -51,19 +68,14 @@
 #if TARGET_OS_IPHONE
 
 @interface LuaLazyFlowLayout : UICollectionViewFlowLayout
-@property(nonatomic) NSInteger columns;
-@property(nonatomic) CGFloat rowHeight;
-@property(nonatomic) CGFloat itemSpacing;
+@property(nonatomic, weak) LuaLazyCollectionSource *source;
 @end
 @implementation LuaLazyFlowLayout
 - (void)prepareLayout {
-	CGFloat gaps = self.itemSpacing * (self.columns - 1);
 	CGFloat scale = self.collectionView.traitCollection.displayScale ?: 1;
-	CGFloat available = self.collectionView.bounds.size.width - gaps
+	CGFloat available = self.collectionView.bounds.size.width
 		- kLazyLayoutGuardPixels / scale;
-	CGFloat width = MAX(kLazyMinimumItemWidth,
-		floor(MAX(0, available) * scale / self.columns) / scale);
-	CGSize size = CGSizeMake(width, self.rowHeight);
+	CGSize size = [self.source itemSizeForWidth:available scale:scale];
 	if (!CGSizeEqualToSize(self.itemSize, size)) self.itemSize = size;
 	[super prepareLayout];
 }
@@ -167,12 +179,10 @@
 }
 @end
 
-static UIView *lazy_collection_view(LuaLazyCollectionSource *base) {
+static UIView *lazy_collection_view(LuaLazyCollectionSource *base, BOOL drawsBackground) {
 	LuaLazyUIKitSource *source = (LuaLazyUIKitSource *)base;
 	LuaLazyFlowLayout *layout = [LuaLazyFlowLayout new];
-	layout.columns = source.columns;
-	layout.rowHeight = source.rowHeight;
-	layout.itemSpacing = source.spacing;
+	layout.source = source;
 	layout.minimumLineSpacing = source.spacing;
 	layout.minimumInteritemSpacing = source.spacing;
 	UICollectionView *view = [[LuaLazyCollectionView alloc] initWithFrame:
@@ -181,7 +191,7 @@ static UIView *lazy_collection_view(LuaLazyCollectionSource *base) {
 	// The containing XML view already applies safe-area geometry. Automatic
 	// scroll insets would center a full-width cell past the visible leading edge.
 	view.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
-	view.backgroundColor = UIColor.systemBackgroundColor;
+	view.backgroundColor = drawsBackground ? UIColor.systemBackgroundColor : UIColor.clearColor;
 	[view registerClass:LuaLazyCollectionCell.class forCellWithReuseIdentifier:@"lazy"];
 	view.dataSource = source;
 	view.delegate = source;
@@ -237,14 +247,18 @@ static UIView *lazy_collection_view(LuaLazyCollectionSource *base) {
 - (void)updateDocumentFrame {
 	NSScrollView *scroll = self.collection.enclosingScrollView;
 	if (!scroll) return;
-	CGFloat width = scroll.contentSize.width;
-	NSInteger rows = (self.order.count + self.columns - 1) / self.columns;
-	CGFloat height = rows * self.rowHeight + MAX(0, rows - 1) * self.spacing;
+	CGFloat width = MAX(kLazyMinimumItemWidth + kLazyLayoutGuardPixels, scroll.contentSize.width);
+	CGFloat layoutWidth = width - kLazyLayoutGuardPixels;
+	NSInteger columns = [self columnsForWidth:layoutWidth];
+	NSInteger rows = (self.order.count + columns - 1) / columns;
+	CGFloat rowHeight = [self itemSizeForWidth:layoutWidth scale:1].height;
+	CGFloat height = rows * rowHeight + MAX(0, rows - 1) * self.spacing;
 	NSSize size = NSMakeSize(MAX(width, kLazyMinimumItemWidth),
 		MAX(height, scroll.contentSize.height));
 	if (!NSEqualSizes(self.collection.frame.size, size)) {
-		[self.collection setFrameSize:size];
+		// AppKit can validate cached item widths during a frame change.
 		[self.collection.collectionViewLayout invalidateLayout];
+		[self.collection setFrameSize:size];
 	}
 }
 - (NSInteger)collectionView:(__unused NSCollectionView *)collectionView
@@ -261,10 +275,11 @@ static UIView *lazy_collection_view(LuaLazyCollectionSource *base) {
 - (NSSize)collectionView:(NSCollectionView *)collectionView
 		layout:(__unused NSCollectionViewLayout *)collectionViewLayout
 		sizeForItemAtIndexPath:(__unused NSIndexPath *)indexPath {
-	CGFloat gaps = self.spacing * (self.columns - 1);
-	CGFloat width = MAX(kLazyMinimumItemWidth,
-		(collectionView.bounds.size.width - gaps) / self.columns);
-	return NSMakeSize(width, self.rowHeight);
+	CGFloat width = collectionView.bounds.size.width;
+	NSScrollView *scroll = collectionView.enclosingScrollView;
+	// The viewport may already be narrower while the document is being resized.
+	if (scroll) width = MIN(width, scroll.contentSize.width);
+	return [self itemSizeForWidth:width - kLazyLayoutGuardPixels scale:1];
 }
 - (CGFloat)collectionView:(__unused NSCollectionView *)collectionView
 		layout:(__unused NSCollectionViewLayout *)collectionViewLayout
@@ -310,7 +325,7 @@ static UIView *lazy_collection_view(LuaLazyCollectionSource *base) {
 }
 @end
 
-static NSView *lazy_collection_view(LuaLazyCollectionSource *base) {
+static NSView *lazy_collection_view(LuaLazyCollectionSource *base, BOOL drawsBackground) {
 	LuaLazyAppKitSource *source = (LuaLazyAppKitSource *)base;
 	NSCollectionView *collection = [[NSCollectionView alloc] initWithFrame:
 		NSMakeRect(0, 0, kLazyCollectionWidth, kLazyCollectionHeight)];
@@ -328,6 +343,10 @@ static NSView *lazy_collection_view(LuaLazyCollectionSource *base) {
 	scroll.hasVerticalScroller = YES;
 	scroll.source = source;
 	scroll.documentView = collection;
+	if (!drawsBackground) {
+		scroll.drawsBackground = NO;
+		collection.backgroundColors = @[NSColor.clearColor];
+	}
 	return scroll;
 }
 
@@ -337,14 +356,19 @@ static NSView *lazy_collection_view(LuaLazyCollectionSource *base) {
 
 static char kLazyCollectionSourceKey;
 
-// _lazyCollection(count, columns, rowHeight, spacing, factory, onMove, grid) -> view
+// _lazyCollection(count, columns, rowHeight, spacing, factory, onMove, grid,
+//   minimumColumnWidth, itemAspectRatio, itemFooterHeight, drawsBackground) -> view
 static int bridge_lazy_collection(lua_State *L) {
 	NSInteger count = luaL_checkinteger(L, 1);
+	CGFloat minimumColumnWidth = luaL_optnumber(L, 8, 0);
 	NSInteger columns = luaL_optinteger(L, 2,
-		lua_toboolean(L, 7) ? kLazyGridColumns : kLazyStackColumns);
+		lua_toboolean(L, 7) && minimumColumnWidth == 0 ? kLazyGridColumns : kLazyStackColumns);
 	CGFloat rowHeight = luaL_optnumber(L, 3, kLazyRowHeight);
 	CGFloat spacing = luaL_optnumber(L, 4, kLazyItemSpacing);
-	if (count < 0 || columns < 1 || rowHeight <= 0 || spacing < 0)
+	CGFloat itemAspectRatio = luaL_optnumber(L, 9, 0);
+	CGFloat itemFooterHeight = luaL_optnumber(L, 10, 0);
+	if (count < 0 || columns < 1 || !(rowHeight > 0) || !(spacing >= 0)
+		|| !(minimumColumnWidth >= 0) || !(itemAspectRatio >= 0) || !(itemFooterHeight >= 0))
 		return luaL_error(L, "invalid lazy collection dimensions");
 	LuaReg *factory = lua_reg_opt(L, 5);
 	if (!factory) return luaL_error(L, "lazy collection requires an item factory");
@@ -354,9 +378,12 @@ static int bridge_lazy_collection(lua_State *L) {
 	source.columns = columns;
 	source.rowHeight = rowHeight;
 	source.spacing = spacing;
+	source.minimumColumnWidth = minimumColumnWidth;
+	source.itemAspectRatio = itemAspectRatio;
+	source.itemFooterHeight = itemFooterHeight;
 	source.order = [NSMutableArray arrayWithCapacity:(NSUInteger)count];
 	for (NSInteger index = 0; index < count; index++) [source.order addObject:@(index)];
-	id view = lazy_collection_view(source);
+	id view = lazy_collection_view(source, lua_isnoneornil(L, 11) || lua_toboolean(L, 11));
 	objc_setAssociatedObject(view, &kLazyCollectionSourceKey, source, OBJC_ASSOCIATION_RETAIN);
 #if TARGET_OS_IPHONE
 	push_objc(L, view, "uiview");

@@ -48,7 +48,7 @@ static BOOL lua_objc_key_affects_layout(const char *key) {
 			@"padding", @"paddingHorizontal", @"paddingVertical", @"paddingLeading",
 			@"paddingTrailing", @"paddingTop", @"paddingBottom", @"spacing",
 			@"alignment", @"maxRows", @"trailingMaxWidthFraction", @"fixedWidth", @"fixedHeight", @"minWidth",
-			@"minHeight", @"maxWidth", @"maxHeight", @"fillWidth", @"fillHeight",
+			@"minHeight", @"maxWidth", @"maxHeight", @"fillWidth", @"fillHeight", @"aspectRatio",
 			@"flexGrow", @"flexShrink", @"flexBasis", @"scrollDisabled", @"scrollEnabled",
 		]];
 	});

@@ -4,6 +4,7 @@ static const char kToolbarFieldDelegateKey;
 static const char kToolbarContentKey;
 static const char kToolbarValidateKey;
 static void toolbar_size_content(NSView *view);
+static NSURLSessionDataTask *load_async_image(NSURL *url, void (^completion)(NSImage *));
 
 /* A button item whose description names `validate` autovalidates: NSToolbar
  * calls -validate on window updates (events, not a timer), and the Lua
@@ -11,8 +12,21 @@ static void toolbar_size_content(NSView *view);
  * does in an AppKit app and as MenuItem's `validate` does for the menu bar.
  * Back is dimmed on the first page without anyone telling the toolbar. */
 @interface LuaToolbarItem : NSToolbarItem
+@property (nonatomic, copy) NSURL *avatarURL;
+@property (nonatomic, strong) NSImage *avatar;
+@property (nonatomic, strong) NSURLSessionDataTask *avatarTask;
+@end
+
+@interface LuaToolbarItemGroup : NSToolbarItemGroup
+@end
+@implementation LuaToolbarItemGroup
+- (void)validate {
+	for (NSToolbarItem *item in self.subitems)
+		if (item.autovalidates) [item validate];
+}
 @end
 @implementation LuaToolbarItem
+- (void)dealloc { [_avatarTask cancel]; }
 - (void)validate {
 	LuaReg *reg = objc_getAssociatedObject(self, &kToolbarValidateKey);
 	lua_State *L = lua_reg_live_state(reg);
@@ -67,6 +81,38 @@ static NSToolbarItemIdentifier toolbar_item_identifier(NSString *identifier) {
 	return identifier;
 }
 
+static void toolbar_load_avatar(LuaToolbarItem *item, NSString *address) {
+	NSURLComponents *parts = address.length ? [NSURLComponents componentsWithString:address] : nil;
+	NSURL *url = [parts.scheme.lowercaseString isEqualToString:@"https"] && parts.host.length && !parts.user
+		? parts.URL : nil;
+	if (item.avatarURL == url || [item.avatarURL isEqual:url]) return;
+	[item.avatarTask cancel];
+	item.avatarTask = nil;
+	item.avatarURL = url;
+	item.avatar = nil;
+	if (!url) return;
+	__weak LuaToolbarItem *weakItem = item;
+	item.avatarTask = load_async_image(url, ^(NSImage *image) {
+		LuaToolbarItem *active = weakItem;
+		if (!active || ![active.avatarURL isEqual:url]) return;
+		active.avatarTask = nil;
+		if (!image || image.size.width <= 0 || image.size.height <= 0) return;
+		active.avatar = [NSImage imageWithSize:NSMakeSize(kToolbarAvatarSize, kToolbarAvatarSize)
+			flipped:NO drawingHandler:^BOOL(NSRect rect) {
+				CGFloat scale = MAX(rect.size.width / image.size.width, rect.size.height / image.size.height);
+				NSSize size = NSMakeSize(image.size.width * scale, image.size.height * scale);
+				NSRect crop = NSMakeRect(NSMidX(rect) - size.width / 2, NSMidY(rect) - size.height / 2,
+					size.width, size.height);
+				[NSGraphicsContext saveGraphicsState];
+				[[NSBezierPath bezierPathWithOvalInRect:rect] addClip];
+				[image drawInRect:crop];
+				[NSGraphicsContext restoreGraphicsState];
+				return YES;
+			}];
+		active.image = active.avatar;
+	});
+}
+
 /* The parts of a button item that its description can change: label, tooltip,
  * symbol and action. Applied when the item is made and again when the window
  * template describes it anew (bridge_NSWindow_updateToolbar). */
@@ -81,6 +127,11 @@ static void toolbar_button_apply(NSToolbarItem *ti, NSDictionary *item) {
 	NSImage *img = item[@"icon"]
 		? [NSImage imageWithSystemSymbolName:item[@"icon"] accessibilityDescription:ti.label]
 		: nil;
+	if ([ti isKindOfClass:LuaToolbarItem.class]) {
+		LuaToolbarItem *buttonItem = (LuaToolbarItem *)ti;
+		toolbar_load_avatar(buttonItem, item[@"avatarURL"]);
+		img = buttonItem.avatar ?: img;
+	}
 	/* The item and its button share one registration; storing it where it
 	 * already is would dispose it. */
 	LuaReg *actionReg = item[@"actionReg"];
@@ -97,12 +148,30 @@ static void toolbar_button_apply(NSToolbarItem *ti, NSDictionary *item) {
 		btn.image = img;
 		btn.imagePosition = img ? NSImageOnly : NSNoImage;
 		btn.toolTip = ti.toolTip;
+		btn.accessibilityLabel = ti.label;
 		[btn sizeToFit];
 		if (actionReg && objc_getAssociatedObject(btn, &kKeys[kCallbackKey]) != actionReg)
 			lua_reg_store(btn, &kKeys[kCallbackKey], actionReg);
 	} else if (img) {
 		ti.image = img;
 	}
+}
+
+static void toolbar_group_apply(LuaToolbarItemGroup *group, NSDictionary *description) {
+	NSMutableDictionary<NSString *, LuaToolbarItem *> *previous = [NSMutableDictionary dictionary];
+	for (LuaToolbarItem *item in group.subitems) previous[item.itemIdentifier] = item;
+	NSMutableArray<NSToolbarItem *> *items = [NSMutableArray array];
+	for (NSDictionary *item in description[@"subitems"]) {
+		NSString *identifier = item[@"id"];
+		LuaToolbarItem *child = previous[identifier] ?: [[LuaToolbarItem alloc] initWithItemIdentifier:identifier];
+		child.target = item[@"actionReg"] ? [LuaButtonTarget shared] : nil;
+		child.action = item[@"actionReg"] ? @selector(onAction:) : NULL;
+		toolbar_button_apply(child, item);
+		[items addObject:child];
+	}
+	if (![group.subitems isEqualToArray:items]) group.subitems = items;
+	group.autovalidates = YES;
+	[group validate];
 }
 
 @interface LuaToolbarDelegate : NSObject <NSToolbarDelegate>
@@ -208,7 +277,9 @@ static BOOL page_item_is_leading(NSDictionary *item) {
 	for (NSDictionary *item in [_items arrayByAddingObjectsFromArray:_pageItems ?: @[]]) {
 		if ([toolbar_item_identifier(item[@"id"]) isEqualToString:identifier]) {
 			NSView *content = item[@"view"];
-			NSToolbarItem *ti = ([item[@"type"] isEqualToString:@"search"]
+			NSToolbarItem *ti = item[@"subitems"]
+				? [[LuaToolbarItemGroup alloc] initWithItemIdentifier:identifier]
+				: ([item[@"type"] isEqualToString:@"search"]
 				|| [content isKindOfClass:NSSearchField.class])
 				? [[NSSearchToolbarItem alloc] initWithItemIdentifier:identifier]
 				: [[LuaToolbarItem alloc] initWithItemIdentifier:identifier];
@@ -225,6 +296,14 @@ static BOOL page_item_is_leading(NSDictionary *item) {
 			// Navigational items (Back, Forward) sit before the window title, as
 			// Finder's do.
 			if ([item[@"navigational"] boolValue] || [item[@"placement"] isEqualToString:@"navigation"]) ti.navigational = YES;
+
+			if ([ti isKindOfClass:LuaToolbarItemGroup.class]) {
+				LuaToolbarItemGroup *group = (LuaToolbarItemGroup *)ti;
+				group.controlRepresentation = NSToolbarItemGroupControlRepresentationExpanded;
+				group.bordered = YES;
+				toolbar_group_apply(group, item);
+				return group;
+			}
 
 			if ([ti isKindOfClass:NSSearchToolbarItem.class]) {
 				if (content) {
@@ -363,7 +442,7 @@ static NSMutableArray<NSDictionary *> *toolbar_items_from_lua(lua_State *L, int 
 		lua_rawgeti(L, idx, i);
 		int item = lua_gettop(L);
 		NSMutableDictionary *dict = [NSMutableDictionary dictionary];
-		for (NSString *key in @[@"id", @"label", @"icon", @"tooltip", @"type", @"value", @"placement"]) {
+		for (NSString *key in @[@"id", @"label", @"icon", @"avatarURL", @"tooltip", @"type", @"value", @"placement"]) {
 			lua_getfield(L, item, key.UTF8String);
 			if (lua_type(L, -1) == LUA_TSTRING) dict[key] = @(lua_tostring(L, -1));
 			lua_pop(L, 1);
@@ -373,6 +452,9 @@ static NSMutableArray<NSDictionary *> *toolbar_items_from_lua(lua_State *L, int 
 		lua_pop(L, 1);
 		lua_getfield(L, item, "view");
 		if (!lua_isnil(L, -1)) dict[@"view"] = check_view(L, -1);
+		lua_pop(L, 1);
+		lua_getfield(L, item, "subitems");
+		if (lua_istable(L, -1)) dict[@"subitems"] = toolbar_items_from_lua(L, -1);
 		lua_pop(L, 1);
 		lua_getfield(L, item, "visibilityPriority");
 		if (lua_isnumber(L, -1)) dict[@"visibilityPriority"] = @(lua_tointeger(L, -1));
@@ -398,6 +480,15 @@ static NSMutableArray<NSDictionary *> *toolbar_items_from_lua(lua_State *L, int 
 	return items;
 }
 
+static void toolbar_update_centered_items(NSToolbar *toolbar, LuaToolbarDelegate *delegate) {
+	NSMutableSet *centered = [NSMutableSet set];
+	for (NSDictionary *item in [delegate.items arrayByAddingObjectsFromArray:delegate.pageItems ?: @[]])
+		if ([item[@"placement"] isEqualToString:@"principal"])
+			[centered addObject:toolbar_item_identifier(item[@"id"])];
+	if (![toolbar.centeredItemIdentifiers isEqualToSet:centered])
+		toolbar.centeredItemIdentifiers = centered;
+}
+
 static LuaToolbarDelegate *window_install_toolbar(NSWindow *window, NSArray *items, BOOL labels) {
 	LuaToolbarDelegate *delegate = [[LuaToolbarDelegate alloc] initWithItems:items];
 	/* Document tabs own independent tracking separators. A shared toolbar
@@ -409,6 +500,7 @@ static LuaToolbarDelegate *window_install_toolbar(NSWindow *window, NSArray *ite
 	toolbar.delegate = delegate;
 	window.toolbar = toolbar;
 	window.toolbarStyle = NSWindowToolbarStyleUnified;
+	toolbar_update_centered_items(toolbar, delegate);
 	objc_setAssociatedObject(window, &kKeys[kToolbarDelegateKey], delegate, OBJC_ASSOCIATION_RETAIN);
 	return delegate;
 }
@@ -464,9 +556,20 @@ static int bridge_NSWindow_updateToolbar(lua_State *L) {
 	for (NSDictionary *item in items) {
 		if (item[@"view"]) continue;
 		NSString *identifier = toolbar_item_identifier(item[@"id"]);
-		for (NSToolbarItem *installed in window.toolbar.items)
-			if ([installed isKindOfClass:LuaToolbarItem.class] && [installed.itemIdentifier isEqualToString:identifier])
-				toolbar_button_apply(installed, item);
+		for (NSToolbarItem *installed in window.toolbar.items) {
+			if (![installed.itemIdentifier isEqualToString:identifier]) continue;
+			if ([installed isKindOfClass:LuaToolbarItemGroup.class]) toolbar_group_apply((LuaToolbarItemGroup *)installed, item);
+			else if ([installed isKindOfClass:LuaToolbarItem.class]) toolbar_button_apply(installed, item);
+		}
+	}
+	toolbar_update_centered_items(window.toolbar, delegate);
+	return 0;
+}
+
+static int bridge_NSWindow_validateToolbar(lua_State *L) {
+	NSWindow *window = lua_objc_check_object(L, 1, [NSWindow class], "Window");
+	for (NSToolbarItem *item in window.toolbar.items) {
+		if (item.autovalidates) [item validate];
 	}
 	return 0;
 }
@@ -495,13 +598,10 @@ static void window_set_page_toolbar_items(NSWindow *window, NSArray<NSDictionary
 	delegate.pageItems = pageItems;
 	NSSet *base = [NSSet setWithArray:[delegate baseItemIdentifiers]];
 	NSArray *identifiers = [delegate toolbarDefaultItemIdentifiers:toolbar];
-	NSMutableSet *centered = [NSMutableSet set];
 	for (NSUInteger index = 0; index < identifiers.count; index++) {
 		if ([base containsObject:identifiers[index]]) continue;
 		[toolbar insertItemWithItemIdentifier:identifiers[index] atIndex:(NSInteger)index];
 		[delegate.installedPageItems addObject:toolbar.items[index]];
 	}
-	for (NSDictionary *item in pageItems)
-		if ([item[@"placement"] isEqualToString:@"principal"]) [centered addObject:item[@"id"]];
-	toolbar.centeredItemIdentifiers = centered;
+	toolbar_update_centered_items(toolbar, delegate);
 }

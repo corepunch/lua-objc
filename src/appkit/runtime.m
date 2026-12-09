@@ -124,6 +124,8 @@ LUA_NUMBER_ACCESSORS(flexGrow, setFlexGrow, kFlexGrowKey, 0, MAX(0, value))
 LUA_NUMBER_ACCESSORS(flexShrink, setFlexShrink,
 	kFlexShrinkKey, 1, MAX(0, value))
 LUA_BOOL_ACCESSORS(fillWidth, setFillWidth, kFillWidthKey)
+LUA_NUMBER_ACCESSORS(aspectRatio, setAspectRatio,
+	kViewAspectRatioKey, 0, isfinite(value) ? MAX(0, value) : 0)
 LUA_NUMBER_ACCESSORS(containerRelativeAspectRatio, setContainerRelativeAspectRatio,
 	kContainerRelativeAspectRatioKey, 0, MAX(0, value))
 LUA_NUMBER_ACCESSORS(containerRelativeWidth, setContainerRelativeWidth,
@@ -417,8 +419,13 @@ LUA_NUMBER_ACCESSORS(fitDiameter, setFitDiameter, kFitDiameterKey, 0, MAX(0, val
 
 @interface LuaWindow : NSWindow
 @property(nonatomic) BOOL hidesOnClose;
+@property(nonatomic) BOOL tabBarVisible;
 @end
 @implementation LuaWindow
+- (BOOL)tabBarVisible { return self.tabGroup.isTabBarVisible; }
+- (void)setTabBarVisible:(BOOL)value {
+	if (value != self.tabBarVisible) [self toggleTabBar:nil];
+}
 - (void)performClose:(id)sender {
 	if (self.hidesOnClose && !self.attachedSheet) [self orderOut:sender];
 	else [super performClose:sender];

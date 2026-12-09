@@ -390,6 +390,7 @@ local function bindToolbarActions(item)
         if type(item[name]) == "string" then names[name] = item[name] end
     end
     bindActions(item, names, { "action", "validate" })
+    for _, child in ipairs(item.subitems or {}) do bindToolbarActions(child) end
 end
 
 -- SwiftUI `.fixedSize(horizontal:vertical:)`: the axes that keep their
@@ -400,7 +401,7 @@ local function layoutProps(attrs)
     local lp = {
         "padding", "paddingHorizontal", "paddingVertical", "paddingLeading", "paddingTrailing", "paddingTop", "paddingBottom",
         "spacing", "alignment", "maxRows", "fixedSize",
-        "flexGrow", "flexShrink", "flexBasis",
+        "flexGrow", "flexShrink", "flexBasis", "aspectRatio",
         "containerRelativeWidth", "containerRelativeAspectRatio", "stackedWidth", "trailingMaxWidthFraction", "hidden", "allowsHitTesting", "background", "tint", "cornerRadius", "clipsToBounds", "ignoresSafeArea", "safeAreaPadding", "contentMode", "onClick", "onTap", "onDrag", "onEdgeSwipe", "onScroll",
         "opacity", "offsetX", "offsetY", "colorScheme",
         "help", "dropExternalOnly",
@@ -694,7 +695,8 @@ local TAG_SCHEMA = {
     },
     LazyVGrid = {
         constructor = "LazyVGrid",
-        props = { columns = "num", rowHeight = "num", reorderable = "bool",
+        props = { columns = "num", minimumColumnWidth = "num", itemAspectRatio = "num", drawsBackground = "bool",
+            itemFooterHeight = "num", rowHeight = "num", reorderable = "bool",
             reorderContainer = "str" },
         collect = function(props, children)
             props.itemCount, props.itemFactory = children.count, children.factory
@@ -1068,9 +1070,7 @@ local TAG_SCHEMA = {
             defaultFocus = "bool",
         },
         transform = function(props, attrs)
-            if attrs.onChange and renderData and renderData.actions then
-                props.onChange = renderData.actions[attrs.onChange]
-            end
+            bindActions(props, attrs, { "onChange", "onCommand" })
         end,
     },
 
@@ -1117,6 +1117,7 @@ local TAG_SCHEMA = {
             title       = { aliases = { "label" }, default = "", type = "str" },
             subtitle    = "str",
             systemImage = "str",
+			pointerStyle = "str",
 			symbolSize = "num",
             foregroundStyle = "str",
             style       = "str",
@@ -1400,6 +1401,10 @@ local TAG_SCHEMA = {
             return ns.Image(props)
         end,
     },
+    AsyncImage = {
+        constructor = "AsyncImage",
+        props = { url = "str" },
+    },
     LinearGradient = {
         constructor = "LinearGradient",
         props = {
@@ -1635,6 +1640,7 @@ local TAG_SCHEMA = {
             id      = { default = "", type = "str" },
             label   = { default = "", type = "str" },
             icon    = { default = "", type = "str" },
+            avatarURL = "str",
             tooltip = { default = "", type = "str" },
             action  = "str",
             validate = "str",
@@ -1650,6 +1656,19 @@ local TAG_SCHEMA = {
             elseif #children > 1 then
                 error("xml: <ToolbarItem> accepts at most one view child")
             end
+        end,
+    },
+    ToolbarItemGroup = {
+        kind = "record",
+        flag = "__toolbarItem",
+        props = {id = "str", label = "str", placement = "str", visibilityPriority = "num"},
+        collect = function(props, children)
+            for _, item in ipairs(children) do
+                if type(item) ~= "table" or not item.__toolbarItem or item.view or item.subitems then
+                    error("xml: <ToolbarItemGroup> accepts toolbar buttons")
+                end
+            end
+            props.subitems = children
         end,
     },
     Toolbar = {
@@ -1710,10 +1729,12 @@ local TAG_SCHEMA = {
             maxWidth                   = "num",
             maxHeight                  = "num",
             appearance                 = "str",
+            background                 = "str",
             orientation                = "str",
             statusBarHidden            = "bool",
             tabbingMode                = "str",
             tabbingIdentifier          = "str",
+            tabBarVisible              = "bool",
             toolbarLabels              = "bool",
             hideTitle                  = "bool",
             transparentTitlebar        = "bool",
@@ -1773,6 +1794,8 @@ local TAG_SCHEMA = {
             allowsBackForwardNavigation = { default = true, type = "bool" },
             pageZoom = "num",
             allowsMagnification = "bool",
+            allowsMediaAutoplay = "bool",
+            suspendsMediaWhenHidden = "bool",
         },
         transform = function(props)
             if type(props.page) == "string" and renderData then
@@ -2384,6 +2407,7 @@ local function number(fallback) return function(v) return v == nil and fallback 
 
 -- Attributes applied to the view the parent holds (a padded leaf's wrapper).
 local OUTER = {
+    aspectRatio = setter("aspectRatio", number(0)),
     opacity = setter("opacity", number(1)),
     offsetX = setter("offsetX", number(0)),
     offsetY = setter("offsetY", number(0)),

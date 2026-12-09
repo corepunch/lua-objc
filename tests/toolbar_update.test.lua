@@ -59,7 +59,9 @@ t.assertEqual(#described, 4, "every toolbar item is described")
 t.expect(described[4].view ~= nil, "a described item makes its view child")
 t.assertEqual(type(described[2].action), "function", "a described action is bound")
 
+described[4].placement = "principal"
 window:updateToolbar(described)
+t.assertEqual(window.toolbar.centeredItemIdentifier, "search", "an update centers the retained field")
 t.assertEqual(order(), before, "the toolbar keeps its items in their places")
 t.expect(item("work").view == button, "the item keeps its native button")
 t.assertEqual(item("work").label, "Stop", "the label follows state")
@@ -72,6 +74,7 @@ t.expect(item("search").searchField == refs.search, "the search field is the one
 t.assertEqual(item("back").label, "Back", "unchanged items stay as they were")
 
 window:updateToolbar(xml.toolbarFile(path, {running = false, actions = actions}))
+t.assertEqual(window.toolbar.centeredItemIdentifier, nil, "an update clears the old placement")
 t.assertEqual(item("work").label, "Start", "the item returns to its idle button")
 bridge._invokeAction(button)
 t.assertEqual(events[#events], "start", "and runs the idle action again")

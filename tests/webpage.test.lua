@@ -108,6 +108,9 @@ local function testWebPage()
     end)
     attached:loadURL("file:///tmp/second.html")
     assert(calls[#calls][1] == "load" and calls[#calls][2] == "file:///tmp/second.html")
+    local headers = { Referer = "https://example.com" }
+    attached:loadURL("file:///tmp/second.html", headers)
+    assert(calls[#calls][3] == headers, "request headers reach the native adapter")
     attached:_nativeEvent("state", {
         url = "file:///tmp/second.html", title = "Local page", progress = 0.6,
         canGoBack = true, canGoForward = false,

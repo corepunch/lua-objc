@@ -1,0 +1,22 @@
+<Window title="Video" transparentTitlebar="false" hideTitle="true" visible="false" onClose="close" onBack="back"
+	width="@windowWidth" height="@windowHeight" tabbingMode="preferred" tabbingIdentifier="YouTubeSearch" tabBarVisible="false"
+	minWidth="@minimumWindowWidth" minHeight="@minimumWindowHeight" background="@contentBackground">
+	<Toolbar>
+		<%- partial("../components/ToolbarNavigation.etlua", {video = true}) %>
+		<%- partial("../components/ToolbarSearch.etlua", {}) %>
+		<ToolbarItem id="like" label="<%= liked and 'Remove Local Like' or 'Like in Video Browser' %>"
+			icon="<%= liked and 'hand.thumbsup.fill' or 'hand.thumbsup' %>" action="like" />
+		<ToolbarItem id="bookmark" label="<%= bookmarked and 'Remove Bookmark' or 'Bookmark Video' %>"
+			icon="<%= bookmarked and 'bookmark.fill' or 'bookmark' %>" action="bookmark" />
+		<ToolbarItem id="copyLink" label="Copy Video Link" icon="link" action="copyLink" />
+		<%- partial("../components/ToolbarAccount.etlua", {profile = profile}) %>
+	</Toolbar>
+	<HStack paddingLeading="@pagePadding" paddingVertical="@pagePadding" spacing="@gridSpacing"
+		alignment="top" maxWidth="infinity" maxHeight="infinity">
+		<VStack spacing="@cardSpacing" alignment="leading" maxWidth="infinity" maxHeight="infinity">
+			<VStack id="player" spacing="0" maxWidth="infinity" aspectRatio="@videoRatio" flexGrow="0" flexShrink="1" />
+			<VStack id="footer" spacing="0" maxWidth="infinity" />
+		</VStack>
+		<VStack id="rail" width="@railWidth" flexShrink="0" maxHeight="infinity" />
+	</HStack>
+</Window>

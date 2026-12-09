@@ -697,6 +697,100 @@ static int bridge_NSView_splitProportions(lua_State *L) {
 - (void)setFrameSize:(NSSize)size { [super setFrameSize:size]; [self updateImageLayout]; }
 @end
 
+// Let ImageIO decode a bounded bitmap off the main thread. The image view
+// keeps its layout size when the bitmap arrives, as SwiftUI's AsyncImage does.
+#import <ImageIO/ImageIO.h>
+
+static NSCache<NSURL *, NSImage *> *async_image_cache(void) {
+	static NSCache<NSURL *, NSImage *> *cache;
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		cache = [NSCache new];
+		cache.totalCostLimit = kAsyncImageCacheBytes;
+	});
+	return cache;
+}
+
+static NSURLSessionDataTask *load_async_image(NSURL *url, void (^completion)(NSImage *)) {
+	NSImage *cached = [async_image_cache() objectForKey:url];
+	if (cached) {
+		completion(cached);
+		return nil;
+	}
+	NSURLRequest *request = [NSURLRequest requestWithURL:url cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:15];
+	NSURLSessionDataTask *task = [http_session() dataTaskWithRequest:request completionHandler:
+		^(NSData *data, NSURLResponse *response, NSError *error) {
+			NSHTTPURLResponse *http = (NSHTTPURLResponse *)response;
+			NSImage *image = nil;
+			if (!error && http.statusCode == 200 && data.length > 0 && data.length <= kAsyncImageMaxResponseBytes) {
+				CGImageSourceRef source = CGImageSourceCreateWithData((__bridge CFDataRef)data, NULL);
+				if (source) {
+					NSDictionary *options = @{
+						(__bridge NSString *)kCGImageSourceCreateThumbnailFromImageAlways: @YES,
+						(__bridge NSString *)kCGImageSourceCreateThumbnailWithTransform: @YES,
+						(__bridge NSString *)kCGImageSourceShouldCacheImmediately: @YES,
+						(__bridge NSString *)kCGImageSourceThumbnailMaxPixelSize: @(kAsyncImageMaxPixelSize),
+					};
+					CGImageRef bitmap = CGImageSourceCreateThumbnailAtIndex(source, 0, (__bridge CFDictionaryRef)options);
+					if (bitmap) {
+						image = [[NSImage alloc] initWithCGImage:bitmap size:NSZeroSize];
+						image.cacheMode = NSImageCacheNever;
+						[async_image_cache() setObject:image forKey:url
+							cost:CGImageGetBytesPerRow(bitmap) * CGImageGetHeight(bitmap)];
+						CGImageRelease(bitmap);
+					}
+					CFRelease(source);
+				}
+			}
+			dispatch_async(dispatch_get_main_queue(), ^{
+				completion(image);
+			});
+		}];
+	[task resume];
+	return task;
+}
+
+@interface LuaAsyncImageView : LuaImageView
+@property(nonatomic, copy) NSURL *sourceURL;
+@property(nonatomic, strong) NSURLSessionDataTask *imageTask;
+@property(nonatomic) NSUInteger requestGeneration;
+@end
+
+@implementation LuaAsyncImageView
+- (NSSize)intrinsicContentSize { return NSZeroSize; }
+- (void)dealloc { [_imageTask cancel]; }
+- (void)viewDidMoveToWindow {
+	[super viewDidMoveToWindow];
+	if (!self.window) {
+		self.requestGeneration++;
+		[self.imageTask cancel];
+		self.imageTask = nil;
+		return;
+	}
+	if (!self.sourceURL || self.sourceImage || self.imageTask) return;
+	NSURL *url = self.sourceURL;
+	NSUInteger generation = ++self.requestGeneration;
+	__weak LuaAsyncImageView *weakView = self;
+	self.imageTask = load_async_image(url, ^(NSImage *image) {
+		LuaAsyncImageView *view = weakView;
+		if (!view || view.requestGeneration != generation) return;
+		view.imageTask = nil;
+		view.image = image;
+	});
+}
+@end
+
+static int bridge_async_image(lua_State *L) {
+	NSURLComponents *parts = [NSURLComponents componentsWithString:@(luaL_checkstring(L, 1))];
+	LuaAsyncImageView *view = [[LuaAsyncImageView alloc] initWithFrame:NSZeroRect];
+	if ([parts.scheme.lowercaseString isEqualToString:@"https"] && parts.host.length > 0 && !parts.user) {
+		view.sourceURL = parts.URL;
+	}
+	view.accessibilityElement = NO;
+	push_objc(L, view, "nsview");
+	return 1;
+}
+
 static int bridge_image(lua_State *L) {
 	const char *path = luaL_checkstring(L, 1);
 	NSString *nsPath = [NSString stringWithUTF8String:path];

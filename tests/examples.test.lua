@@ -19,6 +19,7 @@ local examples = {
 	"demo/swipe-actions/init.lua",
 	"demo/glass-materials/init.lua",
 	"demo/browser/init.lua",
+	"apps/youtube/init.lua",
 	"demo/navigation-path/init.lua",
 	"demo/motion-feedback/init.lua",
 	"demo/mail/init.lua",

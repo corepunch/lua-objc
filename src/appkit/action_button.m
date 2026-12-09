@@ -195,7 +195,52 @@ static NSColor *semantic_color(NSString *name) {
 	return NSColor.labelColor;
 }
 
-@interface LuaActionButton : NSButton
+@interface LuaPushButton : NSButton
+@property (nonatomic, copy) NSString *pointerStyle;
+@end
+
+@implementation LuaPushButton {
+	BOOL _usesLinkPointer;
+	NSTrackingArea *_pointerTrackingArea;
+}
+
+- (NSString *)pointerStyle {
+	return _usesLinkPointer ? @"link" : @"default";
+}
+
+- (void)setPointerStyle:(NSString *)style {
+	BOOL wantsLink = [style isEqualToString:@"link"];
+	if (wantsLink == _usesLinkPointer) return;
+	_usesLinkPointer = wantsLink;
+	[self updateTrackingAreas];
+}
+
+- (void)updateTrackingAreas {
+	[super updateTrackingAreas];
+	// A nonclipping button's visible rect can extend into the gaps between cards.
+	NSRect rect = _usesLinkPointer ? NSIntersectionRect(self.bounds, self.visibleRect) : NSZeroRect;
+	if (_pointerTrackingArea && NSEqualRects(_pointerTrackingArea.rect, rect)) return;
+	if (_pointerTrackingArea) {
+		[self removeTrackingArea:_pointerTrackingArea];
+		_pointerTrackingArea = nil;
+	}
+	if (NSIsEmptyRect(rect)) return;
+	_pointerTrackingArea = [[NSTrackingArea alloc] initWithRect:rect
+		options:NSTrackingCursorUpdate | NSTrackingActiveInKeyWindow owner:self userInfo:nil];
+	[self addTrackingArea:_pointerTrackingArea];
+}
+
+- (void)cursorUpdate:(NSEvent *)event {
+	if (_pointerTrackingArea && self.enabled) {
+		[NSCursor.pointingHandCursor set];
+	} else {
+		[super cursorUpdate:event];
+	}
+}
+
+@end
+
+@interface LuaActionButton : LuaPushButton
 @property (nonatomic, strong) NSBox *backgroundView;
 @property (nonatomic, strong) NSImageView *symbolView;
 @property (nonatomic, strong) NSTextField *titleLabel;

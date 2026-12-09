@@ -507,8 +507,9 @@ Creates an `NSWindow`. Table keys:
 Toolbar item descriptors also accept `visibilityPriority` to control native
 overflow ordering. Use `id = "flexibleSpace"` (or `<ToolbarSpacer />` in XML)
 for AppKit's standard flexible space item; the native toolbar distributes space
-and handles overflow. Glass buttons use the system button configuration, and
-`GlassEffect` wraps content in the platform's native glass effect.
+and handles overflow. Set `placement = "principal"` on an item to center it
+in the toolbar where space allows. Glass buttons use the system button
+configuration, and `GlassEffect` wraps content in the platform's native glass effect.
 
 The array part of the table holds child views (added to a VStack inside the
 window's content view). After building the view tree, calls `bridge._show(win)`
@@ -630,6 +631,9 @@ ns.VStack {
 }
 ```
 
+On AppKit, `aspectRatio` fits a view in its stack's available space while
+keeping its width divided by its height at the given ratio.
+
 A two-child `HStack` can set `trailingMaxWidthFraction` (0–1). When the
 trailing child's natural native width exceeds that fraction of the available
 inner width, both children are laid out vertically. The decision is shared by
@@ -654,8 +658,11 @@ leading items that fit on one line; overflow items return when the view widens.
 `<LazyVStack>` and `<LazyVGrid>` use `NSCollectionView` on macOS and
 `UICollectionView` on iOS. Their etlua children are parsed up front, while
 native child views are made only as cells become visible. Both tags accept
-`rowHeight` for a fixed item height; `<LazyVGrid>` also accepts `columns`
-(default 2). Set `spacing` and normal layout attributes on the collection.
+`rowHeight` for a fixed item height. `<LazyVGrid>` accepts `columns` (default 2)
+or `minimumColumnWidth` to fit as many columns as possible. Use both to set a
+minimum column count and add columns when space permits. Set `itemAspectRatio`
+to size the cell height from its width and `itemFooterHeight` to reserve extra
+space below it. Set `spacing` and normal layout attributes on the collection.
 
 ```etlua
 <LazyVGrid columns="3" rowHeight="64" maxWidth="infinity"
@@ -885,6 +892,11 @@ the working directory. `darkPath` names the image drawn under a dark
 appearance, like an asset catalog's dark variant; the view follows appearance
 changes: `<Image path="tour/map-light.png" darkPath="tour/map-dark.png" />`.
 
+On AppKit, `<AsyncImage url="…" />` loads an HTTPS image in a native image
+view when attached to a window. Supply its frame using the usual layout
+attributes. A `ZStack` can provide a placeholder at the same size during the
+request or when the image is unavailable.
+
 ### `Button{...}`
 
 Creates an `NSButton` (rounded push button). The optional `action` key stores a
@@ -1031,6 +1043,11 @@ allowsMagnification="true" />` enables native magnify gestures. `find` uses
 WebKit's page search and reports whether a match was found. XML templates can bind an object in
 render data with `<WebView page="page" />`. Use an embedded view for a real
 in-app browsing workflow; open a normal external link in the system browser.
+
+Pass per-request headers as the second argument to `page:loadURL(url, headers)`.
+`<WebView allowsMediaAutoplay="true" />` permits playback started by the
+page. On AppKit, `suspendsMediaWhenHidden="true"` suspends playback while the
+containing window or tab is hidden.
 
 ### `SectorChart{...}` and `Gauge{...}`
 
@@ -2071,6 +2088,12 @@ etlua, never assembled in controller code:
 </ToolbarItem>
 ```
 
+On AppKit, a `ToolbarItemGroup` contains toolbar buttons and uses a native
+`NSToolbarItemGroup` for their shared appearance and overflow. Each button has
+its own action and validation. A toolbar button with `avatarURL` loads a
+circular HTTPS image into its native image slot, using its `icon` while the
+image loads or when the image is unavailable.
+
 A toolbar's content follows state the SwiftUI way: the template says which
 button an item is, and the controller describes the window again when that
 state changes. Matching item IDs keep their native items and custom views,
@@ -2103,6 +2126,9 @@ returning whether the item is enabled; AppKit calls it on each window update
 ```xml
 <ToolbarItem id="back" label="Back" icon="chevron.left" action="back" validate="canGoBack" />
 ```
+
+`window:validateToolbar()` revalidates the installed items immediately after
+a change outside the window's normal update cycle.
 
 Toolbar `action` strings are resolved to Controller methods via an ACTIONS table:
 

@@ -18,7 +18,8 @@ function Lazy.install(ns, bridge, applyLayout)
 			end
 		end
 		local view = bridge._lazyCollection(props.itemCount or 0, props.columns,
-			props.rowHeight, props.spacing, props.itemFactory, onMove, isGrid)
+			props.rowHeight, props.spacing, props.itemFactory, onMove, isGrid,
+			props.minimumColumnWidth, props.itemAspectRatio, props.itemFooterHeight, props.drawsBackground)
 		return applyLayout(view, props)
 	end
 
@@ -37,8 +38,12 @@ function Lazy.install(ns, bridge, applyLayout)
 	--- A vertical grid that builds cells only as they scroll into view.
 	--- @prop itemCount number required. Number of cells.
 	--- @prop itemFactory function required. `itemFactory(index)` returns the cell's view.
-	--- @prop columns number optional. Columns per row.
-	--- @prop rowHeight number optional. Row height in points.
+	--- @prop columns number optional. Fixed column count, or minimum count when combined with minimumColumnWidth.
+	--- @prop minimumColumnWidth number optional. Add columns when there is room at this width.
+	--- @prop itemAspectRatio number optional. Width divided by height for the main portion of the cell.
+	--- @prop itemFooterHeight number optional. Fixed height below the aspect-ratio portion.
+	--- @prop rowHeight number optional. Fixed row height when no aspect ratio is set.
+	--- @prop drawsBackground boolean optional. Set to false to show the surrounding background.
 	--- @prop spacing number optional. Gap between cells in points.
 	--- @prop reorderable boolean optional. Cells reorder by dragging.
 	--- @prop onReorder function optional. `onReorder(difference)` after a drag.

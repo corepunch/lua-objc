@@ -12,7 +12,7 @@ FRAGMENTS := $(shell find src/appkit src/shared -name '*.m')
 FRAMEWORKS := -framework Cocoa -framework WebKit -framework QuartzCore -framework Metal \
 	-framework MetalKit -framework SceneKit -framework GameController -framework Symbols \
 	-framework UserNotifications -framework QuickLookUI -framework AVFAudio \
-	-framework UniformTypeIdentifiers -framework Security
+	-framework UniformTypeIdentifiers -framework Security -framework ImageIO -framework Network
 .PHONY: all
 all: $(ROOT)/Launcher $(ROOT)/AppKit.dylib $(addprefix $(ROOT)/,$(addsuffix .dylib,$(PLUGINS)))
 $(ROOT)/lua/%.o: $(LUA)/%.c scripts/release/macos.mk

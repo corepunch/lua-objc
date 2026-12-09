@@ -699,7 +699,7 @@ static int bridge_AppKitControls_colorPicker(lua_State *L) {
 
 // NSButton owns tracking, keyboard activation, focus, and accessibility. Its
 // declarative label must not intercept the native control's mouse events.
-@interface LuaContentButton : NSButton
+@interface LuaContentButton : LuaPushButton
 @end
 @implementation LuaContentButton
 - (NSView *)hitTest:(NSPoint)point { return [super hitTest:point] ? self : nil; }
@@ -709,7 +709,7 @@ static int bridge_AppKitControls_button(lua_State *L) {
 	const char *title = luaL_checkstring(L, 1);
 	NSView *content = lua_isnoneornil(L, 3) ? nil : check_view(L, 3);
 	NSButton *obj = content ? [[LuaContentButton alloc] initWithFrame:NSZeroRect]
-		: [[NSButton alloc] initWithFrame:NSZeroRect];
+		: [[LuaPushButton alloc] initWithFrame:NSZeroRect];
 	obj.title = [NSString stringWithUTF8String:title];
 	obj.bezelStyle = NSBezelStyleRounded;
 	[obj sizeToFit];

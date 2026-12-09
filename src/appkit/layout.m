@@ -217,6 +217,13 @@ static CGFloat clamp_dimension(CGFloat value, CGFloat minimum, CGFloat maximum) 
 	return MAX(0, value);
 }
 
+static NSSize fit_view_aspect(NSView *view, NSSize proposal) {
+	CGFloat ratio = view.aspectRatio;
+	if (ratio <= 0) return proposal;
+	CGFloat width = MAX(0, MIN(proposal.width, proposal.height * ratio));
+	return NSMakeSize(width, width / ratio);
+}
+
 static CGFloat view_flex_grow(NSView *view, BOOL horizontal);
 
 /* SwiftUI `.fixedSize(horizontal:vertical:)`: on a fixed axis the view keeps
@@ -533,6 +540,14 @@ static NSSize measure_view(NSView *view, LuaLayoutConstraint constraint) {
 		constraint.width = maxWidth;
 		if (constraint.widthMode == LuaMeasureUndefined) constraint.widthMode = LuaMeasureAtMost;
 	}
+	if (view.aspectRatio > 0) {
+		CGFloat maxHeight = view_optional_dimension(view, &kKeys[kMaxHeightKey], INFINITY);
+		CGFloat width = constraint.widthMode == LuaMeasureUndefined ? INFINITY : constraint.width;
+		CGFloat height = constraint.heightMode == LuaMeasureUndefined ? maxHeight : MIN(constraint.height, maxHeight);
+		if (objc_getAssociatedObject(view, &kKeys[kFixedWidthKey])) width = MIN(width, view_fixed_width(view));
+		if (objc_getAssociatedObject(view, &kKeys[kFixedHeightKey])) height = MIN(height, view_fixed_height(view));
+		if (isfinite(width) || isfinite(height)) return fit_view_aspect(view, NSMakeSize(width, height));
+	}
 
 	CGFloat padX = view_padding_edge(view, YES);
 	CGFloat padRight = view_padding_edge(view, NO);
@@ -843,7 +858,7 @@ static NSSize measure_view(NSView *view, LuaLayoutConstraint constraint) {
 		natural.height = constrained_result(
 			natural.height, constraint.height, constraint.heightMode);
 	}
-	return natural;
+	return fit_view_aspect(view, natural);
 }
 
 static void distribute_main_axis(NSArray<NSView *> *children, CGFloat *sizes,
@@ -1079,6 +1094,9 @@ static void layout_recursive_impl(NSView *view, CGFloat width) {
 					childW,
 					view_optional_dimension(sv, &kKeys[kMinWidthKey], 0),
 					view_optional_dimension(sv, &kKeys[kMaxWidthKey], INFINITY));
+				NSSize fitted = fit_view_aspect(sv, NSMakeSize(childW, childH));
+				childW = fitted.width;
+				childH = fitted.height;
 				top -= childH;
 				CGFloat childX = padX;
 				if ([alignment isEqualToString:@"center"]) {
@@ -1136,6 +1154,9 @@ static void layout_recursive_impl(NSView *view, CGFloat width) {
 					childH,
 					view_optional_dimension(sv, &kKeys[kMinHeightKey], 0),
 					view_optional_dimension(sv, &kKeys[kMaxHeightKey], INFINITY));
+				NSSize fitted = fit_view_aspect(sv, NSMakeSize(childW, childH));
+				childW = fitted.width;
+				childH = fitted.height;
 					CGFloat childY = padBottom;
 					if ([alignment isEqualToString:@"center"]) {
 						childY = padBottom + (contentH - childH) / 2;
@@ -1167,6 +1188,9 @@ static void layout_recursive_impl(NSView *view, CGFloat width) {
 					? contentH : MIN(natural.height, contentH);
 				if (view_fixed_width(sv) > 0) childW = view_fixed_width(sv);
 				if (view_fixed_height(sv) > 0) childH = view_fixed_height(sv);
+				NSSize fitted = fit_view_aspect(sv, NSMakeSize(childW, childH));
+				childW = fitted.width;
+				childH = fitted.height;
 				CGFloat childX = padX + (contentW - childW) / 2;
 				CGFloat childY = padBottom + (contentH - childH) / 2;
 				NSString *position = alignment.lowercaseString;

@@ -1,0 +1,44 @@
+<% if state == "results" then %>
+<VStack spacing="0" paddingLeading="@pagePadding" maxWidth="infinity" maxHeight="infinity" alignment="leading">
+	<HStack spacing="@cardSpacing" alignment="center" paddingTrailing="@pagePadding"
+		paddingVertical="@headingPadding" maxWidth="infinity">
+		<Label text="<%= heading %>" size="@headingSize" weight="semibold" truncation="tail"
+			maxWidth="infinity" flexShrink="1" />
+		<% if refreshing then %>
+		<ProgressView indeterminate="true" controlSize="small" accessibilityLabel="Updating subscriptions" />
+		<% end %>
+		<%- partial("../components/YouTubeAttribution.etlua", {}) %>
+	</HStack>
+	<% if notice then %>
+	<Label text="<%= notice %>" color="secondaryLabel" paddingTrailing="@pagePadding" paddingBottom="@headingPadding" />
+	<% end %>
+	<LazyVGrid id="videos" columns="@gridMinimumColumns" minimumColumnWidth="@gridMinimumColumnWidth" itemAspectRatio="@videoRatio"
+		itemFooterHeight="@gridFooterHeight" spacing="@gridSpacing" drawsBackground="false" maxWidth="infinity" maxHeight="infinity">
+		<% for _, video in ipairs(rows) do -%>
+		<%- partial("../components/VideoCard.etlua", {video = video}) %>
+		<% end -%>
+	</LazyVGrid>
+</VStack>
+<% else %>
+<VStack padding="@contentPadding" alignment="center" maxWidth="infinity" maxHeight="infinity">
+	<Spacer />
+	<% if state == "loading" then %>
+	<ProgressView indeterminate="true" accessibilityLabel="Loading videos" />
+	<% elseif state == "empty" then %>
+	<% if bookmarks then %>
+	<ContentUnavailable title="No Bookmarks" systemImage="bookmark"
+		description="Bookmark a video from its playback toolbar." />
+	<% elseif subscriptions then %>
+	<ContentUnavailable title="No Subscription Uploads" systemImage="play.rectangle.on.rectangle"
+		description="New videos from channels you subscribe to will appear here." />
+	<% else %>
+	<ContentUnavailable title="No Videos Found" systemImage="magnifyingglass"
+		description="Try a different search term." />
+	<% end %>
+	<% else %>
+	<ContentUnavailable title="<%= subscriptions and 'Subscriptions Unavailable' or browse and 'YouTube Unavailable' or 'Search Unavailable' %>" systemImage="exclamationmark.triangle"
+		description="<%= message %>" />
+	<% end %>
+	<Spacer />
+</VStack>
+<% end %>

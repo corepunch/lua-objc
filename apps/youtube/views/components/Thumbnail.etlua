@@ -1,0 +1,21 @@
+<ZStack alignment="bottom" maxWidth="infinity" maxHeight="infinity" flexGrow="1" flexBasis="0"
+	background="quaternaryLabel" cornerRadius="@thumbnailCornerRadius" clipsToBounds="true">
+	<ZStack maxWidth="infinity" maxHeight="infinity">
+		<SystemImage name="film" size="@placeholderIconSize" color="secondaryLabel" accessibilityLabel="" />
+		<AsyncImage url="<%= video.thumbnail %>" contentMode="fill" maxWidth="infinity" maxHeight="infinity" />
+	</ZStack>
+	<% if overlay then %>
+	<LinearGradient colors="clear,black" topAlpha="0" bottomAlpha="0.88"
+		height="@thumbnailOverlayHeight" maxWidth="infinity" />
+	<HStack paddingHorizontal="@thumbnailOverlayPadding" paddingBottom="@thumbnailOverlayPadding"
+		spacing="@metadataSpacing" maxWidth="infinity" alignment="center">
+		<Label text="<%= video.channel %>" color="white" weight="semibold" size="@thumbnailOverlayFont"
+			flexShrink="1" truncation="tail" />
+		<Spacer />
+		<% if video.duration then %>
+		<Label text="<%= video.duration %>" color="white" weight="semibold" size="@thumbnailOverlayFont"
+			fixedSize="horizontal" monospacedDigit="true" />
+		<% end %>
+	</HStack>
+	<% end %>
+</ZStack>

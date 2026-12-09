@@ -1,0 +1,7 @@
+<HStack paddingVertical="@headingPadding" spacing="@cardSpacing" maxWidth="infinity" alignment="center">
+	<VStack spacing="@metadataSpacing" maxWidth="infinity" flexShrink="1" alignment="leading">
+		<Label text="<%= title %>" size="@headingSize" weight="semibold" truncation="tail" maxWidth="infinity" />
+		<Label text="<%= message or channel %>" color="secondary" truncation="tail" maxWidth="infinity" />
+	</VStack>
+	<%- partial("../components/YouTubeAttribution.etlua", {}) %>
+</HStack>

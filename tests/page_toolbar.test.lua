@@ -61,14 +61,19 @@ t.expect(window.toolbar == nil, "leaving the page removes the toolbar it added")
 -- A window toolbar keeps its own items and gains page items beside them.
 local _, workspaceRefs = xml.render('<NavigationStack id="nav"><Label text="Root" /></NavigationStack>', {}, ns)
 local withToolbar = ns.Window { visible = false, width = 600, height = 400, content = workspaceRefs.nav,
-	toolbar = { { id = "refresh", label = "Refresh", icon = "arrow.clockwise", action = function() end } } }
+	toolbar = { { id = "refresh", placement = "principal", label = "Refresh", icon = "arrow.clockwise", action = function() end } } }
 t.assertEqual(identifiers(withToolbar), "refresh", "window items stand alone at the root")
 workspaceRefs.nav:push((xml.render(PAGE, { actions = actions }, ns)))
 t.expect(identifiers(withToolbar):find("refresh", 1, true) ~= nil, "window items stay while a page is shown")
 local beforeUpdate = identifiers(withToolbar)
-withToolbar:updateToolbar({{id = "refresh", label = "Updated", icon = "arrow.clockwise", action = function() end}})
+local refresh = {id = "refresh", label = "Updated", icon = "arrow.clockwise", action = function() end}
+withToolbar:updateToolbar({refresh})
 t.assertEqual(identifiers(withToolbar), beforeUpdate, "window updates preserve the navigation page's toolbar items")
+t.assertEqual(withToolbar.toolbar.centeredItemIdentifier, "heading", "window updates keep page centering")
+refresh.placement = "principal"
+withToolbar:updateToolbar({refresh})
 workspaceRefs.nav:pop()
+t.assertEqual(withToolbar.toolbar.centeredItemIdentifier, "refresh", "popping keeps the window item centered")
 t.assertEqual(identifiers(withToolbar), "refresh", "popping restores exactly the window's items")
 
 t.assertThrows(function() xml.render('<Page><Toolbar /></Page>', {}, ns) end, "Page requires content")

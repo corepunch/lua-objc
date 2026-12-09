@@ -41,6 +41,7 @@ local layout_properties = {
 	"minHeight",
 	"maxWidth",
 	"maxHeight",
+	"aspectRatio",
 	"flexGrow",
 	"flexShrink",
 	"flexBasis",
@@ -154,11 +155,13 @@ end
 --- @prop size number optional. Component-specific setting passed to the native control.
 --- @prop tabbingIdentifier string optional. Identifier used to group tabbing windows.
 --- @prop tabbingMode string optional. Window tabbing mode.
+--- @prop tabBarVisible boolean optional. Initial visibility of the native tab strip.
 --- @prop title value optional. Component-specific setting passed to the native control.
 --- @prop toolbar table optional. Toolbar item descriptors.
 --- @prop level string optional. `floating` keeps the window above others and on every Space (SwiftUI `.windowLevel(.floating)`), as a Picture in Picture or mini player window.
 --- @prop aspectRatio number optional. Content width over height kept while the user resizes.
 --- @prop onClose function optional. Called when the window closes.
+--- @prop background string optional. Color behind the window content.
 --- @prop onBack function optional. The mouse's back button or a swipe right navigates back.
 --- @prop onForward function optional. The mouse's forward button or a swipe left navigates forward.
 --- @prop toolbarContentDividerAfter value optional. Toolbar item identifier after which the content divider appears.
@@ -198,6 +201,7 @@ function AppKit.Window(props)
 	local win = bridge._window(title, width, height,
 		transparent_titlebar, hide_title, props.toolbar, props.toolbarLabels == true, props.hideOnClose == true)
 	win.size = AppKit.Size(width, height)
+	if props.background then win.backgroundColor = bridge._systemColor(props.background) end
 	-- SwiftUI `.navigationSubtitle`: AppKit draws it beneath the window title.
 	if props.subtitle then win.subtitle = props.subtitle end
 	if props.minWidth or props.minHeight then
@@ -211,6 +215,7 @@ function AppKit.Window(props)
 		win.tabbing = props.tabbingMode or "automatic"
 		win.tabbingIdentifier = props.tabbingIdentifier
 	end
+	if props.tabBarVisible ~= nil then win.tabBarVisible = props.tabBarVisible end
 	local appearance = props.appearance
 		or os.getenv("LUA_OBJC_APPEARANCE")
 		or _G._LAUNCH_APPEARANCE
@@ -1330,6 +1335,16 @@ function AppKit.Image(arg)
 	return applyLayout(view, props)
 end
 
+--- Displays an HTTPS image while keeping the size supplied by its container.
+--- @prop url string optional. Image URL.
+--- @prop contentMode string optional. Image scaling mode such as fit or fill.
+--- @platform AppKit NSImageView.
+function AppKit.AsyncImage(props)
+	local view = bridge._asyncImage(props.url or "")
+	if props.contentMode then view.contentModeName = props.contentMode end
+	return applyLayout(view, props)
+end
+
 --- Displays an SF Symbol using the platform image system.
 ---
 --- This component is backed by the platform control or container. Prefer its XML tag in an `.etlua` template; keep view-tree construction out of controllers.
@@ -1641,6 +1656,7 @@ local keyboardShortcuts = { defaultAction = "\r", cancelAction = "\27" }
 --- @prop disabled boolean optional. Disables the control when true.
 --- @prop accessibilityLabel string optional. VoiceOver label.
 --- @prop keyboardShortcut string optional. `defaultAction` (Return) or `cancelAction` (Escape), as SwiftUI `.keyboardShortcut`.
+--- @prop pointerStyle string optional. `link` shows the pointing hand while hovering. `default` uses the system pointer.
 --- @platform AppKit NSButton (rounded) or LuaActionButton (compound). UIKit UIButton.
 --- @example <Button title="Save" action="save" />
 --- @see Link, Toggle, Toolbar
@@ -1697,6 +1713,11 @@ function AppKit.Button(props)
 			button.contentTintColor = bridge._systemColor(props.foregroundStyle)
 		end
 		if props.accessibilityLabel then button.accessibilityLabel = props.accessibilityLabel end
+		if props.pointerStyle then
+			assert(props.pointerStyle == "link" or props.pointerStyle == "default",
+				"Button pointerStyle must be 'link' or 'default'")
+			button.pointerStyle = props.pointerStyle
+		end
 		if props.keyboardShortcut then
 			-- SwiftUI `.keyboardShortcut(.defaultAction/.cancelAction)`. AppKit
 			-- draws a Return-equivalent button as the window's default button.
@@ -2478,6 +2499,13 @@ end
 function AppKit.http(request, done)
 	local handle = bridge._httpRequest(request, done)
 	return function() bridge._httpCancel(handle) end
+end
+
+-- Opens an HTTPS OAuth authorization URL in the system browser with a
+-- loopback redirect, state and S256 PKCE. Returns a cancellation function.
+function AppKit.authorizeBrowser(url, done)
+	local session = bridge._authorizeBrowser(url, done)
+	return function() bridge._cancelBrowserAuthorization(session) end
 end
 
 --- The body of a GET of `url`, from within a coroutine (use async()). An
