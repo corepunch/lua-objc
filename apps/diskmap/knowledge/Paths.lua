@@ -23,13 +23,16 @@ Paths.protected = {"/System", "/Library/Keychains"}
 Paths.homeFolders = {"", "/Library", "/Desktop", "/Documents", "/Downloads", "/Developer", "/Movies", "/Music",
 	"/Pictures", "/Public", "/Applications", "/.Trash", "/Library/Caches", "/Library/Application Support",
 	"/Library/Containers", "/Library/Group Containers", "/Library/Developer", "/Library/Developer/Xcode",
-	"/Library/Mobile Documents", "/Library/CloudStorage", "/Library/Logs", "/Library/Saved Application State",
+	"/Library/Mobile Documents", "/Library/CloudStorage", "/Library/Logs", "/Library/Saved Application State", "/Library/Developer/CoreSimulator",
 	"/Library/Application Scripts", "/Library/Fonts", "/Library/HTTPStorages", "/Library/WebKit"}
 
 -- Credentials, accounts, settings, and the mail and message stores, which
 -- only their apps can change safely. Nothing at or below these moves.
 Paths.homeProtected = {"/Library/Keychains", "/Library/Preferences", "/Library/Mail", "/Library/Messages",
 	"/Library/Accounts", "/Library/Cookies", "/Library/Passes", "/Library/IdentityServices", "/.ssh", "/.gnupg"}
+
+-- Registered simulator device sets are changed through Simulator or simctl.
+Paths.simulatorDevices = {"/Library/Developer/CoreSimulator/Devices", "/Library/Developer/XCTestDevices"}
 
 -- Each folder directly inside these is one app's or provider's whole cloud
 -- store; removing it removes the documents from every device.

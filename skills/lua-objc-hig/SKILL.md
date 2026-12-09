@@ -35,6 +35,7 @@ captures the rules most relevant to lua-objc's component set.
 - Accessibility: every icon-only control and search field needs a label. Support Dynamic Type, VoiceOver, and increased contrast.
 - Dark mode and appearances are automatic with semantic colors and materials. Test light, dark, and high contrast.
 - Alignment is exact: symbols and labels share columns; do not approximate with padding.
+- Center the status group horizontally and vertically in the available window content pane when loading, empty, or error is the primary state. Keep progress inline when existing results stay visible. Use flexible layout and verify the center when the window resizes.
 - Idle UI uses 0% CPU. No custom scroll or animation loops; use system facilities.
 
 ## Mapping HIG concepts to lua-objc

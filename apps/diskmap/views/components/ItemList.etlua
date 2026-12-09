@@ -15,6 +15,6 @@
   <% end %>
   <Column id="status" title="Status" width="<%= COLUMNS.status %>" minWidth="<%= COLUMNS.status %>" imageKey="statusIcon" imageColorKey="statusColor" imageSize="<%= COLUMNS.statusSymbol %>" labelStyle="iconOnly" helpKey="status" />
   <Column id="shareText" title="Size" width="<%= COLUMNS.share %>" minWidth="<%= COLUMNS.share %>" levelKey="relative" levelColorKey="levelColor" valueKey="size" loadingKey="calculating" />
-  <Column id="remove" title="Remove" width="<%= COLUMNS.review %>" minWidth="<%= COLUMNS.review %>" buttonSymbol="trash" enabledKey="removable" helpKey="removeHelp" />
+  <Column id="remove" title="Remove" width="<%= COLUMNS.review %>" minWidth="<%= COLUMNS.review %>" buttonSymbol="trash" imageKey="removeIcon" enabledKey="removable" helpKey="removeHelp" />
   <Column id="more" title="" width="<%= COLUMNS.more %>" minWidth="<%= COLUMNS.more %>" buttonSymbol="ellipsis.circle" buttonMenu="true" visibleKey="hasMenu" />
 </List>

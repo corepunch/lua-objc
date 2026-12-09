@@ -1,0 +1,41 @@
+<% local shell = ready and not unavailable and "ContentPage" or "TablePage" %>
+<<%= shell %> id="page">
+  <% if not ready then %>
+  <%- partial("../components/CenteredProgress.etlua", {text = "Reading memory usage…"}) %>
+  <% elseif unavailable then %>
+  <ContentUnavailable title="Memory and Simulators Unavailable" systemImage="exclamationmark.triangle" description="Use Refresh Memory to try again." flexGrow="1" flexBasis="0" maxHeight="infinity" />
+  <% else %>
+  <%- partial("../components/PageBreakdown.etlua", {bar = bar}) %>
+  <SectionHeader title="Running Simulators" detail="<%= busy and 'Shutting down simulators…' or '' %>">
+    <% if hasDevices then %>
+    <Button id="shutDownAll" title="Shut Down All…" systemImage="power" action="shutdownAll" disabled="<%= not canShutDownAll %>" />
+    <% end %>
+  </SectionHeader>
+  <% if simulatorError then %>
+  <%- partial("../components/Warning.etlua", {id = "simulatorError", text = simulatorError}) %>
+  <% elseif hasDevices then %>
+  <GroupBox>
+    <List id="devices" onColumnButton="shutdownDevice" scrollDisabled="true" drawsBackground="false" style="fullWidth" header="false" alternatingRows="false" gridLines="horizontal" rowHeight="44">
+      <Column id="name" title="Device" subtitleKey="subtitle" imageKey="icon" badgeColorKey="color" imageSize="28" minWidth="180" />
+      <Column id="detail" title="State" width="120" />
+      <Column id="shutdown" title="Shut Down" width="52" buttonSymbol="power" enabledKey="stoppable" helpKey="shutdownHelp" />
+    </List>
+  </GroupBox>
+  <% else %>
+  <Label text="No simulators are running." color="secondary" />
+  <% end %>
+  <SectionHeader title="Process Groups" detail="Resident memory for your processes. Shared pages can be counted in more than one process." />
+  <% if memoryError then %>
+  <%- partial("../components/Warning.etlua", {id = "memoryError", text = memoryError}) %>
+  <% elseif hasGroups then %>
+  <GroupBox>
+    <List id="groups" scrollDisabled="true" drawsBackground="false" style="fullWidth" header="false" alternatingRows="false" gridLines="horizontal" rowHeight="44">
+      <Column id="name" title="Group" subtitleKey="subtitle" imageKey="icon" badgeColorKey="color" imageSize="28" minWidth="180" />
+      <Column id="memory" title="Resident Memory" width="150" minWidth="130" levelKey="relative" levelColorKey="color" valueKey="size" />
+    </List>
+  </GroupBox>
+  <% else %>
+  <Label text="No resident memory was reported." color="secondary" />
+  <% end %>
+  <% end %>
+</<%= shell %>>

@@ -11,11 +11,17 @@ local page = Harness.mount("folder", host, {path = home .. "/Developer"})
 local rows = host.lists.folderList
 t.expect(#rows >= 7, "the folder's children are listed")
 t.expect(rows[1].bytes >= rows[2].bytes, "largest first")
+local displayedBytes = 0
+for _, row in ipairs(rows) do displayedBytes = displayedBytes + row.bytes end
+t.assertEqual(host.presented.bar.total, displayedBytes, "the folder bar includes exactly the displayed rows")
+t.assertEqual(rows[1].relative, rows[1].bytes / displayedBytes, "the row meter and header use the same denominator")
+t.assertEqual(rows[1].levelColor, host.presented.bar.segments[1].color, "the folder row meter uses the same color as its breakdown segment")
+
 t.assertEqual(rows[1].name, "rustle", "the biggest project leads")
 t.expect(rows[1].subtitle:find("items", 1, true) and rows[1].subtitle:find("written", 1, true), "a row says how many items and when it was written")
 t.assertEqual(host.presented.hidden.up, true, "Up is hidden at the measured folder")
 t.expect(host.presented.subtitle:find("~/Developer", 1, true), "the subtitle names the folder from home")
-t.expect(rows[1].removable == true and rows[1].removeHelp == "Move to Trash…", "a folder in the home folder can be removed")
+t.expect(rows[1].removable == true and rows[1].removeHelp == "Add to cleanup queue", "a folder in the home folder can be queued")
 
 -- An item another page measured reads as that item.
 local experiment
@@ -28,6 +34,8 @@ t.assertEqual(host.presented.title, "rustle", "looking inside titles the window 
 t.assertEqual(page:location().focus, home .. "/Developer/rustle", "the location names the focus")
 local inside = host.lists.folderList
 t.assertEqual(inside[1].name, "target", "the folder's contents are listed")
+t.expect(host.presented.bar.total < displayedBytes, "going inside a folder updates the bar's scope")
+
 t.expect(inside[1].subtitle:find("Cargo · Your decision", 1, true), "a measured build folder reads as what it is")
 t.assertEqual(host.presented.hidden.up, false, "Up is offered inside")
 page.actions.up()

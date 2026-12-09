@@ -27,8 +27,8 @@
     </CommandMenu>
     <CommandMenu title="Storage">
       <MenuItem title="Measure Again" keyEquivalent="r" action="refresh" validate="canRefresh" />
-      <MenuItem title="Stop Measuring" keyEquivalent="." action="cancel" validate="canCancel" />
       <Separator />
+      <MenuItem title="Cleanup Queue" action="cleanup" />
       <MenuItem title="Action History" action="history" />
       <Separator />
       <MenuItem title="Storage Settings…" action="storageSettings" />
@@ -40,11 +40,12 @@
     <ToolbarItem id="back" label="Back" icon="chevron.left" tooltip="Show the previous page" action="back" validate="canGoBack" placement="navigation" />
     <ToolbarItem id="forward" label="Forward" icon="chevron.right" tooltip="Show the next page" action="forward" validate="canGoForward" placement="navigation" />
     <ToolbarSpacer />
-    <% if measuring then %>
-    <ToolbarItem id="measure" label="Stop" icon="stop.circle" tooltip="Stop measuring" action="cancel" />
+    <% if memoryPage then %>
+    <ToolbarItem id="refreshMemory" label="Refresh Memory" icon="arrow.clockwise" tooltip="Read current process memory and simulator state" action="refreshMemory" validate="canRefreshMemory" />
     <% else %>
-    <ToolbarItem id="measure" label="Measure Again" icon="arrow.clockwise" tooltip="Measure every source again" action="refresh" />
+    <ToolbarItem id="measure" label="Measure Again" icon="arrow.clockwise" tooltip="Measure every source again" action="refresh" validate="canRefresh" />
     <% end %>
     <ToolbarItem id="openFolder" label="Open Folder" icon="folder" tooltip="Look inside any folder" action="openFolder" />
+    <ToolbarItem id="cleanup" label="Cleanup Queue" icon="trash" badge="<%= cleanupCount or 0 %>" tooltip="<%= (cleanupCount or 0) > 0 and ('Review ' .. cleanupCount .. ' queued for cleanup') or 'Open the cleanup queue' %>" action="cleanup" />
   </Toolbar>
 </Window>

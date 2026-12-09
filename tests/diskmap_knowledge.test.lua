@@ -52,14 +52,16 @@ for _, category in ipairs(Categories) do
 	t.expect(type(category.summary) == "string" and type(category.empty) == "string", category.id .. " has a summary and an empty text")
 end
 
--- Build rules: every rule has a folder name, markers and a sentence; names
--- the search prunes include every rule's folder.
-local skip = {}
-for _, name in ipairs(Builds.skip) do skip[name] = true end
+-- Build candidates need a project marker or a recognized local cache.
+-- The search includes every rule's folder pattern, independently of its
+-- separate skip list for directories that must never produce a row.
+local Projects = require("apps.diskmap.helpers.Projects")
+local search = table.concat(Projects.findArguments({"/Users/test/Developer"}), "\0")
 for _, rule in ipairs(Builds.rules) do
-	t.expect(#rule.markers > 0 and type(rule.inner) == "table", rule.dirName .. " has markers and inner proofs")
+	t.expect((rule.localCache or (rule.markers and #rule.markers > 0)) and type(rule.inner) == "table",
+		rule.dirName .. " has a discovery rule and inner proofs")
 	t.expect(type(rule.what) == "string" and rule.what:match("%.$"), rule.dirName .. " says what it is")
-	t.expect(skip[rule.dirName], "the search never descends into " .. rule.dirName)
+	t.expect(search:find("-name\0" .. rule.dirName .. "\0", 1, true), "the search includes " .. rule.dirName)
 end
 t.expect(#Builds.dirNames() < #Builds.rules, "several rules share a folder name")
 

@@ -5,7 +5,7 @@ local Controller = {}; Controller.__index = Controller
 -- The menu bar: its actions and their validation. Window.etlua lays the
 -- menus out; this controller supplies what they do. `handlers` come from
 -- the root controller: `show(id, params)`, `destination()`, `measuring()`,
--- `refresh()`, `cancel()`, `history()`, `openFolder()`,
+-- `refresh()`, `history()`, `openFolder()`,
 -- `quickLook()`/`canQuickLook()` and `navigation`, the back/forward history.
 function Controller.new(service, handlers)
 	return setmetatable({service = service, handlers = handlers}, Controller)
@@ -16,8 +16,8 @@ function Controller:actions()
 	local actions = {
 		refresh = h.refresh,
 		canRefresh = function() return not h.measuring() end,
-		cancel = h.cancel,
-		canCancel = function() return h.measuring() end,
+		refreshMemory = h.refreshMemory,
+		canRefreshMemory = h.canRefreshMemory,
 		storageSettings = function() self.service.openSettings() end,
 		privacy = function() self.service.openSettings("privacy") end,
 		back = function() h.navigation:back() end,
@@ -25,6 +25,7 @@ function Controller:actions()
 		forward = function() h.navigation:forward() end,
 		canGoForward = function() return h.navigation:canGoForward() end,
 		history = h.history,
+		cleanup = h.cleanup,
 		openFolder = h.openFolder,
 		quickLook = h.quickLook,
 		canQuickLook = function() return h.canQuickLook() end,

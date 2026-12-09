@@ -53,6 +53,9 @@ function Paths.validate(path, home)
 	for _, folder in ipairs(lowered(Knowledge.homeProtected, home)) do
 		if Paths.within(key, folder) then return false, "Passwords, accounts, settings and messages are managed by their apps." end
 	end
+	for _, folder in ipairs(lowered(Knowledge.simulatorDevices, home)) do
+		if Paths.within(key, folder) then return false, "Simulator devices are managed through simctl." end
+	end
 	for _, folder in ipairs(lowered(Knowledge.cloudRoots, home)) do
 		if key:sub(1, #folder + 1) == folder .. "/" and not key:sub(#folder + 2):find("/", 1, true) then
 			return false, "Cloud storage root."

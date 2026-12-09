@@ -1,8 +1,10 @@
 local Flow = require("data.flow")
 local Keeps = require("apps.diskmap.models.Keeps")
+local Queue = require("apps.diskmap.models.CleanupQueue")
 local Verdict = require("apps.diskmap.helpers.Verdict")
 local Categories = require("apps.diskmap.models.Categories")
 local Remove = require("apps.diskmap.flows.Remove")
+local SimulatorActions = require("apps.diskmap.flows.SimulatorActions")
 local Rows = Flow:extend()
 
 -- Row actions for every list in Diskmap: the remove button, and the row's
@@ -12,7 +14,7 @@ local Rows = Flow:extend()
 
 -- Presents rows for a list: the verdict's symbol, the remove button's
 -- state and the share meter, with Keep applied.
-function Rows:present(rows, now)
+function Rows:present(rows, now, queueView)
 	local largest = 0
 	for _, row in ipairs(rows) do largest = math.max(largest, row.bytes or 0) end
 	local presented = {}
@@ -29,27 +31,44 @@ function Rows:present(rows, now)
 		row.color = category and category.color or "systemGray"
 		row.icon = row.icon or (row.directory == false and "doc" or "folder.fill")
 		local allowed, why = Remove.allowed(row)
-		row.removable = allowed
-		row.removeHelp = allowed and (Remove.verbs[row.action or "trash"] .. "…") or why
+		local queued = Queue:at(row.path)
+		row.removable = not Queue:running() and (queued ~= nil or allowed)
+		if queued then
+			row.status, row.statusIcon, row.statusColor = "Queued · " .. Remove.verbs[queued.action or "trash"], "checkmark.circle.fill", "systemBlue"
+			row.removeIcon = "arrow.uturn.backward"
+			row.removeHelp = "Put Back"
+			if queueView then
+				local verb = Remove.verbs[queued.action or "trash"]
+				row.detail = row.detail and row.detail .. "\n" .. verb or verb
+			end
+		else
+			row.removeHelp = allowed and ("Queue · " .. Remove.verbs[row.action or "trash"]) or why
+		end
+		if row.state == "measured" and not row.detail then
+			if allowed then row.detail = Remove.verbs[row.action or "trash"]
+			elseif row.verdict == "owner" then row.detail = "In its app" end
+		end
 		row.hasMenu = row.path ~= nil
 		table.insert(presented, row)
 	end
 	return presented
 end
 
--- Removes one row after confirmation.
+-- Toggles one row in the cleanup queue.
 function Rows:remove(row)
-	return self:flow("Remove"):rows({row})
+	local queued = Queue:at(row.path)
+	if queued then return self:flow("Cleanup"):unqueue(queued.id) end
+	return self:flow("Cleanup"):add({row})
 end
 
--- Removes every row with a safe verdict, after one confirmation.
+-- Queues every row with a safe verdict.
 function Rows:removeSafe(rows)
 	local safe = {}
 	for _, row in ipairs(rows) do
 		if row.verdict == "safe" and Remove.allowed(row) then table.insert(safe, row) end
 	end
 	if #safe == 0 then return false end
-	return self:flow("Remove"):rows(safe)
+	return self:flow("Cleanup"):add(safe)
 end
 
 function Rows:menu(row)
@@ -65,8 +84,19 @@ function Rows:menu(row)
 	end
 	local function separator() if items[#items] and not items[#items].separator then table.insert(items, {separator = true}) end end
 	separator()
-	if Remove.allowed(row) then
-		table.insert(items, {title = Remove.verbs[row.action or "trash"] .. "…", systemImage = "trash", action = function() self:remove(row) end})
+	if row.registered then
+		if row.deviceState == "Booted" then
+			table.insert(items, {title = "Shut Down…", systemImage = "power",
+				action = function() SimulatorActions(self):shutdown(row) end})
+		elseif row.running == false and row.available and not Keeps:contains(row.id) and not Queue:at(row.path) then
+			table.insert(items, {title = "Queue Device Deletion", systemImage = "trash",
+				action = function() SimulatorActions(self):delete(row) end})
+		end
+	end
+	if Queue:at(row.path) then
+		table.insert(items, {title = "Put Back", systemImage = "arrow.uturn.backward", action = function() self:remove(row) end})
+	elseif Remove.allowed(row) then
+		table.insert(items, {title = "Queue · " .. Remove.verbs[row.action or "trash"], systemImage = "trash", action = function() self:remove(row) end})
 	end
 	if row.id and row.verdict ~= "system" then
 		local kept = Keeps:contains(row.id)

@@ -6,12 +6,25 @@ Xcode, the simulator, Git, the package managers, the editors, the AI tools
 and macOS put the data developers lose space to, measures only those places,
 and says for each item who owns it, what it is and whether it can go.
 
+The Diskmap menu-bar icon shows running simulators first. Use a device's
+submenu to shut it down or queue a shut-down device for deletion.
+The icon stays available when you close the main window.
+
 ## Pages
+
+- **Memory**: resident memory grouped by app and its identifiable helper
+  processes. Refresh for the latest snapshot. Shut down a running simulator
+  from its row or stop all booted simulators together with `simctl shutdown all`.
 
 - **Overview**: what can go now, the disk as one bar with a segment per
   source (the bar System Settings › Storage draws), and the sources ranked by
   size. *Remove Everything Safe…* removes every safe item after one
   confirmation that lists them.
+- **Recent Disk Activity**: allocated space in files created or modified
+  in the last 14 days. See locations by size or inspect the largest files.
+  The scan covers known hotspots such as simulator data, Codex update
+  staging and session data, project builds and Git objects, release
+  archives, and swap. APFS clones can share those blocks.
 - **Xcode**: DerivedData per project (a project that no longer exists is
   safe; the rest Xcode rebuilds on the next build), device support per OS
   version (the newest per platform is kept), archives oldest first (never
@@ -21,7 +34,9 @@ and says for each item who owns it, what it is and whether it can go.
   device folders. A device whose runtime is gone, or a folder simctl no
   longer lists, is safe to delete; a stale device can be erased; a runtime
   no device uses is safe. Changes go through `simctl`.
-- **Projects**: build folders found beside their markers in the folders
+- **Projects**: build output, installed dependencies, compiler caches and
+  mixed output in separate sections. Diskmap finds folders beside their
+  project markers in the locations
   people keep projects in (`~/Developer`, `code`, `Projects`, … and folders
   you add), with when each was last built and when its sources were last
   edited. A proven build folder idle for three months is safe; a build older
@@ -37,9 +52,10 @@ and says for each item who owns it, what it is and whether it can go.
 - **Editors**: caches Visual Studio Code, Cursor, Zed and JetBrains rebuild,
   and their extensions, where an older version beside a newer one is a
   leftover.
-- **AI Tools**: Codex, Claude, OpenCode and Grok, folder by folder:
-  transcripts are yours to decide about, caches and downloaded runtimes
-  rebuild, local models are removed with their tool.
+- **AI Tools**: Codex, Claude, OpenCode and Grok in separate sections.
+  Diskmap lists updater copies, browser and graphics caches, CLI caches,
+  and downloaded runtimes. Conversation history, session databases, and unknown agent state stay
+  with the owning tool.
 - **System Data**: what macOS Storage lumps together, taken apart: the
   other volumes by their own size (Preboot, swap, Recovery), the downloaded
   asset store (simulator runtimes, Siri, dictionaries, documentation), your
@@ -59,9 +75,17 @@ dictionary, never a guess; the row's tooltip gives the reason.
 
 ## Removing
 
-Nothing moves until you confirm. A row's trash button, its menu, *Remove
-Safe Items…* on a page and *Remove Everything Safe…* on the Overview all
-show one confirmation naming every item and what happens to it. Each item is
+**Smart Cleanup** uses the read-only export of `~/Developer/cleanup/Makefile`
+to find the default cleanup candidates. It adds them to the Cleanup Queue,
+with the actions visible beside the items. System Data shows additional
+locations from the Makefile’s review list. When needed, Homebrew and uv run
+their own cleanup commands after confirmation.
+
+Row trash buttons and *Queue Safe Items* add entries to the Cleanup Queue.
+The toolbar trash icon shows how many items are queued. Open it to review
+the action for each item. **Put Back** removes the pending action from either view. *Clean Up…* asks for
+one confirmation before executing the batch. Failed or skipped entries
+stay in the queue for review. Each item is
 checked again just before it goes (`helpers/Verify.lua`): one whose app is
 open, whose project file is gone, that was replaced, or whose simulator or
 worktree state changed is skipped with its reason. Folders go to the Trash;

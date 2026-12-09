@@ -54,6 +54,13 @@ static void lua_menu_fill_from_stack(lua_State *L, NSMenu *menu) {
 		}
 		lua_pop(L, 1);
 
+		lua_getfield(L, -1, "children");
+		if (lua_istable(L, -1)) {
+			NSMenu *submenu = [[NSMenu alloc] initWithTitle:title];
+			submenu.autoenablesItems = NO;
+			lua_menu_fill_from_stack(L, submenu);
+			item.submenu = submenu;
+		} else lua_pop(L, 1);
 		[menu addItem:item];
 		lua_pop(L, 1);
 	}
@@ -62,12 +69,19 @@ static void lua_menu_fill_from_stack(lua_State *L, NSMenu *menu) {
 
 @interface LuaContextMenuBuilder : NSObject <NSMenuDelegate>
 @property (nonatomic) LuaReg *reg;
+@property (nonatomic) LuaReg *onOpen;
 @end
 
 @implementation LuaContextMenuBuilder
 
 - (void)dealloc {
 	[_reg dispose];
+	[_onOpen dispose];
+}
+
+- (void)menuWillOpen:(NSMenu *)menu {
+	lua_State *L = lua_reg_live_state(_onOpen);
+	if (L && lua_reg_push(_onOpen)) lua_objc_pcall(L, 0, 0, "menu open");
 }
 
 - (void)menuNeedsUpdate:(NSMenu *)menu {
@@ -97,6 +111,52 @@ static int bridge_add_context_menu(lua_State *L) {
 	view.menu = menu;
 	objc_setAssociatedObject(view, &kContextMenuDelegateKey, builder,
 		OBJC_ASSOCIATION_RETAIN);
+	return 0;
+}
+
+#pragma mark - Menu Bar
+
+static int bridge_status_menu(lua_State *L) {
+	NSString *symbol = @(luaL_checkstring(L, 1));
+	NSString *label = @(luaL_checkstring(L, 2));
+	LuaReg *items = lua_reg_opt(L, 3);
+	luaL_argcheck(L, items != nil, 3, "menu content callback required");
+	LuaContextMenuBuilder *builder = [LuaContextMenuBuilder new];
+	builder.reg = items;
+	builder.onOpen = lua_reg_opt(L, 4);
+	NSStatusItem *item = [NSStatusBar.systemStatusBar statusItemWithLength:NSVariableStatusItemLength];
+	NSImage *image = [NSImage imageWithSystemSymbolName:symbol accessibilityDescription:label];
+	image.template = YES;
+	item.button.image = image;
+	if (!image) item.button.title = label;
+	item.button.toolTip = label;
+	[item.button setAccessibilityLabel:label];
+
+	NSMenu *menu = [[NSMenu alloc] initWithTitle:label];
+	menu.delegate = builder;
+	menu.autoenablesItems = NO;
+	item.menu = menu;
+	objc_setAssociatedObject(item, &kContextMenuDelegateKey, builder, OBJC_ASSOCIATION_RETAIN);
+	push_objc(L, item, "nsobject");
+	return 1;
+}
+
+static int bridge_refresh_status_menu(lua_State *L) {
+	id item = check_objc(L, 1);
+	luaL_argcheck(L, [item isKindOfClass:NSStatusItem.class], 1, "expected a status item");
+	NSMenu *menu = [item menu];
+	LuaContextMenuBuilder *builder = objc_getAssociatedObject(item, &kContextMenuDelegateKey);
+	[builder menuNeedsUpdate:menu];
+	return 0;
+}
+
+static int bridge_remove_status_menu(lua_State *L) {
+	id item = check_objc(L, 1);
+	luaL_argcheck(L, [item isKindOfClass:NSStatusItem.class], 1, "expected a status item");
+	if (![item menu]) return 0;
+	[item setMenu:nil];
+	[NSStatusBar.systemStatusBar removeStatusItem:item];
+	objc_setAssociatedObject(item, &kContextMenuDelegateKey, nil, OBJC_ASSOCIATION_RETAIN);
 	return 0;
 }
 

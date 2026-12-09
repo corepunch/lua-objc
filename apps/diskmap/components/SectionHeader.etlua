@@ -1,0 +1,13 @@
+<VStack flexShrink="1" spacing="2" alignment="leading" maxWidth="infinity">
+  <HStack spacing="12" alignment="center" maxWidth="infinity">
+    <Label text="<%= title %>" size="15" weight="semibold" />
+    <Spacer />
+    <% if size and size ~= "" then %>
+    <Label text="<%= size %>" size="13" weight="semibold" monospacedDigit="true" />
+    <% end %>
+    <ContentPresenter />
+  </HStack>
+  <% if detail and detail ~= "" then %>
+  <Label text="<%= detail %>" size="11" color="secondary" maxWidth="infinity" lines="0" />
+  <% end %>
+</VStack>

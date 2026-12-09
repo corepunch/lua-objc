@@ -1,5 +1,13 @@
-<% -- The result of the last removal, at the top of the page: one symbol and the sentences. %>
-<HStack <% if id then %>id="<%= id %>" <% end %>maxWidth="infinity" spacing="8" alignment="center">
-  <SystemImage name="checkmark.circle.fill" size="13" color="systemGreen" />
-  <Label <% if id then %>id="<%= id %>Text" <% end %>text="<%= text %>" size="12" color="secondary" flexGrow="1" flexBasis="0" flexShrink="1" lines="0" />
-</HStack>
+<%
+  local headline, details = (text or ""):match("^([^\n]*)\n?(.*)$")
+  local failed = headline == "Nothing was cleaned up"
+%>
+<VStack <% if id then %>id="<%= id %>" <% end %>maxWidth="infinity" spacing="3" alignment="leading">
+  <HStack spacing="8" alignment="center" maxWidth="infinity">
+    <SystemImage name="<%= failed and 'exclamationmark.circle.fill' or 'checkmark.circle.fill' %>" size="13" color="<%= failed and 'systemOrange' or 'systemGreen' %>" />
+    <Label <% if id then %>id="<%= id %>Text" <% end %>text="<%= headline %>" size="12" color="secondary" flexGrow="1" flexBasis="0" flexShrink="1" lines="1" truncation="tail" />
+  </HStack>
+  <% if details ~= "" then %>
+  <Label text="<%= details %>" size="11" color="secondary" maxWidth="infinity" lines="0" />
+  <% end %>
+</VStack>

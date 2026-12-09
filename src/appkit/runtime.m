@@ -416,8 +416,13 @@ LUA_NUMBER_ACCESSORS(fitDiameter, setFitDiameter, kFitDiameterKey, 0, MAX(0, val
 @end
 
 @interface LuaWindow : NSWindow
+@property(nonatomic) BOOL hidesOnClose;
 @end
 @implementation LuaWindow
+- (void)performClose:(id)sender {
+	if (self.hidesOnClose && !self.attachedSheet) [self orderOut:sender];
+	else [super performClose:sender];
+}
 @end
 
 /* AppKit lazily creates private helper windows (e.g. the text-input cursor

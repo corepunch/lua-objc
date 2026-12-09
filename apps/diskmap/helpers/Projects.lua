@@ -1,5 +1,6 @@
 local Builds = require("apps.diskmap.knowledge.Builds")
 local Format = require("apps.diskmap.helpers.Format")
+local Paths = require("apps.diskmap.helpers.Paths")
 local Projects = {}
 
 -- Build folders beside their projects: the search that finds them and the
@@ -17,19 +18,29 @@ Projects.staleDays = 90
 function Projects.findArguments(roots)
 	local argv = {"/usr/bin/find"}
 	for _, root in ipairs(roots) do table.insert(argv, root) end
-	for _, value in ipairs({"-maxdepth", tostring(Builds.depth), "-type", "d", "("}) do table.insert(argv, value) end
-	for index, name in ipairs(Builds.dirNames()) do
-		if index > 1 then table.insert(argv, "-o") end
-		table.insert(argv, "-name"); table.insert(argv, name)
+	local function append(...)
+		for _, value in ipairs({...}) do table.insert(argv, value) end
 	end
-	for _, value in ipairs({")", "-print", "-prune"}) do table.insert(argv, value) end
+	local function names(patterns)
+		append("(")
+		for index, name in ipairs(patterns) do
+			if index > 1 then append("-o") end
+			append("-name", name)
+		end
+		append(")")
+	end
+	append("-xdev", "-maxdepth", tostring(Builds.depth), "-type", "d", "(")
+	names(Builds.skip)
+	append("-prune", "-o")
+	names(Builds.dirNames())
+	append("-print0", "(", "-name", ".build", "-o", "-prune", ")", ")")
 	return argv
 end
 
 -- The rules whose folder name is `name`.
 function Projects.rulesFor(name)
 	local rules = {}
-	for _, rule in ipairs(Builds.rules) do if rule.dirName == name then table.insert(rules, rule) end end
+	for _, rule in ipairs(Builds.rules) do if Projects.markerMatches(rule.dirName, name) then table.insert(rules, rule) end end
 	return rules
 end
 
@@ -42,12 +53,26 @@ end
 
 -- A folder inside a tool's own data (a worktree's `.claude`, a `.opencode`
 -- install) is not a project of the person's.
-function Projects.isToolFolder(parent, root)
+function Projects.isToolFolder(parent, root, name)
 	local rest = parent:sub(#root + 2)
 	for part in rest:gmatch("[^/]+") do
-		if part:sub(1, 1) == "." and part ~= ".claude" then return true end
+		if part:sub(1, 1) == "." and part ~= ".build"
+			and not (part == ".opencode" and name == "node_modules") then return true end
 	end
 	return false
+end
+
+function Projects.rootFor(path, roots)
+	local nearest
+	for _, root in ipairs(roots) do
+		if Paths.within(path, root) and (not nearest or #root > #nearest) then nearest = root end
+	end
+	return nearest
+end
+
+-- Read-only Git check used before a project output moves to the Trash.
+function Projects.trackedArguments(repository, path)
+	return {"/usr/bin/git", "-C", repository, "--literal-pathspecs", "ls-files", "-z", "--", path}
 end
 
 -- "my-app/apps/mobile/ios": the project named from its repository root.

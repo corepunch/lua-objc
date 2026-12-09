@@ -43,6 +43,7 @@ typedef struct {
 	uint32_t error;
 	attrreference_t name;
 	fsobj_type_t type;
+	struct timespec created;
 	struct timespec modified;
 	struct timespec accessed;
 	uint32_t flags;
@@ -77,7 +78,8 @@ typedef struct { uint64_t inode; dev_t device; } ScanIdentity;
 // Optional summaries requested through `start(roots, exclusions, options)`.
 @property NSUInteger fileLimit;
 @property uint64_t minimumFileBytes;
-@property NSTimeInterval oldBefore;
+@property NSTimeInterval oldBefore, recentSince;
+@property uint64_t recentBytes, createdBytes;
 @property BOOL collectsExtensions, collectsBreakdown;
 @property NSMutableArray<NSDictionary *> *largeFiles, *oldFiles;
 @property NSMutableDictionary<NSString *, NSMutableArray *> *extensions;
@@ -202,14 +204,25 @@ static NSUInteger identityHash(ScanIdentity key) {
 // Records one counted regular file in the optional summaries. A file's last
 // use is the later of modification and access, so a file read yesterday is
 // never reported as old.
-- (void)summarize:(NSString *)path name:(const char *)name bytes:(uint64_t)bytes modified:(struct timespec)modified accessed:(struct timespec)accessed {
+- (void)summarize:(NSString *)path name:(const char *)name bytes:(uint64_t)bytes created:(struct timespec)created modified:(struct timespec)modified accessed:(struct timespec)accessed {
 	os_unfair_lock_lock(&_lock);
-	[self summarizeLocked:path name:name bytes:bytes modified:modified accessed:accessed];
+	[self summarizeLocked:path name:name bytes:bytes created:created modified:modified accessed:accessed];
 	os_unfair_lock_unlock(&_lock);
 }
-- (void)summarizeLocked:(NSString *)path name:(const char *)name bytes:(uint64_t)bytes modified:(struct timespec)modified accessed:(struct timespec)accessed {
+- (void)summarizeLocked:(NSString *)path name:(const char *)name bytes:(uint64_t)bytes created:(struct timespec)created modified:(struct timespec)modified accessed:(struct timespec)accessed {
 	NSTimeInterval changed = modified.tv_sec + modified.tv_nsec / 1e9;
 	NSTimeInterval used = MAX(changed, accessed.tv_sec + accessed.tv_nsec / 1e9);
+	if (self.recentSince > 0) {
+		NSTimeInterval born = created.tv_sec + created.tv_nsec / 1e9;
+		if (born < self.recentSince && changed < self.recentSince) return;
+		self.recentBytes += bytes;
+		if (born >= self.recentSince) self.createdBytes += bytes;
+		if (self.fileLimit && bytes >= self.minimumFileBytes) {
+			NSDictionary *file = @{@"path": path, @"bytes": @(bytes), @"modified": @(changed), @"created": @(born)};
+			[self rank:file bytes:bytes into:self.largeFiles];
+		}
+		return;
+	}
 	BOOL old = self.oldBefore > 0 && used > 0 && used < self.oldBefore;
 	if (old) { self.oldBytes += bytes; self.oldCount++; }
 	if (self.collectsExtensions) {
@@ -266,7 +279,7 @@ static NSTimeInterval lastUse(struct timespec modified, struct timespec accessed
 	NSMutableArray<NSString *> *childNames = [NSMutableArray array], *childPaths = [NSMutableArray array];
 	if (!buffer) { self.failure = @"Not enough memory for directory metadata."; return bytes; }
 	struct attrlist attrs = {.bitmapcount = ATTR_BIT_MAP_COUNT,
-		.commonattr = ATTR_CMN_RETURNED_ATTRS | ATTR_CMN_ERROR | ATTR_CMN_NAME | ATTR_CMN_OBJTYPE | ATTR_CMN_MODTIME | ATTR_CMN_ACCTIME | ATTR_CMN_FLAGS | ATTR_CMN_FILEID,
+		.commonattr = ATTR_CMN_RETURNED_ATTRS | ATTR_CMN_ERROR | ATTR_CMN_NAME | ATTR_CMN_OBJTYPE | ATTR_CMN_CRTIME | ATTR_CMN_MODTIME | ATTR_CMN_ACCTIME | ATTR_CMN_FLAGS | ATTR_CMN_FILEID,
 		.fileattr = ATTR_FILE_TOTALSIZE | ATTR_FILE_ALLOCSIZE};
 	while (![self stopped]) {
 		int count = getattrlistbulk(fd, &attrs, buffer, ScanBufferSize, FSOPT_PACK_INVAL_ATTRS);
@@ -303,6 +316,7 @@ static NSTimeInterval lastUse(struct timespec modified, struct timespec accessed
 				[childPaths addObject:child];
 			} else if (entry.type == VREG) {
 				uint64_t inode = entry.inode; off_t allocated = entry.allocated, logical = entry.logical;
+				struct timespec created = (entry.returned.commonattr & ATTR_CMN_CRTIME) ? entry.created : (struct timespec){0};
 				struct timespec modified = entry.modified, accessed = entry.accessed;
 				if (!(entry.returned.commonattr & ATTR_CMN_FILEID) || !(entry.returned.fileattr & ATTR_FILE_ALLOCSIZE)) {
 					struct stat fileStat;
@@ -310,7 +324,7 @@ static NSTimeInterval lastUse(struct timespec modified, struct timespec accessed
 					if (!S_ISREG(fileStat.st_mode) || fileStat.st_dev != device) continue;
 					inode = fileStat.st_ino; allocated = fileStat.st_blocks * 512; logical = fileStat.st_size;
 					dataless = (fileStat.st_flags & SF_DATALESS) != 0;
-					modified = fileStat.st_mtimespec; accessed = fileStat.st_atimespec;
+					created = fileStat.st_birthtimespec; modified = fileStat.st_mtimespec; accessed = fileStat.st_atimespec;
 				}
 				[self countVisited];
 				if (allocated < 0) { [self issue:child code:EIO]; continue; }
@@ -320,7 +334,7 @@ static NSTimeInterval lastUse(struct timespec modified, struct timespec accessed
 					bytes += fileBytes;
 					if (dataless) [self countCloud:(uint64_t)MAX(0, logical) files:1];
 					else [self countLogical:(uint64_t)MAX(0, logical)];
-					[self summarize:child name:name bytes:fileBytes modified:modified accessed:accessed];
+					[self summarize:child name:name bytes:fileBytes created:created modified:modified accessed:accessed];
 				}
 				if (depth == 0) [self breakdown:component bytes:alreadyCounted ? 0 : fileBytes directory:NO];
 				if (!alreadyCounted) {
@@ -478,7 +492,7 @@ static uint64_t volumeUsedBytes(NSString *path) {
 			BOOL alreadyCounted = [self seenInode:st.st_ino device:st.st_dev];
 			uint64_t fileBytes = (uint64_t)st.st_blocks * 512;
 			NSString *logicalPath = self.logicalRoots[path] ?: path;
-			if (!alreadyCounted) [self summarize:logicalPath name:name bytes:fileBytes modified:st.st_mtimespec accessed:st.st_atimespec];
+			if (!alreadyCounted) [self summarize:logicalPath name:name bytes:fileBytes created:st.st_birthtimespec modified:st.st_mtimespec accessed:st.st_atimespec];
 			BOOL evicted = (st.st_flags & SF_DATALESS) != 0 && !alreadyCounted;
 			if (self.treeDepth) rootFolder = @{@"name": logicalPath.lastPathComponent, @"kb": @(alreadyCounted ? 0 : fileBytes / 1024.0),
 				@"used": @(lastUse(st.st_mtimespec, st.st_atimespec)), @"directory": @NO};
@@ -492,6 +506,12 @@ static uint64_t volumeUsedBytes(NSString *path) {
 	if (self.collectsBreakdown) [self.breakdowns addObject:self.currentBreakdown ?: @[]];
 	self.currentBreakdown = nil;
 	if (self.treeDepth) [self.folderTrees addObject:rootFolder ?: NSNull.null];
+	if (tree && self.recentSince > 0) {
+		NSMutableDictionary *recentTree = [tree mutableCopy];
+		recentTree[@"recentBytes"] = @(self.recentBytes);
+		recentTree[@"createdBytes"] = @(self.createdBytes);
+		tree = recentTree;
+	}
 	[self.trees addObject:tree ?: NSNull.null];
 	[self.states addObject:state ?: (self.errors > before ? @"unreadable" : @"measured")];
 }
@@ -529,7 +549,8 @@ static uint64_t volumeUsedBytes(NSString *path) {
 			for (NSString *path in self.roots) {
 				if ([self stopped]) break;
 				self.currentRoot = path;
-				@autoreleasepool { [self root:path]; [self publish:NO]; }
+				self.recentBytes = self.createdBytes = 0;
+			@autoreleasepool { [self root:path]; [self publish:NO]; }
 			}
 		} @catch (NSException *exception) { self.failure = exception.reason ?: @"Native scan failed."; }
 		self.currentRoot = nil;
@@ -672,6 +693,8 @@ static StorageScanJob *newJob(lua_State *L) {
 		job.fileLimit = MIN((NSUInteger)files, ScanFileLimit);
 		lua_getfield(L, 3, "minimumFileBytes");
 		job.minimumFileBytes = (uint64_t)MAX(0, luaL_optnumber(L, -1, 0)); lua_pop(L, 1);
+		lua_getfield(L, 3, "recentSince");
+		job.recentSince = luaL_optnumber(L, -1, 0); lua_pop(L, 1);
 		lua_getfield(L, 3, "oldBefore");
 		job.oldBefore = luaL_optnumber(L, -1, 0); lua_pop(L, 1);
 		lua_getfield(L, 3, "extensions");

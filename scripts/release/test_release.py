@@ -17,7 +17,7 @@ from credentials import required_secrets
 from adventure_arena import ORIGINAL_BOOKS, prepare_workspace
 from release import apps, build_number, bundle_macos, compile_command, main, publish, release_version, store_package
 from bundle import copy_tree, main as bundle_app
-from sign import distribution_identity, profile_entitlements, sign_bundle
+from sign import distribution_identity, profile_entitlements, sign_bundle, sign_store
 from toolchain import select_xcode
 
 
@@ -85,6 +85,24 @@ class SigningTests(unittest.TestCase):
                                f'1) {digest} "Apple Distribution: Test (TEAM)" (CSSMERR_TP_CERT_EXPIRED)'):
                 with self.assertRaises(ValueError):
                     distribution_identity(profile(platform), identities, platform)
+
+    def test_embedded_store_profile_is_world_readable_even_if_source_is_private(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            bundle = root / 'Test.app'
+            contents = bundle / 'Contents'
+            contents.mkdir(parents=True)
+            (contents / 'Info.plist').write_bytes(plistlib.dumps({'CFBundleIdentifier': 'org.luaobjc.test'}))
+            source = root / 'private.provisionprofile'
+            source.write_bytes(b'profile')
+            source.chmod(0o600)
+            digest = hashlib.sha1(b'certificate').hexdigest().upper()
+            identities = f'1) {digest} "Apple Distribution: Test (TEAM)"'
+            with patch('sign.subprocess.check_output', side_effect=[plistlib.dumps(profile('macos')), identities]), \
+                 patch('sign.sign_bundle'):
+                sign_store(bundle, 'macos', source, {'com.apple.security.app-sandbox': True})
+            self.assertEqual((contents / 'embedded.provisionprofile').stat().st_mode & 0o777, 0o644)
+            self.assertEqual(source.stat().st_mode & 0o777, 0o600)
 
     def test_nested_code_signed_before_bundle(self):
         with tempfile.TemporaryDirectory() as directory, patch('sign.subprocess.run') as run:

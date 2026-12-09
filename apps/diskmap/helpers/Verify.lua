@@ -82,8 +82,17 @@ end
 -- skip reasons ("2 skipped because Xcode was open"), and free space before,
 -- now and after emptying the Trash.
 function Verify.summary(result)
-	local lines = {}
-	table.insert(lines, Format.size(result.movedBytes or 0) .. " moved to the Trash · " .. Format.plural(result.moved or 0, "item"))
+	local lines, actions = {}, {}
+	if (result.moved or 0) > 0 then
+		table.insert(actions, Format.size(result.movedBytes or 0) .. " moved to the Trash · " .. Format.plural(result.moved, "item"))
+	end
+	if (result.erased or 0) > 0 then table.insert(actions, "Erased " .. Format.plural(result.erased, "simulator")) end
+	if (result.devicesDeleted or 0) > 0 then table.insert(actions, "Deleted " .. Format.plural(result.devicesDeleted, "simulator device")) end
+	if (result.runtimesDeleted or 0) > 0 then table.insert(actions, "Deleted " .. Format.plural(result.runtimesDeleted, "runtime")) end
+	if (result.worktrees or 0) > 0 then table.insert(actions, "Removed " .. Format.plural(result.worktrees, "worktree")) end
+	if (result.packageCleanups or 0) > 0 then table.insert(actions, "Ran " .. Format.plural(result.packageCleanups, "package manager cleanup")) end
+	if (result.pruned or 0) > 0 then table.insert(actions, "Pruned " .. Format.plural(result.pruned, "worktree registration")) end
+	table.insert(lines, #actions > 0 and table.concat(actions, " · ") or "Nothing was cleaned up")
 	local order, counts = {}, {}
 	for _, reason in ipairs(result.skipped or {}) do
 		if not counts[reason] then counts[reason] = 0; table.insert(order, reason) end
@@ -93,8 +102,11 @@ function Verify.summary(result)
 		table.insert(lines, counts[reason] .. " skipped because " .. reason)
 	end
 	if result.freeBefore and result.freeNow then
-		table.insert(lines, "Free before: " .. Format.size(result.freeBefore) .. " · Free now: " .. Format.size(result.freeNow)
-			.. " · After emptying the Trash, up to " .. Format.size(result.freeNow + (result.movedBytes or 0)))
+		local space = "Free before: " .. Format.size(result.freeBefore) .. " · Free now: " .. Format.size(result.freeNow)
+		if (result.movedBytes or 0) > 0 then
+			space = space .. " · After emptying the Trash, up to " .. Format.size(result.freeNow + result.movedBytes)
+		end
+		table.insert(lines, space)
 	end
 	return table.concat(lines, "\n")
 end

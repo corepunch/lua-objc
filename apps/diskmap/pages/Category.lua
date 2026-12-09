@@ -2,6 +2,7 @@ local Model = require("data.model")
 local Categories = require("apps.diskmap.models.Categories")
 local Items = require("apps.diskmap.models.Items")
 local Format = require("apps.diskmap.helpers.Format")
+local Breakdown = require("apps.diskmap.helpers.Breakdown")
 
 -- One route for the eight sources: `<Page route="category" category="xcode">`.
 -- Each page is the rows its source wrote (services/Sources.lua) in the
@@ -24,7 +25,10 @@ local SECTIONS = {
 		{id = "caches", title = "Caches", detail = "What the simulator rebuilds when it next boots."},
 	},
 	projects = {
-		{id = "builds", title = "Build Output", detail = "Folders a build tool made beside its project. Safe when the project has been idle for three months; otherwise the next build is slower without them."},
+		{id = "builds", title = "Build Output", detail = "Compiler output and indexes matched to their projects. Active projects may need to rebuild."},
+		{id = "dependencies", title = "Installed Dependencies", detail = "Packages and environments installed inside projects. The owning package manager can restore them."},
+		{id = "caches", title = "Project Caches", detail = "Reusable compiler modules and build state, measured separately from project files."},
+		{id = "mixed", title = "Mixed Build Folders", detail = "Look inside for release archives, saved media, worktrees, and other project data."},
 	},
 	worktrees = {
 		{id = "worktrees", title = "Linked Worktrees", detail = "Checkouts made beside a repository, by you or by a coding tool. Ready when every commit is on a remote and nothing is in progress."},
@@ -53,10 +57,9 @@ local SECTIONS = {
 		{id = "caches", title = "Caches", detail = "One folder per app. An app rebuilds its cache; quit it first. A folder no installed app claims is noted as such."},
 		{id = "logs", title = "Logs", detail = "Logs of your apps and of macOS. Old ones can go; the unified log is managed by macOS."},
 		{id = "temporary", title = "Temporary Files", detail = "Scratch files of tools and apps. A tool still running would lose its working files."},
+		{id = "cleanupReview", title = "Cleanup Makefile Review", detail = "Additional locations listed by the cleanup Makefile. Shows container caches large enough to review."},
 	},
 }
-
-local LIST = {rowHeight = 44}
 
 local Category = {view = "pages/Category", queries = {rowMenu = true}}
 routes.category = Category
@@ -69,34 +72,46 @@ end
 function Category:data()
 	local now = os.time()
 	local category = self.category
-	local sections, count = {}, 0
+	local sections, count, bytes, safe, incomplete = {}, 0, 0, 0, false
 	local lists = {}
 	for _, section in ipairs(SECTIONS[category.id] or {}) do
 		local rows = Items:inSection(category.id, section.id)
 		if #rows > 0 then
 			count = count + #rows
-			local bytes, safe = 0, 0
-			for _, row in ipairs(rows) do bytes = bytes + (row.bytes or 0); if row.verdict == "safe" then safe = safe + (row.bytes or 0) end end
-			table.insert(sections, {id = section.id, title = section.title, detail = section.detail, listId = "list_" .. section.id,
-				size = Format.size(bytes) .. (safe > 0 and (" · " .. Format.size(safe) .. " safe") or ""),
-				height = #rows * LIST.rowHeight})
+			local sectionBytes, sectionSafe, sectionIncomplete = 0, 0, false
+			for _, row in ipairs(rows) do
+				local measured = Breakdown.bytes(row)
+				sectionBytes = sectionBytes + measured
+				if Items.safeToQueue(row) then sectionSafe = sectionSafe + measured end
+				sectionIncomplete = sectionIncomplete or row.partial or row.state ~= "measured" or row.bytes == nil
+			end
+			bytes, safe = bytes + sectionBytes, safe + sectionSafe
+			incomplete = incomplete or sectionIncomplete
+			table.insert(sections, {id = section.id, name = section.title, title = section.title, detail = section.detail,
+				listId = "list_" .. section.id, bytes = sectionBytes,
+				size = (sectionIncomplete and sectionBytes == 0 and "" or Format.atLeast(sectionBytes, sectionIncomplete))
+					.. (sectionSafe > 0 and (" · " .. Format.size(sectionSafe) .. " safe") or "")})
 			lists["list_" .. section.id] = self.rows:present(rows, now)
 		end
 	end
-	local bytes, safe, pending = category:totals()
 	local measuring = Model.db.scan.pending[category.id] == true
+	local canAddFolder = category.id == "projects" or category.id == "worktrees"
 	local subtitle
-	if measuring and count == 0 then subtitle = "Measuring…"
-	elseif count == 0 then subtitle = category.empty
-	else subtitle = Format.plural(count, "item") .. " · " .. Format.size(bytes) .. (safe > 0 and (" · " .. Format.size(safe) .. " safe to remove") or "") end
+	if measuring and bytes == 0 then subtitle = "Measuring…"
+	elseif count == 0 then subtitle = ""
+	else
+		subtitle = Format.plural(count, "item")
+		if bytes > 0 or not incomplete then subtitle = subtitle .. " · " .. Format.atLeast(bytes, incomplete) end
+		if safe > 0 then subtitle = subtitle .. " · " .. Format.size(safe) .. " safe to remove" end
+	end
 	local note = self.app.sourceNote and self.app.sourceNote(category.id) or nil
 	return {
-		title = category.title, subtitle = subtitle, summary = category.summary,
+		title = category.title, subtitle = subtitle, bar = Breakdown.build(sections, category.title),
+		phase = count > 0 and "results" or (measuring and "measuring" or "empty"), canAddFolder = canAddFolder,
 		sections = sections, lists = lists, note = note or "", notice = Model.db.notice or "",
-		hidden = {empty = count > 0 or measuring, measuring = not (measuring and count == 0), note = note == nil, notice = Model.db.notice == nil,
-			removeSafe = safe == 0, addFolder = category.id ~= "projects" and category.id ~= "worktrees"},
+		hidden = {note = note == nil, notice = Model.db.notice == nil, removeSafe = safe == 0, addFolder = not canAddFolder},
 		disabled = {removeSafe = safe == 0},
-		emptyTitle = "Nothing Here", emptyText = category.empty,
+		emptyText = note or category.empty,
 	}
 end
 

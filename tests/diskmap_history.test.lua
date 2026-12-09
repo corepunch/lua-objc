@@ -27,6 +27,30 @@ t.assertEqual(app.destination, "history", "a location opens its page")
 t.expect(app.window.title == "Action History", "the window is titled by the page")
 app:dispose()
 
+-- The native buttons must follow history even when scanning and the queue
+-- count stay the same between visits.
+local ns = require("AppKit")
+local bridge = require("AppKitNative")
+local Queue = require("apps.diskmap.models.CleanupQueue")
+local queuedApp = Harness.app({page = "/simulators"})
+local back = ns.ToolbarItem(queuedApp.window, "back").view
+local forward = ns.ToolbarItem(queuedApp.window, "forward").view
+local trash = ns.ToolbarItem(queuedApp.window, "cleanup").view
+t.expect(not back.enabled and not forward.enabled, "navigation starts disabled on the first page")
+queuedApp.page.actions.removeRow(nil, nil, {id = "7B3D1E5F-2A4C-4B6D-9E7F-1A2B3C4D5E6F"})
+bridge._invokeAction(trash)
+t.assertEqual(queuedApp.destination, "cleanup", "the toolbar trash opens the queue")
+t.expect(back.enabled and not forward.enabled, "Back enables immediately in the cleanup queue")
+bridge._invokeAction(back)
+t.assertEqual(queuedApp.destination, "simulators", "the native Back button returns to the source")
+t.expect(not back.enabled and forward.enabled, "Forward enables after going back")
+t.assertEqual(#Queue:all(), 1, "Back keeps the queued item")
+bridge._invokeAction(forward)
+t.assertEqual(queuedApp.destination, "cleanup", "the native Forward button returns to the queue")
+t.expect(back.enabled and not forward.enabled, "both buttons reflect the restored history position")
+t.assertEqual(#Queue:all(), 1, "Forward keeps the queued item")
+queuedApp:dispose()
+
 -- Launch flags.
 t.assertEqual(Provider.launch({"--showcase", "--page=xcode"}).page, "/xcode", "a page id is its location")
 t.assertEqual(Provider.launch({"--showcase", "--page=/folder//Users/me"}).page, "/folder//Users/me", "--page takes a location")

@@ -7,7 +7,10 @@ local Provider = require("apps.diskmap.services.Provider")
 local Keep = require("apps.diskmap.flows.Keep")
 local NavigationController = require("apps.diskmap.controllers.NavigationController")
 local CommandsController = require("apps.diskmap.controllers.CommandsController")
+local StatusMenu = require("apps.diskmap.controllers.StatusMenu")
+local ScanProgress = require("apps.diskmap.controllers.ScanProgressController")
 local Categories = require("apps.diskmap.models.Categories")
+local Queue = require("apps.diskmap.models.CleanupQueue")
 local Model = require("data.model")
 local PageController = require("data.pagecontroller")
 local Location = require("data.location")
@@ -36,9 +39,14 @@ function Controller.new(service, launch)
 		destination = function() return self.destination end,
 		measuring = function() return self.env.model.scan.running end,
 		refresh = function() self:measure() end,
-		cancel = function() self.env.sources:cancel(); self.env.model.scan.running = false; self:measuringChanged() end,
+		refreshMemory = function() if self.destination == "memory" then self.page.actions.reload() end end,
+		canRefreshMemory = function()
+			return self.destination == "memory" and self.page.request.capture == nil
+				and not self.env.context.shuttingDownSimulators
+		end,
 		navigation = self.navigation,
 		history = function() self:show("history") end,
+		cleanup = function() self:show("cleanup") end,
 		openFolder = function() self:chooseFolder() end,
 		quickLook = function() self:quickLook() end,
 		canQuickLook = function() local page = self.page and self.page.request; return page ~= nil and page.canQuickLook ~= nil and page:canQuickLook() end,
@@ -60,7 +68,6 @@ end
 function Controller:presented(entry, data)
 	self.pageTitle, self.pageSubtitle = data.title or entry.title, data.subtitle or ""
 	if self.window then self.window.title, self.window.subtitle = self.pageTitle, self:windowSubtitle() end
-	self:updateToolbar()
 end
 
 -- Sidebar badges: each source's total.
@@ -79,9 +86,18 @@ function Controller:updateRows()
 	self.navigation:setBadges(self:badges())
 end
 
-function Controller:measure() self.env.sources:run() end
+function Controller:measure()
+	if self.env.closed or self.env.model.scan.running then return false end
+	return self.env.sources:run()
+end
 
 function Controller:measuringChanged()
+	if not self.env.model.scan.running then self.env:refreshCapacity() end
+	if self.starting then
+		if self.env.model.scan.running then self.progress:update()
+		else self:openMainWindow() end
+		return
+	end
 	self:updateToolbar()
 	self:updateRows()
 end
@@ -90,6 +106,7 @@ end
 -- chosen with Open Folder…, or `--folder=`) shows on the Folder Map.
 function Controller:openFolder(path)
 	if type(path) ~= "string" or path == "" then return false end
+	if not self.window then self.openOnLaunch = path; return true end
 	self:show("folder", {path = path})
 	return true
 end
@@ -140,6 +157,7 @@ end
 function Controller:located(entry, where)
 	if self.destination ~= entry.id then return end
 	self.navigation:visit(Location.format(entry, where), self.restoring)
+	self:updateToolbar()
 end
 
 function Controller:keep(id)
@@ -148,54 +166,101 @@ function Controller:keep(id)
 	self:updateRows()
 end
 
--- Window.etlua's data. Its toolbar follows the measurement as a SwiftUI
--- toolbar follows state: Measure Again while idle, Stop while measuring.
+-- Window.etlua's data. Measure Again is disabled during an active scan.
 function Controller:windowData()
 	local data = self.commands:data()
 	data.windowTitle, data.subtitle = self.pageTitle or "Diskmap", self:windowSubtitle()
 	data.actions = setmetatable({}, {__index = self.commandActions})
 	data.navigation = not self.launch.isolated
 	data.measuring = self.env.model.scan.running
+	data.memoryPage = self.destination == "memory"
+	data.cleanupCount = #Queue:all()
+	data.canGoBack, data.canGoForward = self.navigation:canGoBack(), self.navigation:canGoForward()
 	return data
 end
 
+local function toolbarKey(data)
+	return table.concat({tostring(data.measuring), data.cleanupCount, tostring(data.canGoBack), tostring(data.canGoForward), tostring(data.memoryPage)}, ":")
+end
+
 function Controller:updateToolbar()
-	local key = tostring(self.env.model.scan.running)
+	local data = self:windowData()
+	local key = toolbarKey(data)
 	if not self.window or self.toolbarKey == key then return end
 	self.toolbarKey = key
-	self.window:updateToolbar(xml.toolbarFile(layout("Window"), self:windowData(), ns))
+	self.window:updateToolbar(xml.toolbarFile(layout("Window"), data, ns))
 end
 
 function Controller:createWindow()
+	if self.env.closed then return end
+	if self.window or self.startupWindow then return self.window or self.startupWindow end
 	self.env:prepare()
+	self.starting, self.openOnLaunch = true, self.launch.folder
+	self.progress = ScanProgress.new(self.env.model.scan, self.env.sources.order)
+	if not self.launch.isolated then
+		self.env.service.onOpenFiles(function(paths)
+			if paths[1] then self:openFolder(paths[1]) end
+			if self.window then ns.showWindow(self.window) end
+		end)
+	end
+	self:measure()
+	-- Showcase and fixture sources complete synchronously.
+	if self.window then return self.window end
+	self.startupWindow = ns.Window(self.progress:configuration(function()
+		if self.starting then
+			self.startupWindow = nil
+			self:dispose()
+		end
+	end))
+	-- The temporary window owns only its own callbacks. App work can
+	-- continue after it closes.
+	ns.Scope.pop()
+	return self.startupWindow
+end
+
+function Controller:openMainWindow()
+	local startupWindow = self.startupWindow
+	self.startupWindow, self.progress, self.starting = nil, nil, nil
 	local data = self:windowData()
-	self.toolbarKey = tostring(data.measuring)
+	self.toolbarKey = toolbarKey(data)
 	local cfg = render("Window", data)
 	self.shortcuts = self.commands:shortcuts(cfg.commands)
 	local content, contentRefs = render("Content", {actions = {
 		dropToOpen = function(paths) return paths[1] ~= nil and self:openFolder(paths[1]) end,
 	}})
 	cfg.content = content
+	cfg.hideOnClose = not self.launch.isolated and not _G.__headless
+	cfg.visible = startupWindow == nil
 	if not self.launch.isolated then cfg.sidebar = self.navigation:render() end
 	self.content = contentRefs.content
 	self.window = ns.Window(cfg)
 	if self.launch.page then self:go(self.launch.page) else self:show("overview") end
-	local onOpen = self.env.service.onOpenFiles
-	if not self.launch.isolated then onOpen(function(paths)
-		if paths[1] then self:openFolder(paths[1]) end
-		if self.window then self.window:show() end
-	end) end
-	if self.launch.folder then self:openFolder(self.launch.folder) end
-	self:measure()
+	if self.openOnLaunch then self:openFolder(self.openOnLaunch); self.openOnLaunch = nil end
+	if startupWindow then
+		-- Show the replacement before closing the last visible window.
+		ns.showWindow(self.window)
+		startupWindow:close()
+	end
+	if not self.launch.isolated and not _G.__headless then
+		self.statusMenu = StatusMenu.new(self.env.context, function(id)
+			self:show(id)
+			ns.showWindow(self.window)
+		end)
+	end
 	local scope = ns.Scope.current()
 	if scope then scope:add({dispose = function() self:dispose() end}) end
 	return self.window
 end
 
 function Controller:dispose()
+	if self.env.closed then return end
+	local startupWindow = self.startupWindow
+	self.starting, self.startupWindow, self.progress = nil, nil, nil
+	if self.statusMenu then self.statusMenu:dispose(); self.statusMenu = nil end
 	if self.page then self.page:dispose() end
 	if not self.launch.isolated then self.env.service.onOpenFiles(nil) end
 	self.env:dispose()
+	if startupWindow then startupWindow:close() end
 end
 
 -- A window's code runs with the window's store bound (lua/data/model.lua).

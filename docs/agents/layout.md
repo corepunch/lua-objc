@@ -26,10 +26,13 @@ window footers or conditional item-count bars. Selection details belong within t
 Never cap the window's content host (`layouts/Content.etlua`): a scrolling
 page keeps its scroll bar at the window edge.
 
-Diskmap's Overview draws the disk as one `CapacityBar`, the bar System
-Settings › Storage draws, and every source page is sections of one native
-list (`views/components/ItemList.etlua`). Page operations belong in
-`NSToolbar`; row actions and context menus stay local.
+Diskmap uses the native titlebar for the page title and subtitle. Page
+actions align right through `PageActions`. Window actions belong in
+`NSToolbar`, and row actions and context menus stay local.
+The shared `PageBreakdown` uses `CapacityBar` for the measured items shown
+on the page. Overview uses the whole disk. Empty and history states have
+no breakdown. Each source uses sections of one native list
+(`views/components/ItemList.etlua`).
 
 Why: Apple caps reading width in its own layouts (UIKit's
 `readableContentGuide` is 672pt at the default text size; a grouped SwiftUI

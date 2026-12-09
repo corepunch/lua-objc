@@ -20,11 +20,13 @@ Contract.members = {
 	loadKeep = "()",
 	logOperation = "(line)",
 	measure = "(paths, exclusions, completion) -> job; completion(records {bytes, used, state, children})",
+	scanRecent = "(paths, since, completion) -> job; completion({locations, files, partial}, error?)",
 	cancel = "(job)",
 	onOpenFiles = "(handler)",
 	openSettings = "(section)",
 	operationLog = "()",
 	pickFolder = "(title)",
+	processMemory = "(completion) -> completion({pid, parent, bytes, executable}, error?)",
 	quickLook = "(paths, index)",
 	readPropertyList = "(path)",
 	reveal = "(path)",
@@ -68,6 +70,8 @@ function Contract.stub(overrides)
 		done(records)
 		return {}
 	end
+	service.scanRecent = function(_, _, done) done({locations = {}, files = {}}) end
+	service.processMemory = function(done) done({}) end
 	service.simulatorDevices = function(done) done(nil, "Unavailable in this test") end
 	service.simulatorRuntimes = function(done) done(nil, "Unavailable in this test") end
 	service.installedApplications = function(done) done(nil) end

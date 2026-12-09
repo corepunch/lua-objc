@@ -1,0 +1,17 @@
+<Resources>
+  <Number id="scanWidth" value="440" />
+  <Number id="scanHeight" value="150" />
+  <Number id="scanPadding" value="24" />
+</Resources>
+<Window title="Diskmap" width="@scanWidth" height="@scanHeight" minWidth="@scanWidth" minHeight="@scanHeight" transparentTitlebar="false" hideTitle="false" onClose="close">
+  <VStack padding="@scanPadding" spacing="12" alignment="center" maxWidth="infinity" maxHeight="infinity">
+    <Spacer />
+    <HStack spacing="8" alignment="center">
+      <SystemImage name="internaldrive" size="18" color="secondary" />
+      <Label text="Measuring storage" size="17" weight="semibold" />
+    </HStack>
+    <ProgressView id="scanBar" value="<%= fraction %>" maxWidth="infinity" />
+    <Label id="scanStatus" text="<%= status %>" size="12" color="secondary" alignment="center" maxWidth="infinity" lines="1" />
+    <Spacer />
+  </VStack>
+</Window>

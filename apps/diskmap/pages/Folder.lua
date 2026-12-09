@@ -3,6 +3,8 @@ local Explain = require("apps.diskmap.helpers.Explain")
 local Leftovers = require("apps.diskmap.helpers.Leftovers")
 local FolderTree = require("apps.diskmap.helpers.FolderTree")
 local Format = require("apps.diskmap.helpers.Format")
+local Breakdown = require("apps.diskmap.helpers.Breakdown")
+local Queue = require("apps.diskmap.models.CleanupQueue")
 
 -- Any folder, as one list to look inside: its contents largest first, each
 -- with what it is when Diskmap knows (helpers/Explain), when it was last
@@ -75,12 +77,6 @@ function Folder:progress(generation, items)
 	if generation ~= self.generation or not self.loading then return end
 	self.loading.items = items
 	if self.refs and self.refs.measuringStatus then self.refs.measuringStatus.text = self:progressText() end
-end
-
-function Folder:stop()
-	self:cancel()
-	self.generation = self.generation + 1
-	if not self.tree then self.path = nil end
 end
 
 function Folder:progressText()
@@ -166,13 +162,14 @@ function Folder:item(row)
 		bundleId = require("apps.diskmap.helpers.Verify").bundleId(row.path)}
 end
 
--- Moves a row to the Trash after confirmation; only items in the home
--- folder or on another disk, never inside a package (helpers/FolderTree).
+-- Queues a row for cleanup, subject to the Folder Map's path guards.
 function Folder:removeRow(_, _, row)
 	if not row or row.other then return end
 	local ok, reason = FolderTree.validateChange(row.path, Model.db.home)
 	if not ok then self.service.showError("Cannot remove this item", reason); return end
-	return self:flow("Remove"):rows({self:item(row)})
+	local queued = Queue:at(row.path)
+	if queued then return self:flow("Cleanup"):unqueue(queued.id) end
+	return self:flow("Cleanup"):add({self:item(row)})
 end
 
 function Folder:rowMenu(_, _, row)
@@ -184,7 +181,8 @@ function Folder:rowMenu(_, _, row)
 	table.insert(items, {title = "Show in Finder", systemImage = "arrow.up.forward.square", action = function() service.reveal(row.path) end})
 	table.insert(items, {separator = true})
 	if FolderTree.validateChange(row.path, Model.db.home) then
-		table.insert(items, {title = "Move to Trash…", systemImage = "trash", action = function() self:removeRow(nil, nil, row) end})
+		table.insert(items, {title = Queue:at(row.path) and "Put Back" or "Add to Cleanup Queue",
+			systemImage = Queue:at(row.path) and "arrow.uturn.backward" or "trash", action = function() self:removeRow(nil, nil, row) end})
 	end
 	table.insert(items, {separator = true})
 	table.insert(items, {title = "Copy Path", systemImage = "doc.on.doc", action = function() service.copy(row.path) end})
@@ -224,40 +222,48 @@ function Folder:changed(path)
 	if not self.tree:find(self.focusPath) then self.focusPath = self.path end
 end
 
-function Folder:summary()
-	if self.loading and not self.tree then return self:progressText() end
-	if self.failure then return self.path end
-	if not self.tree then return "Look inside any folder, largest first." end
-	local focus = self.tree:find(self.focusPath) or self.tree.root
-	local parts = {Format.tilde(focus.path or self.path, Model.db.home), Format.size(focus.bytes)}
-	if focus == self.tree.root and self.stats and (self.stats.visited or 0) > 0 then table.insert(parts, Format.count(self.stats.visited) .. " items") end
-	return table.concat(parts, " · ")
-end
-
 function Folder:data()
 	local phase = self.failure and "failed" or self.tree and "loaded" or self.loading and "measuring" or "empty"
 	local focus = self.tree and self.tree:find(self.focusPath)
-	local data = {title = focus and focus.name or self.path and self:displayName(self.path) or "Folder Map", subtitle = self:summary(), phase = phase,
+	local path = focus and focus.path or self.path
+	local subtitle = path and Format.tilde(path, Model.db.home) or ""
+	local data = {title = focus and focus.name or self.path and self:displayName(self.path) or "Folder Map", subtitle = subtitle, phase = phase,
 		failure = self.failure or "", measuring = self:progressText(), notice = Model.db.notice or "", hidden = {notice = Model.db.notice == nil}}
 	self.rowsByPath = {}
 	if phase ~= "loaded" then return data end
 	local now = os.time()
 	local rows = self.tree:rows(self.focusPath, now, function(path) return self:note(path) end)
-	local trail = self.tree:trail(self.focusPath)
+	local parts, other = {}, {name = "Other items", bytes = 0, color = "systemGray"}
 	for _, row in ipairs(rows) do
+		if not row.other and #parts < 3 then
+			row.levelColor = Breakdown.colors[#parts + 1]
+			table.insert(parts, {name = row.name, bytes = row.bytes, color = row.levelColor})
+		else
+			row.levelColor = other.color
+			other.bytes = other.bytes + row.bytes
+		end
 		self.rowsByPath[row.id] = row
 		row.removable = not row.other and FolderTree.validateChange(row.path, Model.db.home) == true
-		row.removeHelp = row.removable and "Move to Trash…" or "Diskmap moves only items in your home folder or on other disks"
+		local queued = Queue:at(row.path)
+		row.removable = row.removable and not Queue:running()
+		row.removeHelp = queued and "Put Back" or row.removable and "Add to cleanup queue" or "Diskmap moves only items in your home folder or on other disks"
+		if queued then row.subtitle, row.removeIcon = "Queued for cleanup", "arrow.uturn.backward" end
 	end
-	local crumbs = {}
-	for _, step in ipairs(trail) do table.insert(crumbs, step.name) end
-	data.lists = {folderList = rows}
-	data.trail = table.concat(crumbs, " › ")
-	data.hidden.up = #trail <= 1
-	local notes = {}
-	if self.stats and (self.stats.errors or 0) > 0 then table.insert(notes, "Some folders could not be read, so sizes are a lower bound.") end
-	data.footnote = table.concat(notes, " ")
-	data.hidden.footnote = data.footnote == ""
+	table.insert(parts, other)
+	data.bar = Breakdown.build(parts, subtitle)
+	data.empty = #rows == 0
+	if not data.empty then data.lists = {folderList = rows} end
+	data.hidden.up = not (focus and focus.parent)
+	data.incomplete = self.stats and (self.stats.errors or 0) > 0
+	if data.bar then
+		local total = data.bar.total
+		data.subtitle = subtitle .. " · " .. Format.atLeast(total, data.incomplete)
+		for _, row in ipairs(rows) do
+			row.relative = row.bytes / total
+			row.shareText = Format.percent(row.bytes, total)
+		end
+	end
+	if self.loading and self.loading.deeper then data.drilling = true end
 	return data
 end
 

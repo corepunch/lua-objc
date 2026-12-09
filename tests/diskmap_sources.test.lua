@@ -86,11 +86,11 @@ t.assertEqual(item(home .. "/Library/Caches/JetBrains/CLion2024.3").verdict, "sa
 
 -- AI tools: children of a tool's folder carry their own notes.
 local sessions = item(home .. "/.codex/sessions")
-t.expect(sessions.verdict == "review" and sessions.what:find("Conversation transcripts", 1, true), "Codex sessions are a decision")
+t.expect(sessions.verdict == "owner" and sessions.what:find("Conversation transcripts", 1, true), "Codex sessions are managed in Codex")
 t.assertEqual(item(home .. "/.codex/log").verdict, "safe", "Codex logs are safe")
 t.assertEqual(item(home .. "/.cache/codex-runtimes").verdict, "safe", "a downloaded runtime is safe")
 t.assertEqual(item(home .. "/.ollama/models").verdict, "owner", "models are removed with their tool")
-t.assertEqual(item(home .. "/Library/Caches/com.openai.codex").category, "ai", "a cache the AI page lists is not repeated under System Data")
+t.assertEqual(item(home .. "/Library/Caches/com.openai.codex/org.sparkle-project.Sparkle").category, "ai", "a cache the AI page lists is not repeated under System Data")
 
 -- System Data: volumes by their own size; caches by owner, honestly.
 t.assertEqual(row("volume:Preboot").bytes, 10.9e9, "Preboot is measured by its volume")
@@ -106,14 +106,68 @@ t.assertEqual(item("/System/Library/AssetsV2/com_apple_MobileAsset_AppleDevelope
 t.assertEqual(item("/private/tmp/build-cache-x").verdict, "review", "temporary files are a decision")
 t.assertEqual(item("/private/var/folders/fg/z7bvq7qs1lvfv6mdjsnr5gz40000gn/C/clang").verdict, "safe", "the clang module cache is safe")
 
+-- Discovery reaches deeper projects and keeps caches and mixed output disjoint.
+local fixture = host.service.fixture
+local function file(relative, bytes)
+	table.insert(fixture.files, {path = home .. relative, bytes = bytes or 4096, used = os.time()})
+end
+local deep = "/Developer/webshop/apps/team/portal/web/packages/frontend"
+file(deep .. "/package.json")
+file(deep .. "/node_modules/.package-lock.json")
+file(deep .. "/node_modules/chunk.js", 22e6)
+file("/Developer/webshop/.opencode/package.json")
+file("/Developer/webshop/.opencode/node_modules/.package-lock.json")
+file("/Developer/webshop/.opencode/node_modules/plugin.js", 5e6)
+file("/Developer/fixture-swift/Package.swift")
+file("/Developer/fixture-swift/.build/Native/ModuleCache/example.pcm", 28e6)
+file("/Developer/fixture-swift/.build/exports/media.mov", 40e6)
+file("/Developer/fixture-swift/.build/DerivedData-Review/info.plist")
+file("/Developer/fixture-swift/.build/DerivedData-Review/Build/products", 7e6)
+file("/Developer/ReleaseArchives/example/Build/output", 3e6)
+file("/Library/Caches/com.openai.codex/org.sparkle-project.Sparkle/Installation/old/ChatGPT.app/payload", 11e6)
+file("/Library/Application Support/Claude/GPUCache/data", 18e6)
+file("/.cache/opencode/node_modules/bundle.js", 25e6)
+file("/.grok/marketplace-cache/data", 9e6)
+file("/.codex/auth.json", 2e6)
+host.env.sources:run({"projects", "ai"})
+t.assertEqual(item(home .. deep .. "/node_modules").section, "dependencies", "nested packages beyond the old depth are found")
+t.assertEqual(item(home .. "/Developer/webshop/.opencode/node_modules").section, "dependencies", "project-local OpenCode dependencies are detected")
+local mixed = item(home .. "/Developer/fixture-swift/.build")
+t.expect(mixed.section == "mixed" and mixed.action == "none", "a mixed Swift build folder cannot be queued as a whole")
+t.expect(mixed.bytes == 40e6, "mixed size excludes separately measured cache children")
+local modules = item(home .. "/Developer/fixture-swift/.build/Native/ModuleCache")
+t.expect(modules.section == "caches" and modules.bytes == 28e6 and modules.action == "trash", "compiler modules have their own removable row")
+t.expect(item(home .. "/Developer/fixture-swift/.build/DerivedData-Review").bytes >= 7e6, "custom DerivedData is measured separately")
+t.assertEqual(item(home .. "/Developer/ReleaseArchives/example/Build"), nil, "release archives are pruned from build discovery")
+local update = item(home .. "/Library/Caches/com.openai.codex/org.sparkle-project.Sparkle/Installation/old")
+t.expect(update and update.bytes == 11e6, "staged update copies are independently measured")
+for path, owner in pairs({
+	["/Library/Application Support/Claude/GPUCache"] = "Claude",
+	["/.cache/opencode"] = "OpenCode",
+	["/.grok/marketplace-cache"] = "Grok",
+}) do
+	local cache = item(home .. path)
+	t.expect(cache.owner == owner and cache.verdict == "safe" and cache.action == "trash", owner .. " has a labeled cache")
+end
+t.assertEqual(item(home .. "/.codex/auth.json").action, "none", "credential files are never queued as caches")
+
 -- Totals: safe bytes are a subset, and the Overview's bar never exceeds the disk.
 local bytes, safe = Items:totals("xcode")
 t.expect(safe > 0 and safe < bytes, "safe bytes are part of the total")
 Harness.mount("overview", host)
-local total = 0
-for _, segment in ipairs(host.presented.segments) do total = total + segment.value end
-t.expect(total <= host.presented.total, "the bar's segments fit the disk")
-t.expect(host.presented.headline:find("can go now", 1, true), "the headline says what can go")
+local total, free = 0, nil
+for _, segment in ipairs(host.presented.bar.segments) do
+	total = total + segment.value
+	if segment.title == "Free" then free = segment.value end
+end
+t.expect(math.abs(total - host.presented.bar.total) < 1, "the bar's segments fill the disk")
+t.assertEqual(free, host.env.model.capacity.available, "the whole-disk bar includes available space")
+t.expect(host.presented.subtitle:find("safe to queue", 1, true), "the header says what can be queued")
+local overlap = host.env:page("overview"):breakdown({capacity = {total = 1e9, available = 4e8}})
+local overlappingTotal = 0
+for _, segment in ipairs(overlap.segments) do overlappingTotal = overlappingTotal + segment.value end
+t.expect(math.abs(overlappingTotal - 1e9) < 1 and overlap.segments[#overlap.segments].value == 4e8,
+	"overlapping source totals cannot displace the free segment")
 
 -- Measuring again replaces rows without losing Keep.
 local Keeps = require("apps.diskmap.models.Keeps")

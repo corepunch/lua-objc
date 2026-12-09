@@ -18,12 +18,13 @@ static int bridge_window(lua_State *L) {
 		style |= NSWindowStyleMaskFullSizeContentView;
 	}
 
-	NSWindow *w = [[LuaWindow alloc] initWithContentRect:frame
+	LuaWindow *w = [[LuaWindow alloc] initWithContentRect:frame
 											   styleMask:style
 												 backing:NSBackingStoreBuffered
 												   defer:NO];
 	w.title = [NSString stringWithUTF8String:title];
 	w.releasedWhenClosed = NO;
+	w.hidesOnClose = lua_toboolean(L, 8);
 
 	if (transparent_titlebar) {
 		/* Only the title bar and toolbar move the window, as in SwiftUI: a

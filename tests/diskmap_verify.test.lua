@@ -26,6 +26,16 @@ local probes = {
 }
 local function check(item) return Verify.check(item, home, probes) end
 
+for _, devicePath in ipairs({
+	"/Library/Developer/CoreSimulator/Devices",
+	"/Library/Developer/CoreSimulator/Devices/UDID/data",
+	"/Library/Developer/XCTestDevices/UDID",
+}) do
+	local allowed, refusal = check({path = home .. devicePath})
+	t.expect(not allowed and refusal.code == "location" and refusal.reason:find("simctl", 1, true),
+		"device data must be changed through simctl from every view")
+end
+
 t.assertEqual(Verify.bundleId(home .. "/Library/Caches/com.google.Chrome/Default"), "com.google.Chrome", "a cache folder names its app")
 t.assertEqual(Verify.bundleId(home .. "/Library/Group Containers/ABC.com.example.shared/x"), "ABC.com.example.shared", "group containers name their owner")
 t.assertEqual(Verify.bundleId(home .. "/Documents/site"), nil, "ordinary folders name no app")
@@ -62,5 +72,6 @@ t.expect(text:find("18.2 GB moved to the Trash · 12 items", 1, true), "the head
 t.expect(text:find("2 skipped because Xcode was open", 1, true) and text:find("1 skipped because it is no longer there", 1, true), "skips are grouped by reason")
 t.expect(text:find("Free before: 40.0 GB", 1, true) and text:find("After emptying the Trash, up to 58.3 GB", 1, true), "free space before, now and after emptying")
 t.assertEqual(Verify.summary({moved = 1, movedBytes = 1e6}), "1.0 MB moved to the Trash · 1 item", "a single item reads naturally")
+t.assertEqual(Verify.summary({erased = 1}), "Erased 1 simulator", "a simulator erase is never described as going to the Trash")
 
 os.exit(t.summary() and 0 or 1)

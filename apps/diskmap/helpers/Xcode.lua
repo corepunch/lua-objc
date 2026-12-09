@@ -72,11 +72,7 @@ Xcode.sharedCaches = {
 	["CompilationCache.noindex"] = "Compilation cache",
 	["SDKExplicitPrecompiledModules"] = "Precompiled SDK modules",
 }
-function Xcode.sharedCache(name)
-	if Xcode.sharedCaches[name] then return Xcode.sharedCaches[name] end
-	if type(name) == "string" and name:match("%.noindex$") then return (name:gsub("%.noindex$", "")) end
-	return nil
-end
+function Xcode.sharedCache(name) return Xcode.sharedCaches[name] end
 
 -- DerivedData folders are "<Project>-<hash>". Their info.plist names the
 -- workspace; a workspace that no longer exists marks build data nothing can

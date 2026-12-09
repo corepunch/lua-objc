@@ -195,16 +195,8 @@ function AppKit.Window(props)
 		AppKit.setCommands(props.commands)
 	end
 
-	local toolbar = props.toolbar
-	local win
-	if toolbar then
-		win = bridge._window(title, width, height,
-			transparent_titlebar, hide_title, toolbar,
-			props.toolbarLabels == true)
-	else
-		win = bridge._window(title, width, height,
-			transparent_titlebar, hide_title)
-	end
+	local win = bridge._window(title, width, height,
+		transparent_titlebar, hide_title, props.toolbar, props.toolbarLabels == true, props.hideOnClose == true)
 	win.size = AppKit.Size(width, height)
 	-- SwiftUI `.navigationSubtitle`: AppKit draws it beneath the window title.
 	if props.subtitle then win.subtitle = props.subtitle end
@@ -410,8 +402,13 @@ function AppKit.presentSheet(contentOrBuilder, options)
 	return table.unpack(results, 1, results.n)
 end
 
---- Shows a window again after `window:hide()`, making it key; like the
---- constructor, headless runs never put a window on screen.
+-- A native menu-bar icon. The callbacks provide menu records and refresh
+-- live data when its menu opens.
+function AppKit.statusMenu(props)
+	return bridge._statusMenu(props.systemImage, props.label, props.items, props.onOpen)
+end
+
+--- Shows a window again after it has been hidden, making it key.
 function AppKit.showWindow(window)
 	if not _G.__headless then window:show() end
 	return window

@@ -26,9 +26,16 @@ local Locations = {}
 
 local APPLE = "2026-10"
 local TOOLS = "2026-10"
+Locations.processes = {
+	Codex = {"ChatGPT", "Codex", "codex"},
+	Claude = {"Claude", "claude"},
+	Grok = {"Grok", "grok", "grok-cli"},
+	OpenCode = {"OpenCode", "opencode"},
+	Xcode = {"Xcode", "xcodebuild", "swiftc", "swift-frontend", "clang"},
+}
 
 local function entry(category, section, path, name, owner, what, remove, extra)
-	local row = {category = category, section = section, path = path, name = name, owner = owner, what = what, remove = remove, checked = TOOLS}
+	local row = {category = category, section = section, path = path, name = name, owner = owner, what = what, remove = remove, checked = TOOLS, processNames = Locations.processes[owner == "Claude Code" and "Claude" or owner]}
 	for key, value in pairs(extra or {}) do row[key] = value end
 	return row
 end
@@ -54,8 +61,12 @@ Locations.list = {
 		"Console logs Xcode copied from connected devices. Useful only while you debug the sessions they came from.", "safe"),
 	apple("xcode", "caches", "~/Library/Caches/com.apple.dt.Xcode", "Xcode cache", "Xcode",
 		"Downloads and indexes Xcode keeps outside DerivedData. Xcode rebuilds it.", "safe"),
-	apple("xcode", "caches", "~/Library/Developer/XCTestDevices", "Test devices", "Xcode",
-		"Simulator clones Xcode makes to run tests in parallel. Xcode recreates them for the next test run.", "safe"),
+	apple("xcode", "caches", "~/Library/Caches/com.apple.dt.xcodebuild", "Command-line build cache", "Xcode",
+		"Xcode’s command-line build cache. Xcode rebuilds it.", "safe"),
+	apple("xcode", "tools", "~/Library/Developer/XCTestDevices", "Test devices", "Xcode",
+		"Simulator devices Xcode creates for parallel tests. Their device set is managed by Xcode.", "owner"),
+	apple("xcode", "tools", "~/Library/Developer/Xcode/CodingAssistant", "Coding Assistant data", "Xcode",
+		"Xcode’s Coding Assistant working data. Manage it in Xcode.", "owner"),
 	apple("xcode", "caches", "~/Library/Developer/CoreSimulator/Caches", "Simulator caches", "Simulator",
 		"Caches of your simulator devices. The simulator rebuilds them on its next boot.", "safe"),
 	apple("xcode", "backups", "~/Library/Application Support/MobileSync/Backup", "Device backups", "Finder",
@@ -83,6 +94,7 @@ Locations.list = {
 	entry("packages", "caches", "~/.cocoapods/repos", "CocoaPods specs", "CocoaPods", "Clones of the podspec repositories. pod install restores them; the CDN source needs none.", "safe"),
 	entry("packages", "caches", "~/.cargo/registry", "Cargo registry", "Cargo", "Downloaded crates and the registry index. cargo fetches them again on build.", "safe"),
 	entry("packages", "caches", "~/.cargo/git", "Cargo git checkouts", "Cargo", "Dependencies fetched from Git. cargo clones them again on build.", "safe"),
+	entry("packages", "caches", "~/.android/cache", "Android SDK downloads", "Android Studio", "Temporary SDK downloads. SDK Manager fetches them again when needed.", "safe"),
 	entry("packages", "caches", "~/.gradle/caches", "Gradle caches", "Gradle", "Downloaded dependencies and build caches. Gradle downloads them again on build.", "safe"),
 	entry("packages", "caches", "~/.m2/repository", "Maven repository", "Maven", "Downloaded dependencies. Maven downloads them again on build.", "safe"),
 	entry("packages", "caches", "~/go/pkg/mod", "Go module cache", "Go", "Downloaded modules. go build downloads them again; go clean -modcache does the same.", "safe"),
@@ -125,11 +137,11 @@ Locations.list = {
 
 	-- AI tools: the long tail. Conversation history is the person's to
 	-- decide; caches and downloaded runtimes are not.
-	entry("ai", "codex", "~/.codex", "Codex data", "Codex", "Codex's sessions, plugins, worktrees and generated files.", "review", {expand = true, children = {
-		sessions = {what = "Conversation transcripts, one file per session. Codex reads them to resume a session; archived ones are kept separately.", remove = "review"},
-		archived_sessions = {what = "Transcripts of sessions you archived. Codex no longer lists them.", remove = "review"},
-		["thread_history_1.sqlite"] = {what = "The index of your conversations.", remove = "review"},
-		worktrees = {what = "Git worktrees Codex made for tasks. The Worktrees page lists each with its Git state.", remove = "review"},
+	entry("ai", "codex", "~/.codex", "Codex data", "Codex", "Codex's sessions, plugins, worktrees and generated files.", "owner", {expand = true, children = {
+		sessions = {what = "Conversation transcripts, one file per session. Manage conversations in Codex.", remove = "owner"},
+		archived_sessions = {what = "Archived conversation transcripts. Manage conversations in Codex.", remove = "owner"},
+		["thread_history_1.sqlite"] = {what = "The database that indexes your conversations.", remove = "owner"},
+		worktrees = {what = "Git worktrees Codex made for tasks. Use the Worktrees page to review and remove individual worktrees.", remove = "owner"},
 		["worktree-backups"] = {what = "Copies Codex kept of worktrees before changing them.", remove = "review"},
 		plugins = {what = "Installed plugins and their cache. Codex downloads a plugin again when it is enabled.", remove = "review"},
 		generated_images = {what = "Images Codex generated in conversations.", remove = "review"},
@@ -139,32 +151,40 @@ Locations.list = {
 		logs = {what = "Codex's logs. Old ones can go.", remove = "safe"},
 		tmp = {what = "Temporary files of sessions.", remove = "safe"},
 	}}),
-	entry("ai", "codex", "~/Library/Caches/com.openai.codex", "Codex app cache", "Codex", "The Codex app's cache, including the updater's downloads of previous versions. Rebuilt as needed.", "safe"),
+	entry("ai", "codex", "~/Library/Caches/com.openai.codex", "Codex app cache", "Codex", "Web data and other caches the desktop app rebuilds. Quit Codex before clearing them.", "safe", {expand = true, children = {
+		["org.sparkle-project.Sparkle"] = {name = "Codex updater state", what = "The desktop updater’s working files. Its staged app copies are listed separately.", remove = "owner"},
+	}}),
 	entry("ai", "codex", "~/.cache/codex-runtimes", "Codex runtimes", "Codex", "The runtime the Codex app downloaded to run its agent. Downloaded again when the app needs it.", "safe"),
-	entry("ai", "codex", "~/Library/Caches/Codex", "Codex cache", "Codex", "Codex's cache. Rebuilt as needed.", "safe"),
-	entry("ai", "claude", "~/.claude", "Claude Code data", "Claude Code", "Claude Code's transcripts, plugins and settings.", "review", {expand = true, children = {
-		projects = {what = "Conversation transcripts per project folder. Claude Code reads them to resume a session.", remove = "review"},
+	entry("ai", "codex", "~/Library/Caches/com.openai.codex/org.sparkle-project.Sparkle/Installation", "Staged Codex updates", "Codex",
+		"A staged desktop update. Removing an unused copy moves it to the Trash. The updater can download it again.", "review",
+		{expand = true, childPrefix = "Staged update", processNames = {"ChatGPT", "Codex", "codex", "Autoupdate", "Updater"}}),
+	entry("ai", "codex", "~/Library/Caches/Codex", "Codex browser data", "Codex",
+		"Browser profile files and bundled browser data. Clear browser data in Codex.", "owner", {expand = true}),
+	entry("ai", "codex", "~/.codex/cache", "Codex tool metadata cache", "Codex",
+		"Cached app and tool metadata. Codex fetches it again when needed.", "safe"),
+	entry("ai", "claude", "~/.claude", "Claude Code data", "Claude Code", "Claude Code's transcripts, plugins and settings.", "owner", {expand = true, children = {
+		projects = {what = "Conversation transcripts per project folder. Claude Code reads them to resume a session.", remove = "owner"},
 		["file-history"] = {what = "Copies of files before Claude Code edited them, for undo.", remove = "review"},
 		plugins = {what = "Installed plugins and their cache.", remove = "review"},
 		cache = {what = "Claude Code's cache. Rebuilt as needed.", remove = "safe"},
 		["shell-snapshots"] = {what = "Shell environment snapshots sessions start from. Recreated per session.", remove = "safe"},
 		telemetry = {what = "Usage telemetry queued for upload.", remove = "safe"},
 		backups = {what = "Backups of settings files.", remove = "review"},
-		worktrees = {what = "Git worktrees Claude Code made for tasks. The Worktrees page lists each with its Git state.", remove = "review"},
+		worktrees = {what = "Git worktrees Claude Code made for tasks. Use the Worktrees page to review and remove individual worktrees.", remove = "owner"},
 	}}),
 	entry("ai", "claude", "~/Library/Application Support/Claude/Cache", "Claude app cache", "Claude", "Web content cache of the Claude app. Rebuilt as you use it.", "safe"),
 	entry("ai", "claude", "~/Library/Application Support/Claude/Code Cache", "Claude app code cache", "Claude", "Compiled web code of the Claude app. Rebuilt at launch.", "safe"),
 	entry("ai", "claude", "~/Library/Application Support/Claude/claude-code", "Bundled Claude Code versions", "Claude", "Claude Code versions the Claude app installed for its Code tab, one folder per version. The app downloads the current one again.", "review", {expand = true, versions = true}),
-	entry("ai", "opencode", "~/.local/share/opencode", "OpenCode data", "OpenCode", "OpenCode's conversation database, logs and snapshots.", "review", {expand = true, children = {
-		["opencode.db"] = {what = "Every conversation and message. OpenCode reads it to show your history.", remove = "review"},
+	entry("ai", "opencode", "~/.local/share/opencode", "OpenCode data", "OpenCode", "OpenCode's conversation database, logs and snapshots.", "owner", {expand = true, children = {
+		["opencode.db"] = {what = "OpenCode’s conversation database. Manage sessions in OpenCode.", remove = "owner"},
 		log = {what = "OpenCode's logs. Old ones can go.", remove = "safe"},
 		snapshot = {what = "Snapshots of files before OpenCode changed them, for undo.", remove = "review"},
-		storage = {what = "Session storage.", remove = "review"},
+		storage = {what = "Session storage. Manage sessions in OpenCode.", remove = "owner"},
 	}}),
 	entry("ai", "opencode", "~/.cache/opencode", "OpenCode cache", "OpenCode", "OpenCode's cache. Rebuilt as needed.", "safe"),
 	entry("ai", "opencode", "~/.opencode", "OpenCode install", "OpenCode", "The OpenCode binary and its Node modules as installed by its installer. Reinstalling restores them.", "review"),
-	entry("ai", "grok", "~/.grok", "Grok data", "Grok", "Grok's sessions, downloads and memory.", "review", {expand = true, children = {
-		sessions = {what = "Conversation transcripts.", remove = "review"},
+	entry("ai", "grok", "~/.grok", "Grok data", "Grok", "Grok's sessions, downloads and memory.", "owner", {expand = true, children = {
+		sessions = {what = "Conversation transcripts. Manage sessions in Grok.", remove = "owner"},
 		downloads = {what = "Files Grok downloaded for sessions.", remove = "review"},
 		["marketplace-cache"] = {what = "Cache of the plugin marketplace. Downloaded again when browsed.", remove = "safe"},
 		logs = {what = "Grok's logs. Old ones can go.", remove = "safe"},
@@ -218,6 +238,35 @@ Locations.list = {
 }
 
 -- The locations of `category`, in listing order.
+-- Enumerate cache directories by name. Application Support roots also
+-- contain sessions, sign-ins, preferences and extensions.
+local browserCaches = {"Cache", "Code Cache", "GPUCache", "DawnGraphiteCache", "DawnWebGPUCache", "GraphiteDawnCache"}
+for _, desktop in ipairs({
+	{section = "codex", owner = "Codex", path = "~/Library/Application Support/Codex"},
+	{section = "codex", owner = "Codex", path = "~/Library/Application Support/Codex/Default", prefix = "Browser profile"},
+	{section = "codex", owner = "Codex", path = "~/Library/Caches/Codex/Default", prefix = "Browser"},
+	{section = "claude", owner = "Claude", path = "~/Library/Application Support/Claude"},
+}) do
+	for _, cache in ipairs(browserCaches) do
+		local alreadyListed = desktop.owner == "Claude" and (cache == "Cache" or cache == "Code Cache")
+		if not alreadyListed then
+			local label = (desktop.prefix and (desktop.prefix .. " · ") or "") .. cache
+			table.insert(Locations.list, entry("ai", desktop.section, desktop.path .. "/" .. cache, label, desktop.owner,
+				"Regenerable browser or graphics cache. Close " .. desktop.owner .. " before clearing it.", "safe"))
+		end
+	end
+end
+
+for _, cache in ipairs({
+	{"grok", "Grok", "~/.cache/grok", "Grok download cache"},
+	{"claude", "Claude", "~/Library/Caches/claude-cli-nodejs", "Claude CLI cache"},
+	{"codex", "Codex", "~/Library/Caches/com.openai.sky.CUAService", "Codex computer-use cache"},
+	{"claude", "Claude", "~/Library/Caches/com.anthropic.claudefordesktop", "Claude desktop cache"},
+}) do
+	table.insert(Locations.list, entry("ai", cache[1], cache[3], cache[4], cache[2],
+		"Regenerable downloads and cache files. Close " .. cache[2] .. " before clearing them.", "safe"))
+end
+
 function Locations.of(category)
 	local rows = {}
 	for _, row in ipairs(Locations.list) do

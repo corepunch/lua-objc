@@ -99,6 +99,23 @@ function System.measure(paths, exclusions, completion)
 	return job
 end
 System.cancel = Scanner.cancel
+
+function System.scanRecent(paths, since, completion)
+	local ok, job = pcall(Scanner.start, paths, {}, {recentSince = since, files = 40, minimumFileBytes = 10e6})
+	if not ok then completion(nil, tostring(job)); return nil end
+	await(job, function(result)
+		local locations = {}
+		for index, path in ipairs(paths) do
+			local tree = result.trees and result.trees[index]
+			if type(tree) == "table" and (tree.recentBytes or 0) > 0 then
+				table.insert(locations, {path = path, bytes = tree.recentBytes, createdBytes = tree.createdBytes})
+			end
+		end
+		local problem = result.failure ~= "" and result.failure or nil
+		completion({locations = locations, files = result.largeFiles or {}, partial = result.partial == true}, problem)
+	end)
+	return job
+end
 -- Everything under `path` as one tree of its largest folders and files
 -- (`treeDepth` in src/plugins/storage/README.md): what the Folder Map
 -- lists. The startup disk's files live on its Data volume, so "/" is
@@ -179,6 +196,25 @@ function System.hasFullDiskAccess()
 	if file then file:close(); return true end
 	return false
 end
+-- Resident memory of the current user's processes. Read executable names only:
+-- command-line arguments can contain private text and do not identify memory.
+function System.processMemory(completion)
+	System.command({"/bin/ps", "-xww", "-o", "pid=,ppid=,rss=,comm="}, function(ok, output)
+		local processes = {}
+		if ok then
+			for _, line in ipairs(lines(output)) do
+				local pid, parent, kilobytes, executable = line:match("^%s*(%d+)%s+(%d+)%s+(%d+)%s+(.+)$")
+				if pid then
+					table.insert(processes, {pid = tonumber(pid), parent = tonumber(parent),
+						bytes = tonumber(kilobytes) * 1024, executable = executable})
+				end
+			end
+		end
+		if #processes > 0 then completion(processes)
+		else completion(nil, "The process list could not be read.") end
+	end)
+end
+
 -- CoreSimulator's live state is authoritative for availability and whether
 -- a device is running. A device folder alone cannot establish either.
 function System.simulatorDevices(completion)

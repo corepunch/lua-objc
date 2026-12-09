@@ -62,6 +62,23 @@ mkdir(sparseFolder); os.rename(sparse, sparseFolder .. "/disk.img")
 local folderAllocation = native.scan({sparseFolder})
 t.expect(folderAllocation.trees[1].logicalKb > 32768 and folderAllocation.trees[1].kb < 32768, "folders total logical and allocated sizes separately")
 os.rename(sparseFolder .. "/disk.img", sparse); os.remove(sparseFolder)
+local recentFolder = root .. "/recent"
+mkdir(recentFolder)
+local recentFile = recentFolder .. "/recent-file"
+write(recentFile, string.rep("a", 8192))
+local cutoffNow = os.time()
+local future = os.date("%Y%m%d%H%M.%S", cutoffNow + 300)
+assert(os.execute("/usr/bin/touch -mt " .. future .. " " .. System.quote(recentFile)))
+local recent = native.scan({recentFolder}, {}, {recentSince = cutoffNow - 60, files = 5})
+t.assertEqual(recent.trees[1].recentBytes, 8192, "recent totals use allocated bytes")
+t.assertEqual(recent.trees[1].createdBytes, 8192, "bulk creation time counts the new file")
+t.assertEqual(recent.largeFiles[1].path, recentFile, "recent results rank exact file paths")
+local modified = native.scan({recentFolder}, {}, {recentSince = cutoffNow + 60, files = 5})
+t.assertEqual(modified.trees[1].recentBytes, 8192, "older files modified after the cutoff are included")
+t.assertEqual(modified.trees[1].createdBytes, 0, "creation and modification are distinguished")
+local twoRoots = native.scan({recentFolder, file}, {}, {recentSince = cutoffNow + 60, files = 5})
+t.assertEqual(twoRoots.trees[2].recentBytes, 0, "the age counters are per location")
+
 local duplicate = native.scan({file, file})
 t.assertEqual(duplicate.trees[1].kb + duplicate.trees[2].kb, 16, "duplicate roots share one identity ledger")
 local blocked = root .. "/blocked"

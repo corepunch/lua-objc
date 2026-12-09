@@ -1,0 +1,23 @@
+<% if bar then
+  local columns = #bar.segments > 6 and 5 or 3
+%>
+<VStack id="breakdown" spacing="6" alignment="leading" maxWidth="infinity">
+  <CapacityBar id="capacity" total="<%= bar.total %>" height="@breakdownHeight" accessibilityLabel="<%= bar.accessibility %>">
+    <% for _, segment in ipairs(bar.segments) do %>
+    <CapacitySegment value="<%= segment.value %>" color="<%= segment.color %>" label="<%= segment.label %>" />
+    <% end %>
+  </CapacityBar>
+  <% for first = 1, #bar.segments, columns do %>
+  <HStack spacing="10" alignment="center" maxWidth="infinity">
+    <% for index = first, first + columns - 1 do local segment = bar.segments[index] %>
+      <% if segment then %>
+      <HStack spacing="5" alignment="center" flexGrow="1" flexBasis="0" flexShrink="1" minWidth="0">
+        <SystemImage name="circle.fill" color="<%= segment.color %>" size="7" />
+        <Label text="<%= bar.showValues == false and segment.title or segment.label %>" size="11" color="secondary" help="<%= segment.label %>" lines="1" flexGrow="1" flexBasis="0" flexShrink="1" truncation="tail" />
+      </HStack>
+      <% else %><Spacer flexGrow="1" flexBasis="0" /><% end %>
+    <% end %>
+  </HStack>
+  <% end %>
+</VStack>
+<% end %>

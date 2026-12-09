@@ -85,6 +85,9 @@ def sign_store(bundle, platform, profile_path, requested=None):
     identity = distribution_identity(profile, identities, platform)
     embedded = bundle / ('Contents/embedded.provisionprofile' if platform == 'macos' else 'embedded.mobileprovision')
     shutil.copy2(profile_path, embedded)
+    # Downloaded profiles may be private in Keychain-managed directories.
+    # Installed bundle resources must be readable by the app's users.
+    embedded.chmod(0o644)
     path = bundle.parent / 'store-entitlements.plist'
     path.write_bytes(plistlib.dumps(entitlements))
     sign_bundle(bundle, identity, path)

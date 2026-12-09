@@ -1,0 +1,8 @@
+<VStack flexGrow="1" flexBasis="0" maxWidth="infinity" maxHeight="infinity" alignment="center">
+  <Spacer />
+  <HStack spacing="8" alignment="center">
+    <ProgressView indeterminate="true" controlSize="small" />
+    <Label<% if labelId then %> id="<%= labelId %>"<% end %> text="<%= text %>" size="13" color="secondary" />
+  </HStack>
+  <Spacer />
+</VStack>

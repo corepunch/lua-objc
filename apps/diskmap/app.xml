@@ -1,5 +1,7 @@
 <App name="Diskmap" startup="overview" controller="Controller">
 	<Page id="overview" title="Overview" icon="internaldrive.fill" color="systemBlue" key="1" />
+	<Page id="recent" title="Recent Disk Activity" icon="clock" color="systemBlue" key="2" />
+	<Page id="memory" title="Memory" icon="memorychip" color="systemPurple" />
 	<Section title="Sources">
 		<Page id="xcode" route="category" category="xcode" title="Xcode" icon="hammer.fill" color="systemBlue" key="3" />
 		<Page id="simulators" route="category" category="simulators" title="Simulators" icon="iphone" color="systemIndigo" key="4" />
@@ -11,5 +13,6 @@
 		<Page id="system" route="category" category="system" title="System Data" icon="gearshape.2.fill" color="systemGray" key="0" />
 	</Section>
 	<Page id="folder" arg="path" title="Folder Map" icon="folder.fill" color="systemBlue" listed="false" />
+	<Page id="cleanup" title="Cleanup Queue" icon="trash" color="systemBlue" listed="false" />
 	<Page id="history" title="Action History" icon="clock" color="systemBlue" listed="false" />
 </App>

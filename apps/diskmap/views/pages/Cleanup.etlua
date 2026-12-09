@@ -1,0 +1,28 @@
+<% local shell = hasItems and "ContentPage" or "TablePage" %>
+<<%= shell %> id="page">
+  <PageActions>
+    <%- partial("../components/SmartCleanupButton.etlua") %>
+    <% if hasItems then %>
+    <Button id="emptyQueue" title="Clean Up…" systemImage="trash" style="borderedProminent" action="emptyQueue" />
+    <% end %>
+  </PageActions>
+  <%- partial("../components/PageBreakdown.etlua", {bar = bar}) %>
+  <%- partial("../components/Notice.etlua", {id = "notice", text = notice}) %>
+  <% if hasItems then %>
+    <% if planning or running then %>
+    <HStack spacing="8" alignment="center">
+      <ProgressView indeterminate="true" controlSize="small" />
+      <Label text="<%= planning and 'Finding cleanup candidates…' or 'Cleaning up…' %>" color="secondary" />
+    </HStack>
+    <% elseif smartMessage ~= "" then %>
+    <Label text="<%= smartMessage %>" color="secondary" />
+    <% end %>
+  <GroupBox>
+    <%- partial("../components/ItemList.etlua", {id = "queue", detail = true}) %>
+  </GroupBox>
+  <% elseif planning then %>
+  <%- partial("../components/CenteredProgress.etlua", {text = "Finding cleanup candidates…"}) %>
+  <% else %>
+  <ContentUnavailable title="Cleanup Queue Is Empty" systemImage="trash" description="<%= smartMessage ~= '' and smartMessage or 'Use a row’s trash button or find items with Smart Cleanup.' %>" flexGrow="1" flexBasis="0" maxHeight="infinity" />
+  <% end %>
+</<%= shell %>>

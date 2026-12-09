@@ -35,13 +35,35 @@ function Fixture.new(options)
 end
 
 -- Entries under `path` (not below any of `exclusions`).
+function Fixture:scanRecent(paths, since, completion)
+	local locations, files, seen = {}, {}, {}
+	for _, path in ipairs(paths) do
+		local bytes, createdBytes = 0, 0
+		for _, entry in ipairs(self:under(path)) do
+			local created, modified = entry.created or entry.used, entry.used
+			if not seen[entry.path] and math.max(created, modified) >= since then
+				seen[entry.path] = true
+				bytes = bytes + entry.bytes
+				if created >= since then createdBytes = createdBytes + entry.bytes end
+				if entry.bytes >= 10e6 then
+					table.insert(files, {path = entry.path, created = created, modified = modified, bytes = entry.bytes})
+				end
+			end
+		end
+		if bytes > 0 then table.insert(locations, {path = path, bytes = bytes, createdBytes = createdBytes}) end
+	end
+	table.sort(files, function(a, b) return a.bytes > b.bytes end)
+	for i = #files, 41, -1 do files[i] = nil end
+	completion({locations = locations, files = files, partial = false})
+end
+
 function Fixture:under(path, exclusions)
 	local found = {}
 	for _, entry in ipairs(self.files) do
 		if within(entry.path, path) then
 			local excluded = false
 			for _, exclusion in ipairs(exclusions or {}) do
-				if exclusion ~= path and within(entry.path, exclusion) then excluded = true; break end
+				if exclusion ~= path and within(exclusion, path) and within(entry.path, exclusion) then excluded = true; break end
 			end
 			if not excluded then table.insert(found, entry) end
 		end
@@ -138,6 +160,29 @@ end
 function Fixture:readPropertyList(path) return self.plists[path] end
 function Fixture:tmpdir() return self.disk.tmpdir end
 function Fixture:hasFullDiskAccess() return true end
+function Fixture:processMemory(completion)
+	local MB = 1024 * 1024
+	local processes = {
+		{pid = 20, parent = 1, bytes = 950 * MB, executable = "/Applications/Safari.app/Contents/MacOS/Safari"},
+		{pid = 21, parent = 20, bytes = 1550 * MB, executable = "/System/Library/WebKit/WebContent"},
+		{pid = 30, parent = 1, bytes = 1250 * MB, executable = "/Applications/Codex.app/Contents/MacOS/Codex"},
+		{pid = 40, parent = 1, bytes = 680 * MB, executable = "/Applications/Claude.app/Contents/MacOS/Claude"},
+		{pid = 50, parent = 1, bytes = 380 * MB, executable = "/opt/homebrew/bin/grok"},
+		{pid = 60, parent = 1, bytes = 190 * MB, executable = "/opt/homebrew/bin/opencode"},
+		{pid = 70, parent = 1, bytes = 440 * MB, executable = "/Applications/Xcode.app/Contents/MacOS/Xcode"},
+	}
+	local pid = 100
+	for _, devices in pairs(self.simulators.devices) do
+		for _, device in ipairs(devices) do
+			if device.state == "Booted" then
+				pid = pid + 1
+				table.insert(processes, {pid = pid, parent = 1, bytes = 1700 * MB, executable = "/usr/libexec/launchd_sim"})
+			end
+		end
+	end
+	completion(processes)
+end
+
 function Fixture:simulatorDevices(completion)
 	local copy = {devices = {}}
 	for runtime, list in pairs(self.simulators.devices) do
@@ -214,6 +259,7 @@ function Fixture:command(argv, completion)
 	if tool == "/usr/bin/xcrun" and argv[2] == "simctl" then return self:simctl(argv, completion) end
 	if tool == "/usr/bin/git" then return self:git(argv, completion) end
 	if tool == "/usr/bin/find" then return self:find(argv, completion) end
+	if tool == "/bin/ps" then completion(true, table.concat(self.processes or {}, "\n")); return end
 	if tool == "/bin/test" then completion(self:exists(argv[3]), ""); return end
 	if tool == "/usr/bin/stat" then
 		local times = {}
@@ -236,6 +282,18 @@ function Fixture:simctl(argv, completion)
 		self.simulators.runtimes[argv[5]] = nil
 		for _, device in ipairs(self.simulators.devices[runtime.runtimeIdentifier] or {}) do device.isAvailable = false end
 		completion(true, "")
+		return
+	end
+	if action == "shutdown" then
+		local stopped = false
+		for _, devices in pairs(self.simulators.devices) do
+			for _, device in ipairs(devices) do
+				if (id == "all" or device.udid == id) and device.state == "Booted" then
+					device.state, stopped = "Shutdown", true
+				end
+			end
+		end
+		completion(stopped, stopped and "" or "Device is not booted.")
 		return
 	end
 	if action ~= "erase" and action ~= "delete" then completion(false, "Unsupported simctl command."); return end
@@ -315,21 +373,31 @@ function Fixture:git(argv, completion)
 	if command == "symbolic-ref" then completion(true, "origin/main\n"); return end
 	if command == "merge-base" then completion(facts.merged == true, ""); return end
 	if command == "submodule" then completion(true, ""); return end
-	if command == "ls-files" then completion(true, ""); return end
+	if command == "ls-files" or (command == "--literal-pathspecs" and argv[5] == "ls-files") then
+		completion(true, (self.trackedPaths or {})[argv[#argv]] or "")
+		return
+	end
 	completion(false, "The fixture does not run git " .. tostring(command) .. ".")
 end
 
 -- `find`: build folders under roots by name (helpers/Projects), or `.git`
 -- entries for the repository search (services/Worktrees).
 function Fixture:find(argv, completion)
-	local roots, names, wantGit = {}, {}, false
+	local roots, names, wantGit, nul = {}, {}, false, false
 	local index = 2
 	while argv[index] and argv[index]:sub(1, 1) == "/" do table.insert(roots, argv[index]); index = index + 1 end
 	for position = index, #argv do
-		if argv[position] == "-name" then
-			local name = argv[position + 1]
-			if name == ".git" then wantGit = true else names[name] = true end
-		end
+		if argv[position] == "-print0" then nul = true end
+		if argv[position] == "-name" and argv[position + 1] == ".git" then wantGit = true end
+	end
+	if nul then
+		wantGit = false
+		for _, name in ipairs(Builds.dirNames()) do names[name] = true end
+	end
+	local Projects = require("apps.diskmap.helpers.Projects")
+	local function matches(patterns, name)
+		for pattern in pairs(patterns) do if Projects.markerMatches(pattern, name) then return true end end
+		return false
 	end
 	local skip = {}
 	for _, name in ipairs(Builds.skip) do skip[name] = true end
@@ -340,13 +408,17 @@ function Fixture:find(argv, completion)
 		for _, child in ipairs(self:childrenOf(folder)) do
 			if wantGit and child.name == ".git" then emit(child.path)
 			elseif child.directory then
-				if names[child.name] then emit(child.path)
-				elseif not skip[child.name] and child.name ~= ".git" then walk(child.path, depth + 1) end
+				local candidate = matches(names, child.name)
+				if candidate then emit(child.path) end
+				if not matches(skip, child.name) and child.name ~= ".git" and (not candidate or child.name == ".build") then
+					walk(child.path, depth + 1)
+				end
 			end
 		end
 	end
 	for _, root in ipairs(roots) do if self:exists(root) then walk(root, 1) end end
-	completion(true, table.concat(out, "\n") .. (#out > 0 and "\n" or ""))
+	local separator = nul and "\0" or "\n"
+	completion(true, table.concat(out, separator) .. (#out > 0 and separator or ""))
 end
 
 local function sizes(self)

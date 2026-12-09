@@ -52,7 +52,8 @@ function Simulators.deviceRows(devices, folders, now)
 			local age = Simulators.age(device.lastBootedAt, now)
 			local row = {id = device.udid, path = folder.path or ("~/Library/Developer/CoreSimulator/Devices/" .. device.udid), udid = device.udid,
 				name = name, owner = Simulators.runtimeName(runtime), icon = Simulators.symbol(name),
-				available = available, running = running, bytes = folder.bytes, used = folder.used, state = folder.state or "missing",
+				available = available, running = running, deviceState = device.state, registered = true,
+				bytes = folder.bytes, used = folder.used, state = folder.state or "missing",
 				runtimeIdentifier = runtime, deviceType = device.deviceTypeIdentifier, age = age,
 				detail = available == false and "Unavailable" or (device.state or "State unknown")}
 			row.what = "The simulator device " .. name .. " on " .. row.owner .. ": its installed apps, accounts and data."
@@ -81,7 +82,11 @@ function Simulators.deviceRows(devices, folders, now)
 				reason = "simctl does not list this device, so only its folder remains."})
 		end
 	end
-	table.sort(rows, function(a, b) if (a.bytes or 0) ~= (b.bytes or 0) then return (a.bytes or 0) > (b.bytes or 0) end; return (a.id or "") < (b.id or "") end)
+	table.sort(rows, function(a, b)
+		if (a.running == true) ~= (b.running == true) then return a.running == true end
+		if (a.bytes or 0) ~= (b.bytes or 0) then return (a.bytes or 0) > (b.bytes or 0) end
+		return a.id < b.id
+	end)
 	return rows
 end
 
@@ -136,8 +141,14 @@ function Simulators.command(action, row)
 		if row.deletable ~= true then return nil, {message = "simctl reports this runtime as not deletable; manage it in Xcode."} end
 		return {"/usr/bin/xcrun", "simctl", "runtime", "delete", row.runtimeId}
 	end
-	if action ~= "erase" and action ~= "delete" then return nil, {message = "Simulator action is not supported."} end
+	if action ~= "erase" and action ~= "delete" and action ~= "shutdown" then
+		return nil, {message = "Simulator action is not supported."}
+	end
 	if type(row.udid) ~= "string" or not row.udid:match(UUID) then return nil, {message = "Simulator identifier is not a UUID."} end
+	if action == "shutdown" then
+		if row.deviceState ~= "Booted" then return nil, {message = "The device is no longer booted."} end
+		return {"/usr/bin/xcrun", "simctl", "shutdown", row.udid}
+	end
 	if row.running == nil then return nil, {message = "Device state could not be checked. Retry or manage this device in Xcode."} end
 	if row.running then return nil, {message = "Shut down the simulator before changing it."} end
 	if action == "erase" and row.available ~= true then return nil, {message = "Unavailable simulators cannot be erased."} end
@@ -152,7 +163,7 @@ function Simulators.refresh(row, listed)
 			if device.udid == row.udid then
 				local fresh = {}
 				for key, value in pairs(row) do fresh[key] = value end
-				fresh.available = device.isAvailable
+				fresh.available, fresh.deviceState = device.isAvailable, device.state
 				if device.state == "Shutdown" then fresh.running = false
 				elseif device.state == "Booted" or device.state == "Booting" or device.state == "Shutting Down" then fresh.running = true
 				else fresh.running = nil end

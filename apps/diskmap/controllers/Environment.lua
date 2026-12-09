@@ -30,8 +30,9 @@ function Environment.new(service, launch, router)
 	context.measuring = function() return self.model.scan.running end
 	context.measure = function(categories) self.sources:run(categories) end
 	context.removed = function(path, bytes) self:removed(path, bytes) end
-	context.resized = function(path, bytes) self:resized(path, bytes) end
+	context.resized = function(path, measurement) self:resized(path, measurement) end
 	context.volumeName = function() return self.mock and self.service.label or "Startup Disk" end
+	context.recentRoots = function() return self.sources:recentRoots() end
 	context.sourceNote = function(id) return self.sources.notes and self.sources.notes[id] end
 	self.operations = Operations({app = context})
 	context.log = function(...) return self.operations:log(...) end
@@ -45,18 +46,22 @@ function Environment:removed(path, bytes)
 	Items:removed(path, bytes)
 	local folder = self.requests.folder
 	if folder then folder:changed(path) end
-	self.model.disk = self.service.diskSpace(self.model.home)
+	self:refreshCapacity()
 end
 
-function Environment:resized(path, bytes)
+function Environment:resized(path, measurement)
 	if self.closed then return end
-	Items:resized(path, bytes)
+	Items:resized(path, measurement)
+	self:refreshCapacity()
+end
+
+function Environment:refreshCapacity()
 	self.model.disk = self.service.diskSpace(self.model.home)
+	self.model.capacity = self.service.volumeCapacity(self.model.home)
 end
 
 function Environment:prepare()
-	self.model.disk = self.service.diskSpace(self.model.home)
-	self.model.capacity = self.service.volumeCapacity(self.model.home)
+	self:refreshCapacity()
 	self.fullDiskAccess = self.service.hasFullDiskAccess()
 end
 

@@ -1,4 +1,6 @@
 local Model = require("data.model")
+local Keeps = require("apps.diskmap.models.Keeps")
+local Simulators = require("apps.diskmap.helpers.Simulators")
 
 -- Everything Diskmap measured, one row per thing a person can act on: a
 -- cache folder, a DerivedData project, a simulator device, a worktree, a
@@ -47,17 +49,35 @@ function Items:inSection(category, section)
 	return rows
 end
 
+-- A simulator shutdown changes its live state, while its disk measurement stays valid.
+function Items:updateSimulatorDevices(listed)
+	local measured = {}
+	for _, row in ipairs(self:inSection("simulators", "devices")) do measured[row.udid] = row end
+	for _, device in ipairs(Simulators.deviceRows(listed.devices, {})) do
+		local item = measured[device.udid]
+		if item then
+			item.running, item.deviceState, item.available = device.running, device.deviceState, device.available
+			item.detail, item.reason, item.verdict, item.action = device.detail, device.reason, device.verdict, device.action
+		end
+	end
+end
+
 function Items:byPath(path)
 	return self:find({path = path})
 end
 
--- Total measured bytes of a category, and the bytes its safe rows hold.
+function Items.safeToQueue(row)
+	return row.verdict == "safe" and row.state == "measured" and row.path ~= nil
+		and row.action ~= "none" and not Keeps:contains(row.id)
+end
+
+-- Total measured bytes of a category, and the bytes its safe actions cover.
 function Items:totals(category)
 	local bytes, safe, pending = 0, 0, 0
 	for _, row in ipairs(self:select({category = category})) do
 		if row.state == "pending" then pending = pending + 1 end
 		bytes = bytes + (row.bytes or 0)
-		if row.verdict == "safe" then safe = safe + (row.bytes or 0) end
+		if Items.safeToQueue(row) then safe = safe + (row.bytes or 0) end
 	end
 	return bytes, safe, pending
 end
@@ -74,10 +94,12 @@ function Items:removed(path, bytes)
 end
 
 -- A row shrank (a simulator erased) but is still there.
-function Items:resized(path, bytes)
+function Items:resized(path, measurement)
 	local row = self:byPath(path)
 	if not row then return false end
-	row.bytes = bytes
+	row.state = measurement.state or "failed"
+	row.bytes = row.state == "measured" and measurement.bytes or nil
+	row.used, row.partial = measurement.used, measurement.partial
 	return true
 end
 

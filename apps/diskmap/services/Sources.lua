@@ -12,14 +12,15 @@ local Projects = require("apps.diskmap.helpers.Projects")
 local Worktrees = require("apps.diskmap.helpers.Worktrees")
 local Volumes = require("apps.diskmap.helpers.Volumes")
 local Format = require("apps.diskmap.helpers.Format")
+local Paths = require("apps.diskmap.helpers.Paths")
+local CleanupPlan = require("apps.diskmap.services.CleanupPlan")
 
 -- The sources: one loader per category that asks the service what is on
 -- this Mac, measures it in one walk and writes the rows (models/Items.lua).
 -- Nothing scans the whole disk; every loader knows where to look
 -- (knowledge/Locations.lua) or asks the tool that knows (simctl, git, the
--- build system's markers). Loaders run one after another; each one's rows
--- appear as soon as it finishes, and a running measurement can be
--- cancelled by starting another.
+-- build system's markers). Loaders run one after another and each one
+-- commits its rows to the same item store before the next begins.
 local Sources = {}; Sources.__index = Sources
 
 Sources.order = {"xcode", "simulators", "packages", "editors", "ai", "system", "projects", "worktrees"}
@@ -139,7 +140,9 @@ function Sources:childRow(entry, parentPath, child, older)
 	local name = child.name:match("^com_apple_MobileAsset_(.+)$")
 	name = name and name:gsub("^UAF_", ""):gsub("_", " ") or child.name
 	local row = {id = child.path, path = child.path, name = name, section = entry.section, parent = parentPath,
-		bytes = child.bytes, used = child.used, state = "measured", partial = child.partial, owner = entry.owner, what = entry.what, admin = entry.admin}
+		bytes = child.bytes, used = child.used, state = "measured", partial = child.partial, owner = entry.owner, what = entry.what, admin = entry.admin,
+		processNames = entry.processNames}
+	if entry.childPrefix then row.name = entry.childPrefix .. " · " .. child.name end
 	local known = entry.children and entry.children[child.name]
 	local verdict, action = verdictOf(known and known.remove or entry.remove)
 	if known then
@@ -185,8 +188,14 @@ function Sources:locationRows(category, done)
 		local path = self:expand(entry.path)
 		if path then table.insert(entries, entry); table.insert(paths, path) end
 	end
-	self:measure(paths, {}, function(records)
-		local rows, claimed = {}, self:claimed()
+	local claimed, exclusions = self:claimed(), {}
+	for _, path in ipairs(paths) do
+		for other in pairs(claimed) do
+			if other ~= path and Paths.within(other, path) then table.insert(exclusions, other) end
+		end
+	end
+	self:measure(paths, exclusions, function(records)
+		local rows = {}
 		for index, entry in ipairs(entries) do
 			local record, path = records[index], paths[index]
 			if record and record.state ~= "missing" then
@@ -204,7 +213,8 @@ function Sources:locationRows(category, done)
 					if entry.admin then action = "none" end
 					table.insert(rows, {id = path, path = path, name = entry.name, section = entry.section, owner = entry.owner, what = entry.what,
 						bytes = record.bytes, used = record.used, state = record.state, partial = record.partial, verdict = verdict, action = action, admin = entry.admin,
-						settings = entry.settings, reason = entry.what .. " (Checked " .. entry.checked .. ".)"})
+						settings = entry.settings, processNames = entry.processNames,
+						reason = entry.what .. " (Checked " .. entry.checked .. ".)"})
 				end
 			end
 		end
@@ -237,7 +247,10 @@ function Sources:xcode(done)
 					table.insert(derivedEntries, entry)
 				end
 			end
-			for _, row in ipairs(Xcode.derivedRows(derivedEntries)) do row.section = "derived"; table.insert(rows, row) end
+			for _, row in ipairs(Xcode.derivedRows(derivedEntries)) do
+				row.section, row.bundleId, row.processNames = "derived", "com.apple.dt.Xcode", Locations.processes.Xcode
+				table.insert(rows, row)
+			end
 			local supportEntries = {}
 			for index, support in ipairs(Xcode.deviceSupport) do
 				for _, child in ipairs(records[index + 2] and records[index + 2].children or {}) do
@@ -300,6 +313,40 @@ function Sources:simulators(done)
 	end)
 end
 
+-- Add review locations that have no existing source row. These paths can
+-- contain work, system data, or caches an owning app manages.
+function Sources:cleanupReview(rows, done)
+	local generation = self.generation
+	CleanupPlan.read(self.service, self.home, true, function(records)
+		if generation ~= self.generation then return end
+		local known, paths = {}, {}
+		for path in pairs(self:claimed()) do table.insert(known, path) end
+		for _, row in ipairs(Items:all()) do if row.path then table.insert(known, row.path) end end
+		for _, row in ipairs(rows) do if row.path then table.insert(known, row.path) end end
+		for _, record in ipairs(records or {}) do
+			local path = record.path
+			local unique = true
+			for _, existing in ipairs(known) do
+				if Paths.within(path, existing) or Paths.within(existing, path) then unique = false; break end
+			end
+			if unique then table.insert(paths, path); table.insert(known, path) end
+		end
+		self:measure(paths, {}, function(measured)
+			for index, record in ipairs(measured) do
+				local path = paths[index]
+				local containerCache = Paths.within(path, self.home .. "/Library/Containers") and path:match("/Data/Library/Caches$")
+				if record.state ~= "missing" and (not containerCache or (record.bytes or 0) >= Sources.childMinimumBytes) then
+					table.insert(rows, {id = path, path = path, name = Format.tilde(path, self.home), section = "cleanupReview",
+						owner = "Cleanup Makefile", what = "Listed for review by the cleanup Makefile.",
+						bytes = record.bytes, used = record.used, state = record.state, partial = record.partial,
+						verdict = "review", action = "none", detail = "Look Inside", reason = "Listed for review by the cleanup Makefile."})
+				end
+			end
+			done(rows)
+		end)
+	end)
+end
+
 -- System Data: the volumes by their own size, then the asset store, caches,
 -- logs and temporary files, each child explained by owner.
 function Sources:system(done)
@@ -314,7 +361,7 @@ function Sources:system(done)
 							bytes = volume.bytes, state = "measured", verdict = "system", action = "none", reason = role.what})
 					end
 				end
-				done(rows)
+				self:cleanupReview(rows, done)
 			end)
 		end)
 	end
@@ -339,6 +386,42 @@ function Sources:projectRoots()
 	return roots
 end
 
+-- Disjoint locations for the recent-activity scan. Measuring files here
+-- does not add them to Overview's already measured category totals.
+function Sources:recentRoots()
+	local paths, seen = {}, {}
+	local function add(path)
+		if not path or seen[path] then return end
+		for _, parent in ipairs(paths) do if Paths.within(path, parent) then return end end
+		seen[path] = true
+		table.insert(paths, path)
+	end
+	for _, path in ipairs({
+		"~/Library/Developer/CoreSimulator/Devices", "~/Library/Developer/Xcode/DerivedData",
+		"~/Library/Caches/com.openai.codex/org.sparkle-project.Sparkle/Installation",
+		"~/Library/Caches/Codex", "~/.codex", "~/Downloads", "~/.Trash", "/Applications",
+		"/private/tmp", "/private/var/db/diagnostics", "/System/Library/AssetsV2", "/System/Volumes/VM",
+	}) do add(self:expand(path)) end
+	for _, root in ipairs(self:projectRoots()) do
+		for _, suffix in ipairs({"/.build", "/.git/objects", "/ReleaseArchives"}) do add(root .. suffix) end
+		for _, entry in ipairs(self.service.children(root)) do
+			if entry.directory and entry.name:sub(1, 1) ~= "." and entry.name ~= "ReleaseArchives" then
+				for _, suffix in ipairs({"/.build", "/.git/objects"}) do
+					local path = entry.path .. suffix
+					if self.service.exists(path) then add(path) end
+				end
+			end
+		end
+	end
+	for _, entry in ipairs(Locations.of("ai")) do
+		if entry.remove == "safe" then add(self:expand(entry.path)) end
+	end
+	for _, row in ipairs(Items:inCategory("projects")) do
+		if row.state == "measured" then add(row.path) end
+	end
+	return paths
+end
+
 local function repositoryRoot(service, path, root)
 	local current = path
 	while current and #current >= #root do
@@ -358,21 +441,27 @@ function Sources:projects(done)
 	local roots = self:projectRoots()
 	if #roots == 0 then done({}); return end
 	local generation = self.generation
-	service.command(Projects.findArguments(roots), function(_, output)
+	service.command(Projects.findArguments(roots), function(ok, output)
 		if generation ~= self.generation then return end
-		local found = {}
-		for path in (output or ""):gmatch("([^\n]+)") do
-			if path:sub(1, 1) == "/" then
+		self.notes = self.notes or {}
+		self.notes.projects = not ok and "Some project locations could not be searched." or nil
+		local found, seen = {}, {}
+		for path in (output or ""):gmatch("([^%z]+)") do
+			if path:sub(1, 1) == "/" and not seen[path] then
+				seen[path] = true
 				local name, parent = path:match("([^/]+)$"), path:match("^(.*)/[^/]+$")
-				local root = ""
-				for _, candidate in ipairs(roots) do
-					if parent:sub(1, #candidate) == candidate and #candidate > #root then root = candidate end
-				end
-				if root ~= "" and not Projects.isToolFolder(parent, root) then
+				local root = Projects.rootFor(parent or "", roots)
+				if root and not Projects.isToolFolder(parent, root, name) then
 					local siblings
+					local inScratch = (parent .. "/"):find("/.build/", 1, true) ~= nil
 					for _, rule in ipairs(Projects.rulesFor(name)) do
+						if (rule.inScratch and not inScratch) or (inScratch and not (rule.localCache or rule.mixed)) then goto nextRule end
 						local marker
-						for _, pattern in ipairs(rule.markers) do
+						if rule.localCache then
+							marker = rule.inScratch and parent or path .. "/info.plist"
+							if not service.exists(marker) then goto nextRule end
+						end
+						for _, pattern in ipairs(rule.markers or {}) do
 							if pattern:find("*", 1, true) then
 								siblings = siblings or service.children(parent)
 								for _, sibling in ipairs(siblings) do
@@ -382,11 +471,12 @@ function Sources:projects(done)
 							if marker then break end
 						end
 						if marker then
-							local proven = false
+							local proven = rule.localCache == true
 							for _, inner in ipairs(rule.inner) do if service.exists(path .. "/" .. inner) then proven = true; break end end
 							table.insert(found, {path = path, parent = parent, rule = rule, marker = marker, proven = proven, root = root})
 							break
 						end
+						::nextRule::
 					end
 				end
 			end
@@ -400,19 +490,30 @@ function Sources:projects(done)
 		for _, path in ipairs(buildPaths) do table.insert(exclusions, path) end
 		-- A project's own sources, not its Git record or the worktrees tools keep inside it.
 		for _, path in ipairs(projectPaths) do
+			table.insert(exclusions, path)
 			for _, inside in ipairs({"/.git", "/.claude/worktrees", "/.codex"}) do table.insert(exclusions, path .. inside) end
 		end
-		self:measure(buildPaths, {}, function(built)
+		self:measure(buildPaths, buildPaths, function(built)
 			self:measure(projectPaths, exclusions, function(edited)
 				local rows, now = {}, os.time()
 				for index, entry in ipairs(found) do
 					local record, project = built[index] or {}, edited[projectIndex[entry.parent]] or {}
 					if (record.bytes or 0) < Sources.buildMinimumBytes then goto continue end
 					local facts = Projects.classify({proven = entry.proven, built = record.used, edited = project.used}, now)
-					local name = Projects.displayName(entry.parent, repositoryRoot(service, entry.parent, entry.root))
-					table.insert(rows, {id = entry.path, path = entry.path, name = entry.rule.name .. " · " .. name, section = "builds",
+					local action = "trash"
+					if entry.rule.mixed then
+						action = "none"
+						facts.verdict, facts.reason = "review", "Inspect this folder for release archives, Git worktrees and media. Recognized compiler caches are listed separately."
+					elseif entry.rule.inScratch then
+						facts.verdict, facts.reason = "safe", "These compiler modules are regenerated the next time the project builds."
+					end
+					local repository = repositoryRoot(service, entry.parent, entry.root)
+					local name = Projects.displayName(entry.parent, repository)
+					table.insert(rows, {id = entry.path, path = entry.path, name = entry.rule.name .. " · " .. name, section = entry.rule.section or "builds",
 						owner = entry.rule.owner, what = entry.rule.what, bytes = record.bytes, used = record.used, state = record.state or "measured",
-						verdict = facts.verdict, action = "trash", reason = facts.reason, marker = entry.marker, project = entry.parent, edited = project.used})
+						verdict = facts.verdict, action = action, detail = entry.rule.mixed and "Look Inside" or nil, reason = facts.reason, marker = entry.marker, project = entry.parent, edited = project.used,
+						projectRepository = repository, bundleId = entry.rule.owner == "Xcode" and "com.apple.dt.Xcode" or nil,
+						processNames = Locations.processes[entry.rule.owner]})
 					::continue::
 				end
 				done(rows)
@@ -448,9 +549,18 @@ end
 -- Runs every loader in order. Each finished category replaces its rows and
 -- redraws; `scan.pending` names the ones still to come.
 function Sources:run(categories)
+	local scan = Model.db.scan
+	if scan.running then
+		-- A source change can request a refresh while a full scan is running.
+		-- Coalesce those requests without interrupting the current pass.
+		if categories then
+			self.refreshAfter = self.refreshAfter or {}
+			for _, id in ipairs(categories) do self.refreshAfter[id] = true end
+		end
+		return false
+	end
 	self:cancel()
 	local generation = self.generation
-	local scan = Model.db.scan
 	scan.generation, scan.running, scan.pending = generation, true, {}
 	local list = categories or Sources.order
 	for _, id in ipairs(list) do scan.pending[id] = true end
@@ -462,7 +572,13 @@ function Sources:run(categories)
 		local id = list[index]
 		if not id then
 			scan.running, scan.status = false, ""
-			if self.router.changed then self.router.changed() end
+			local requested, refresh = self.refreshAfter, {}
+			self.refreshAfter = nil
+			for _, source in ipairs(Sources.order) do
+				if requested and requested[source] then table.insert(refresh, source) end
+			end
+			if #refresh > 0 then self:run(refresh)
+			elseif self.router.changed then self.router.changed() end
 			return
 		end
 		scan.status = "Measuring " .. self:title(id) .. "…"
@@ -476,6 +592,7 @@ function Sources:run(categories)
 		end)
 	end
 	step(1)
+	return true
 end
 
 function Sources:title(id)
@@ -483,6 +600,9 @@ function Sources:title(id)
 	return id
 end
 
-function Sources:dispose() self:cancel() end
+function Sources:dispose()
+	self.refreshAfter = nil
+	self:cancel()
+end
 
 return Sources

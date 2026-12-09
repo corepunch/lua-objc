@@ -1,0 +1,1 @@
+<Button id="smart" title="Smart Cleanup" systemImage="wand.and.stars" action="smart"<% if prominent then %> style="borderedProminent"<% end %> help="Find candidates using the cleanup Makefile and add them to the queue for review" />
