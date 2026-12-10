@@ -2,7 +2,6 @@
 	<Color id="contentBackground" value="windowBackground|#121212" />
 	<Number id="brandWidth" value="200" />
 	<Number id="brandHeight" value="40" />
-	<Number id="accountSize" value="36" />
 	<Number id="windowWidth" value="1000" />
 	<Number id="windowHeight" value="660" />
 	<Number id="minimumWindowWidth" value="620" />
@@ -37,8 +36,6 @@
 	<Number id="sectionSize" value="17" />
 	<Number id="commentSpacing" value="10" />
 	<Number id="replyIndent" value="20" />
-	<Number id="thumbnailOverlayHeight" value="32" />
 	<Number id="thumbnailOverlayPadding" value="5" />
-	<Number id="thumbnailOverlayFont" value="11" />
 	<Number id="contentPadding" value="12" />
 </Resources>

@@ -5,9 +5,9 @@
 	</HStack>
 	<ZStack alignment="leading" height="@suggestionHeight" maxWidth="infinity">
 		<ZStack alignment="trailing" height="@suggestionHeight" maxWidth="infinity">
-			<ScrollView id="shelf" horizontal="true" vertical="false" contentWidth="<%= width %>"
+			<ScrollView id="shelf" horizontal="true" vertical="false"
 				height="@suggestionHeight" maxWidth="infinity">
-				<HStack spacing="@suggestionSpacing" paddingHorizontal="@pagePadding" width="<%= width %>" height="@suggestionHeight">
+				<HStack spacing="@suggestionSpacing" paddingHorizontal="@pagePadding" height="@suggestionHeight">
 					<% for _, video in ipairs(rows) do %>
 					<Button style="plain" pointerStyle="link" action="play-<%= video.id %>" help="<%= video.title %>"
 						accessibilityLabel="Play <%= video.title %><%= video.duration and ', ' .. video.duration or '' %>"

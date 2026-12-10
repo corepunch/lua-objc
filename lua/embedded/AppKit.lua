@@ -2837,6 +2837,13 @@ function AppKit.diskSpace(path)
 end
 
 
+--- Persistent app session cookies, isolated from web origins and HTTP requests.
+AppKit.SessionCookies = {
+	get = bridge._sessionCookieRead,
+	set = bridge._sessionCookieWrite,
+	remove = bridge._sessionCookieRemove,
+}
+
 --- App-scoped secrets stored by Apple's Keychain, outside project documents.
 AppKit.Credentials = {
 	get = bridge._credentialRead,

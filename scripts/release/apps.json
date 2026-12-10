@@ -1,5 +1,13 @@
 [
   {
+    "app": "youtube",
+    "product": "VideoBrowser",
+    "platform": "macos",
+    "channels": ["local"],
+    "plist": "apps/youtube/Info.plist",
+    "assets": "apps/youtube/assets/AppIcon.icon"
+  },
+  {
     "app": "studio",
     "product": "LuaStudio",
     "platform": "ios",

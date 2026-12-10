@@ -23,6 +23,22 @@ static void webview_call(LuaReg *reg, int count, const char *context, void (^pus
 	if (lua_pcall(L, count, 0, 0) != LUA_OK) report_lua_error(L, context);
 }
 
+// A page opts in to string messages from its main document. Embedded frames
+// cannot invoke the Lua action, and the handler has no reference to the view.
+@interface LuaWebMessageHandler : NSObject <WKScriptMessageHandler>
+@property(nonatomic, strong) LuaReg *callback;
+@end
+@implementation LuaWebMessageHandler
+- (void)userContentController:(__unused WKUserContentController *)controller
+	didReceiveScriptMessage:(WKScriptMessage *)message {
+	if (!message.frameInfo.mainFrame || ![message.body isKindOfClass:NSString.class]) return;
+	webview_call(self.callback, 1, "WebView message callback", ^(lua_State *L) {
+		NSData *bytes = [(NSString *)message.body dataUsingEncoding:NSUTF8StringEncoding];
+		lua_pushlstring(L, bytes.bytes, bytes.length);
+	});
+}
+@end
+
 @implementation LuaWebView
 - (instancetype)initWithFrame:(CGRect)frame configuration:(WKWebViewConfiguration *)configuration {
 	self = [super initWithFrame:frame configuration:configuration];
@@ -100,12 +116,17 @@ static void webview_call(LuaReg *reg, int count, const char *context, void (^pus
 }
 @end
 
-// _webView(url, onState, allowsMediaAutoplay) -> view
+// _webView(url, onState, allowsMediaAutoplay, onMessage) -> view
 static int bridge_webview(lua_State *L) {
 	const char *url = luaL_checkstring(L, 1);
 	luaL_checktype(L, 2, LUA_TFUNCTION);
 	WKWebViewConfiguration *config = [WKWebViewConfiguration new];
 	if (lua_toboolean(L, 3)) config.mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypeNone;
+	if (lua_isfunction(L, 4)) {
+		LuaWebMessageHandler *handler = [LuaWebMessageHandler new];
+		handler.callback = lua_reg_create(L, 4, YES);
+		[config.userContentController addScriptMessageHandler:handler name:@"lua"];
+	}
 	LuaWebView *view = [[LuaWebView alloc] initWithFrame:CGRectZero configuration:config];
 	view.stateCallback = lua_reg_create(L, 2, YES);
 	view.navigationDelegate = view;

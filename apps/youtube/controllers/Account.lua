@@ -25,7 +25,7 @@ function Account:show(window)
 		if response ~= (connect and 2 or 1) then return end
 		if self.service.signOut and not self.service:signOut() then
 			self.platform.Alert({title = "Google sign-out",
-				message = "The saved session could not be removed from Keychain.", parent = window})
+				message = "The sign-in cookie could not be removed.", parent = window})
 			return
 		end
 		self.profile = nil

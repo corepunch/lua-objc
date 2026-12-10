@@ -13,16 +13,19 @@
 		allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>
 	<script>
 		let player, ready = false, error;
+		const changed = () => window.webkit.messageHandlers.lua.postMessage("<%= load %>");
+		document.addEventListener("visibilitychange", changed);
 		window.onYouTubeIframeAPIReady = () => {
 			player = new YT.Player("embed", {
 				events: {
-					onReady: () => { ready = true; },
-					onError: event => { error = event.data; }
+					onReady: () => { ready = true; changed(); },
+					onError: event => { error = event.data; changed(); },
+					onStateChange: changed
 				}
 			});
 		};
 		window.videoBrowserState = () => JSON.stringify({
-			load: <%= load %>, ready, error,
+			load: <%= load %>, ready, error, hidden: document.hidden,
 			time: ready ? player.getCurrentTime() : 0,
 			duration: ready ? player.getDuration() : 0,
 			state: ready ? player.getPlayerState() : -1

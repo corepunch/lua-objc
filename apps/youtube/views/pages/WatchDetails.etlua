@@ -28,19 +28,20 @@
 		<Spacer />
 		<% if not comments.disabled then %>
 		<Menu systemImage="arrow.up.arrow.down" accessibilityLabel="Sort comments" style="plain">
-			<MenuItem title="Top Comments" action="topComments" checked="<%= comments.order == 'relevance' %>" />
-			<MenuItem title="Newest First" action="newestComments" checked="<%= comments.order == 'time' %>" />
+			<% for _, order in ipairs(orders) do %>
+			<MenuItem title="<%= order.title %>" action="sort-<%= order.id %>" checked="<%= comments.order == order.id %>" />
+			<% end %>
 		</Menu>
 		<% end %>
 	</HStack>
-	<% for index, row in ipairs(comments.rows) do %>
+	<% for _, row in ipairs(comments.rows) do %>
 	<VStack id="comment-<%= row.id %>" alignment="leading" spacing="@cardSpacing" maxWidth="infinity">
 		<%- partial("../components/Comment.etlua", {row = row}) %>
 		<% local replies = comments.replies[row.id] %>
 		<% if row.replyCount > 0 then %>
 		<Button title="<%= replies and replies.expanded and 'Hide Replies'
 			or (row.replyCount == 1 and '1 Reply' or (row.replyCount .. ' Replies')) %>"
-			action="replies-<%= index %>" style="plain" foregroundStyle="accent" />
+			action="replies-<%= row.id %>" style="plain" foregroundStyle="accent" />
 		<% end %>
 		<% if replies and replies.expanded then %>
 		<VStack alignment="leading" paddingLeading="@replyIndent" spacing="@headingPadding" maxWidth="infinity">
@@ -54,7 +55,7 @@
 			<Label text="<%= replies.message %>" color="secondary" lines="0" maxWidth="infinity" />
 			<% end %>
 			<Button title="<%= replies.message and 'Retry Replies' or 'More Replies' %>"
-				action="more-replies-<%= index %>" style="plain" foregroundStyle="accent" />
+				action="more-replies-<%= row.id %>" style="plain" foregroundStyle="accent" />
 			<% end %>
 		</VStack>
 		<% end %>

@@ -19,20 +19,16 @@ local Library = require("apps.youtube.services.Library")
 
 local APP = "apps/youtube/"
 local VIEWS = APP .. "views/"
+local SEARCH_LAYOUT = VIEWS .. "layouts/SearchWindow.etlua"
 local WATCH_LAYOUT = VIEWS .. "layouts/VideoTab.etlua"
-local SUGGESTION_LIMIT = 16
 
 local Controller = {}
 Controller.__index = Controller
 
 function Controller.new(api, account, library)
-	local key = os.getenv("YOUTUBE_API_KEY")
-	if not api and (not key or key == "") then
-		key = ns.Credentials.get("youtube.dataApiKey")
-	end
 	library = library or Library.new(ns)
 	local self = setmetatable({
-		api = api or YouTube.new(ns.http, ns.json_parse, key),
+		api = api or YouTube.configured(ns.http, ns.json_parse),
 		library = library,
 		store = Store(library:load(), library:loadHistory()),
 		resources = xml.loadResources(APP .. "resources.xml"),
@@ -107,10 +103,12 @@ end
 function Controller:accountChanged()
 	self.subscriptions:invalidate()
 	self:updateAccountRows()
+	local subscribed = self.account:hasYouTubeAccess()
 	for _, tab in ipairs(self.tabs) do
-		if tab.page.tab.query == "" and not tab.page.library and not tab.page.searching then
+		local destination = tab.page.destination
+		if destination == "home" or destination == "subscriptions" then
 			tab.page:cancel()
-			tab.page:submit("", self.account:hasYouTubeAccess())
+			tab.page:browse(subscribed and destination or "home", subscribed)
 		end
 	end
 end
@@ -126,7 +124,7 @@ function Controller:toggleMark(player, flag)
 	if flag == "bookmarked" then
 		local bookmarks = Marks:bookmarks()
 		for _, tab in ipairs(self.tabs) do
-			if tab.page.library == "bookmarks" then tab.page:showLibrary(bookmarks, "bookmarks") end
+			if tab.page.destination == "bookmarks" then tab.page:showLibrary(bookmarks, "bookmarks") end
 		end
 	else
 		self:updateWatchToolbar(player)
@@ -167,7 +165,10 @@ function Controller:activeTab()
 end
 
 function Controller:closeTab(tab)
-	if self.player and self.player.origin == tab then self.player.origin = nil end
+	if self.player and self.player.origin == tab then
+		self.player.origin = nil
+		self:updateSuggestions(self.player)
+	end
 	tab.page:cancel()
 	tab.page.tab:delete()
 	tab.scope:dispose()
@@ -193,16 +194,15 @@ function Controller:newTab(source, query)
 		account = function() self.account:show(tab.window) end,
 		subscriptions = function()
 			if not self.account:hasYouTubeAccess() then return self.account:connect(tab.window) end
-			tab.destination = "subscriptions"
 			self.subscriptions:invalidate()
 			for _, other in ipairs(self.tabs) do
-				if other ~= tab and other.page.subscriptions then
+				if other ~= tab and other.page.feed == "subscriptions" then
 					other.page:cancel()
-					other.page:submit("", true)
+					other.page:browse(other.page.destination, true)
 				end
 			end
 			tab.page:cancel()
-			tab.page:submit("", true)
+			tab.page:browse("subscriptions", true)
 		end,
 		bookmarks = Model.bound(self.store, function()
 			tab.page:showLibrary(Marks:bookmarks(), "bookmarks")
@@ -219,12 +219,11 @@ function Controller:newTab(source, query)
 			end
 		end),
 		browse = function()
-			tab.destination = "home"
-			tab.page:submit("", self.account:hasYouTubeAccess())
+			tab.page:browse("home", self.account:hasYouTubeAccess())
 		end,
 		search = function(command, field)
 			if command ~= "submit" then return false end
-			tab.page:submit(field.stringValue, false, true)
+			tab.page:submit(field.stringValue)
 			return true
 		end,
 	}
@@ -234,21 +233,14 @@ function Controller:newTab(source, query)
 		tab.window:focus(tab.searchField)
 	end
 	ns.Scope.withScope(tab.scope, function()
-		local config, refs = xml.renderFile(VIEWS .. "layouts/SearchWindow.etlua",
-			{resources = self.resources, actions = tab.actions}, ns)
+		local config, refs = xml.renderFile(SEARCH_LAYOUT, {resources = self.resources, actions = tab.actions}, ns)
 		config.sidebar = self:sidebar(tab, function(destination)
 			tab.actions[destination == "search" and "searchPage" or destination]()
 			if destination == "subscriptions" and not self.account:hasYouTubeAccess() then
 				tab.navigation:select(tab.navigation.selected)
 			end
 		end)
-		tab.refs = refs
-		tab.searchField, tab.searchItems = refs.query, config.toolbar
-		tab.browseItems = {}
-		for _, item in ipairs(config.toolbar) do
-			if item.id ~= "youtubeSearch" then table.insert(tab.browseItems, item) end
-		end
-		config.toolbar = tab.browseItems
+		tab.browseItems = config.toolbar
 		local resources = function() return self.resources end
 		tab.results = Template.new(refs.results, VIEWS .. "pages/Results.etlua", ns, resources)
 		tab.page = Search.new(record, function(query, done, subscriptions, preview)
@@ -265,23 +257,24 @@ function Controller:newTab(source, query)
 			data.actions.browse = tab.actions.browse
 			data.actions.clearHistory = tab.actions.clearHistory
 			tab.results:update(data)
-			if data.searching and (not tab.searching or tab.searchQuery ~= record.query) then
-				if tab.searchField.stringValue ~= record.query then tab.searchField.stringValue = record.query end
+			if data.searching and not tab.searchItems then
+				local items, searchRefs = ns.Scope.withScope(tab.scope, xml.toolbarFile, SEARCH_LAYOUT,
+					{resources = self.resources, actions = tab.actions, searching = true}, ns)
+				tab.searchItems, tab.searchField = items, searchRefs.query
 			end
-			tab.searchQuery = record.query
+			if data.searching and tab.searchQuery ~= data.query then
+				tab.searchField.stringValue = data.query
+			end
+			tab.searchQuery = data.searching and data.query or nil
 			if tab.searching ~= data.searching then
 				tab.searching = data.searching
 				tab.window:updateToolbar(tab.searching and tab.searchItems or tab.browseItems)
 			end
-			tab.navigation:select(tab.page.library or (data.searching and "search") or tab.destination or "home")
-			tab.window.title = tab.page.library == "bookmarks" and "Bookmarks"
-				or tab.page.library == "history" and "History"
-				or tab.page.subscriptions and "Subscriptions"
-				or (record.query ~= "" and record.query)
-				or (data.searching and "Search" or "Video Browser")
-		end, function(row) self:play(row, tab) end, "Popular on YouTube")
+			tab.navigation:select(tab.page.destination)
+			tab.window.title = data.title
+		end, function(row) self:play(row, tab) end)
 		tab.window = ns.Window(config)
-		tab.page:submit(query, self.account:hasYouTubeAccess())
+		if query ~= "" then tab.page:submit(query) else tab.actions.browse() end
 	end)
 	table.insert(self.tabs, tab)
 	if source then source.window:addTabbedWindow(tab.window) end
@@ -334,6 +327,7 @@ function Controller:showPlayer(source)
 		dislike = function() self:toggleMark(player, "disliked") end,
 		bookmark = function() self:toggleMark(player, "bookmarked") end,
 		copyLink = function() ns.copyToClipboard(YouTube.watchURL(player.video.id)) end,
+		playbackChanged = function(load) player.playback:changed(load) end,
 		playbackHover = function(inside) if player.playback then player.playback:hover(inside) end end,
 		playPause = function() player.playback:toggle() end,
 		seek = function(value) player.playback:seek(value) end,
@@ -350,7 +344,6 @@ function Controller:showPlayer(source)
 		close = function()
 			self.player = nil
 			if player.origin then player.origin.window:validateToolbar() end
-			if player.cancelDurations then player.cancelDurations() end
 			player.playback:close()
 			player.details:close()
 			if player.toolbarScope then player.toolbarScope:dispose() end
@@ -372,10 +365,9 @@ function Controller:showPlayer(source)
 		player.suggestions = Template.new(refs.suggestions, VIEWS .. "pages/Suggestions.etlua", ns, resources)
 		local details = Template.new(refs.watchDetails, VIEWS .. "pages/WatchDetails.etlua", ns, resources)
 		player.details = WatchDetails.new(self.api, details, player.scope, ns.Scope.withScope)
-		player.content:update({page = player.page})
+		player.content:update({page = player.page, actions = player.actions})
 		player.window = ns.Window(config)
 		player.playback = Playback.new(player.page, refs, ns.json_parse, ns._timerAfter,
-			function() return player.window.keyWindow end,
 			function()
 				refs.watchScroll:scrollTo("top")
 				return refs.watchScroll.contentSize.height > refs.player.frame.size.height / 2
@@ -399,47 +391,27 @@ function Controller:renderVideoDetails(player, message)
 end
 
 function Controller:updateSuggestions(player, origin)
-	if not origin then return end
-	self:setPlayerOrigin(player, origin)
-	local source = origin.page.tab.rows
+	if origin then self:setPlayerOrigin(player, origin) end
+	local tab = player.origin and player.origin.page.tab
+	local source = tab and tab.rows
 	if player.queueRows == source and player.queueVideo == player.video.id then return end
-	if player.cancelDurations then player.cancelDurations() end
 	player.queueRows, player.queueVideo = source, player.video.id
-	local rows, current = {}, player.video
-	for _, row in ipairs(source) do
-		if row.id ~= current.id then table.insert(rows, row) end
-		if #rows == SUGGESTION_LIMIT then break end
+	local rows = tab and tab:suggestions(player.video.id) or {}
+	local actions = {
+		previousSuggestions = function() player.suggestions.refs.shelf:scrollPage("back", true) end,
+		nextSuggestions = function() player.suggestions.refs.shelf:scrollPage("forward", true) end,
+	}
+	for _, row in ipairs(rows) do
+		actions["play-" .. row.id] = function() self:play(row, player.origin) end
 	end
-	local function render(durations)
-		if self.player ~= player or player.queueRows ~= source or player.video ~= current then return end
-		local cards, actions = {}, {
-			previousSuggestions = function() player.suggestions.refs.shelf:scrollPage("back", true) end,
-			nextSuggestions = function() player.suggestions.refs.shelf:scrollPage("forward", true) end,
-		}
-		for _, row in ipairs(rows) do
-			table.insert(cards, {id = row.id, title = row.title, channel = row.channel,
-				thumbnail = row.thumbnail, duration = durations[row.id] or row.duration})
-			actions["play-" .. row.id] = function() self:play(row, player.origin) end
-		end
-		local width = #cards * tonumber(self.resources.suggestionWidth)
-			+ math.max(#cards - 1, 0) * tonumber(self.resources.suggestionSpacing)
-			+ 2 * tonumber(self.resources.pagePadding)
-		player.suggestions:update({rows = cards, width = width, actions = actions})
-	end
-	render({})
-	player.cancelDurations = nil
-	if self.api.durations then
-		player.cancelDurations = ns.Scope.withScope(player.scope, function()
-			return self.api:durations(rows, render)
-		end)
-	end
+	player.suggestions:update({rows = rows, actions = actions})
 end
 
 function Controller:updateHistory(rows)
 	if not self.library:saveHistory(rows) then return false end
 	History:replace(rows)
 	for _, tab in ipairs(self.tabs) do
-		if tab.page.library == "history" then tab.page:showLibrary(rows, "history") end
+		if tab.page.destination == "history" then tab.page:showLibrary(rows, "history") end
 	end
 	return true
 end

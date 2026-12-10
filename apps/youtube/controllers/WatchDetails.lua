@@ -16,6 +16,26 @@ local function descriptionPreview(text)
 	return boundary and first:sub(1, boundary - 1) or first
 end
 
+local orders = {
+	{id = "relevance", title = "Top Comments"},
+	{id = "time", title = "Newest First"},
+}
+
+-- A moving comment thread can repeat a row between two API pages.
+local function appendPage(list, page, rows, nextPage)
+	if not rows then return end
+	local ids = {}
+	for _, row in ipairs(list.rows) do ids[row.id] = true end
+	for _, row in ipairs(rows) do
+		if not ids[row.id] then
+			table.insert(list.rows, row)
+			ids[row.id] = true
+		end
+	end
+	if page then list.pages[page] = true end
+	list.nextPage = not list.pages[nextPage] and nextPage or nil
+end
+
 local function cancel(request)
 	if request and request.cancel then request.cancel() end
 end
@@ -28,16 +48,19 @@ function WatchDetails:render()
 	local video, comments = self.video, self.comments
 	local actions = {
 		toggleDescription = function() video.expanded = not video.expanded; self:render() end,
-		topComments = function() self:sort("relevance") end,
-		newestComments = function() self:sort("time") end,
 		moreComments = function() self:loadComments(comments.nextPage) end,
 	}
-	for index, row in ipairs(comments.rows) do
-		local replies = comments.replies[row.id]
-		actions["replies-" .. index] = function() self:toggleReplies(row) end
-		actions["more-replies-" .. index] = function() self:loadReplies(row, replies.nextPage) end
+	for _, order in ipairs(orders) do
+		actions["sort-" .. order.id] = function() self:sort(order.id) end
 	end
-	self.view:update({video = video, comments = comments, actions = actions})
+	for _, row in ipairs(comments.rows) do
+		local replies = comments.replies[row.id]
+		actions["replies-" .. row.id] = function() self:toggleReplies(row) end
+		if replies then
+			actions["more-replies-" .. row.id] = function() self:loadReplies(row, replies.nextPage) end
+		end
+	end
+	self.view:update({video = video, comments = comments, orders = orders, actions = actions})
 end
 
 function WatchDetails:close()
@@ -74,7 +97,7 @@ end
 function WatchDetails:sort(order)
 	local previous = self.comments
 	if previous and previous.order == order then return end
-	self.comments = {rows = {}, replies = {}, order = order}
+	self.comments = {rows = {}, replies = {}, pages = {}, order = order}
 	if previous then
 		cancel(previous.request)
 		for _, replies in pairs(previous.replies) do cancel(replies.request) end
@@ -93,10 +116,7 @@ function WatchDetails:loadComments(page)
 			if self.comments ~= comments or comments.request ~= request then return end
 			comments.request, comments.message = nil, message
 			comments.disabled = reason == "commentsDisabled"
-			if rows then
-				for _, row in ipairs(rows) do table.insert(comments.rows, row) end
-				comments.nextPage = nextPage
-			end
+			appendPage(comments, page, rows, nextPage)
 			self:render()
 		end)
 	end)
@@ -109,7 +129,7 @@ function WatchDetails:toggleReplies(row)
 		replies.expanded = not replies.expanded
 		self:render()
 	else
-		dialogs[row.id] = {expanded = true, rows = {}}
+		dialogs[row.id] = {expanded = true, rows = {}, pages = {}}
 		self:loadReplies(row)
 	end
 end
@@ -125,10 +145,7 @@ function WatchDetails:loadReplies(row, page)
 		return self.api:replies(row.id, page, function(rows, message, nextPage)
 			if self.comments ~= comments or replies.request ~= request then return end
 			replies.request, replies.message = nil, message
-			if rows then
-				for _, reply in ipairs(rows) do table.insert(replies.rows, reply) end
-				replies.nextPage = nextPage
-			end
+			appendPage(replies, page, rows, nextPage)
 			self:render()
 		end)
 	end)

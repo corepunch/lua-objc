@@ -38,7 +38,8 @@ def apps(path=None):
         if not re.fullmatch(r'[A-Za-z][A-Za-z0-9]*', record['product']):
             raise ValueError('Invalid release product for ' + slug)
         channels = record['channels']
-        if not channels or any(c not in ('github', 'appStore') for c in channels) or len(channels) != len(set(channels)):
+        local_only = channels == ['local'] and record['platform'] == 'macos'
+        if not local_only and (any(c not in ('github', 'appStore') for c in channels) or len(channels) != len(set(channels))):
             raise ValueError('Invalid release channels for ' + slug)
         if record['platform'] != 'macos' and 'appStore' not in channels:
             raise ValueError('iOS releases require App Store signing')
@@ -118,8 +119,25 @@ def compile_assets(record, bundle, sdk):
     return plistlib.loads(partial.read_bytes())
 
 
+def youtube_resources():
+    key = os.environ.get('YOUTUBE_API_KEY', '').strip()
+    if not key:
+        raise ValueError('Export YOUTUBE_API_KEY before building Video Browser')
+    resources = {'youtube-api-key': key}
+    client_file = os.environ.get('YOUTUBE_OAUTH_CLIENT_FILE')
+    if client_file:
+        config = json.loads(Path(client_file).read_text())
+        installed = config.get('installed') if isinstance(config, dict) else None
+        fields = ('client_id', 'client_secret')
+        if not isinstance(installed, dict) or not all(isinstance(installed.get(k), str) and installed[k] for k in fields):
+            raise ValueError('YOUTUBE_OAUTH_CLIENT_FILE must describe a Google Desktop app client')
+        resources['youtube-oauth-client.json'] = json.dumps({'installed': {k: installed[k] for k in fields}})
+    return resources
+
+
 def build(record, version, number, output_root):
     check_backend(Path('apps') / record['app'])
+    resources = youtube_resources() if record['app'] == 'youtube' else {}
     out = output_root / record['app']
     if out.exists():
         shutil.rmtree(out)
@@ -132,6 +150,8 @@ def build(record, version, number, output_root):
     sdk = 'macosx' if record['platform'] == 'macos' else 'iphoneos'
     if sdk == 'macosx':
         bundle_macos(record, bundle)
+        for name, value in resources.items():
+            (bundle / 'Contents/Resources' / name).write_text(value, encoding='utf-8')
     plist = bundle / ('Contents/Info.plist' if sdk == 'macosx' else 'Info.plist')
     info = plistlib.loads(plist.read_bytes())
     # Generated bundle metadata is never written back to the source plist.
@@ -248,6 +268,8 @@ def main():
         parser.error('--local requires the build command')
     os.chdir(ROOT)
     records = apps()
+    if not args.local:
+        records = [record for record in records if record['channels'] != ['local']]
     if args.app:
         records = [record for record in records if record['app'] == args.app]
         if not records:

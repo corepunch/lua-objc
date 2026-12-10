@@ -50,11 +50,15 @@ local details = WatchDetails.new(api, {update = function(_, value) rendered = va
 details:open(id)
 local descriptionRequest, commentRequest = latest(), requests[#requests - 1]
 t.expect(rendered.video.loading and rendered.comments.request ~= nil)
-details:sort("time")
+rendered.actions["sort-time"]()
 t.expect(commentRequest.cancelled, "changing sort cancels the previous comment request")
-reply(200, '{"items":[{"snippet":{"totalReplyCount":1,"topLevelComment":{"id":"root","snippet":{"authorDisplayName":"Ana","textDisplay":"Full comment."}}}}]}')
+reply(200, '{"nextPageToken":"cursor","items":[{"snippet":{"totalReplyCount":1,"topLevelComment":{"id":"root","snippet":{"authorDisplayName":"Ana","textDisplay":"Full comment."}}}}]}')
 t.assertEqual(rendered.comments.rows[1].text, "Full comment.")
-rendered.actions["replies-1"]()
+rendered.actions.moreComments()
+reply(200, '{"nextPageToken":"cursor","items":[{"snippet":{"topLevelComment":{"id":"root","snippet":{"textDisplay":"Duplicate"}}}}]}')
+t.assertEqual(#rendered.comments.rows, 1, "overlapping pages produce one comment and reply action")
+t.assertEqual(rendered.comments.nextPage, nil, "a repeated cursor ends the thread")
+rendered.actions["replies-root"]()
 reply(200, '{"items":[{"id":"child","snippet":{"authorDisplayName":"Kim","textDisplay":"Full reply."}}]}')
 t.assertEqual(rendered.comments.replies.root.rows[1].text, "Full reply.")
 details:open("aqz-KE-bpKQ")
@@ -76,7 +80,7 @@ local page = {
 }
 local refs = {playPause = {}, seek = {}, playbackTime = {}, playbackBar = {hidden = true}}
 local playback = Playback.new(page, refs, ns.json_parse,
-	function(_, done) table.insert(pending, done) end, function() return true end, function() end)
+	function(_, done) table.insert(pending, done) end, function() end)
 playback:open(id, nil, true)
 t.assertEqual(#pending, 0, "hidden controls do not poll")
 t.expect(loaded[1].html:find("controls=0&amp;autoplay=1", 1, true) ~= nil)
@@ -91,6 +95,17 @@ t.expect(refs.playbackBar.hidden, "pointer exit hides the native bar synchronous
 local scriptCount = #scripts
 pending[1]()
 t.assertEqual(#scripts, scriptCount, "a queued refresh does no work after pointer exit")
+sample.state = 2
+playback:hover(true)
+local pausedTimers = #pending
+playback:changed("1")
+t.assertEqual(#pending, pausedTimers, "paused controls wait for player events")
+local pausedCalls = #scripts
+playback:changed("0")
+t.assertEqual(#scripts, pausedCalls, "events from the previous document are ignored")
+sample.state = 1
+playback:changed("1")
+t.assertEqual(#pending, pausedTimers + 1, "resuming playback restarts the visible clock")
 playback:toggleStandard()
 t.expect(loaded[2].html:find("controls=1&amp;autoplay=1&amp;start=25", 1, true) ~= nil)
 t.assertEqual(loaded[2].origin, "https://org.luaobjc.youtube-browser")
@@ -98,4 +113,4 @@ playback:hover(true)
 t.expect(refs.playbackBar.hidden, "the native bar is hidden in YouTube controls mode")
 playback:close()
 
-t.summary()
+os.exit(t.summary() and 0 or 1)

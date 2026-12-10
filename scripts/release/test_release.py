@@ -15,7 +15,7 @@ from unittest.mock import patch
 
 from credentials import required_secrets
 from adventure_arena import ORIGINAL_BOOKS, prepare_workspace
-from release import apps, build_number, bundle_macos, compile_command, main, publish, release_version, store_package
+from release import apps, build, build_number, bundle_macos, compile_command, main, publish, release_version, store_package
 from bundle import copy_tree, main as bundle_app
 from sign import distribution_identity, profile_entitlements, sign_bundle, sign_store
 from toolchain import select_xcode
@@ -120,6 +120,25 @@ class SigningTests(unittest.TestCase):
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_video_browser_build_embeds_public_key_and_desktop_client_configuration(self):
+        record = next(record for record in apps() if record['app'] == 'youtube')
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            with patch.dict(os.environ, {'YOUTUBE_API_KEY': ''}), self.assertRaisesRegex(ValueError, 'YOUTUBE_API_KEY'):
+                build(record, '1.0.0', '1', output)
+            def assemble(_, bundle):
+                (bundle / 'Contents/Resources').mkdir(parents=True)
+                (bundle / 'Contents/Info.plist').write_bytes(plistlib.dumps({}))
+            with patch.dict(os.environ, {'YOUTUBE_API_KEY': 'fixture-api-key', 'YOUTUBE_OAUTH_CLIENT_FILE': 'tests/fixtures/youtube/desktop-client.json'}), \
+                    patch('release.run'), patch('release.bundle_macos', side_effect=assemble), \
+                    patch('release.sdk_metadata', return_value={}), patch('release.compile_assets', return_value={}):
+                bundle = build(record, '1.0.0', '1', output)
+            resources = bundle / 'Contents/Resources'
+            self.assertEqual(sorted(path.name for path in resources.iterdir()), ['youtube-api-key', 'youtube-oauth-client.json'])
+            self.assertEqual(json.loads((resources / 'youtube-oauth-client.json').read_text()),
+                             {'installed': {'client_id': 'client+id', 'client_secret': 'desktop-secret'}})
+            self.assertEqual((resources / 'youtube-api-key').read_text(), 'fixture-api-key')
+
     def test_diskmap_launcher_loads_coreservices_at_startup(self):
         record = next(record for record in apps() if record['app'] == 'diskmap')
         command = compile_command(record, Path('build/local/diskmap/unsigned/Diskmap.app'))

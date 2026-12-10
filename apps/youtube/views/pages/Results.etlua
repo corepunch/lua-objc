@@ -27,14 +27,13 @@
 	<Spacer />
 	<% if state == "loading" then %>
 	<ProgressView indeterminate="true" accessibilityLabel="Loading videos" />
-	<% elseif state == "idle" then %>
 	<% elseif state == "empty" then %>
 	<% if history then %>
 	<ContentUnavailable title="No Watch History" systemImage="clock"
 		description="Videos opened in Video Browser appear here." />
 	<% elseif bookmarks then %>
 	<ContentUnavailable title="No Bookmarks" systemImage="bookmark"
-		description="Bookmark a video from its playback toolbar." />
+		description="Choose Bookmark in the Video menu while watching." />
 	<% elseif subscriptions then %>
 	<ContentUnavailable title="No Subscription Uploads" systemImage="play.rectangle.on.rectangle"
 		description="New videos from channels you subscribe to will appear here." />
@@ -42,7 +41,7 @@
 	<ContentUnavailable title="No Videos Found" systemImage="magnifyingglass"
 		description="Try a different search term." />
 	<% end %>
-	<% else %>
+	<% elseif state == "error" then %>
 	<ContentUnavailable title="<%= subscriptions and 'Subscriptions Unavailable' or browse and 'YouTube Unavailable' or 'Search Unavailable' %>" systemImage="exclamationmark.triangle"
 		description="<%= message %>" />
 	<% end %>

@@ -7,10 +7,12 @@ make lua-objc build/AppKit.dylib
 ./lua-objc apps/youtube
 ```
 
-Live search, popular videos, and duration badges use a key restricted
-to YouTube Data API v3. Video Browser reads the `youtube.dataApiKey` entry in
-the runtime's macOS Keychain. Set `YOUTUBE_API_KEY` in the environment to
-override it for a launch. Popular videos and search work while signed out.
+Export `YOUTUBE_API_KEY` in your shell for live search, popular videos and
+watch details. Use a key restricted to YouTube Data API v3. To build the
+standalone macOS app with that key, run `make youtube-app`. The output is
+`build/local/youtube/unsigned/VideoBrowser.app`. Finder launches read the
+bundled key. Anyone with a copy of the app can extract it. A configured build also includes the Desktop OAuth client described below.
+
 Choose **Search** in the sidebar, enter a query in the top bar, and press Return.
 Use Command-T to open a new tab.
 The grids hide square and portrait videos up to three minutes long, plus short
@@ -25,20 +27,21 @@ Subscriptions when connected and Popular on YouTube when signed out.
 Choose **Subscriptions** to connect your account or refresh the feed.
 The first videos appear as channels respond. Recent results are shared across
 tabs for five minutes. The app restores the session on launch using a refresh token and the
-last profile saved in macOS Keychain. Click the picture to sign out.
+last profile saved in an app-owned persistent cookie. Signing out clears that cookie. Click the picture to sign out.
 
 Create or reuse a **Desktop app** OAuth client under
 [Google Cloud OAuth clients](https://console.cloud.google.com/auth/clients).
 For an OAuth project in **Testing**, add the Google account that owns the
 YouTube subscriptions under **Audience → Test users**. Google may expire a
 test session after seven days when it includes YouTube read-only access.
-Video Browser reads the installed client configuration from the
-`youtube.googleOAuthDesktopClient` entry in the runtime’s macOS Keychain.
-To use another Desktop app client, download its JSON to a location outside this
-repository and launch from the repository root with the file path.
+Export the path to the downloaded client JSON before running the app from
+source or building it. The standalone app includes the desktop client ID
+and client secret. Personal refresh tokens are created on sign-in and stay
+on the user's Mac.
 
 ```sh
-YOUTUBE_OAUTH_CLIENT_FILE="$HOME/Downloads/client_secret.json" ./lua-objc apps/youtube
+export YOUTUBE_OAUTH_CLIENT_FILE="$HOME/Downloads/client_secret.json"
+make youtube-app
 ```
 
 Google sign-in requests basic profile access and the `youtube.readonly` scope.

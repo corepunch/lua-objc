@@ -144,18 +144,31 @@ t.assertEqual(tab.page:data().heading, "Results for “lua”", "account changes
 tab.actions.browse()
 t.assertEqual(tab.page:data().heading, "Popular on YouTube")
 
+native._invokeAction(accountItem())
+tab.actions.subscriptions()
+t.assertEqual(tab.navigation.selected, "subscriptions")
+native._invokeAction(accountItem())
+t.assertEqual(tab.navigation.selected, "home", "sign-out leaves the protected subscriptions destination")
+t.assertEqual(tab.page:data().heading, "Popular on YouTube")
+
 local stored, authCalls, browserURL, authorized = {}, {}
-stored[GoogleAccount.credentialEntry] = [[{"installed":{"client_id":"test","client_secret":"fixture"}}]]
+local clientFile = "tests/fixtures/youtube/desktop-client.json"
 local platform = {
 	json_parse = ns.json_parse, _jsonEncode = ns._jsonEncode,
-	Credentials = {
+	SessionCookies = {
 		get = function(entry) return stored[entry] end,
 		set = function(entry, value) stored[entry] = value; return true end,
 	},
 	http = function(request, done) table.insert(authCalls, {request = request, done = done}) end,
 	authorizeBrowser = function(url, done) browserURL, authorized = url, done end,
 }
-local google = GoogleAccount.new(platform, nil, function(token, done)
+local restoreReads = {}
+GoogleAccount.new({json_parse = ns.json_parse, SessionCookies = {get = function(entry)
+	table.insert(restoreReads, entry)
+end}}):restore(function(identity) t.assertEqual(identity, nil) end)
+t.assertEqual(#restoreReads, 1, "signed-out startup leaves the OAuth client credential alone")
+t.assertEqual(restoreReads[1], GoogleAccount.sessionEntry)
+local google = GoogleAccount.new(platform, clientFile, function(token, done)
 	t.assertEqual(token, "fixture-token")
 	done(profile)
 end)
@@ -169,7 +182,7 @@ authCalls[1].done({status = 200, body = ns._jsonEncode({
 })})
 t.assertEqual(identity, profile, "YouTube identity takes precedence over Google profile")
 google:readYouTube(function(token) t.assertEqual(token, "fixture-token") end)
-local resumed = GoogleAccount.new(platform, nil, function(_, done) done(profile) end)
+local resumed = GoogleAccount.new(platform, clientFile, function(_, done) done(profile) end)
 resumed:restore(function(result) identity = result end)
 authCalls[2].done({status = 200, body = '{"access_token":"refreshed"}'})
 t.expect(resumed:hasYouTubeAccess(), "refresh responses without a scope keep the original grant")

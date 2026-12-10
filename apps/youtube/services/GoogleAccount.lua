@@ -1,6 +1,5 @@
 local GoogleAccount = {}
 GoogleAccount.__index = GoogleAccount
-GoogleAccount.credentialEntry = "youtube.googleOAuthDesktopClient"
 GoogleAccount.sessionEntry = "youtube.googleOAuthSession"
 GoogleAccount.youtubeScope = "https://www.googleapis.com/auth/youtube.readonly"
 
@@ -26,18 +25,12 @@ function GoogleAccount.new(platform, clientFile, channel)
 end
 
 function GoogleAccount:_client()
-	local source
-	if self.clientFile and self.clientFile ~= "" then
-		local file = io.open(self.clientFile, "r")
-		if not file then return nil, "The Google Desktop app client JSON could not be opened." end
-		source = file:read("*a")
-		file:close()
-	elseif self.platform.Credentials then
-		source = self.platform.Credentials.get(GoogleAccount.credentialEntry)
+	local path = self.clientFile or "youtube-oauth-client.json"
+	local file <close> = io.open(path, "r")
+	if not file then
+		return nil, "Set YOUTUBE_OAUTH_CLIENT_FILE to a Google Desktop app client JSON before launching or building Video Browser."
 	end
-	if not source or source == "" then
-		return nil, "Set up a Google Desktop app OAuth client or set YOUTUBE_OAUTH_CLIENT_FILE to its client JSON."
-	end
+	local source = file:read("*a")
 	local ok, config = pcall(self.platform.json_parse, source)
 	local client = ok and type(config) == "table" and config.installed
 	if type(client) ~= "table" or type(client.client_id) ~= "string" or client.client_id == ""
@@ -87,7 +80,7 @@ function GoogleAccount:_save(client, authorization, profile)
 	local encoded = self.platform._jsonEncode({
 		client = client.client_id, refresh = authorization.refresh, scope = authorization.scope, profile = profile,
 	})
-	return self.platform.Credentials.set(self.sessionEntry, encoded)
+	return self.platform.SessionCookies.set(self.sessionEntry, encoded)
 end
 
 local function hasYouTube(scope)
@@ -149,17 +142,16 @@ function GoogleAccount:_identity(access, scope, fallback, done)
 end
 
 function GoogleAccount:signOut()
-	local ok, message = self.platform.Credentials.remove(self.sessionEntry)
+	local ok, message = self.platform.SessionCookies.remove(self.sessionEntry)
 	if ok then self.authorization, self.profile = nil, nil end
 	return ok, message
 end
 
 function GoogleAccount:restore(done)
+	local session = self:_json(self.platform.SessionCookies.get(self.sessionEntry))
+	if not session or type(session.refresh) ~= "string" or session.refresh == "" then return done(nil) end
 	local client = self:_client()
-	if not client then return done(nil) end
-	local session = self:_json(self.platform.Credentials.get(self.sessionEntry))
-	if not session or session.client ~= client.client_id or type(session.refresh) ~= "string"
-		or session.refresh == "" then return done(nil) end
+	if not client or session.client ~= client.client_id then return done(nil) end
 	local cancel, stopped
 	cancel = self:_token(client, {grant_type = "refresh_token", refresh_token = session.refresh}, function(token, reason)
 		if stopped then return end
@@ -213,7 +205,7 @@ function GoogleAccount:signIn(done)
 				self.authorization, self.profile = current, profile
 				if type(current.refresh) ~= "string" or current.refresh == ""
 					or not self:_save(client, current, profile) then
-					return done(profile, "The session could not be saved to Keychain. Sign in again after closing the app.")
+					return done(profile, "The sign-in cookie could not be saved. Sign in again after closing the app.")
 				end
 				done(profile)
 			end)

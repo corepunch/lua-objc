@@ -1874,6 +1874,13 @@ function UIKit.fetch_json(url)
 end
 
 
+--- Persistent app session cookies, isolated from web origins and HTTP requests.
+UIKit.SessionCookies = {
+	get = bridge._sessionCookieRead,
+	set = bridge._sessionCookieWrite,
+	remove = bridge._sessionCookieRemove,
+}
+
 --- App-scoped secrets stored by Apple's Keychain, outside project documents.
 UIKit.Credentials = {
 	get = bridge._credentialRead,

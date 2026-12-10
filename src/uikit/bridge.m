@@ -193,6 +193,7 @@ static int bridge_UIKitNavigation_pop(lua_State *L);
 	NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject
 #include "../shared/lua_documents.m"
 #include "../shared/credentials.m"
+#include "../shared/session_cookies.m"
 #include "../shared/performance_signpost.m"
 #include "../shared/lua_dealloc_watch.m"
 
@@ -266,6 +267,9 @@ static const luaL_Reg bridge_lib[] = {
 	{"_documentWriteData", bridge_document_write_data},
 	{"_documentExists", bridge_document_exists},
 	{"_documentList", bridge_document_list},
+	{"_sessionCookieRead", bridge_session_cookie_read},
+	{"_sessionCookieWrite", bridge_session_cookie_write},
+	{"_sessionCookieRemove", bridge_session_cookie_remove},
 	{"_credentialRead", bridge_credential_read},
 	{"_credentialWrite", bridge_credential_write},
 	{"_credentialRemove", bridge_credential_remove},

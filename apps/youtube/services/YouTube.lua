@@ -51,6 +51,17 @@ local function displayDuration(seconds)
 	return string.format("%d:%02d", seconds // 60, seconds % 60)
 end
 
+-- The standalone launcher runs in Contents/Resources. A source checkout
+-- takes its key from the shell and never needs a Keychain entry for browsing.
+function YouTube.configured(http, parseJSON)
+	local key = os.getenv("YOUTUBE_API_KEY")
+	if not key or key == "" then
+		local file <close> = io.open("youtube-api-key", "r")
+		key = file and file:read("*l")
+	end
+	return YouTube.new(http, parseJSON, key)
+end
+
 function YouTube.new(http, parseJSON, apiKey)
 	return setmetatable({http = http, parseJSON = parseJSON, apiKey = apiKey}, YouTube)
 end
@@ -249,24 +260,6 @@ function YouTube:withPlaybackDetails(rows, done, accessToken)
 			end
 			done(available)
 		end, accessToken)
-end
-
-function YouTube:durations(rows, done)
-	local ids = {}
-	for _, row in ipairs(rows) do
-		if isVideoID(row.id) then table.insert(ids, row.id) end
-	end
-	if #ids == 0 then return done({}) end
-	return self:_request("videos", "part=contentDetails&id=" .. encode(table.concat(ids, ",")),
-		"items(id,contentDetails(duration))", function(items)
-			local durations = {}
-			for _, item in ipairs(items or {}) do
-				if type(item) == "table" and isVideoID(item.id) and type(item.contentDetails) == "table" then
-					durations[item.id] = displayDuration(durationSeconds(item.contentDetails.duration))
-				end
-			end
-			done(durations)
-		end)
 end
 
 function YouTube:videoDetails(id, done)

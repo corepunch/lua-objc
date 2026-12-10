@@ -14,13 +14,10 @@ os.getenv = function(name)
 	if name == "YOUTUBE_API_KEY" then return keyOverride end
 	return originalGetenv(name)
 end
-ns.Credentials.get = function(account)
-	t.assertEqual(account, "youtube.dataApiKey", "read the app's Keychain entry")
-	return "fixture-keychain-key"
-end
-t.assertEqual(Controller.new().api.apiKey, "fixture-keychain-key", "load the stored key on launch")
+ns.Credentials.get = function() error("public API access must not read Keychain") end
+t.assertEqual(YouTube.configured().apiKey, nil, "a checkout without a key is unconfigured")
 keyOverride = "fixture-env-key"
-t.assertEqual(Controller.new().api.apiKey, "fixture-env-key", "the environment can override the stored key")
+t.assertEqual(YouTube.configured().apiKey, keyOverride, "the shell supplies the development key")
 os.getenv, ns.Credentials.get = originalGetenv, originalCredentialGet
 
 local function rightEdge(view)
@@ -70,7 +67,6 @@ end
 
 local api = YouTube.new(http, ns.json_parse, "test")
 api.popular = function(_, done) done({}) end
-api.durations = false
 api.videoDetails = function(_, _, done) done({description = "The first line.\nMore about the clip."}) end
 api.comments = function(_, _, _, _, done) done({}) end
 local signInDone
@@ -146,7 +142,7 @@ queued[2].done({status = 200, body = [[
 	{"items":[
 		{"id":{"videoId":"M7lc1UVf-VE"},"snippet":{"title":"Cats &amp; dogs &#x1F431;","channelTitle":"AB","thumbnails":{"medium":{"url":"https://i.ytimg.com/vi/M7lc1UVf-VE/mqdefault.jpg"}}}},
 		{"id":{"videoId":"M7lc1UVf-VE"},"snippet":{"title":"Duplicate"}},
-		{"id":{"videoId":"jNQXAC9IVRw"},"snippet":{"title":"Excluded video"}},
+		{"id":{"videoId":"jNQXAC9IVRw"},"snippet":{"title":"Short without dimensions"}},
 		{"id":{"videoId":"aqz-KE-bpKQ"},"snippet":{"title":"Short portrait video"}},
 		{"id":{"videoId":"invalid/URL"},"snippet":{"title":"Bad ID"}}
 	]}
@@ -259,13 +255,12 @@ local google = GoogleAccount.new({
 local function complete(profile, message) receivedProfile, accountError = profile, message end
 google:signIn(complete)
 t.expect(accountError:find("YOUTUBE_OAUTH_CLIENT_FILE", 1, true), "identify missing OAuth configuration")
-local keychain = {
-	[GoogleAccount.credentialEntry] = [[{"installed":{"client_id":"client+id","client_secret":"desktop-secret"}}]],
-}
-google.platform.Credentials = {
-	get = function(entry) return keychain[entry] end,
-	set = function(entry, value) keychain[entry] = value; return true end,
-	remove = function(entry) keychain[entry] = nil; return true end,
+local cookies = {}
+google.clientFile = "tests/fixtures/youtube/desktop-client.json"
+google.platform.SessionCookies = {
+	get = function(entry) return cookies[entry] end,
+	set = function(entry, value) cookies[entry] = value; return true end,
+	remove = function(entry) cookies[entry] = nil; return true end,
 }
 local stop = google:signIn(complete)
 t.expect(browserURL:find("scope=openid%20profile", 1, true), "request only identity and profile")
@@ -282,10 +277,17 @@ t.assertEqual(receivedProfile.picture, "https://example.com/avatar.png")
 t.assertEqual(receivedProfile.name, "Example")
 t.assertEqual(receivedProfile.access_token, nil, "only profile information reaches the controller")
 t.assertEqual(accountError, nil)
-local storedSession = ns.json_parse(keychain[GoogleAccount.sessionEntry])
+local cookieName = "youtube-test-" .. tostring({}):match("0x(%x+)")
+t.expect(ns.SessionCookies.set(cookieName, "fixture;value=é"), "Foundation stores an app-only cookie")
+t.assertEqual(ns.SessionCookies.get(cookieName), "fixture;value=é")
+t.expect(ns.SessionCookies.set(cookieName, "renewed"))
+t.assertEqual(ns.SessionCookies.get(cookieName), "renewed", "rotation replaces the cookie")
+t.expect(ns.SessionCookies.remove(cookieName))
+t.assertEqual(ns.SessionCookies.get(cookieName), nil, "sign-out deletes the cookie")
+local storedSession = ns.json_parse(cookies[GoogleAccount.sessionEntry])
 t.assertEqual(storedSession.refresh, "fixture-refresh")
 t.assertEqual(storedSession.access_token, nil, "only the refresh token persists")
-local reopened = GoogleAccount.new(google.platform)
+local reopened = GoogleAccount.new(google.platform, google.clientFile)
 reopened:restore(complete)
 t.expect(requests[3].request.body:find("grant_type=refresh_token", 1, true), "restore releases no browser flow")
 requests[3].done({status = 200, body = '{"access_token":"new-access"}'})
@@ -298,7 +300,7 @@ t.assertEqual(receivedProfile.picture, "https://example.com/new-avatar.png", "a 
 reopened:restore(complete)
 requests[6].done({status = 400, body = '{"error":"invalid_grant"}'})
 t.assertEqual(receivedProfile, nil)
-t.assertEqual(keychain[GoogleAccount.sessionEntry], nil, "a revoked session cannot restore again")
+t.assertEqual(cookies[GoogleAccount.sessionEntry], nil, "a revoked session cannot restore again")
 stop()
 local previous = #requests
 stop = google:signIn(complete)
@@ -428,7 +430,8 @@ YouTube.new(http, ns.json_parse, "test"):popular(function(rows)
 	t.assertEqual(rows[1].id, "M7lc1UVf-VE", "chart responses have a direct video ID")
 	t.expect(not rows[1].isShort, "a three-minute landscape video stays visible")
 	t.expect(rows[2].isShort, "three-minute square videos are filtered")
-	t.expect(not rows[3].isShort, "three minutes and one second is outside the Shorts filter")
+	t.assertEqual(rows[3].duration, "1:02:03")
+	t.expect(not rows[3].isShort, "long portrait videos stay visible")
 	t.expect(not rows[4].isShort, "live streams with no duration stay visible")
 	t.expect(rows[5].isShort, "short videos with unknown aspect ratios are filtered")
 end)
@@ -436,20 +439,18 @@ t.expect(queued[8].request.url:find("&chart=mostPopular", 1, true) ~= nil)
 queued[8].done({status = 200, body = [[{"items":[
 	{"id":"M7lc1UVf-VE","snippet":{"title":"Landscape"},"contentDetails":{"duration":"PT3M"},"player":{"embedWidth":"640","embedHeight":"360"}},
 	{"id":"aqz-KE-bpKQ","snippet":{"title":"Square"},"contentDetails":{"duration":"PT3M"},"player":{"embedWidth":"640","embedHeight":"640"}},
-	{"id":"fJ9rUzIMcZQ","snippet":{"title":"Long portrait"},"contentDetails":{"duration":"PT3M1S"},"player":{"embedWidth":"360","embedHeight":"640"}},
+	{"id":"fJ9rUzIMcZQ","snippet":{"title":"Long portrait"},"contentDetails":{"duration":"PT1H2M3S"},"player":{"embedWidth":"360","embedHeight":"640"}},
 	{"id":"hT_nvWreIhg","snippet":{"title":"Live"},"contentDetails":{"duration":"P0D"}},
 	{"id":"kXYiU_JCYtU","snippet":{"title":"Unknown aspect ratio"},"contentDetails":{"duration":"PT59S"}}
 ]}]]})
-YouTube.new(http, ns.json_parse, "test"):durations({{id = "M7lc1UVf-VE"}, {id = "aqz-KE-bpKQ"}}, function(durations)
-	t.assertEqual(durations["M7lc1UVf-VE"], "1:02:03")
-	t.assertEqual(durations["aqz-KE-bpKQ"], "7:09")
-end)
-t.expect(queued[9].request.url:find("part=contentDetails&id=M7lc1UVf-VE%2Caqz-KE-bpKQ", 1, true) ~= nil,
-	"the rail fetches all durations in one request")
-queued[9].done({status = 200, body = [[{"items":[
-	{"id":"M7lc1UVf-VE","contentDetails":{"duration":"PT1H2M3S"}},
-	{"id":"aqz-KE-bpKQ","contentDetails":{"duration":"PT7M9S"}}
-]}]]})
+local Tabs = require("apps.youtube.models.SearchTabs")
+local resultTab = Tabs:open()
+resultTab:finish({{id = "jNQXAC9IVRw", duration = "1:02:03"}, {id = "M7lc1UVf-VE", duration = "7:09"}})
+local suggestions = resultTab:suggestions("M7lc1UVf-VE")
+t.assertEqual(#suggestions, 1)
+t.assertEqual(suggestions[1].id, "jNQXAC9IVRw", "a video's ID alone never hides it")
+t.assertEqual(suggestions[1].duration, "1:02:03", "the shelf reuses the result's playback metadata")
+resultTab:delete()
 
 -- The test transport can still deliver a response after cancelling a request.
 local pendingDetails, detailsCancelled

@@ -1805,7 +1805,8 @@ local TAG_SCHEMA = {
             allowsMediaAutoplay = "bool",
             suspendsMediaWhenHidden = "bool",
         },
-        transform = function(props)
+        transform = function(props, attrs)
+            bindActions(props, attrs, { "onMessage" })
             if type(props.page) == "string" and renderData then
                 props.page = renderData[props.page]
             end
@@ -2849,8 +2850,9 @@ function M.toolbarFile(path, data, ns)
     end
     local previous = renderData
     renderData = description.data
+    local refs = {}
     local ok, items = pcall(function()
-        local records = compile(nodes, ns, registry, {})
+        local records = compile(nodes, ns, registry, refs)
         for _, item in ipairs(records) do
             bindToolbarActions(item)
         end
@@ -2858,7 +2860,7 @@ function M.toolbarFile(path, data, ns)
     end)
     renderData = previous
     if not ok then error("xml.toolbarFile [" .. path .. "]: " .. tostring(items), 0) end
-    return items
+    return items, refs
 end
 
 -- Render an XML file.  Path is relative to the process working directory.

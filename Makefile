@@ -60,12 +60,12 @@ build/AppKit.dylib: build/appkit-runtime.o build/appkit-module.o
 	$(CC) -dynamiclib -Wl,-install_name,@rpath/AppKit.dylib \
 		-o $@ $^ $(LDFLAGS)
 
-build/UIKit.dylib: $(UIKIT_RUNTIME_SRC) $(UIKIT_RUNTIME_FRAGMENTS) $(GENERATED_DIR)/UIKit.lua.h
+build/UIKit.dylib: $(UIKIT_RUNTIME_SRC) $(UIKIT_RUNTIME_FRAGMENTS) $(GENERATED_DIR)/UIKit.lua.h Makefile
 	@test -n "$(IOS_SIM_SDK)" || \
 		{ echo "UIKit.dylib requires the iPhone Simulator SDK from Xcode"; exit 1; }
 	mkdir -p build
 	xcrun --sdk iphonesimulator $(CC) $(CFLAGS) -dynamiclib $(IOS_LUA_LOOKUP_FLAGS) \
-		-Ibuild -framework UIKit -framework CoreGraphics -framework CoreText -framework WebKit -framework SceneKit -framework GameController \
+		-Ibuild -framework UIKit -framework CoreGraphics -framework CoreText -framework WebKit -framework SceneKit -framework GameController -framework GameKit \
 		-framework Foundation -framework QuartzCore -framework Symbols -framework UserNotifications \
 		-framework Security -framework UniformTypeIdentifiers -framework AVFAudio -framework AVFoundation -framework AVKit -framework PhotosUI -framework CoreImage -framework CoreMedia \
 		-o $@ $(UIKIT_RUNTIME_SRC)
@@ -351,6 +351,11 @@ ipad-deploy:
 	$(MAKE) -f scripts/ipad/build.mk SDK=iphoneos deploy
 list-devices:
 	xcrun devicectl list devices
+
+.PHONY: youtube-app
+youtube-app:
+	python3 scripts/release/release.py build --local --app youtube \
+		--version "$(or $(VERSION),1.0.0)" --build-number "$(BUILD_NUMBER)"
 
 .PHONY: diskmap-app diskmap-showcase
 diskmap-app:

@@ -4,10 +4,12 @@
 	tabbingIdentifier="YouTubeSearch" tabBarVisible="false" onClose="close">
 	<Toolbar>
 		<%- partial("../components/ToolbarNavigation.etlua", {video = false}) %>
+		<% if searching then %>
 		<ToolbarItem id="youtubeSearch" placement="principal" label="Search YouTube">
 			<SearchField id="query" placeholder="Search YouTube" accessibilityLabel="Search YouTube"
 				width="@searchWidth" onCommand="search" />
 		</ToolbarItem>
+		<% end %>
 	</Toolbar>
 	<VStack id="results" spacing="0" maxWidth="infinity" maxHeight="infinity" background="@contentBackground" />
 </Window>
