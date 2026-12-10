@@ -31,6 +31,11 @@ t.expect(tab.results.refs.youtubeTerms.frameInWindow.origin.x > divider.frameInW
 t.expect(footer.frameInWindow.origin.y + footer.frame.size.height
 	- divider.frameInWindow.origin.y - divider.frame.size.height >= 29,
 	"the divider has breathing room above it")
+local badgeFrame = tab.results.refs.youtubeAttribution.frameInWindow
+local bottomInset = badgeFrame.origin.y - footer.frameInWindow.origin.y
+local topInset = divider.frameInWindow.origin.y - badgeFrame.origin.y - badgeFrame.size.height
+t.expect(math.abs(topInset - bottomInset) <= 1 and math.abs(bottomInset - tonumber(app.resources.pagePadding)) <= 1,
+	"the content below the divider has matching top and bottom padding")
 local footerAtTop = footer.frameInWindow.origin.y
 t.expect(window.contentLayoutRect.size.height < scroll.frame.size.height,
 	"the scroll view reaches beyond the toolbar safe area")
