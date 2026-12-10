@@ -36,6 +36,7 @@ captures the rules most relevant to lua-objc's component set.
 - Dark mode and appearances are automatic with semantic colors and materials. Test light, dark, and high contrast.
 - Alignment is exact: symbols and labels share columns; do not approximate with padding.
 - Center the status group horizontally and vertically in the available window content pane when loading, empty, or error is the primary state. Keep progress inline when existing results stay visible. Use flexible layout and verify the center when the window resizes.
+- Give compact forms and account screens a centered, readable-width content column instead of stretching fields across the window. Center in the visible pane below the toolbar and other safe-area insets, not in the full window; measure the column and pane centers in the layout dump. Keep adequate margins on narrow windows and verify small and large sizes, long text and light and dark appearances.
 - Idle UI uses 0% CPU. No custom scroll or animation loops; use system facilities.
 
 ## Mapping HIG concepts to lua-objc

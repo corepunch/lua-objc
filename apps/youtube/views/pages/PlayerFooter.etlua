@@ -1,10 +1,17 @@
 <HStack paddingVertical="@headingPadding" spacing="@cardSpacing" maxWidth="infinity" alignment="center">
 	<VStack spacing="@metadataSpacing" maxWidth="infinity" flexShrink="1" alignment="leading">
 		<Label text="<%= title %>" size="@headingSize" weight="semibold" lines="2" maxWidth="infinity" />
+		<% if channelURL then %>
+		<Link id="channelLink" title="<%= channel %>" url="<%= channelURL %>" />
+		<% else %>
 		<Label text="<%= channel %>" color="secondary" truncation="tail" maxWidth="infinity" />
+		<% end %>
 		<% if message then %>
 		<Paragraph text="<%= message %>" color="secondary" maxWidth="infinity" />
 		<% end %>
 	</VStack>
+	<% if channelId then %>
+	<Button title="<%= subscribed and 'Unsubscribe' or 'Subscribe' %>" action="subscribe" disabled="<%= subscriptionBusy %>" />
+	<% end %>
 	<%- partial("../components/YouTubeAttribution.etlua", {}) %>
 </HStack>

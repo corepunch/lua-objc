@@ -120,26 +120,21 @@ class SigningTests(unittest.TestCase):
 
 
 class ReleaseTests(unittest.TestCase):
-    def test_video_browser_build_embeds_public_key_and_desktop_client_configuration(self):
+    def test_video_browser_build_embeds_public_key(self):
         record = next(record for record in apps() if record['app'] == 'youtube')
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)
             with patch.dict(os.environ, {'YOUTUBE_API_KEY': ''}), self.assertRaisesRegex(ValueError, 'YOUTUBE_API_KEY'):
                 build(record, '1.0.0', '1', output)
-            with patch.dict(os.environ, {'YOUTUBE_API_KEY': 'fixture-api-key', 'YOUTUBE_OAUTH_CLIENT_FILE': ''}), \
-                    self.assertRaisesRegex(ValueError, 'YOUTUBE_OAUTH_CLIENT_FILE'):
-                build(record, '1.0.0', '1', output)
             def assemble(_, bundle):
                 (bundle / 'Contents/Resources').mkdir(parents=True)
                 (bundle / 'Contents/Info.plist').write_bytes(plistlib.dumps({}))
-            with patch.dict(os.environ, {'YOUTUBE_API_KEY': 'fixture-api-key', 'YOUTUBE_OAUTH_CLIENT_FILE': 'tests/fixtures/youtube/desktop-client.json'}), \
+            with patch.dict(os.environ, {'YOUTUBE_API_KEY': 'fixture-api-key'}), \
                     patch('release.run'), patch('release.bundle_macos', side_effect=assemble), \
                     patch('release.sdk_metadata', return_value={}), patch('release.compile_assets', return_value={}):
                 bundle = build(record, '1.0.0', '1', output)
             resources = bundle / 'Contents/Resources'
-            self.assertEqual(sorted(path.name for path in resources.iterdir()), ['youtube-api-key', 'youtube-oauth-client.json'])
-            self.assertEqual(json.loads((resources / 'youtube-oauth-client.json').read_text()),
-                             {'installed': {'client_id': 'client+id', 'client_secret': 'desktop-secret'}})
+            self.assertEqual(sorted(path.name for path in resources.iterdir()), ['youtube-api-key'])
             self.assertEqual((resources / 'youtube-api-key').read_text(), 'fixture-api-key')
 
     def test_diskmap_launcher_loads_coreservices_at_startup(self):

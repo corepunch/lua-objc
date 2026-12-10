@@ -8,10 +8,10 @@ local Tabs = require("apps.youtube.models.SearchTabs")
 local Marks = require("apps.youtube.models.VideoMarks")
 local History = require("apps.youtube.models.WatchHistory")
 local Search = require("apps.youtube.pages.Search")
-local Account = require("apps.youtube.controllers.Account")
 local Navigation = require("apps.youtube.controllers.Navigation")
 local WatchDetails = require("apps.youtube.controllers.WatchDetails")
-local GoogleAccount = require("apps.youtube.services.GoogleAccount")
+local App = require("data.app")
+local Online = require("apps.youtube.services.Online")
 local YouTube = require("apps.youtube.services.YouTube")
 local Subscriptions = require("apps.youtube.services.Subscriptions")
 local Library = require("apps.youtube.services.Library")
@@ -23,7 +23,7 @@ local SEARCH_LAYOUT = VIEWS .. "layouts/SearchWindow.etlua"
 local Controller = {}
 Controller.__index = Controller
 
-function Controller.new(api, account, library)
+function Controller.new(api, backend, library)
 	library = library or Library.new(ns)
 	local self = setmetatable({
 		api = api or YouTube.configured(ns.http, ns.json_parse),
@@ -32,15 +32,15 @@ function Controller.new(api, account, library)
 		resources = xml.loadResources(APP .. "resources.xml"),
 		tabs = {},
 	}, Controller)
-	account = account or GoogleAccount.new(ns, os.getenv("YOUTUBE_OAUTH_CLIENT_FILE"), function(token, done)
-		return self.api:channel(token, done)
-	end)
-	self.subscriptions = Subscriptions.new(self.api, account)
+	backend = backend or App.backend({endpoint = "https://fra.cloud.appwrite.io/v1", project = "6b1aac3600236f2fda21", database = "video-browser"})
+	self.online = Online.new(backend, ns.json_parse)
+	self.account = backend.account
+	self.subscriptions = Subscriptions.new(self.api, self.online)
 	self.feedScope = ns.Scope.new()
-	self.account = Account.new(ns, account, function()
-		local active = self:activeTab()
-		return active and active.window
-	end, function() self:accountChanged() end)
+	self.channels, self.ratings = {}, {}
+	self.channelsReady, self.ratingsReady = false, false
+	self.accountDraft = {email = "", password = ""}
+
 	return self
 end
 
@@ -60,6 +60,9 @@ function Controller:installCommands()
 		return Model.bound(self.store, function()
 			local player = self:activeVideo()
 			if not player then return false, false end
+			if name == "liked" or name == "disliked" then
+				return self.ratingsReady, self.ratings[player.video.id] == (name == "liked" and "like" or "dislike")
+			end
 			local mark = Marks:find(player.video.id)
 			return true, mark and mark[name] == true or false
 		end)
@@ -84,50 +87,100 @@ function Controller:installCommands()
 end
 
 function Controller:updateAccountRows()
-	for _, tab in ipairs(self.tabs) do tab.navigation:updateAccount(self.account.profile) end
+	local user = self.account.user
+	local profile = user and {name = user.anonymous and "Account" or user.email} or nil
+	for _, tab in ipairs(self.tabs) do
+		tab.navigation:updateAccount(profile)
+		if tab.accountPage then self:renderAccount(tab) end
+	end
 end
 
 function Controller:accountChanged()
 	self.subscriptions:invalidate()
+	self.channels, self.ratings = {}, {}
+	self.channelsReady, self.ratingsReady = false, false
 	self:updateAccountRows()
-	local subscribed = self.account:hasYouTubeAccess()
+	if not self.account.user then return end
+	local user = self.account.user
+	self.online:list("subscriptions", function(rows, err)
+		if self.account.user ~= user then return end
+		self.channelsReady = rows ~= nil
+		if err then self.accountError = err; self:updateAccountRows() end
+		if rows then for _, row in ipairs(rows) do self.channels[row.channelId] = true end end
+		for _, tab in ipairs(self.tabs) do if tab.player then self:renderVideoDetails(tab.player) end end
+	end)
+	self.online:list("video-ratings", function(rows, err)
+		if self.account.user ~= user then return end
+		self.ratingsReady = rows ~= nil
+		if err then self.accountError = err; self:updateAccountRows() end
+		if rows then for _, row in ipairs(rows) do self.ratings[row.videoId] = row.rating end end
+		for _, tab in ipairs(self.tabs) do if tab.player and tab.watching then self:updateWatchToolbar(tab.player) end end
+	end)
 	for _, tab in ipairs(self.tabs) do
-		local destination = tab.page.destination
-		if destination == "home" or destination == "subscriptions" then
-			tab.page:cancel()
-			tab.page:browse(subscribed and destination or "home", subscribed)
-		end
+		if tab.page.destination == "subscriptions" then tab.page:cancel(); tab.page:browse("subscriptions") end
 	end
 end
 
+function Controller:renderAccount(tab)
+	if not tab.accountPage then return end
+	tab.results:update({accountPage = true, user = self.account.user, emailDraft = self.accountDraft.email,
+		busy = self.accountBusy == true, accountError = self.accountError, actions = tab.actions})
+end
+
+function Controller:accountAction(method)
+	if self.accountBusy then return end
+	local email, password = self.accountDraft.email, self.accountDraft.password
+	if method ~= "signOut" and (not email:match("^[^@%s]+@[^@%s]+%.[^@%s]+$") or #password < 8) then
+		self.accountError = "Enter an email and a password of at least eight characters."
+		return self:updateAccountRows()
+	end
+	self.accountBusy, self.accountError = true, nil
+	self.accountDraft.password = ""
+	self:updateAccountRows()
+	local function finished(user, err)
+		self.accountBusy = false
+		self.accountError = err and err.message or nil
+		if user then self:accountChanged() else self:updateAccountRows() end
+	end
+	if method == "signOut" then
+		self.account:signOut(function(ok, err)
+			if not ok then return finished(nil, err) end
+			self.account:anonymous(finished)
+		end)
+	else self.account[method](self.account, email, password, finished) end
+end
+
 function Controller:toggleMark(player, flag)
+	if flag ~= "bookmarked" then
+		if not self.ratingsReady then return end
+		local desired = flag == "liked" and "like" or "dislike"
+		if self.ratings[player.video.id] == desired then desired = nil end
+		local user, videoId = self.account.user, player.video.id
+		return self.online:write("rating", videoId, desired, function(ok, message)
+			if self.account.user ~= user then return end
+			if not ok then return ns.Alert({title = "Could not save rating", message = message, parent = player.window}) end
+			self.ratings[videoId] = desired
+			for _, tab in ipairs(self.tabs) do if tab.player and tab.watching and tab.player.video.id == videoId then self:updateWatchToolbar(tab.player) end end
+		end)
+	end
 	Model.bind(self.store)
-	local mark = Marks:nextMark(player.video, flag)
+	local mark = Marks:nextMark(player.video)
 	if not self.library:save(Marks:snapshot(mark)) then
 		ns.Alert({title = "Could not save your video library", parent = player.window})
 		return
 	end
 	Marks:apply(mark)
-	if flag == "bookmarked" then
-		local bookmarks = Marks:bookmarks()
-		for _, tab in ipairs(self.tabs) do
-			if tab.page.destination == "bookmarks" then tab.page:showLibrary(bookmarks, "bookmarks") end
-		end
-	else
-		for _, tab in ipairs(self.tabs) do
-			if tab.watching and tab.player.video.id == player.video.id then
-				self:updateWatchToolbar(tab.player)
-			end
-		end
+	local bookmarks = Marks:bookmarks()
+	for _, tab in ipairs(self.tabs) do
+		if tab.page.destination == "bookmarks" then tab.page:showLibrary(bookmarks, "bookmarks") end
 	end
 end
 
 function Controller:watchToolbarData(player)
 	Model.bind(self.store)
 	local video = player.video
-	local mark = video and Marks:find(video.id)
 	return {resources = self.resources, actions = player.actions, watching = true,
-		liked = mark and mark.liked or false, disliked = mark and mark.disliked or false,
+		liked = self.ratings[video.id] == "like", disliked = self.ratings[video.id] == "dislike",
 		shareURL = video and YouTube.watchURL(video.id) or ""}
 end
 
@@ -142,7 +195,7 @@ end
 
 function Controller:sidebar(tab, navigate)
 	tab.navigation = Navigation.new(xml, ns, function() return self.resources end, navigate, tab.actions.account)
-	tab.navigation:updateAccount(self.account.profile)
+	tab.navigation:updateAccount(self.account.user and {name = self.account.user.anonymous and "Account" or self.account.user.email} or nil)
 	return tab.navigation.view
 end
 
@@ -168,7 +221,6 @@ function Controller:closeTab(tab)
 	for index, candidate in ipairs(self.tabs) do
 		if candidate == tab then
 			table.remove(self.tabs, index)
-			if #self.tabs == 0 then self.account:cancel() end
 			return
 		end
 	end
@@ -185,18 +237,39 @@ function Controller:newTab(source, query)
 		canGoBack = function() return tab.watching == true end,
 		forward = function() self:forwardToVideo(tab) end,
 		canGoForward = function() return tab.player ~= nil and not tab.watching end,
-		account = function() self.account:show(tab.window) end,
+		account = function()
+			self:backFromVideo(tab)
+			tab.accountPage = true
+			tab.searching = false
+			tab.window:updateToolbar(tab.browseItems)
+			tab.window.title = "Account"
+			tab.navigation:select("account")
+			self:renderAccount(tab)
+		end,
+		setEmail = function(value) self.accountDraft.email = value end,
+		setPassword = function(value) self.accountDraft.password = value end,
+		register = function() self:accountAction("register") end,
+		signIn = function() self:accountAction("signIn") end,
+		signOut = function() self:accountAction("signOut") end,
+		retryAccount = function()
+			self.accountBusy, self.accountError = true, nil
+			self:updateAccountRows()
+			self.online:start(function(user, err)
+				self.accountBusy, self.accountError = false, err and err.message or nil
+				self:accountChanged()
+			end)
+		end,
 		subscriptions = function()
-			if not self.account:hasYouTubeAccess() then return self.account:connect(tab.window) end
+
 			self.subscriptions:invalidate()
 			for _, other in ipairs(self.tabs) do
 				if other ~= tab and other.page.feed == "subscriptions" then
 					other.page:cancel()
-					other.page:browse(other.page.destination, true)
+					other.page:browse("subscriptions")
 				end
 			end
 			tab.page:cancel()
-			tab.page:browse("subscriptions", true)
+			tab.page:browse("subscriptions")
 		end,
 		bookmarks = Model.bound(self.store, function()
 			tab.page:showLibrary(Marks:bookmarks(), "bookmarks")
@@ -213,7 +286,7 @@ function Controller:newTab(source, query)
 			end
 		end),
 		browse = function()
-			tab.page:browse("home", self.account:hasYouTubeAccess())
+			tab.page:browse("home")
 		end,
 		search = function(command, field)
 			if command ~= "submit" then return false end
@@ -224,6 +297,7 @@ function Controller:newTab(source, query)
 	tab.actions.home = tab.actions.browse
 	tab.actions.searchPage = function()
 		self:backFromVideo(tab)
+		if tab.accountPage then tab.accountPage = false; tab.page.render() end
 		tab.page:openSearch()
 		tab.window:focus(tab.searchField)
 	end
@@ -233,9 +307,6 @@ function Controller:newTab(source, query)
 		config.sidebar = self:sidebar(tab, function(destination)
 			self:backFromVideo(tab)
 			tab.actions[destination == "search" and "searchPage" or destination]()
-			if destination == "subscriptions" and not self.account:hasYouTubeAccess() then
-				tab.navigation:select(tab.navigation.selected)
-			end
 		end)
 		tab.browseItems = config.toolbar
 		local resources = function() return self.resources end
@@ -250,6 +321,7 @@ function Controller:newTab(source, query)
 			end
 			return self.api:popular(done)
 		end, function()
+			tab.accountPage = false
 			local data = tab.page:data()
 			data.actions.browse = tab.actions.browse
 			data.actions.clearHistory = tab.actions.clearHistory
@@ -285,7 +357,10 @@ function Controller:createWindow()
 	Model.bind(self.store)
 	if History:needsPruning() then self:updateHistory(History:recent()) end
 	local tab = self:newTab()
-	self.account:restore()
+	self.online:start(function(user, err)
+		self.accountError = err and err.message or nil
+		self:accountChanged()
+	end)
 	return tab.window
 end
 
@@ -316,9 +391,33 @@ function Controller:showPlayer(tab)
 		back = tab.actions.back, canGoBack = tab.actions.canGoBack,
 		forward = tab.actions.forward, canGoForward = tab.actions.canGoForward,
 		hasVideo = function() return tab.watching == true end,
+		canRate = function() return tab.watching == true and self.ratingsReady end,
 		like = function() self:toggleMark(player, "liked") end,
 		dislike = function() self:toggleMark(player, "disliked") end,
 		bookmark = function() self:toggleMark(player, "bookmarked") end,
+		subscribe = function()
+			local channelId, user = player.video.channelId, self.account.user
+			if not channelId or not user or not self.channelsReady or player.subscriptionBusy then return end
+			local desired = not self.channels[channelId]
+			player.subscriptionBusy = true
+			self:renderVideoDetails(player)
+			self.online:write("subscription", channelId, desired, function(ok, message)
+				player.subscriptionBusy = false
+				if self.account.user ~= user then return end
+				if not ok then ns.Alert({title = "Could not save subscription", message = message, parent = player.window})
+				else
+					self.channels[channelId] = desired or nil
+					self.subscriptions:invalidate()
+					for _, open in ipairs(self.tabs) do
+						if open.page.destination == "subscriptions" then
+							open.page:cancel()
+							open.page:browse("subscriptions")
+						end
+					end
+				end
+				self:renderVideoDetails(player)
+			end)
+		end,
 		copyLink = function() ns.copyToClipboard(YouTube.watchURL(player.video.id)) end,
 		browse = function()
 			self:backFromVideo(tab)
@@ -346,8 +445,10 @@ end
 
 function Controller:renderVideoDetails(player, message)
 	local video = player.video
-	player.footer:update({title = video.title, channel = video.channel or "",
-		message = message, actions = player.actions})
+	player.footer:update({title = video.title, channel = video.channel or "", channelId = video.channelId,
+		channelURL = video.channelId and YouTube.channelURL(video.channelId) or nil,
+		subscribed = video.channelId and self.channels[video.channelId] == true,
+		subscriptionBusy = player.subscriptionBusy == true or not self.channelsReady, message = message, actions = player.actions})
 end
 
 function Controller:updateSuggestions(player)

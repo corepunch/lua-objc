@@ -2,8 +2,14 @@ local YouTube = {}
 YouTube.__index = YouTube
 
 local API = "https://www.googleapis.com/youtube/v3/"
-local SNIPPET_FIELDS = "snippet(title,channelTitle,thumbnails(medium(url),default(url)))"
+local SNIPPET_FIELDS = "title,channelTitle,channelId,thumbnails(medium(url),default(url))"
 local PLAYBACK_FIELDS = "contentDetails(duration)"
+local HOME_CHARTS = {
+	{id = "25", title = "News"},
+	{id = "10", title = "Music"},
+	{id = "20", title = "Gaming"},
+}
+local SHELF_LIMIT = 10
 local PAGE_SIZE = 25
 local COMMENT_PAGE_SIZE = 20
 local TIMEOUT = 15
@@ -61,13 +67,13 @@ function YouTube.new(http, parseJSON, apiKey)
 	return setmetatable({http = http, parseJSON = parseJSON, apiKey = apiKey}, YouTube)
 end
 
-function YouTube:_request(endpoint, parameters, fields, done, accessToken)
-	if not accessToken and (not self.apiKey or self.apiKey == "") then
+function YouTube:_request(endpoint, parameters, fields, done)
+	if not self.apiKey or self.apiKey == "" then
 		done(nil, "This copy of Video Browser is missing its YouTube configuration.")
 		return
 	end
 	local url = API .. endpoint .. "?" .. parameters .. "&fields=" .. encode(fields)
-	local headers = accessToken and {Authorization = "Bearer " .. accessToken} or {["X-Goog-Api-Key"] = self.apiKey}
+	local headers = {["X-Goog-Api-Key"] = self.apiKey}
 	return self.http({url = url, headers = headers, timeout = TIMEOUT}, function(response)
 		if not response then
 			return done(nil, "Couldn’t reach YouTube. Check your connection and try again.")
@@ -76,6 +82,7 @@ function YouTube:_request(endpoint, parameters, fields, done, accessToken)
 		if response.status ~= 200 then
 			local details = ok and type(data) == "table" and type(data.error) == "table" and data.error.errors
 			local reason = type(details) == "table" and type(details[1]) == "table" and details[1].reason
+			if reason == "videoChartNotFound" then return done({}) end
 			if reason == "commentsDisabled" then
 				return done(nil, "Comments are turned off for this video.", nil, reason)
 			end
@@ -83,8 +90,7 @@ function YouTube:_request(endpoint, parameters, fields, done, accessToken)
 				return done(nil, "The YouTube Data API quota is exhausted. Try again later.")
 			end
 			if response.status == 400 or response.status == 401 or response.status == 403 then
-				return done(nil, accessToken and "YouTube declined access. Reconnect your YouTube account and try again."
-					or "YouTube declined the request. Check the API key and enable YouTube Data API v3.")
+				return done(nil, "YouTube declined the request. Check the API key and enable YouTube Data API v3.")
 			end
 			return done(nil, "The YouTube request failed. Try again later.")
 		end
@@ -108,6 +114,8 @@ local function videoRow(id, snippet)
 		id = id,
 		title = decodeTitle(snippet.title),
 		channel = type(channel) == "string" and decodeTitle(channel) or "",
+		channelId = type(snippet.videoOwnerChannelId) == "string" and snippet.videoOwnerChannelId
+			or type(snippet.channelId) == "string" and snippet.channelId or nil,
 		thumbnail = thumbnailURL(snippet),
 	}
 end
@@ -118,10 +126,11 @@ local function addPlaybackDetails(row, item)
 	row.duration = displayDuration(seconds)
 end
 
-function YouTube:_videos(endpoint, parameters, idField, done)
+function YouTube:_videos(endpoint, parameters, idField, done, chart)
 	local includePlayback = endpoint == "videos"
 	local parts = includePlayback and "snippet,contentDetails" or "snippet"
-	local fields = "items(" .. idField .. "," .. SNIPPET_FIELDS
+	local snippet = (chart and "categoryId," or "") .. SNIPPET_FIELDS
+	local fields = "items(" .. idField .. ",snippet(" .. snippet .. ")"
 		.. (includePlayback and "," .. PLAYBACK_FIELDS or "") .. ")"
 	return self:_request(endpoint, "part=" .. parts .. "&maxResults=" .. PAGE_SIZE .. parameters, fields, function(items, message)
 		if not items then return done(nil, message) end
@@ -130,45 +139,19 @@ function YouTube:_videos(endpoint, parameters, idField, done)
 			local id = type(item) == "table" and item.id
 			if type(id) == "table" then id = id.videoId end
 			local row = videoRow(id, type(item) == "table" and item.snippet)
-			if row and not seen[id] then
+			if row and not seen[id] and (not chart or item.snippet.categoryId == chart.id) then
 				seen[id] = true
+				if chart then row.category = chart.title end
 				if includePlayback then addPlaybackDetails(row, item) end
 				table.insert(rows, row)
+				if chart and #rows == SHELF_LIMIT then break end
 			end
 		end
 		done(rows)
 	end)
 end
 
-function YouTube:channel(accessToken, done)
-	return self:_request("channels", "part=snippet&mine=true", "items(id,snippet(title,thumbnails(medium(url),default(url))))",
-		function(rows)
-			local channel = rows and rows[1]
-			local snippet = type(channel) == "table" and channel.snippet
-			if type(snippet) ~= "table" or type(snippet.title) ~= "string" then return done(nil) end
-			local picture = thumbnailURL(snippet)
-			done({name = decodeTitle(snippet.title), picture = picture ~= "" and picture or nil, channel = true})
-		end, accessToken)
-end
-
-function YouTube:subscriptions(accessToken, pageToken, done)
-	local params = "part=snippet&mine=true&maxResults=50&order=unread"
-	if pageToken then params = params .. "&pageToken=" .. encode(pageToken) end
-	return self:_request("subscriptions", params, "nextPageToken,items(snippet(resourceId/channelId))",
-		function(items, message, nextPage)
-			if not items then return done(nil, message) end
-			local channels = {}
-			for _, item in ipairs(items) do
-				local snippet = type(item) == "table" and item.snippet
-				local resource = type(snippet) == "table" and snippet.resourceId
-				local id = type(resource) == "table" and resource.channelId
-				if type(id) == "string" and id ~= "" then table.insert(channels, id) end
-			end
-			done(channels, nil, nextPage)
-		end, accessToken)
-end
-
-function YouTube:uploadPlaylists(accessToken, channelIDs, done)
+function YouTube:uploadPlaylists(channelIDs, done)
 	return self:_request("channels", "part=contentDetails&id=" .. encode(table.concat(channelIDs, ",")),
 		"items(id,contentDetails/relatedPlaylists/uploads)", function(items, message)
 			if not items then return done(nil, message) end
@@ -185,11 +168,11 @@ function YouTube:uploadPlaylists(accessToken, channelIDs, done)
 				if playlist then table.insert(playlists, playlist) end
 			end
 			done(playlists)
-		end, accessToken)
+		end)
 end
 
-function YouTube:uploads(accessToken, playlistID, done)
-	local fields = "items(contentDetails(videoId,videoPublishedAt),snippet(title,channelTitle,videoOwnerChannelTitle,publishedAt,thumbnails(medium(url),default(url))),status/privacyStatus)"
+function YouTube:uploads(playlistID, done)
+	local fields = "items(contentDetails(videoId,videoPublishedAt),snippet(title,channelTitle,channelId,videoOwnerChannelTitle,videoOwnerChannelId,publishedAt,thumbnails(medium(url),default(url))),status/privacyStatus)"
 	return self:_request("playlistItems", "part=contentDetails,snippet,status&maxResults=10&playlistId=" .. encode(playlistID),
 		fields, function(items, message)
 			if not items then return done(nil, message) end
@@ -204,7 +187,7 @@ function YouTube:uploads(accessToken, playlistID, done)
 				end
 			end
 			done(rows)
-		end, accessToken)
+		end)
 end
 
 function YouTube:search(query, done)
@@ -223,10 +206,30 @@ function YouTube:search(query, done)
 end
 
 function YouTube:popular(done)
-	return self:_videos("videos", "&chart=mostPopular", "id", done)
+	local results, cancels = {}, {}
+	local remaining, cancelled, failure = #HOME_CHARTS, false, nil
+	for index, chart in ipairs(HOME_CHARTS) do
+		cancels[index] = self:_videos("videos", "&chart=mostPopular&videoCategoryId=" .. chart.id, "id", function(rows, message)
+			if cancelled then return end
+			results[index] = rows or {}
+			failure = failure or message
+			remaining = remaining - 1
+			if remaining > 0 then return end
+			local videos = {}
+			for _, shelf in ipairs(results) do
+				for _, video in ipairs(shelf) do table.insert(videos, video) end
+			end
+			if #videos == 0 and failure then return done(nil, failure) end
+			done(videos, nil, failure)
+		end, chart)
+	end
+	return function()
+		cancelled = true
+		for _, cancel in pairs(cancels) do cancel() end
+	end
 end
 
-function YouTube:withPlaybackDetails(rows, done, accessToken)
+function YouTube:withPlaybackDetails(rows, done)
 	if #rows == 0 then return done(rows) end
 	local ids = {}
 	for _, row in ipairs(rows) do table.insert(ids, row.id) end
@@ -248,7 +251,7 @@ function YouTube:withPlaybackDetails(rows, done, accessToken)
 				end
 			end
 			done(available)
-		end, accessToken)
+		end)
 end
 
 function YouTube:videoDetails(id, done)
@@ -326,6 +329,12 @@ end
 function YouTube.watchURL(id)
 	assert(isVideoID(id), "Invalid YouTube video ID")
 	return "https://www.youtube.com/watch?v=" .. id
+end
+
+function YouTube.channelURL(id)
+	assert(type(id) == "string" and #id > 0 and #id <= 128 and id:match("^[%w_%-]+$"),
+		"Invalid YouTube channel ID")
+	return "https://www.youtube.com/channel/" .. id
 end
 
 return YouTube

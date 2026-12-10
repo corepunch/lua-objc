@@ -4,6 +4,19 @@
 @property(nonatomic, copy) NSString *scrollTargetBehavior;
 @end
 @implementation LuaScrollView
+- (void)layout {
+	[super layout];
+	// AppKit can resolve the toolbar inset after a new document has already
+	// been measured. Reconcile its reading position in that native layout pass.
+	NSNumber *measuredInset = objc_getAssociatedObject(self, &kKeys[kScrollTopInsetKey]);
+	CGFloat inset = self.contentInsets.top;
+	if (measuredInset && measuredInset.doubleValue != inset && !self.documentView.isFlipped) {
+		NSPoint origin = self.contentView.bounds.origin;
+		origin.y += inset - measuredInset.doubleValue;
+		objc_setAssociatedObject(self, &kKeys[kScrollTopInsetKey], @(inset), OBJC_ASSOCIATION_RETAIN);
+		[self.contentView scrollToPoint:origin];
+	}
+}
 - (void)scrollWheel:(NSEvent *)event {
 	NSScrollView *parent = self.enclosingScrollView;
 	NSSize document = self.documentView.frame.size;
@@ -30,13 +43,14 @@
 	NSView *document = self.documentView;
 	BOOL preserve = document && !document.isFlipped
 		&& objc_getAssociatedObject(self, &kKeys[kScrollViewportSizeKey]);
+	NSNumber *previousTopInset = objc_getAssociatedObject(self, &kKeys[kScrollTopInsetKey]);
 	CGFloat distance = MAX(0, document.frame.size.height
-		- self.contentView.bounds.origin.y - self.contentSize.height);
+		- self.contentView.bounds.origin.y - self.contentSize.height + previousTopInset.doubleValue);
 	[super setFrameSize:size];
 	if (preserve) {
 		[self tile];
 		NSPoint origin = self.contentView.bounds.origin;
-		origin.y = MAX(0, document.frame.size.height - self.contentSize.height - distance);
+		origin.y = MAX(0, document.frame.size.height - self.contentSize.height + self.contentInsets.top - distance);
 		[self.contentView scrollToPoint:origin];
 	}
 }

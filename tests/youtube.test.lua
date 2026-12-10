@@ -4,7 +4,6 @@ local t = require("TestKit")
 local ns = require("AppKit")
 local native = require("AppKitNative")
 local Controller = require("apps.youtube.Controller")
-local GoogleAccount = require("apps.youtube.services.GoogleAccount")
 local YouTube = require("apps.youtube.services.YouTube")
 local WebPage = require("ui.webpage")
 
@@ -79,8 +78,24 @@ api.videoDetails = function(_, _, done) done({description = "The first line.\nMo
 api.comments = function(_, _, _, _, done)
 	done({{id = "test-comment", author = "@GoogleDevelopers", text = "@sectionSize", likes = 1, replyCount = 0}})
 end
-local signInDone
-local fakeAccount = {signIn = function(_, done) signInDone = done end}
+local remoteRatings = {}
+local fakeAccount = {
+	account = {user = {id = "fixture-user", anonymous = true}},
+	rows = {list = function(_, name, _, done)
+		local rows = {}
+		if name == "video-ratings" then
+			for id, rating in pairs(remoteRatings) do table.insert(rows, {id = id, videoId = id, rating = rating}) end
+		end
+		done(rows)
+	end},
+	client = {call = function(_, request, done)
+		local data = ns.json_parse(request.body.body)
+		if data.kind == "rating" then remoteRatings[data.id] = data.value end
+		done({status = "completed", responseBody = '{"ok":true}'})
+	end},
+}
+function fakeAccount:start(done) done(self.account.user) end
+
 local savedMarks = {}
 local savedHistory = {}
 local fakeLibrary = {
@@ -119,7 +134,7 @@ t.expect(small > 0 and large > small, "larger sidebar rows use larger symbols")
 sidebarTable.rowSizeStyle = -1
 local function accountButton(tab) return tab.navigation.footer.refs.accountButton end
 t.assertEqual(first.navigation.selected, "home", "the source list starts on Home")
-t.assertEqual(accountButton(first).accessibilityLabel, "Sign in with Google")
+t.assertEqual(accountButton(first).accessibilityLabel, "Account")
 t.expect(first.results.refs.youtubeAttribution == nil, "empty results show no attribution badge")
 t.assertEqual(first.player, nil, "launch has no WebView")
 t.assertEqual(first.page:data().state, "empty", "launch opens the browse page")
@@ -150,7 +165,7 @@ queued[1].done({status = 200, body = '{"items":[]}'})
 t.assertEqual(first.page:data().state, "loading", "stale reply ignored")
 queued[2].done({status = 200, body = [[
 	{"items":[
-		{"id":{"videoId":"M7lc1UVf-VE"},"snippet":{"title":"Cats &amp; dogs &#x1F431;","channelTitle":"AB","thumbnails":{"medium":{"url":"https://i.ytimg.com/vi/M7lc1UVf-VE/mqdefault.jpg"}}}},
+		{"id":{"videoId":"M7lc1UVf-VE"},"snippet":{"title":"Cats &amp; dogs &#x1F431;","channelTitle":"AB","channelId":"UC-test-channel","thumbnails":{"medium":{"url":"https://i.ytimg.com/vi/M7lc1UVf-VE/mqdefault.jpg"}}}},
 		{"id":{"videoId":"M7lc1UVf-VE"},"snippet":{"title":"Duplicate"}},
 		{"id":{"videoId":"jNQXAC9IVRw"},"snippet":{"title":"Me at the zoo"}},
 		{"id":{"videoId":"aqz-KE-bpKQ"},"snippet":{"title":"Short portrait video"}},
@@ -163,6 +178,7 @@ t.assertEqual(first.page:data().rows[2].id, "jNQXAC9IVRw", "Me at the zoo is not
 t.assertEqual(first.page:data().rows[2].duration, "0:19", "short videos retain duration metadata")
 t.assertEqual(first.page:data().rows[1].title, "Cats & dogs 🐱")
 t.assertEqual(first.page:data().rows[1].thumbnail, "https://i.ytimg.com/vi/M7lc1UVf-VE/mqdefault.jpg")
+t.assertEqual(first.page:data().rows[1].channelId, "UC-test-channel")
 local count, created = native._lazyCollectionStats(first.results.refs.videos)
 t.assertEqual(count, 3, "all returned videos are in the native collection")
 t.expect(not first.results.refs.videos.drawsBackground, "the grid inherits the window background")
@@ -226,16 +242,13 @@ local web = assert(player.content.refs.web)
 t.assertEqual(player.footer.refs.youtubeAttribution.accessibilityLabel, "Developed with YouTube, browse videos",
 	"the video footer has a clickable attribution badge")
 t.expect(player.footer.refs.watchLink == nil, "the embedded player provides its own YouTube link")
-t.assertEqual(accountButton(first).accessibilityLabel, "Sign in with Google")
+t.assertEqual(accountButton(first).accessibilityLabel, "Account")
 local previousSearchText = first.searchField.stringValue
 native._invokeAction(accountButton(first))
-t.expect(signInDone ~= nil, "the sidebar account button starts sign-in")
-signInDone({name = "Example viewer", picture = "https://example.com/avatar.png"})
-t.assertEqual(accountButton(first).accessibilityLabel, "Example viewer, Google account")
-t.assertEqual(first.searchField.stringValue, previousSearchText, "the account update keeps the existing search field")
-t.assertEqual(first.page:data().state, "results", "sign-in keeps the search results")
-native._invokeAction(accountButton(first))
-t.assertEqual(accountButton(first).accessibilityLabel, "Sign in with Google", "sign-out refreshes the search sidebar")
+t.expect(first.accountPage, "the sidebar opens the account page")
+t.assertEqual(first.searchField.stringValue, previousSearchText, "account keeps the existing search field")
+first.accountPage = false
+first.actions.forward()
 for _, size in ipairs({ns.Size(620, 330), ns.Size(1000, 660), ns.Size(1200, 420), ns.Size(850, 850)}) do
 	player.window.size = size
 	player.window:layout(size.width)
@@ -247,80 +260,11 @@ for _, size in ipairs({ns.Size(620, 330), ns.Size(1000, 660), ns.Size(1200, 420)
 		"the player fills the watch pane without an inset")
 	t.expect(view.height >= 200, "the embedded player keeps its minimum viewport")
 	local pane, videoFrame = player.refs.watchScroll.frameInWindow, web.frameInWindow
-	t.expect(math.abs(pane.origin.y + pane.size.height - videoFrame.origin.y - videoFrame.size.height) <= 1,
-		"the video starts at the top of the native scroll pane")
+	local toolbarInset = player.window.contentView.frame.size.height - player.window.contentLayoutRect.size.height
+	t.expect(math.abs(pane.origin.y + pane.size.height - videoFrame.origin.y - videoFrame.size.height - toolbarInset) <= 1,
+		"the video starts below the native toolbar")
 end
 
-local browserURL, authorize, receivedProfile, accountError
-local cancelled = false
-local requests = {}
-local google = GoogleAccount.new({
-	json_parse = ns.json_parse,
-	_jsonEncode = ns._jsonEncode,
-	authorizeBrowser = function(url, done)
-		browserURL, authorize = url, done
-		return function() cancelled = true end
-	end,
-	http = function(request, done)
-		table.insert(requests, {request = request, done = done})
-	end,
-})
-local function complete(profile, message) receivedProfile, accountError = profile, message end
-google:signIn(complete)
-t.expect(accountError:find("Google sign-in is unavailable", 1, true), "identify missing OAuth configuration")
-local cookies = {}
-google.clientFile = "tests/fixtures/youtube/desktop-client.json"
-google.platform.SessionCookies = {
-	get = function(entry) return cookies[entry] end,
-	set = function(entry, value) cookies[entry] = value; return true end,
-	remove = function(entry) cookies[entry] = nil; return true end,
-}
-local stop = google:signIn(complete)
-t.expect(browserURL:find("scope=openid%20profile", 1, true), "request only identity and profile")
-t.expect(browserURL:find("access_type=offline", 1, true), "request a refresh token for the next launch")
-t.expect(not browserURL:find("desktop-secret", 1, true), "the browser never receives the client secret")
-authorize("test+/code", "test_verifier", "http://127.0.0.1:1234/oauth/callback")
-t.assertEqual(requests[1].request.url, "https://oauth2.googleapis.com/token")
-t.expect(requests[1].request.body:find("code=test%2B%2Fcode", 1, true))
-t.expect(requests[1].request.body:find("code_verifier=test_verifier", 1, true))
-requests[1].done({status = 200, body = '{"access_token":"sample-token","refresh_token":"fixture-refresh"}'})
-t.assertEqual(requests[2].request.headers.Authorization, "Bearer sample-token")
-requests[2].done({status = 200, body = '{"sub":"123","name":"Example","picture":"https://example.com/avatar.png"}'})
-t.assertEqual(receivedProfile.picture, "https://example.com/avatar.png")
-t.assertEqual(receivedProfile.name, "Example")
-t.assertEqual(receivedProfile.access_token, nil, "only profile information reaches the controller")
-t.assertEqual(accountError, nil)
-local cookieName = "youtube-test-" .. tostring({}):match("0x(%x+)")
-t.expect(ns.SessionCookies.set(cookieName, "fixture;value=é"), "Foundation stores an app-only cookie")
-t.assertEqual(ns.SessionCookies.get(cookieName), "fixture;value=é")
-t.expect(ns.SessionCookies.set(cookieName, "renewed"))
-t.assertEqual(ns.SessionCookies.get(cookieName), "renewed", "rotation replaces the cookie")
-t.expect(ns.SessionCookies.remove(cookieName))
-t.assertEqual(ns.SessionCookies.get(cookieName), nil, "sign-out deletes the cookie")
-local storedSession = ns.json_parse(cookies[GoogleAccount.sessionEntry])
-t.assertEqual(storedSession.refresh, "fixture-refresh")
-t.assertEqual(storedSession.access_token, nil, "only the refresh token persists")
-local reopened = GoogleAccount.new(google.platform, google.clientFile)
-reopened:restore(complete)
-t.expect(requests[3].request.body:find("grant_type=refresh_token", 1, true), "restore releases no browser flow")
-requests[3].done({status = 200, body = '{"access_token":"new-access"}'})
-t.assertEqual(requests[4].request.headers.Authorization, "Bearer new-access")
-requests[4].done({status = 200, body = '{"sub":"123","name":"Example","picture":"https://example.com/new-avatar.png"}'})
-t.assertEqual(receivedProfile.picture, "https://example.com/new-avatar.png")
-reopened:restore(complete)
-requests[5].done(nil)
-t.assertEqual(receivedProfile.picture, "https://example.com/new-avatar.png", "a transient failure uses the saved profile")
-reopened:restore(complete)
-requests[6].done({status = 400, body = '{"error":"invalid_grant"}'})
-t.assertEqual(receivedProfile, nil)
-t.assertEqual(cookies[GoogleAccount.sessionEntry], nil, "a revoked session cannot restore again")
-stop()
-local previous = #requests
-stop = google:signIn(complete)
-stop()
-t.expect(cancelled, "cancel stops the browser callback")
-authorize("stale", "test_verifier", "http://127.0.0.1:1234/oauth/callback")
-t.assertEqual(#requests, previous, "a late callback after cancellation is ignored")
 t.assertEqual(player.video.id, "M7lc1UVf-VE")
 t.expect(#(player.window.tabbedWindows or {}) <= 1, "the native tab group gains no playback window")
 t.expect(web.suspendsMediaWhenHidden, "playback suspends when the tab is hidden")
@@ -430,20 +374,20 @@ like, dislike = table.unpack(toolbarItem(first, "rating").subitems)
 app.activeVideo = function() if first.watching then return first.player end end
 local playedID = player.video.id
 native._invokeAction(like)
-t.expect(savedMarks[1].liked and not savedMarks[1].bookmarked, "Like stores a local mark")
+t.assertEqual(remoteRatings[playedID], "like", "Like saves an app rating")
 t.assertEqual(like.label, "Remove Like")
 t.assertEqual(toolbarItem(fromVideo, "rating").subitems[1].label, "Remove Like",
 	"open windows watching the same video reflect its saved rating")
 fromVideo.window:close()
 native._invokeAction(dislike)
-t.expect(savedMarks[1].disliked and not savedMarks[1].liked, "Dislike replaces Like")
+t.assertEqual(remoteRatings[playedID], "dislike", "Dislike replaces Like")
 t.expect(dislike.label == "Remove Dislike" and like.label == "Like", "the toolbar shows the selected rating")
 t.expect(menuItem("Video", "Dislike in Video Browser").checked, "the menu reflects the toolbar rating")
 native._invokeAction(dislike)
-t.expect(#savedMarks == 0, "clicking an active rating clears it")
+t.expect(not remoteRatings[playedID], "clicking an active rating clears it")
 native._performMainMenuItem("Video", "Like in Video Browser")
 native._performMainMenuItem("Video", "Bookmark")
-t.expect(savedMarks[1].liked and savedMarks[1].bookmarked, "bookmarking preserves the local like")
+t.expect(remoteRatings[playedID] == "like" and savedMarks[1].bookmarked, "bookmarking preserves the rating")
 t.expect(menuItem("Video", "Bookmark").checked, "the menu shows the current bookmark state")
 selectSidebar(first, "bookmarks")
 t.assertEqual(first.page:data().heading, "Bookmarks")
@@ -470,7 +414,7 @@ reopenedTab.window:close()
 app:installCommands()
 native._performMainMenuItem("Video", "Bookmark")
 t.assertEqual(first.page:data().state, "empty", "removing a bookmark updates the open bookmarks grid")
-t.expect(savedMarks[1].liked and not savedMarks[1].bookmarked, "removing a bookmark keeps the local like")
+t.expect(remoteRatings[playedID] == "like" and #savedMarks == 0, "removing a bookmark keeps the rating")
 native._invokeAction(player.footer.refs.youtubeAttribution)
 t.expect(not first.page:data().bookmarks, "the playback attribution returns to YouTube browsing")
 t.assertEqual(first.player, player, "following attribution preserves the window’s player")
@@ -500,7 +444,9 @@ noKey:search("query", function(rows, message)
 end)
 t.assertEqual(#queued, 7, "missing key does not spend quota")
 YouTube.new(http, ns.json_parse, "test"):popular(function(rows)
-	t.assertEqual(#rows, 5, "the popular feed retains every returned video")
+	t.assertEqual(#rows, 5, "only videos from the requested categories appear")
+	t.assertEqual(rows[1].category, "News")
+	t.assertEqual(rows[5].category, "Music", "shelf order is independent of request completion order")
 	t.assertEqual(rows[1].id, "M7lc1UVf-VE", "chart responses have a direct video ID")
 	t.assertEqual(rows[2].id, "aqz-KE-bpKQ", "short square videos remain visible")
 	t.assertEqual(rows[3].duration, "1:02:03")
@@ -508,12 +454,17 @@ YouTube.new(http, ns.json_parse, "test"):popular(function(rows)
 	t.assertEqual(rows[5].duration, "0:59", "short videos with unknown dimensions remain visible")
 end)
 t.expect(queued[8].request.url:find("&chart=mostPopular", 1, true) ~= nil)
+t.expect(queued[8].request.url:find("videoCategoryId=25", 1, true))
+t.expect(queued[9].request.url:find("videoCategoryId=10", 1, true))
+t.expect(queued[10].request.url:find("videoCategoryId=20", 1, true))
+queued[10].done({status = 404, body = '{"error":{"errors":[{"reason":"videoChartNotFound"}]}}'})
+queued[9].done({status = 200, body = '{"items":[{"id":"kXYiU_JCYtU","snippet":{"categoryId":"10","title":"Music"},"contentDetails":{"duration":"PT59S"}}]}'})
 queued[8].done({status = 200, body = [[{"items":[
-	{"id":"M7lc1UVf-VE","snippet":{"title":"Landscape"},"contentDetails":{"duration":"PT3M"},"player":{"embedWidth":"640","embedHeight":"360"}},
-	{"id":"aqz-KE-bpKQ","snippet":{"title":"Square"},"contentDetails":{"duration":"PT3M"},"player":{"embedWidth":"640","embedHeight":"640"}},
-	{"id":"fJ9rUzIMcZQ","snippet":{"title":"Long portrait"},"contentDetails":{"duration":"PT1H2M3S"},"player":{"embedWidth":"360","embedHeight":"640"}},
-	{"id":"hT_nvWreIhg","snippet":{"title":"Live"},"contentDetails":{"duration":"P0D"}},
-	{"id":"kXYiU_JCYtU","snippet":{"title":"Unknown aspect ratio"},"contentDetails":{"duration":"PT59S"}}
+	{"id":"M7lc1UVf-VE","snippet":{"categoryId":"25","title":"Landscape"},"contentDetails":{"duration":"PT3M"},"player":{"embedWidth":"640","embedHeight":"360"}},
+	{"id":"aqz-KE-bpKQ","snippet":{"categoryId":"25","title":"Square"},"contentDetails":{"duration":"PT3M"},"player":{"embedWidth":"640","embedHeight":"640"}},
+	{"id":"fJ9rUzIMcZQ","snippet":{"categoryId":"25","title":"Long portrait"},"contentDetails":{"duration":"PT1H2M3S"},"player":{"embedWidth":"360","embedHeight":"640"}},
+	{"id":"hT_nvWreIhg","snippet":{"categoryId":"25","title":"Live"},"contentDetails":{"duration":"P0D"}},
+	{"id":"kXYiU_JCYtU","snippet":{"categoryId":"24","title":"Off-category result"},"contentDetails":{"duration":"PT59S"}}
 ]}]]})
 local Tabs = require("apps.youtube.models.SearchTabs")
 local resultTab = Tabs:open()

@@ -1,11 +1,13 @@
 lua-objc
 .DS_Store
+keys
 build/
 __pycache__/
 node_modules
 fastlane/report.xml
 fastlane/Preview.html
 /fastlane/.env
+/.env
 # MkDocs build output; published via the existing web/ Pages deploy.
 web/docs/
 **/xcuserdata/

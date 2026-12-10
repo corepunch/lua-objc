@@ -1,33 +1,28 @@
 local Model = require("data.model")
 local Marks = Model:extend("youtubeVideoMarks")
 
-local fields = {"id", "title", "channel", "thumbnail", "duration", "liked", "disliked", "bookmarked"}
-local oppositeRating = {liked = "disliked", disliked = "liked"}
+local fields = {"id", "title", "channel", "channelId", "thumbnail", "duration", "bookmarked"}
 
-function Marks:nextMark(video, flag)
+function Marks:nextMark(video)
 	local previous = self:find(video.id)
 	local nextMark = {
-		id = video.id, title = video.title, channel = video.channel,
+		id = video.id, title = video.title, channel = video.channel, channelId = video.channelId,
 		thumbnail = video.thumbnail, duration = video.duration,
-		liked = previous and previous.liked or false,
-		disliked = previous and previous.disliked or false,
-		bookmarked = previous and previous.bookmarked or false,
+		bookmarked = not (previous and previous.bookmarked),
 	}
-	nextMark[flag] = not nextMark[flag]
-	if nextMark[flag] and oppositeRating[flag] then nextMark[oppositeRating[flag]] = false end
 	return nextMark
 end
 
 function Marks:snapshot(mark)
 	local rows = self:select(function(row) return row.id ~= mark.id end, {fields = fields})
-	if mark.liked or mark.disliked or mark.bookmarked then table.insert(rows, mark) end
+	if mark.bookmarked then table.insert(rows, mark) end
 	return rows
 end
 
 function Marks:apply(mark)
 	local previous = self:find(mark.id)
 	if previous then previous:delete() end
-	if mark.liked or mark.disliked or mark.bookmarked then self:create(mark) end
+	if mark.bookmarked then self:create(mark) end
 end
 
 function Marks:bookmarks()

@@ -49,7 +49,7 @@ function Schema.table(model, database)
 	for _, parsed in ipairs(model.indexes) do table.insert(indexes, (index(parsed))) end
 	return Json.object({
 		["$id"] = model.tableName,
-		["$permissions"] = Schema.tablePermissions,
+		["$permissions"] = model.tablePermissions or Schema.tablePermissions,
 		databaseId = database,
 		name = model.tableName,
 		enabled = true,

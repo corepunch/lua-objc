@@ -1313,11 +1313,12 @@ static void layout_recursive_impl(NSView *view, CGFloat width) {
 				NSSize viewport = scroll.contentSize;
 				NSRect previous = document.frame;
 				NSValue *previousViewport = objc_getAssociatedObject(scroll, &kKeys[kScrollViewportSizeKey]);
+				NSNumber *previousTopInset = objc_getAssociatedObject(scroll, &kKeys[kScrollTopInsetKey]);
 				// AppKit has already adjusted the clip origin when tiling a resized
 				// viewport. Pair that origin with the current height, not the old
 				// height, or a resize is mistaken for a user scroll.
 				CGFloat distanceFromTop = previousViewport ? MAX(0, previous.size.height
-					- scroll.contentView.bounds.origin.y - viewport.height) : 0;
+					- scroll.contentView.bounds.origin.y - viewport.height + previousTopInset.doubleValue) : 0;
 				apply_scroll_container_widths(document, viewport.width);
 				NSSize content = measure_view(document, (LuaLayoutConstraint){
 					.width = viewport.width, .height = viewport.height,
@@ -1325,24 +1326,26 @@ static void layout_recursive_impl(NSView *view, CGFloat width) {
 					.heightMode = scroll.hasVerticalScroller ? LuaMeasureUndefined : LuaMeasureAtMost,
 				});
 				content.width = scroll.hasHorizontalScroller ? MAX(viewport.width, content.width) : viewport.width;
-				content.height = scroll.hasVerticalScroller ? MAX(viewport.height, content.height) : viewport.height;
+				content.height = scroll.hasVerticalScroller ? MAX(viewport.height + scroll.contentInsets.top, content.height) : viewport.height;
 				document.frame = NSMakeRect(0, 0, content.width, content.height);
 				layout_recursive(document, content.width);
 				NSPoint origin = scroll.contentView.bounds.origin;
-				if (!document.isFlipped) origin.y = MAX(0, content.height - viewport.height - distanceFromTop);
+				if (!document.isFlipped) origin.y = MAX(0, content.height - viewport.height + scroll.contentInsets.top - distanceFromTop);
 				NSString *anchor = objc_getAssociatedObject(scroll, &kKeys[kScrollAnchorKey]);
 				if (anchor && content.height > 0 && viewport.height > 0) {
 					CGFloat limit = MAX(0, content.height - viewport.height);
 					if ([anchor isEqualToString:@"bottom"])
 						origin.y = document.isFlipped ? limit + overlay_scroll_bottom_inset(scroll) : -overlay_scroll_bottom_inset(scroll);
 					else if ([anchor isEqualToString:@"top"])
-						origin.y = document.isFlipped ? 0 : limit;
+						origin.y = document.isFlipped ? -scroll.contentInsets.top : limit + scroll.contentInsets.top;
 					objc_setAssociatedObject(scroll, &kKeys[kScrollAnchorKey], nil,
 						OBJC_ASSOCIATION_RETAIN);
 				}
 				[scroll.contentView scrollToPoint:origin];
 				objc_setAssociatedObject(scroll, &kKeys[kScrollViewportSizeKey],
 					[NSValue valueWithSize:viewport], OBJC_ASSOCIATION_RETAIN);
+				objc_setAssociatedObject(scroll, &kKeys[kScrollTopInsetKey],
+					@(scroll.contentInsets.top), OBJC_ASSOCIATION_RETAIN);
 				/* Revealing a non-overlay scroller changes the native viewport.
 				 * Resolve that change before accepting document geometry. */
 				[scroll tile];
@@ -1417,7 +1420,7 @@ static void scroll_view_apply_target(NSScrollView *scroll, NSString *target, BOO
 	CGFloat limit = MAX(0, document.frame.size.height - viewport);
 	NSPoint origin = scroll.contentView.bounds.origin;
 	if ([target isEqualToString:@"bottom"]) origin.y = document.isFlipped ? limit + overlay_scroll_bottom_inset(scroll) : -overlay_scroll_bottom_inset(scroll);
-	else if ([target isEqualToString:@"top"]) origin.y = document.isFlipped ? 0 : limit;
+	else if ([target isEqualToString:@"top"]) origin.y = document.isFlipped ? -scroll.contentInsets.top : limit + scroll.contentInsets.top;
 	else {
 		NSView *match = view_with_identifier(document, target);
 		if (!match) return;

@@ -1,7 +1,7 @@
 CC = clang
-CFLAGS = -fobjc-arc -Wall -O2 $(shell pkg-config --cflags lua 2>/dev/null || echo "-I/opt/homebrew/include/lua")
+CFLAGS = -fobjc-arc -Wall -O2 -Ivendor/lua-5.4.8/src
 HOST_CFLAGS = -Wall -O2
-LDFLAGS = $(shell pkg-config --libs lua 2>/dev/null || echo "-L/opt/homebrew/lib -llua -lm") -framework Cocoa -framework WebKit -framework QuartzCore -framework Metal -framework MetalKit -framework SceneKit -framework GameController -framework Symbols -framework UserNotifications -framework QuickLookUI -framework AVFAudio -framework UniformTypeIdentifiers -framework Security -framework ImageIO -framework Network
+LDFLAGS = -framework Cocoa -framework WebKit -framework QuartzCore -framework Metal -framework MetalKit -framework SceneKit -framework GameController -framework Symbols -framework UserNotifications -framework QuickLookUI -framework AVFAudio -framework UniformTypeIdentifiers -framework Security -framework ImageIO -framework Network
 MODULE_LDFLAGS = -dynamiclib -undefined dynamic_lookup
 IOS_SIM_SDK = $(shell xcrun --sdk iphonesimulator --show-sdk-path 2>/dev/null)
 # UIKit.dylib gets Lua API definitions from its host; keep only those imports
@@ -48,17 +48,29 @@ $(GENERATED_DIR)/%.lua.h: $(EMBEDDED_LUA_DIR)/%.lua
 	mkdir -p $(GENERATED_DIR)
 	xxd -i -n $*_lua $< $@
 
-build/appkit-runtime.o: $(APPKIT_RUNTIME_SRC) $(APPKIT_RUNTIME_FRAGMENTS)
+MAC_LUA_SOURCES := $(filter-out vendor/lua-5.4.8/src/lua.c vendor/lua-5.4.8/src/luac.c,$(wildcard vendor/lua-5.4.8/src/*.c))
+MAC_LUA_OBJECTS := $(patsubst vendor/lua-5.4.8/src/%.c,build/mac-lua/%.o,$(MAC_LUA_SOURCES))
+
+build/mac-lua/%.o: vendor/lua-5.4.8/src/%.c Makefile
+	@mkdir -p $(dir $@)
+	$(CC) -O2 -DLUA_USE_MACOSX -Ivendor/lua-5.4.8/src -MMD -MP -c -o $@ $<
+
+-include $(MAC_LUA_OBJECTS:.o=.d)
+
+build/mac-lua/liblua.a: $(MAC_LUA_OBJECTS) Makefile
+	libtool -static -o $@ $(MAC_LUA_OBJECTS)
+
+build/appkit-runtime.o: $(APPKIT_RUNTIME_SRC) $(APPKIT_RUNTIME_FRAGMENTS) Makefile
 	mkdir -p build
 	$(CC) $(CFLAGS) -fPIC -c -o $@ $<
 
-build/appkit-module.o: src/embedded_lua_module.c
+build/appkit-module.o: src/embedded_lua_module.c Makefile
 	mkdir -p build
 	$(CC) $(CFLAGS) -fPIC -c -o $@ $<
 
-build/AppKit.dylib: build/appkit-runtime.o build/appkit-module.o
+build/AppKit.dylib: build/appkit-runtime.o build/appkit-module.o build/mac-lua/liblua.a Makefile
 	$(CC) -dynamiclib -Wl,-install_name,@rpath/AppKit.dylib \
-		-o $@ $^ $(LDFLAGS)
+		-o $@ build/appkit-runtime.o build/appkit-module.o -Wl,-force_load,build/mac-lua/liblua.a $(LDFLAGS)
 
 build/UIKit.dylib: $(UIKIT_RUNTIME_SRC) $(UIKIT_RUNTIME_FRAGMENTS) $(GENERATED_DIR)/UIKit.lua.h Makefile
 	@test -n "$(IOS_SIM_SDK)" || \
@@ -113,7 +125,7 @@ build/libgit2/%/libgit2.a: scripts/libgit2/libgit2.mk scripts/libgit2/git2_featu
 MAC_ARCH := $(shell uname -m)
 build/Git.dylib: src/plugins/git/Git.c build/libgit2/macosx-$(MAC_ARCH)/libgit2.a Makefile
 	mkdir -p build
-	$(CC) -Wall -O2 $(shell pkg-config --cflags lua 2>/dev/null || echo "-I/opt/homebrew/include/lua") \
+	$(CC) -Wall -O2 -Ivendor/lua-5.4.8/src \
 		-I$(LIBGIT2_INCLUDE) -mmacosx-version-min=26.0 $(MODULE_LDFLAGS) -o $@ $< \
 		build/libgit2/macosx-$(MAC_ARCH)/libgit2.a $(LIBGIT2_LIBS) -liconv
 
@@ -229,12 +241,12 @@ $(IOS_LUA_A): $(LUA_OBJS)
 	@echo "Linking Lua 5.4 runtime..."
 	@libtool -static -o $@ $^
 
-$(PACKAGER): src/packager/packager.m lua/packager/paths.lua
+$(PACKAGER): src/packager/packager.m lua/packager/paths.lua build/mac-lua/liblua.a Makefile
 	mkdir -p build
 	$(CC) -fobjc-arc -Wall -O2 \
-		$(shell pkg-config --cflags lua 2>/dev/null || echo "-I/opt/homebrew/include/lua") \
+		-Ivendor/lua-5.4.8/src \
 		-o $@ src/packager/packager.m \
-		$(shell pkg-config --libs lua 2>/dev/null || echo "-L/opt/homebrew/lib -llua") \
+		build/mac-lua/liblua.a \
 		-framework Foundation -framework CoreServices
 
 $(HOST_BINARY): $(IOS_LUA_A) $(IOS_HOST_SRCS) ios/LuaRuntime/LuaRuntime.h $(UIKIT_RUNTIME_SRC) \

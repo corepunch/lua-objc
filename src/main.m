@@ -17,6 +17,7 @@ enum {
 	kAxisKey,
 	kNavigationControllerKey,
 	kScrollViewportSizeKey,
+	kScrollTopInsetKey,
 	kScrollContentKey,
 	kScrollOverlayAccessoryKey,
 	kButtonContentKey,

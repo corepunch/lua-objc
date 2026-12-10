@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+process.env.APPWRITE_FUNCTION_API_ENDPOINT = 'https://appwrite.test/v1';
+process.env.APPWRITE_FUNCTION_PROJECT_ID = 'project';
+const {default: run} = await import('./main.js');
+const calls = [];
+let rows = [];
+global.fetch = async (url, options) => {
+	calls.push({url, options});
+	if (url.endsWith('/account')) return {ok: true, json: async () => ({$id: 'alice'})};
+	if (options.method === 'GET') return {status: 200, text: async () => JSON.stringify({rows})};
+	return {status: 201, text: async () => '{}'};
+};
+const res = {json: (data, status = 200) => ({data, status})};
+const invoke = bodyJson => run({req: {headers: {'x-appwrite-user-id': 'bob', 'x-appwrite-user-jwt': 'jwt', 'x-appwrite-key': 'key'}, bodyJson}, res});
+assert.equal((await invoke({kind: 'rating', id: 'M7lc1UVf-VE', value: 'like', userId: 'bob'})).status, 200);
+const created = JSON.parse(calls.at(-1).options.body);
+assert.equal(created.data.userId, 'alice');
+assert.deepEqual(created.permissions, ['read("user:alice")']);
+assert.equal(calls[0].options.headers['X-Appwrite-JWT'], 'jwt');
+assert.match(calls[1].url, /userId/);
+rows = [{$id: 'row1'}];
+await invoke({kind: 'rating', id: 'M7lc1UVf-VE', value: 'dislike'});
+assert.equal(calls.at(-1).options.method, 'PATCH');
+await invoke({kind: 'subscription', id: 'UC-example', value: false});
+assert.equal(calls.at(-1).options.method, 'DELETE');
+const count = calls.length;
+assert.equal((await invoke({kind: 'rating', id: 'bad', value: 'like'})).status, 400);
+assert.equal(calls.length, count + 1, 'invalid inputs do not reach the database');
+assert.equal((await run({req: {headers: {}, bodyJson: {}}, res})).status, 401);
+const validFetch = global.fetch;
+global.fetch = async () => ({ok: false});
+assert.equal((await invoke({kind: 'rating', id: 'M7lc1UVf-VE', value: 'like'})).status, 401,
+	'a rejected Appwrite session cannot write');
+global.fetch = validFetch;

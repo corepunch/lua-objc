@@ -1,8 +1,8 @@
 <ToolbarSpacer />
 <ToolbarItemGroup id="rating" label="Video Rating">
 	<ToolbarItem id="like" label="<%= liked and 'Remove Like' or 'Like' %>"
-		icon="<%= liked and 'hand.thumbsup.fill' or 'hand.thumbsup' %>" action="like" validate="hasVideo" />
+		icon="<%= liked and 'hand.thumbsup.fill' or 'hand.thumbsup' %>" action="like" validate="canRate" />
 	<ToolbarItem id="dislike" label="<%= disliked and 'Remove Dislike' or 'Dislike' %>"
-		icon="<%= disliked and 'hand.thumbsdown.fill' or 'hand.thumbsdown' %>" action="dislike" validate="hasVideo" />
+		icon="<%= disliked and 'hand.thumbsdown.fill' or 'hand.thumbsdown' %>" action="dislike" validate="canRate" />
 </ToolbarItemGroup>
 <ToolbarItem id="share" label="Share Video" tooltip="Share Video" shareURL="<%= shareURL %>" />

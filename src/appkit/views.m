@@ -151,12 +151,13 @@ static NSViewController *workspace_pane_controller(
 	[host addSubview:content];
 	NSLayoutXAxisAnchor *leadingAnchor = followsSafeAreaLeading
 		? host.safeAreaLayoutGuide.leadingAnchor : host.leadingAnchor;
+	NSString *edges = content.ignoresSafeArea;
+	BOOL extendsTop = [edges isEqualToString:@"top"] || [edges isEqualToString:@"all"] || [edges isEqualToString:@"edges"];
 	[NSLayoutConstraint activateConstraints:@[
 		[content.leadingAnchor constraintEqualToAnchor:leadingAnchor],
 		[content.trailingAnchor constraintEqualToAnchor:host.trailingAnchor],
 		[content.bottomAnchor constraintEqualToAnchor:host.bottomAnchor],
-		[content.topAnchor
-			constraintEqualToAnchor:host.safeAreaLayoutGuide.topAnchor],
+		[content.topAnchor constraintEqualToAnchor:extendsTop ? host.topAnchor : host.safeAreaLayoutGuide.topAnchor],
 	]];
 	// AppKit's content-list host includes the floating sidebar. Constrain the
 	// actual safe-area content so a third pane cannot consume its minimum width.
@@ -273,7 +274,6 @@ static int bridge_set_window_workspace(lua_State *L) {
 	CGFloat contentWidth = window.contentLayoutRect.size.width;
 	CGFloat contentHeight = window.contentLayoutRect.size.height;
 	window.styleMask |= NSWindowStyleMaskFullSizeContentView;
-	window.titlebarAppearsTransparent = YES;
 	/* Tahoe gives toolbar windows the large concentric frame that lets the
 	 * semantic sidebar surround the traffic lights. A workspace without
 	 * actions still needs an empty native toolbar to opt into that chrome. */

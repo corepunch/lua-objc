@@ -8,46 +8,48 @@ make lua-objc build/AppKit.dylib
 ```
 
 For development builds, export `YOUTUBE_API_KEY` in your shell for live search, popular videos and
-watch details. Use a key restricted to YouTube Data API v3. Configure the Desktop OAuth client below. To build the
+watch details. Use a key restricted to YouTube Data API v3. To build the
 standalone macOS app, run `make youtube-app`. The output is
-`build/local/youtube/unsigned/VideoBrowser.app`. The app reads the bundled configuration, including when launched from Finder. Anyone with a copy of the app can extract it. Both values are required at build time.
+`build/local/youtube/unsigned/VideoBrowser.app`. The app reads the bundled configuration, including when launched from Finder. Anyone with a copy of the app can extract it. The API key is required at build time.
 
 Choose **Search** in the sidebar, enter a query in the top bar, and press Return.
 Use Command-T to open a new tab.
 The grids show YouTube’s returned videos, including short, square and portrait
 videos. Duration and aspect ratio never exclude a result.
 
-## Google sign-in
+## Account and subscriptions
 
-**Sign In** at the bottom of the sidebar opens Google's account chooser in the default
-browser. Grant read-only access to YouTube to show your channel picture in the
-sidebar and recent uploads from subscriptions in the main grid. Home opens
-Subscriptions when connected and Popular on YouTube when signed out.
-Choose **Subscriptions** to connect your account or refresh the feed.
-The first videos appear as channels respond. Recent results are shared across
-tabs for five minutes. The app restores the session on launch using a refresh token and the
-last profile saved in an app-owned persistent cookie. Signing out clears that cookie. Click the picture to sign out.
-
-Create or reuse a **Desktop app** OAuth client under
-[Google Cloud OAuth clients](https://console.cloud.google.com/auth/clients).
-For an OAuth project in **Testing**, add the Google account that owns the
-YouTube subscriptions under **Audience → Test users**. Google may expire a
-test session after seven days when it includes YouTube read-only access.
-Export the path to the downloaded client JSON before running the app from
-source or building it. The standalone app includes the desktop client ID
-and client secret. Personal refresh tokens are created on sign-in and stay
-on the user's Mac.
-
-```sh
-export YOUTUBE_OAUTH_CLIENT_FILE="$HOME/Downloads/client_secret.json"
-make youtube-app
-```
-
-Google sign-in requests basic profile access and the `youtube.readonly` scope.
-The subscriptions grid shows up to 50 recent uploads, newest first. Live search
-and the public popular-video chart use the separate YouTube Data API key.
+The Account button opens the Appwrite account page. The app starts with an anonymous
+account; register it to keep subscriptions and ratings across devices, or sign in
+to an existing account. Choose Subscribe while watching a channel to add it to
+this app's Subscriptions feed. These subscriptions and ratings are independent of
+YouTube's own account; they are not imported from or synchronized to YouTube.
+The feed shows up to 50 recent uploads, newest first. Home shows popular News,
+Music and Gaming videos. Search and public metadata use the YouTube Data API key.
 The artwork next to results and video details is YouTube's
 [official API attribution](https://developers.google.com/youtube/terms/branding-guidelines).
+
+The Appwrite project uses private `subscriptions` and `video-ratings` rows in
+`video-browser`. Their unique `(userId, channelId)` and `(userId, videoId)` indexes
+prevent duplicates. Both tables deny client writes. The `video-browser-data`
+function in `backend/` verifies the user's Appwrite JWT and owns writes; it
+needs `rows.read` and `rows.write` scopes and execution permission for users.
+Deploy that function before using subscriptions or ratings. The app does not
+include an Appwrite server API key.
+
+Generate the Appwrite CLI configuration for a project (the generated file
+contains only public configuration, never an API key):
+
+```sh
+./lua-objc apps/youtube/backend/schema.lua PROJECT_ID https://fra.cloud.appwrite.io/v1 build/video-browser.appwrite.json
+```
+
+For deployment, use a project API key with database, table, column, index and
+function read/write scopes, plus `rows.read` and `rows.write` for the function's
+dynamic key. Configure the deployment credential separately from the project
+configuration; do not put a key in this file, the generated configuration, or
+the app bundle. Verify the CLI is authenticated to the intended account before
+pushing: an existing CLI login can take precedence over a shell variable.
 
 Click a thumbnail to play it in the current tab. Back returns to the source grid,
 and Forward restores the same player. Use **File → New Search Tab** to open another tab.
@@ -61,8 +63,7 @@ YouTube’s embedded player provides play, pause, seeking, captions, settings an
 Descriptions, public comments, and replies use the Data API key and load
 independently of playback.
 Use the video toolbar to like, dislike, or share the current video. The **Video**
-menu also offers Bookmark and Copy Video Link. Ratings and bookmarks are saved
-on this Mac in Video Browser. Open **Bookmarks** in the sidebar
+menu also offers Bookmark and Copy Video Link. Ratings are saved in the Appwrite account. Bookmarks are saved on this Mac. Open **Bookmarks** in the sidebar
 to play a saved video. **History** shows videos opened in this app over the past
 30 days and can be cleared locally.
 

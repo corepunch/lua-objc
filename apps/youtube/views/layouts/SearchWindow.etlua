@@ -13,7 +13,7 @@
 		</ToolbarItem>
 		<% end %>
 	</Toolbar>
-	<TabView id="pages" style="notabs" maxWidth="infinity" maxHeight="infinity">
+	<TabView id="pages" style="notabs" maxWidth="infinity" maxHeight="infinity" ignoresSafeArea="top">
 		<Tab title="Results">
 			<VStack id="results" spacing="0" maxWidth="infinity" maxHeight="infinity" background="@contentBackground" />
 		</Tab>

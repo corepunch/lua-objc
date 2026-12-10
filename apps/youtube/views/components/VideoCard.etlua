@@ -1,5 +1,5 @@
 <Button style="plain" pointerStyle="link" action="play-<%= video.id %>" help="<%= video.title %>"
-	accessibilityLabel="Play <%= video.title %>, <%= video.channel %>" maxWidth="infinity" maxHeight="infinity">
+	accessibilityLabel="Play <%= video.title %>, <%= video.channel %>" <% if shelf then %>width="@shelfCardWidth" height="@shelfCardHeight"<% else %>maxWidth="infinity" maxHeight="infinity"<% end %>>
 	<VStack spacing="@cardSpacing" alignment="leading" maxWidth="infinity" maxHeight="infinity">
 		<%- partial("Thumbnail.etlua", {video = video}) %>
 		<VStack height="@cardFooterHeight" spacing="@metadataSpacing" alignment="leading" maxWidth="infinity">

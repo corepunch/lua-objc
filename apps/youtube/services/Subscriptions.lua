@@ -12,8 +12,8 @@ local function newestFirst(a, b)
 	return a.publishedAt > b.publishedAt
 end
 
-function Subscriptions.new(api, account)
-	return setmetatable({api = api, account = account}, Subscriptions)
+function Subscriptions.new(api, online)
+	return setmetatable({api = api, online = online}, Subscriptions)
 end
 
 function Subscriptions:_cancel()
@@ -51,13 +51,13 @@ function Subscriptions:_finish(request, rows, message, notice)
 	for listener in pairs(request.listeners) do listener.done(rows, message, notice) end
 end
 
-function Subscriptions:_preview(request, token)
+function Subscriptions:_preview(request)
 	if (self.cache and #self.cache.rows > 0) or request.previewRequested
 		or request.checked < PREVIEW_PLAYLISTS or #request.rows == 0 then return end
 	request.previewRequested = true
 	table.sort(request.rows, newestFirst)
 	local first = table.move(request.rows, 1, math.min(#request.rows, PREVIEW_SIZE), 1, {})
-	self:_fetch(request, function(done) return self.api:withPlaybackDetails(first, done, token) end,
+	self:_fetch(request, function(done) return self.api:withPlaybackDetails(first, done) end,
 		function(rows)
 			if not rows or #rows == 0 then return end
 			request.preview = {rows = rows}
@@ -67,39 +67,40 @@ function Subscriptions:_preview(request, token)
 		end)
 end
 
-function Subscriptions:_page(request, token, pageToken)
-	self:_fetch(request, function(done) return self.api:subscriptions(token, pageToken, done) end,
-		function(channels, message, nextPage)
-			if not channels then return self:_finish(request, nil, message) end
-			local fresh = {}
-			for _, id in ipairs(channels) do
-				if not request.channels[id] then
-					request.channels[id] = true
-					table.insert(fresh, id)
-				end
+function Subscriptions:_loadChannels(request)
+	self:_fetch(request, function(done) return self.online:list("subscriptions", done) end, function(records, message)
+		if not records then return self:_finish(request, nil, message) end
+		local channels, seen = {}, {}
+		for _, row in ipairs(records) do
+			if row.channelId and not seen[row.channelId] then
+				seen[row.channelId] = true
+				table.insert(channels, row.channelId)
 			end
-			local function nextBatch()
+		end
+		local index = 1
+		local function nextBatch()
+			if index > #channels then
 				table.sort(request.rows, newestFirst)
-				for index = #request.rows, FEED_SIZE + 1, -1 do table.remove(request.rows, index) end
-				if type(nextPage) == "string" and nextPage ~= "" and not request.pages[nextPage] then
-					request.pages[nextPage] = true
-					return self:_page(request, token, nextPage)
-				end
+				for i = #request.rows, FEED_SIZE + 1, -1 do table.remove(request.rows, i) end
 				if request.failed and #request.rows == 0 then return self:_finish(request, nil, request.failed) end
 				local notice = request.failed and "Some subscribed channels could not be loaded."
-				self:_fetch(request, function(done) return self.api:withPlaybackDetails(request.rows, done, token) end,
+				return self:_fetch(request, function(done) return self.api:withPlaybackDetails(request.rows, done) end,
 					function(rows, detailsMessage) self:_finish(request, rows, detailsMessage, notice) end)
 			end
-			if #fresh == 0 then return nextBatch() end
-			self:_fetch(request, function(done) return self.api:uploadPlaylists(token, fresh, done) end,
-				function(playlists, playlistMessage)
-					if not playlists then return self:_finish(request, nil, playlistMessage) end
-					self:_loadUploads(request, token, playlists, nextBatch)
+			local batch = {}
+			for i = index, math.min(index + 49, #channels) do table.insert(batch, channels[i]) end
+			index = index + #batch
+			self:_fetch(request, function(done) return self.api:uploadPlaylists(batch, done) end,
+				function(playlists, err)
+					if not playlists then return self:_finish(request, nil, err) end
+					self:_loadUploads(request, playlists, nextBatch)
 				end)
-		end)
+		end
+		nextBatch()
+	end)
 end
 
-function Subscriptions:_loadUploads(request, token, playlists, done)
+function Subscriptions:_loadUploads(request, playlists, done)
 	local nextIndex, running, filling = 1, 0, false
 	local function fill()
 		if filling or self.request ~= request then return end
@@ -107,7 +108,7 @@ function Subscriptions:_loadUploads(request, token, playlists, done)
 		while nextIndex <= #playlists and running < PARALLEL_UPLOADS do
 			local playlist = playlists[nextIndex]
 			nextIndex, running = nextIndex + 1, running + 1
-			self:_fetch(request, function(complete) return self.api:uploads(token, playlist, complete) end,
+			self:_fetch(request, function(complete) return self.api:uploads(playlist, complete) end,
 				function(rows, message)
 					request.failed = request.failed or message
 					for _, row in ipairs(rows or {}) do
@@ -118,7 +119,7 @@ function Subscriptions:_loadUploads(request, token, playlists, done)
 					end
 					request.checked = request.checked + 1
 					running = running - 1
-					if running > 0 or nextIndex <= #playlists then self:_preview(request, token) end
+					if running > 0 or nextIndex <= #playlists then self:_preview(request) end
 					fill()
 				end)
 		end
@@ -138,13 +139,10 @@ function Subscriptions:load(done, preview)
 		local available = request.preview or cache
 		if available and #available.rows > 0 and preview then preview(available.rows, available.notice) end
 	else
-		request = {active = {}, listeners = {[listener] = true}, rows = {}, channels = {}, pages = {}, videos = {}, checked = 0}
+		request = {active = {}, listeners = {[listener] = true}, rows = {}, videos = {}, checked = 0}
 		self.request = request
 		if cache and #cache.rows > 0 and preview then preview(cache.rows, cache.notice) end
-		self:_fetch(request, function(ready) return self.account:readYouTube(ready) end, function(token, message)
-			if not token then return self:_finish(request, nil, message) end
-			self:_page(request, token)
-		end)
+		self:_loadChannels(request)
 	end
 	return function()
 		request.listeners[listener] = nil

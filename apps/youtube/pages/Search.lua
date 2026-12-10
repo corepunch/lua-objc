@@ -10,6 +10,21 @@ function Search:data()
 	for _, row in ipairs(self.tab.rows) do
 		actions["play-" .. row.id] = function() self.play(row) end
 	end
+	local sections, byCategory = {}, {}
+	if self.feed == "popular" then
+		for _, video in ipairs(self.tab.rows) do
+			local category = video.category
+			if category then
+				local section = byCategory[category]
+				if not section then
+					section = {title = category, videos = {}}
+					byCategory[category] = section
+					table.insert(sections, section)
+				end
+				table.insert(section.videos, video)
+			end
+		end
+	end
 	local destination = self.destination
 	local query = self.tab.query
 	local searching = destination == "search"
@@ -24,7 +39,7 @@ function Search:data()
 		bookmarks = destination == "bookmarks", history = destination == "history",
 		searching = searching, query = query, subscriptions = subscriptions,
 		refreshing = subscriptions and self.pending ~= nil and self.tab.state == "results",
-		browse = self.feed == "popular", notice = self.notice, heading = heading,
+		browse = self.feed == "popular", notice = self.notice, sections = sections, heading = heading,
 		title = searching and query ~= "" and query or self.feed == "popular" and "Video Browser" or heading,
 		actions = actions,
 	}
@@ -52,8 +67,8 @@ function Search:submit(value)
 	self:request("search", "search", value:match("^%s*(.-)%s*$"))
 end
 
-function Search:browse(destination, subscribed)
-	self:request(destination, subscribed and "subscriptions" or "popular", "")
+function Search:browse(destination)
+	self:request(destination, destination == "subscriptions" and "subscriptions" or "popular", "")
 end
 
 function Search:request(destination, feed, query)

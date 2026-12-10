@@ -1,5 +1,5 @@
 <Button id="accountButton" style="plain" action="account" maxWidth="infinity"
-	accessibilityLabel="<%= profile and (profile.name .. ', ' .. (profile.channel and 'YouTube channel' or 'Google account')) or 'Sign in with Google' %>">
+	accessibilityLabel="<%= profile and profile.name or 'Account' %>">
 	<HStack alignment="center" spacing="@commentSpacing" maxWidth="infinity">
 		<% if profile and profile.picture then %>
 		<ZStack width="@sidebarAvatarSize" height="@sidebarAvatarSize" cornerRadius="@sidebarAvatarRadius" clipsToBounds="true">

@@ -122,17 +122,7 @@ def youtube_resources():
     key = os.environ.get('YOUTUBE_API_KEY', '').strip()
     if not key:
         raise ValueError('Export YOUTUBE_API_KEY before building Video Browser')
-    resources = {'youtube-api-key': key}
-    client_file = os.environ.get('YOUTUBE_OAUTH_CLIENT_FILE')
-    if not client_file or not Path(client_file).is_file():
-        raise ValueError('Set YOUTUBE_OAUTH_CLIENT_FILE to a Desktop OAuth client JSON before building Video Browser')
-    config = json.loads(Path(client_file).read_text())
-    installed = config.get('installed') if isinstance(config, dict) else None
-    fields = ('client_id', 'client_secret')
-    if not isinstance(installed, dict) or not all(isinstance(installed.get(k), str) and installed[k] for k in fields):
-        raise ValueError('YOUTUBE_OAUTH_CLIENT_FILE must describe a Google Desktop app client')
-    resources['youtube-oauth-client.json'] = json.dumps({'installed': {k: installed[k] for k in fields}})
-    return resources
+    return {'youtube-api-key': key}
 
 
 def build(record, version, number, output_root):
