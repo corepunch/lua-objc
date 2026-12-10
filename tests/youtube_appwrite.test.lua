@@ -14,7 +14,10 @@ function account:register(email, password, done) self:signIn(email, password, do
 function account:signOut(done) self.user = nil; done(true) end
 function account:anonymous(done) self.user = {id = "guest", anonymous = true}; done(self.user) end
 local backend = {account = account}
-backend.rows = {list = function(_, tableName, _, done) done(rows[tableName], nil, #rows[tableName]) end}
+backend.rows = {list = function(_, tableName, _, done)
+	local records = rows[tableName] or {}
+	done(records, nil, #records)
+end}
 backend.client = {call = function(_, request, done)
 	local operation = ns.json_parse(request.body.body)
 	local tableName = operation.kind == "rating" and "video-ratings" or "subscriptions"

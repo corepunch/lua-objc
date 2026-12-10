@@ -13,13 +13,13 @@ standalone macOS app, run `make youtube-app`. The output is
 `build/local/youtube/unsigned/VideoBrowser.app`. The app reads the bundled configuration, including when launched from Finder. Anyone with a copy of the app can extract it. The API key is required at build time.
 
 Choose **Search** in the sidebar, enter a query in the top bar, and press Return.
-Use Command-T to open a new tab.
+Use Command-T to open a new tab. Click a Home shelf heading to open its full category, such as `/filter/gaming`; Back returns to the shelves.
 The grids show YouTube’s returned videos, including short, square and portrait
 videos. Duration and aspect ratio never exclude a result.
 
 ## Account and subscriptions
 
-The Account button opens the Appwrite account page. The app starts with an anonymous
+The Account button and Command-comma open Settings for the Appwrite account and discovery preferences. The app starts with an anonymous
 account; register it to keep subscriptions and ratings across devices, or sign in
 to an existing account. Choose Subscribe while watching a channel to add it to
 this app's Subscriptions feed. These subscriptions and ratings are independent of
@@ -29,9 +29,11 @@ Music and Gaming videos. Search and public metadata use the YouTube Data API key
 The artwork next to results and video details is YouTube's
 [official API attribution](https://developers.google.com/youtube/terms/branding-guidelines).
 
-The Appwrite project uses private `subscriptions` and `video-ratings` rows in
-`video-browser`. Their unique `(userId, channelId)` and `(userId, videoId)` indexes
-prevent duplicates. Both tables deny client writes. The `video-browser-data`
+The Appwrite project uses eight private tables in `video-browser` for subscriptions,
+ratings, playlists, playlist items, subscription groups, discovery preferences,
+dismissals and opted-in watch events. Unique indexes prevent duplicate
+subscriptions, ratings and saved items. These tables deny client writes and
+grant row reads only to their owner. The `video-browser-data`
 function in `backend/` verifies the user's Appwrite JWT and owns writes; it
 needs `rows.read` and `rows.write` scopes and execution permission for users.
 Deploy that function before using subscriptions or ratings. The app does not
@@ -51,11 +53,70 @@ configuration; do not put a key in this file, the generated configuration, or
 the app bundle. Verify the CLI is authenticated to the intended account before
 pushing: an existing CLI login can take precedence over a shell variable.
 
+The two public, server-written tables, `catalog-channels` and `catalog-videos`,
+hold official YouTube metadata. Deploy both functions and configure their secret
+`YOUTUBE_API_KEY` variables. The private `video-browser-catalog` function has no
+client execution permission. Set and verify its daily `interval=86400` after
+deployment; the free plan supports this interval without a cron upgrade.
+
+With Appwrite CLI 22.6.1, formatted string columns can fail during bulk table
+push because the CLI uses legacy collection endpoints. Use the corresponding
+`appwrite tables-db create-url-column` / `create-enum-column` commands instead.
+Inspect the proposed diff before pushing; never accept destructive column
+recreation merely to resolve a deployment mismatch.
+
+## Discovery and library
+
+The feature set serves four simple user stories:
+
+- **Focused learner:** save a video to Watch Later and organize it into a playlist.
+- **Channel follower:** open a channel's uploads and organize subscriptions into groups.
+- **Curious explorer:** discover videos with an explanation of why each was suggested.
+- **Privacy-conscious viewer:** choose interests without enabling synced watch history.
+
+**For You** ranks a bounded catalog using subscriptions, liked channels, selected
+interests and, only with consent, watched channels. It excludes dismissed,
+disliked and currently playing videos. Results are limited to 24, with at most
+three per channel; newer videos lead within each recommendation priority.
+Liked-channel inference requires the rated video's metadata to be in the catalog.
+This is explainable discovery, not YouTube's recommendation algorithm.
+
+The catalog starts with eight curated education, science, music, gaming and news
+channels and refreshes up to eight subscribed channels per request. It keeps ten
+recent public uploads per channel, refreshes metadata after 24 hours and removes
+metadata older than 29 days during daily maintenance. A global limit of 64
+channels bounds storage to approximately 640 videos. It is not a whole-YouTube
+crawler. `VIDEOBROWSER_CURATED_CHANNELS` can supply a comma-separated server-side
+channel list. YouTube IDs are preserved in `videoId`; public catalog storage IDs
+are prefixed because Appwrite disallows IDs starting with `-` or `_`.
+
+**Watch Later**, playlists and subscription groups sync through the app's
+Appwrite account. They do not modify the user's YouTube account. Removing a
+playlist removes its items, not the videos or other playlists. Watch Later
+cannot be renamed or deleted as an ordinary playlist.
+The Playlists and Channels pages show a centered explanation and a management
+button. Their lists, creation forms and group membership editing live in native
+sheets, not inline panels. Playlist rename uses a pencil icon to open a sheet.
+Discovery preferences and the player's playlist picker are sheets too; Cancel
+discards their drafts. These tasks leave the underlying media page in place.
+Sheets fit their content instead of reserving a fixed height. Management lists
+grow with their rows up to a bounded native scroll region, and presentation
+keeps the sheet within its parent window.
+
+Synced watch history is **off by default**. Disabling it removes synced watch
+events; events older than 30 days are pruned on subsequent history writes.
+**Reset Discovery** clears interests, dismissals and synced history and disables
+history personalization, while keeping subscriptions, ratings and playlists.
+Local **History** and **Bookmarks** remain independent of these synced features.
+No polling or background playback is added for discovery.
+
 Click a thumbnail to play it in the current tab. Back returns to the source grid,
 and Forward restores the same player. Use **File → New Search Tab** to open another tab.
 Page headings and video grids scroll together on one native scrolling surface.
-The full-width player keeps its 16:9 aspect ratio above its title and up to 12
-suggestions in a four-column grid, followed by the description and comments.
+The full-width player keeps its 16:9 aspect ratio above up to 12 suggestions in a
+four-column grid, followed by the description and comments. The video title and
+channel appear in the title bar rather than being repeated below the player.
+YouTube attribution sits on the right of the Suggested Videos heading.
 Selecting another thumbnail reuses the same player. Playback continues when
 another app is active or covers the window. It suspends when you return to
 results, switch tabs, minimize the window or hide the app; closing the tab releases the player.

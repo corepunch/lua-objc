@@ -54,17 +54,12 @@ t.assertEqual(topClearance(), toolbarHeight, "the preview clears the toolbar bef
 complete(rows)
 native._runLoopTick(0.001)
 t.assertEqual(topClearance(), toolbarHeight, "completion keeps the heading in the same position")
+local title, feed = window.title, tab.results.refs.pageScroll
 tab.actions.account()
-window:layout(window.size.width)
-local heading = tab.results.refs.accountHeading.frameInWindow
-local clip = tab.results.refs.pageScroll.contentView.frameInWindow
-t.expect(heading.origin.y + heading.size.height <= clip.origin.y + clip.size.height,
-	"short account pages keep their heading below the toolbar")
-local content = tab.results.refs.accountContent.frameInWindow
-local pane = tab.pages.frameInWindow
-t.expect(math.abs((content.origin.x + content.size.width / 2) - (pane.origin.x + pane.size.width / 2)) < 1,
-	"the account is horizontally centered in the content pane")
-t.expect(math.abs((content.origin.y + content.size.height / 2) - (pane.origin.y + (pane.size.height - toolbarHeight) / 2)) < 1,
-	"the account is vertically centered below the toolbar")
+t.expect(tab.featureSheetRefs.accountHost ~= nil, "account controls open in a native sheet")
+t.assertEqual(window.title, title, "opening account does not replace the media page title")
+t.assertEqual(tab.results.refs.pageScroll, feed, "opening account preserves the feed and its scroll position")
+tab.featureSheetActions.cancel()
+t.expect(not tab.accountPage, "closing account returns to the underlying feed")
 window:close()
 os.exit(t.summary() and 0 or 1)

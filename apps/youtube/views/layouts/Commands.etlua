@@ -3,6 +3,9 @@
 		<MenuItem title="New Search Tab" keyEquivalent="t" action="newTab" />
 	</CommandGroup>
 	<CommandGroup replacing="toolbar" />
+	<CommandGroup replacing="appSettings">
+		<MenuItem title="Settings…" keyEquivalent="," action="settings" />
+	</CommandGroup>
 	<CommandMenu title="Go">
 		<MenuItem title="Search" systemImage="magnifyingglass" keyEquivalent="f"
 			modifiers="command,shift" action="search" validate="canSearch" />

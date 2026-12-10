@@ -369,6 +369,7 @@ static MethodEntry WindowMethods[] = {
 	{"layout",	bridge_object_layout},
 	{"presentPanel",	bridge_NSWindow_presentPanel},
 	{"presentSheet",	bridge_NSWindow_presentSheet},
+	{"sizeToFit",	bridge_NSWindow_sizeToFit},
 	{NULL, NULL}
 };
 

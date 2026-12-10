@@ -307,8 +307,14 @@ poses every frame. See [SceneKit scenes and games](../scenekit.md).
 | `ToolbarItem` | Native toolbar descriptor; accepts at most one view child as its custom control | `id`, `label`, `icon`, `tooltip`, `action`, `bordered` |
 | `NavigationStack` | UIKit navigation stack | `title`, `largeTitle`, `hidesNavigationBar`, `hidesTabBar` |
 | `NavigationLink` | Pushes a destination | `value`, `destination`, `title` |
-| `Sheet` | Sheet content (presented from the controller) | `width`, `height` |
+| `Sheet` | Sheet content (presented from the controller); omitted `height` fits its content on macOS | `width`, `height` |
 | `TabView` / `Tab` | Native tabs | `style`, `selected`, `title`, `systemImage` |
+
+On macOS, an automatically sized `Sheet` is capped to its parent window's
+height when presented. Give a sheet's vertical `ScrollView` a finite
+`maxHeight` to fit short documents and scroll longer ones. After updating
+retained content, `sheet:sizeToFit(maximumHeight)` refits at the existing width;
+the optional limit must be finite and nonnegative.
 
 A `List` requires at least one `Column`. Rows are supplied by the controller at
 runtime with `list:replaceRows(rows)`. Use `style="sourceList"` for sidebar

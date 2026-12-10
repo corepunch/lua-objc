@@ -1,0 +1,19 @@
+<VStack spacing="@headingPadding" alignment="leading" maxWidth="infinity">
+	<Label text="Account" size="@sectionSize" weight="semibold" />
+	<%- partial("../components/AccountForm.etlua", {user = user, emailDraft = emailDraft, busy = busy, accountError = accountError}) %>
+	<Divider />
+	<Label text="Discovery" size="@sectionSize" weight="semibold" />
+	<Label text="Interests" weight="semibold" />
+	<% for _, topic in ipairs(topics) do %>
+	<Toggle label="<%= topic.name %>" value="<%= interests[topic.name] == true %>" onChange="interest-<%= topic.id %>" />
+	<% end %>
+	<Divider />
+	<Toggle id="historyOptIn" label="Use watch history for recommendations" value="<%= historyEnabled %>" onChange="historyPersonalization" />
+	<Label text="Off by default. Enabling syncs watched videos and channels. Turning it off deletes synced history; local History stays on this Mac." color="secondaryLabel" lines="0" maxWidth="infinity" />
+	<% if discoveryError then %><Label text="<%= discoveryError %>" color="systemRed" lines="0" /><% end %>
+	<HStack spacing="@cardSpacing" maxWidth="infinity">
+		<Button title="Reset Discovery…" action="resetDiscovery" disabled="<%= not discoveryEnabled %>" />
+		<Spacer />
+		<Button title="Save Discovery Settings" action="saveDiscovery" disabled="<%= not discoveryEnabled %>" />
+	</HStack>
+</VStack>

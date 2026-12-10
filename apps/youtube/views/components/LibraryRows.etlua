@@ -1,0 +1,23 @@
+<VStack id="libraryRows" spacing="@headingPadding" alignment="leading" maxWidth="infinity">
+	<% if page == "playlists" then %>
+		<% for _, item in ipairs(playlists) do %>
+		<%- partial("NavigationRow.etlua", {title = item.name, action = "playlist-" .. item.id, symbol = "list.bullet"}) %>
+		<% end %>
+		<% if #playlists == 0 then %><Label text="Create a playlist to collect videos." color="secondaryLabel" /><% end %>
+	<% else %>
+		<% if #groups > 0 then %><Label text="Subscription Groups" weight="semibold" /><% end %>
+		<% for _, item in ipairs(groups) do %>
+		<HStack alignment="center" spacing="@cardSpacing" maxWidth="infinity">
+			<%- partial("NavigationRow.etlua", {title = item.name, action = "group-" .. item.id, symbol = "person.2"}) %>
+			<Menu systemImage="ellipsis" style="plain" accessibilityLabel="More actions for <%= item.name %>">
+				<MenuItem title="Edit Group…" action="edit-<%= item.id %>" disabled="<%= busy %>" />
+			</Menu>
+		</HStack>
+		<% end %>
+		<Label text="Subscribed Channels" weight="semibold" />
+		<% for _, item in ipairs(rows) do %>
+		<%- partial("NavigationRow.etlua", {title = item.title, action = "channel-" .. item.id, symbol = "person.crop.circle"}) %>
+		<% end %>
+		<% if #rows == 0 then %><Label text="Subscribe to channels while watching videos." color="secondaryLabel" /><% end %>
+	<% end %>
+</VStack>

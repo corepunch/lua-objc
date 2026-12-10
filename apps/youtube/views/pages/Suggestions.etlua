@@ -1,6 +1,8 @@
-<% if #rows > 0 then %>
 <VStack id="suggestionGrid" alignment="leading" spacing="@suggestionSpacing" maxWidth="infinity">
-	<Label text="Suggested Videos" weight="semibold" size="@sectionSize" />
+	<HStack alignment="center" spacing="@cardSpacing" maxWidth="infinity">
+		<Label text="Suggested Videos" weight="semibold" size="@sectionSize" maxWidth="infinity" flexShrink="1" />
+		<%- partial("../components/YouTubeAttribution.etlua", {}) %>
+	</HStack>
 	<% local columns = tonumber(resources.suggestionColumns) %>
 	<% for first = 1, #rows, columns do %>
 	<HStack alignment="top" spacing="@suggestionSpacing" maxWidth="infinity">
@@ -10,20 +12,16 @@
 		<Button style="plain" pointerStyle="link" action="play-<%= video.id %>" help="<%= video.title %>"
 			accessibilityLabel="Play <%= video.title %>, <%= video.channel or '' %><%= video.duration and ', ' .. video.duration or '' %>"
 			maxWidth="infinity" flexGrow="1" flexBasis="0" flexShrink="1">
-			<ZStack alignment="bottom" maxWidth="infinity" aspectRatio="@videoRatio"
-				cornerRadius="@thumbnailCornerRadius" clipsToBounds="true">
-				<%- partial("../components/Thumbnail.etlua", {video = video}) %>
-				<GlassEffect style="regular" cornerRadius="0"
-					height="@suggestionCaptionHeight" maxWidth="infinity">
-					<HStack paddingHorizontal="@thumbnailOverlayPadding" alignment="center" maxWidth="infinity" spacing="@cardSpacing">
-						<Label text="<%= video.channel or '' %>" weight="semibold" size="@suggestionCaptionSize"
-							maxWidth="infinity" flexShrink="1" truncation="tail" lines="1" />
-						<% if video.duration then %>
-						<Label text="<%= video.duration %>" size="@suggestionCaptionSize" color="secondary" monospacedDigit="true" />
-						<% end %>
-					</HStack>
-				</GlassEffect>
-			</ZStack>
+			<VStack spacing="@cardSpacing" alignment="leading" maxWidth="infinity">
+				<ZStack id="suggestionArtwork-<%= video.id %>" alignment="bottomTrailing" maxWidth="infinity" aspectRatio="@videoRatio"
+					cornerRadius="@thumbnailCornerRadius" clipsToBounds="true">
+					<%- partial("../components/Thumbnail.etlua", {video = video}) %>
+					<% if video.duration and video.duration ~= "" then %>
+					<%- partial("../components/DurationBadge.etlua", {duration = video.duration}) %>
+					<% end %>
+				</ZStack>
+				<%- partial("../components/VideoMetadata.etlua", {video = video, compact = true}) %>
+			</VStack>
 		</Button>
 		<% end %>
 		<% if not video then %>
@@ -33,4 +31,3 @@
 	</HStack>
 	<% end %>
 </VStack>
-<% end %>

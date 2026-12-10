@@ -15,6 +15,9 @@ local Online = require("apps.youtube.services.Online")
 local YouTube = require("apps.youtube.services.YouTube")
 local Subscriptions = require("apps.youtube.services.Subscriptions")
 local Library = require("apps.youtube.services.Library")
+local Features = require("apps.youtube.controllers.Features")
+local Playlists = require("apps.youtube.models.Playlists")
+local PlaylistItems = require("apps.youtube.models.PlaylistItems")
 
 local APP = "apps/youtube/"
 local VIEWS = APP .. "views/"
@@ -40,6 +43,24 @@ function Controller.new(api, backend, library)
 	self.channels, self.ratings = {}, {}
 	self.channelsReady, self.ratingsReady = false, false
 	self.accountDraft = {email = "", password = ""}
+	self.features = Features.new({ns = ns, online = self.online, api = self.api, store = self.store, tabs = self.tabs, resources = self.resources,
+		channels = function() return self.channels end,
+		openSettings = function() self:openSettings() end,
+		back = function(tab) self:backFromVideo(tab) end,
+		play = function(row, tab) self:play(row, tab) end,
+		subscribe = function(tab, channel)
+			if not self.channelsReady or tab.featureBusy then return end
+			tab.featureBusy = true
+			self.features:render(tab)
+			self:setSubscription(tab, channel.id, not self.channels[channel.id], function(ok, message)
+				tab.featureBusy, tab.featureError = false, message
+				self.features:render(tab)
+			end)
+		end,
+		topics = {{id = "news", name = self.resources.interestNews}, {id = "music", name = self.resources.interestMusic},
+			{id = "gaming", name = self.resources.interestGaming}, {id = "education", name = self.resources.interestEducation},
+			{id = "science", name = self.resources.interestScience}, {id = "film", name = self.resources.interestFilm}},
+	})
 
 	return self
 end
@@ -69,6 +90,7 @@ function Controller:installCommands()
 	end
 	local commands = xml.renderFile(VIEWS .. "layouts/Commands.etlua", {actions = {
 		newTab = function() self:newTab(self:activeTab()) end,
+		settings = function() self:openSettings() end,
 		search = function()
 			local active = self:activeTab()
 			if active then active.actions.searchPage() end
@@ -91,29 +113,38 @@ function Controller:updateAccountRows()
 	local profile = user and {name = user.anonymous and "Account" or user.email} or nil
 	for _, tab in ipairs(self.tabs) do
 		tab.navigation:updateAccount(profile)
-		if tab.accountPage then self:renderAccount(tab) end
 	end
+	self:renderSettings()
 end
 
 function Controller:accountChanged()
 	self.subscriptions:invalidate()
 	self.channels, self.ratings = {}, {}
 	self.channelsReady, self.ratingsReady = false, false
+	self.store.subscriptions, self.store["video-ratings"] = {}, {}
+	self.features:load(function()
+		self:renderSettings(true)
+		for _, tab in ipairs(self.tabs) do if tab.player then self:renderVideoDetails(tab.player) end end
+	end)
 	self:updateAccountRows()
 	if not self.account.user then return end
 	local user = self.account.user
 	self.online:list("subscriptions", function(rows, err)
 		if self.account.user ~= user then return end
 		self.channelsReady = rows ~= nil
+		if rows then self.store.subscriptions = rows end
 		if err then self.accountError = err; self:updateAccountRows() end
 		if rows then for _, row in ipairs(rows) do self.channels[row.channelId] = true end end
+		self.features:refreshTabs()
 		for _, tab in ipairs(self.tabs) do if tab.player then self:renderVideoDetails(tab.player) end end
 	end)
 	self.online:list("video-ratings", function(rows, err)
 		if self.account.user ~= user then return end
 		self.ratingsReady = rows ~= nil
+		if rows then self.store["video-ratings"] = rows end
 		if err then self.accountError = err; self:updateAccountRows() end
 		if rows then for _, row in ipairs(rows) do self.ratings[row.videoId] = row.rating end end
+		self.features:refreshTabs()
 		for _, tab in ipairs(self.tabs) do if tab.player and tab.watching then self:updateWatchToolbar(tab.player) end end
 	end)
 	for _, tab in ipairs(self.tabs) do
@@ -121,10 +152,92 @@ function Controller:accountChanged()
 	end
 end
 
-function Controller:renderAccount(tab)
-	if not tab.accountPage then return end
-	tab.results:update({accountPage = true, user = self.account.user, emailDraft = self.accountDraft.email,
-		busy = self.accountBusy == true, accountError = self.accountError, actions = tab.actions})
+function Controller:openSettings()
+	if self.settings then
+		if not _G.__headless then self.settings.window:show() end
+		return self.settings.window
+	end
+	local settings = {scope = ns.Scope.new()}
+	settings.actions = {
+		closeSettings = function()
+			if self.settings == settings then self.settings = nil end
+			settings.scope:dispose()
+		end,
+		setEmail = function(value) self.accountDraft.email = value end,
+		setPassword = function(value) self.accountDraft.password = value end,
+		register = function() self:accountAction("register") end,
+		signIn = function() self:accountAction("signIn") end,
+		signOut = function() self:accountAction("signOut") end,
+		retryAccount = function() self:retryAccount() end,
+		historyPersonalization = function(value) settings.historyEnabled = value end,
+		saveDiscovery = function()
+			local selected = {}
+			for _, topic in ipairs(self.features.options.topics) do
+				if settings.interests[topic.name] then table.insert(selected, topic.name) end
+			end
+			self:saveDiscovery(settings, "preferences", {historyEnabled = settings.historyEnabled, interests = selected})
+		end,
+		resetDiscovery = function()
+			if not self.features.ready or settings.busy then return end
+			local response = ns.Alert({title = "Reset Discovery Preferences?", parent = settings.window,
+				message = "Clears interests, dismissed videos and synced watch history. Subscriptions, ratings and playlists stay.",
+				buttons = {"Cancel", "Reset"}})
+			if response == 2 then self:saveDiscovery(settings, "reset-discovery") end
+		end,
+	}
+	for _, topic in ipairs(self.features.options.topics) do
+		settings.actions["interest-" .. topic.id] = function(value) settings.interests[topic.name] = value end
+	end
+	self.settings = settings
+	ns.Scope.withScope(settings.scope, function()
+		local config, refs = xml.renderFile(VIEWS .. "layouts/SettingsWindow.etlua",
+			{resources = self.resources, actions = settings.actions}, ns)
+		settings.window = ns.Window(config)
+		settings.template = Template.new(refs.settingsBody, VIEWS .. "pages/Settings.etlua", ns, function() return self.resources end)
+	end)
+	self:renderSettings(true)
+	if not _G.__headless then settings.window:show() end
+	return settings.window
+end
+
+function Controller:retryAccount()
+	self.accountBusy, self.accountError = true, nil
+	self:updateAccountRows()
+	self.online:start(function(user, err)
+		self.accountBusy, self.accountError = false, err and err.message or nil
+		self:accountChanged()
+	end)
+end
+
+function Controller:renderSettings(refresh)
+	local settings = self.settings
+	if not settings or not settings.template then return end
+	if refresh or settings.owner ~= self.account.user or not settings.interests then
+		local pref = self.features:preferences()
+		settings.owner, settings.historyEnabled, settings.interests = self.account.user, pref.historyEnabled, {}
+		for _, topic in ipairs(pref.interests) do settings.interests[topic] = true end
+	end
+	settings.template:update({user = self.account.user, emailDraft = self.accountDraft.email,
+		busy = self.accountBusy == true, accountError = self.accountError, actions = settings.actions,
+		topics = self.features.options.topics, historyEnabled = settings.historyEnabled, interests = settings.interests,
+		discoveryEnabled = self.features.ready and not settings.busy, discoveryError = settings.error})
+end
+
+function Controller:saveDiscovery(settings, kind, value)
+	if not self.features.ready or settings.busy then return end
+	local user = self.account.user
+	settings.busy, settings.error = true, nil
+	self:renderSettings()
+	self.online:write(kind, nil, value, function(ok, message)
+		settings.busy = false
+		if self.account.user ~= user then return end
+		if not ok then
+			settings.error = message
+			return self:renderSettings()
+		end
+		self.features:load(function() self:renderSettings(true) end)
+		self:renderSettings()
+	end)
 end
 
 function Controller:accountAction(method)
@@ -160,6 +273,10 @@ function Controller:toggleMark(player, flag)
 			if self.account.user ~= user then return end
 			if not ok then return ns.Alert({title = "Could not save rating", message = message, parent = player.window}) end
 			self.ratings[videoId] = desired
+			local rows = {}
+			for id, rating in pairs(self.ratings) do table.insert(rows, {id = id, videoId = id, rating = rating}) end
+			self.store["video-ratings"] = rows
+			self.features:refreshTabs()
 			for _, tab in ipairs(self.tabs) do if tab.player and tab.watching and tab.player.video.id == videoId then self:updateWatchToolbar(tab.player) end end
 		end)
 	end
@@ -210,6 +327,7 @@ function Controller:activeTab()
 end
 
 function Controller:closeTab(tab)
+	self.features:cancel(tab)
 	if tab.player then
 		tab.player.details:close()
 		if tab.player.toolbarScope then tab.player.toolbarScope:dispose() end
@@ -233,32 +351,14 @@ function Controller:newTab(source, query)
 	local tab = {scope = ns.Scope.new()}
 	tab.actions = {
 		close = Model.bound(self.store, function() self:closeTab(tab) end),
-		back = function() self:backFromVideo(tab) end,
-		canGoBack = function() return tab.watching == true end,
+		back = function()
+			if tab.watching then self:backFromVideo(tab)
+			elseif not tab.featurePage then tab.page:backFromCategory() end
+		end,
+		canGoBack = function() return tab.watching == true or (not tab.featurePage and tab.page and tab.page.category ~= nil) end,
 		forward = function() self:forwardToVideo(tab) end,
 		canGoForward = function() return tab.player ~= nil and not tab.watching end,
-		account = function()
-			self:backFromVideo(tab)
-			tab.accountPage = true
-			tab.searching = false
-			tab.window:updateToolbar(tab.browseItems)
-			tab.window.title = "Account"
-			tab.navigation:select("account")
-			self:renderAccount(tab)
-		end,
-		setEmail = function(value) self.accountDraft.email = value end,
-		setPassword = function(value) self.accountDraft.password = value end,
-		register = function() self:accountAction("register") end,
-		signIn = function() self:accountAction("signIn") end,
-		signOut = function() self:accountAction("signOut") end,
-		retryAccount = function()
-			self.accountBusy, self.accountError = true, nil
-			self:updateAccountRows()
-			self.online:start(function(user, err)
-				self.accountBusy, self.accountError = false, err and err.message or nil
-				self:accountChanged()
-			end)
-		end,
+		account = function() self:openSettings() end,
 		subscriptions = function()
 
 			self.subscriptions:invalidate()
@@ -295,9 +395,12 @@ function Controller:newTab(source, query)
 		end,
 	}
 	tab.actions.home = tab.actions.browse
+	for _, destination in ipairs({"forYou", "watchLater", "playlists", "channels"}) do
+		tab.actions[destination] = function() self.features:show(tab, destination) end
+	end
 	tab.actions.searchPage = function()
 		self:backFromVideo(tab)
-		if tab.accountPage then tab.accountPage = false; tab.page.render() end
+		if tab.featurePage then tab.featurePage = nil; tab.page.render() end
 		tab.page:openSearch()
 		tab.window:focus(tab.searchField)
 	end
@@ -321,7 +424,8 @@ function Controller:newTab(source, query)
 			end
 			return self.api:popular(done)
 		end, function()
-			tab.accountPage = false
+			self.features:cancel(tab)
+			tab.featurePage = nil
 			local data = tab.page:data()
 			data.actions.browse = tab.actions.browse
 			data.actions.clearHistory = tab.actions.clearHistory
@@ -336,13 +440,16 @@ function Controller:newTab(source, query)
 			end
 			tab.searchQuery = data.searching and data.query or nil
 			if tab.watching then return end
-			if tab.searching ~= data.searching then
-				tab.searching = data.searching
+			if tab.searching ~= data.searching or tab.categoryPage ~= data.categoryPage then
+				tab.searching, tab.categoryPage = data.searching, data.categoryPage
 				tab.window:updateToolbar(tab.searching and tab.searchItems or tab.browseItems)
 			end
-			tab.navigation:select(tab.page.destination)
+			tab.navigation:select(data.categoryPage and "home" or tab.page.destination)
 			tab.window.title = data.title
-		end, function(row) self:play(row, tab) end)
+			tab.window.titleVisibility = data.categoryPage and 0 or 1
+		end, function(row) self:play(row, tab) end, function(category, done)
+			return self.api:popularCategory(category, Model.bound(self.store, done))
+		end)
 		tab.window = ns.Window(config)
 		if query ~= "" then tab.page:submit(query) else tab.actions.browse() end
 	end)
@@ -368,12 +475,16 @@ function Controller:backFromVideo(tab)
 	if not tab.watching then return end
 	tab.watching = false
 	tab.pages:selectTab(0)
+	if tab.featurePage then
+		tab.window.titleVisibility = 1
+		return self.features:render(tab)
+	end
 	local data = tab.page:data()
 	tab.searching = data.searching
 	tab.window:updateToolbar(tab.searching and tab.searchItems or tab.browseItems)
-	tab.window.titleVisibility = 1
+	tab.window.titleVisibility = data.categoryPage and 0 or 1
 	tab.window.title, tab.window.subtitle = data.title, ""
-	tab.navigation:select(tab.page.destination)
+	tab.navigation:select(data.categoryPage and "home" or tab.page.destination)
 end
 
 function Controller:forwardToVideo(tab)
@@ -383,6 +494,52 @@ function Controller:forwardToVideo(tab)
 	tab.navigation:select("watch")
 	tab.window.titleVisibility = 0
 	self:updateWatchToolbar(tab.player)
+end
+
+function Controller:setSubscription(tab, channelId, desired, done)
+	local user = self.account.user
+	self.online:write("subscription", channelId, desired, function(ok, message)
+		if self.account.user ~= user then return end
+		if ok then
+			self.channels[channelId] = desired or nil
+			local rows = {}
+			for id in pairs(self.channels) do table.insert(rows, {id = id, channelId = id}) end
+			self.store.subscriptions = rows
+			self.subscriptions:invalidate()
+			for _, open in ipairs(self.tabs) do
+				if open.page.destination == "subscriptions" and not open.featurePage then
+					open.page:cancel()
+					open.page:browse("subscriptions")
+				end
+			end
+		end
+		done(ok, message)
+		if ok then self.features:load() end
+		for _, open in ipairs(self.tabs) do if open.player then self:renderVideoDetails(open.player) end end
+	end)
+end
+
+function Controller:saveVideo(player, playlist, videoID)
+	Model.bind(self.store)
+	if not self.features.ready or player.libraryBusy then return end
+	local videoId, user = videoID or player.video.id, self.account.user
+	local watchLater = not playlist
+	local later = Playlists:find({kind = "watchLater"})
+	local saved = later and PlaylistItems:find({playlistId = later.id, videoId = videoId}) ~= nil
+	player.libraryBusy = true
+	self:renderVideoDetails(player)
+	local value = {playlistId = playlist and playlist.id, add = not playlist or not PlaylistItems:find({playlistId = playlist.id, videoId = videoId})}
+	if watchLater then value = not saved end
+	self.online:write(watchLater and "watch-later" or "playlist-item", videoId,
+		value, function(ok, message)
+			player.libraryBusy = false
+			if self.account.user ~= user then return end
+			if not ok then ns.Alert({title = "Could not save video", message = message, parent = player.window})
+			else self.features:load(function()
+				for _, open in ipairs(self.tabs) do if open.player then self:renderVideoDetails(open.player) end end
+			end) end
+			self:renderVideoDetails(player)
+		end)
 end
 
 function Controller:showPlayer(tab)
@@ -395,25 +552,21 @@ function Controller:showPlayer(tab)
 		like = function() self:toggleMark(player, "liked") end,
 		dislike = function() self:toggleMark(player, "disliked") end,
 		bookmark = function() self:toggleMark(player, "bookmarked") end,
+		watchLater = function() self:saveVideo(player) end,
+		newVideoPlaylist = function() self:newVideoPlaylist(player) end,
+		channel = function()
+			self.features:show(tab, "channel", player.video.channelId, {id = player.video.channelId, title = player.video.channel})
+		end,
 		subscribe = function()
 			local channelId, user = player.video.channelId, self.account.user
 			if not channelId or not user or not self.channelsReady or player.subscriptionBusy then return end
 			local desired = not self.channels[channelId]
 			player.subscriptionBusy = true
 			self:renderVideoDetails(player)
-			self.online:write("subscription", channelId, desired, function(ok, message)
+			self:setSubscription(tab, channelId, desired, function(ok, message)
 				player.subscriptionBusy = false
 				if self.account.user ~= user then return end
 				if not ok then ns.Alert({title = "Could not save subscription", message = message, parent = player.window})
-				else
-					self.channels[channelId] = desired or nil
-					self.subscriptions:invalidate()
-					for _, open in ipairs(self.tabs) do
-						if open.page.destination == "subscriptions" then
-							open.page:cancel()
-							open.page:browse("subscriptions")
-						end
-					end
 				end
 				self:renderVideoDetails(player)
 			end)
@@ -443,12 +596,46 @@ function Controller:showPlayer(tab)
 	return player
 end
 
+function Controller:newVideoPlaylist(player)
+	if not self.features.ready or player.libraryBusy then return end
+	local videoId, user = player.video.id, self.account.user
+	self.features:editName(player.origin, "New Playlist", "", "Create", function(name)
+		if self.account.user ~= user then return end
+		player.libraryBusy = true
+		self:renderVideoDetails(player)
+		self.online:write("playlist", nil, {name = name}, function(ok, message, result)
+			if self.account.user ~= user then player.libraryBusy = false; return end
+			if not ok then
+				player.libraryBusy = false
+				self:renderVideoDetails(player)
+				return ns.Alert({title = "Could not create playlist", message = message, parent = player.window})
+			end
+			player.libraryBusy = false
+			self:saveVideo(player, {id = result.id}, videoId)
+		end)
+	end)
+end
+
 function Controller:renderVideoDetails(player, message)
+	Model.bind(self.store)
 	local video = player.video
+	if not video then return end
+	local later = Playlists:find({kind = "watchLater"})
+	local saved = later and PlaylistItems:find({playlistId = later.id, videoId = video.id}) ~= nil
+	local playlists = Playlists:select({kind = "playlist"}, {order = "name asc"})
+	local actions, savePlaylists = {}, {}
+	for name, callback in pairs(player.actions) do actions[name] = callback end
+	for _, playlist in ipairs(playlists) do
+		local itemSaved = PlaylistItems:find({playlistId = playlist.id, videoId = video.id}) ~= nil
+		table.insert(savePlaylists, {id = playlist.id, name = playlist.name, saved = itemSaved})
+		actions["save-to-" .. playlist.id] = function() self:saveVideo(player, playlist, video.id) end
+	end
 	player.footer:update({title = video.title, channel = video.channel or "", channelId = video.channelId,
 		channelURL = video.channelId and YouTube.channelURL(video.channelId) or nil,
 		subscribed = video.channelId and self.channels[video.channelId] == true,
-		subscriptionBusy = player.subscriptionBusy == true or not self.channelsReady, message = message, actions = player.actions})
+		subscriptionBusy = player.subscriptionBusy == true or not self.channelsReady, message = message, actions = actions,
+		watchLaterSaved = saved, savePlaylists = savePlaylists,
+		libraryBusy = player.libraryBusy == true or not self.features.ready})
 end
 
 function Controller:updateSuggestions(player)
@@ -457,7 +644,7 @@ function Controller:updateSuggestions(player)
 	if player.queueRows == source and player.queueVideo == player.video.id then return end
 	player.queueRows, player.queueVideo = source, player.video.id
 	local rows = tab:suggestions(player.video.id)
-	local actions = {}
+	local actions = {browse = player.actions.browse}
 	for _, row in ipairs(rows) do
 		actions["play-" .. row.id] = function() self:play(row, player.origin) end
 	end
@@ -493,6 +680,7 @@ function Controller:play(row, origin)
 	player.details:open(row.id)
 	Model.bind(self.store)
 	self:updateHistory(History:visited(row))
+	self.features:saveHistory(row)
 end
 
 return Controller

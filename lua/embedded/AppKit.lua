@@ -324,10 +324,12 @@ end
 --- Creates a sheet window for presentation from a parent window.
 ---
 --- This component is backed by the platform control or container. Prefer its XML tag in an `.etlua` template; keep view-tree construction out of controllers.
---- @prop height number optional. Component-specific setting passed to the native control.
+--- @prop height number optional. Omit to fit the content; presentation limits it to the parent height.
 --- @prop width number optional. Component-specific setting passed to the native control.
 --- @example <Sheet title="Example" />
 --- @platform AppKit uses the AppKit implementation.
+local automaticSheetSizes = setmetatable({}, { __mode = "k" })
+
 function AppKit.Sheet(props)
 	props = props or {}
 	local sheet = bridge._sheet(props.width or 480, props.height or 240)
@@ -336,6 +338,10 @@ function AppKit.Sheet(props)
 	sheet:add(content)
 	addChildren(content, props)
 	content:layout(props.width or 480)
+	if props.height == nil then
+		sheet:sizeToFit()
+		automaticSheetSizes[sheet] = true
+	end
 	return sheet
 end
 
@@ -396,6 +402,7 @@ function AppKit.presentSheet(contentOrBuilder, options)
 	local scope, results = buildScoped(contentOrBuilder)
 	local sheet = results[1]
 	local ok, err = pcall(function()
+		if automaticSheetSizes[sheet] then sheet:sizeToFit(options.parent.size.height) end
 		if not _G.__headless then sheet:presentSheet(options.parent) end
 	end)
 	if not ok then

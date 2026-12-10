@@ -29,3 +29,4 @@ promo-shots/
 *.avi
 # Selected source footage for the Elsewhere campaign renderer.
 !/reels/elsewhere/videos/*.mp4
+/.ui-qa

@@ -8,7 +8,13 @@ local config = ns.json_parse(file:read("*a"))
 t.assertEqual(config.projectId, "fixture")
 t.assertEqual(config.tablesDB[1]["$id"], "video-browser")
 t.assertEqual(config.functions[1]["$id"], "video-browser-data")
-t.assertEqual(#config.tables, 2)
+t.assertEqual(#config.tables, 10)
 for _, tableConfig in ipairs(config.tables) do
-	t.assertEqual(#tableConfig["$permissions"], 0)
+	if tableConfig["$id"]:match("^catalog%-") then
+		t.assertEqual(tableConfig["$permissions"][1], 'read("any")', "catalog metadata is public and server-written")
+	else t.assertEqual(#tableConfig["$permissions"], 0, "private tables deny client writes") end
 end
+t.assertEqual(config.functions[2]["$id"], "video-browser-catalog")
+t.assertEqual(#config.functions[2].execute, 0, "only the server can run catalog maintenance")
+os.remove(path)
+os.exit(t.summary() and 0 or 1)

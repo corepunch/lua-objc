@@ -1,0 +1,7 @@
+<Button id="category-<%= section.slug %>" style="plain" pointerStyle="link" action="category-<%= section.slug %>"
+	accessibilityLabel="See all <%= section.title %> videos">
+	<HStack alignment="center" spacing="@cardSpacing">
+		<Label text="<%= section.title %>" size="@headingSize" weight="semibold" />
+		<SystemImage name="chevron.right" size="@categoryChevronSize" color="secondaryLabel" accessibilityLabel="" />
+	</HStack>
+</Button>

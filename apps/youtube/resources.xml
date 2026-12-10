@@ -13,28 +13,48 @@
 	<Number id="gridSpacing" value="16" />
 	<Number id="pagePadding" value="20" />
 	<Number id="headingPadding" value="14" />
-	<Number id="headingSize" value="21" />
+	<Number id="headingSize" value="18" />
+	<Number id="categoryChevronSize" value="12" />
 	<Number id="searchWidth" value="330" />
 	<Number id="videoRatio" value="1.7777777777777777" />
 	<Number id="thumbnailCornerRadius" value="5" />
 	<Number id="cardFooterHeight" value="57" />
 	<Number id="gridFooterHeight" value="63" />
+	<Number id="featureFooterHeight" value="82" />
 	<Number id="cardSpacing" value="6" />
+	<Number id="videoMenuSpace" value="30" />
 	<Number id="metadataSpacing" value="2" />
 	<Number id="placeholderIconSize" value="24" />
 	<Number id="sidebarWidth" value="188" />
+	<Number id="sidebarSymbolScale" value="1.18" />
 	<Number id="sidebarAvatarSize" value="28" />
 	<Number id="sidebarAvatarRadius" value="14" />
 	<Number id="suggestionColumns" value="4" />
 	<Number id="suggestionSpacing" value="12" />
-	<Number id="suggestionCaptionHeight" value="24" />
-	<Number id="suggestionCaptionSize" value="11" />
+	<Number id="suggestionFooterHeight" value="52" />
+	<Number id="suggestionTitleSize" value="13" />
+	<Number id="suggestionCaptionSize" value="12" />
+	<Number id="durationInset" value="5" />
+	<Number id="durationPaddingX" value="5" />
+	<Number id="durationPaddingY" value="2" />
+	<Number id="durationRadius" value="4" />
 	<Number id="sectionSize" value="17" />
 	<Number id="commentSpacing" value="10" />
 	<Number id="replyIndent" value="20" />
-	<Number id="thumbnailOverlayPadding" value="5" />
 	<Number id="contentPadding" value="12" />
 	<Number id="accountWidth" value="440" />
+	<Number id="formWidth" value="540" />
+	<Number id="sheetWidth" value="380" />
+	<Number id="managementSheetWidth" value="480" />
+	<Number id="sheetContentMaxHeight" value="480" />
+	<Number id="navigationIconWidth" value="24" />
+	<Number id="navigationIndicatorWidth" value="12" />
 	<Number id="aboutWidth" value="540" />
 	<Number id="aboutCornerRadius" value="10" />
+	<String id="interestNews" value="News" />
+	<String id="interestMusic" value="Music" />
+	<String id="interestGaming" value="Gaming" />
+	<String id="interestEducation" value="Education" />
+	<String id="interestScience" value="Science &amp; Technology" />
+	<String id="interestFilm" value="Film &amp; Animation" />
 </Resources>

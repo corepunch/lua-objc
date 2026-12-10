@@ -1630,6 +1630,21 @@ static int bridge_object_layout(lua_State *L) {
 	return 0;
 }
 
+static int bridge_NSWindow_sizeToFit(lua_State *L) {
+	NSWindow *window = lua_objc_check_object(L, 1, [NSWindow class], "Window");
+	CGFloat maximum = luaL_optnumber(L, 2, INFINITY);
+	if (!lua_isnoneornil(L, 2))
+		luaL_argcheck(L, isfinite(maximum) && maximum >= 0, 2, "maximum height must be finite and nonnegative");
+	CGFloat width = window.contentView.bounds.size.width;
+	NSView *content = window.contentView.subviews.count == 1
+		? window.contentView.subviews.firstObject : window.contentView;
+	NSSize size = measure_view(content, (LuaLayoutConstraint){
+		.width = width, .widthMode = LuaMeasureExactly, .heightMode = LuaMeasureUndefined });
+	[window setContentSize:NSMakeSize(width, MIN(ceil(size.height), floor(maximum)))];
+	relayout_view(window.contentView, width);
+	return 0;
+}
+
 static int bridge_object_set_content_size(lua_State *L) {
 	id obj = check_objc(L, 1);
 	CGFloat width = luaL_checknumber(L, 2);

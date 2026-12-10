@@ -1,0 +1,19 @@
+<Sheet width="@managementSheetWidth">
+	<VStack padding="@pagePadding" spacing="@headingPadding" alignment="leading" maxWidth="infinity" maxHeight="infinity">
+		<HStack alignment="center" spacing="@cardSpacing" maxWidth="infinity">
+			<Label text="<%= heading %>" size="@sectionSize" weight="semibold" maxWidth="infinity" />
+		</HStack>
+		<ScrollView vertical="true" maxWidth="infinity" maxHeight="@sheetContentMaxHeight">
+			<VStack id="managementContent" spacing="@headingPadding" alignment="leading" maxWidth="infinity">
+				<% if mode == "group" then %>
+				<TextField id="nameField" text="<%= name %>" onChange="editName" accessibilityLabel="Group Name" maxWidth="infinity" />
+				<Label text="Choose the subscribed channels to include." color="secondaryLabel" />
+				<% for _, item in ipairs(rows) do %>
+				<Toggle label="<%= item.title %>" value="<%= members[item.id] == true %>" onChange="membership-<%= item.id %>" accessibilityLabel="<%= item.title %>" maxWidth="infinity" />
+				<% end %>
+				<% end %>
+			</VStack>
+		</ScrollView>
+		<%- partial("../components/SheetActions.etlua", {confirm = true}) %>
+	</VStack>
+</Sheet>

@@ -33,6 +33,7 @@ local function column(parsed)
 	elseif kind == "enum" then entry.type, entry.format, entry.elements = "string", "enum", parsed.elements
 	else error("schema: no Appwrite column for " .. tostring(kind), 0) end
 	entry.min, entry.max, entry.default = parsed.min, parsed.max, parsed.default
+	if kind == "string" or kind == "text" then entry.encrypt = false end
 	return Json.object(entry)
 end
 

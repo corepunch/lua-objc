@@ -1,0 +1,7 @@
+<Button action="<%= action %>" style="plain" pointerStyle="link" maxWidth="infinity" accessibilityLabel="<%= title %>">
+	<HStack spacing="@cardSpacing" alignment="center" maxWidth="infinity">
+		<SystemImage name="<%= symbol %>" color="secondaryLabel" width="@navigationIconWidth" />
+		<Label text="<%= title %>" maxWidth="infinity" flexShrink="1" truncation="tail" />
+		<SystemImage name="chevron.right" color="tertiaryLabel" width="@navigationIndicatorWidth" />
+	</HStack>
+</Button>

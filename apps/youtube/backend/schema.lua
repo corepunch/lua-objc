@@ -11,12 +11,25 @@ if #args == 0 and arg then args = {table.unpack(arg)} end
 local project, endpoint, output = args[1], args[2], args[3]
 assert(project and endpoint and output, "usage: schema.lua <project ID> <endpoint> <output>")
 local config = Schema.config({project = project, endpoint = endpoint,
-	database = "video-browser", models = {Subscriptions, Ratings}})
+	database = "video-browser", models = {Subscriptions, Ratings,
+		require("apps.youtube.models.Playlists"), require("apps.youtube.models.PlaylistItems"),
+		require("apps.youtube.models.SubscriptionGroups"), require("apps.youtube.models.Preferences"),
+		require("apps.youtube.models.Dismissals"), require("apps.youtube.models.RemoteHistory"),
+		require("apps.youtube.models.CatalogChannels"), (require("apps.youtube.models.CatalogVideos"))}})
+config.tablesDB[1].name = "Video Browser"
 config.functions = {Json.object({
 	["$id"] = "video-browser-data", name = "Video Browser data", runtime = "node-22",
 	enabled = true, execute = {"users"}, scopes = {"rows.read", "rows.write"},
+	timeout = 180, logging = false,
 	entrypoint = "main.js", commands = "", path = "../apps/youtube/backend",
-	ignore = "test.mjs\nschema.lua",
+	ignore = "test.mjs\ncatalog.test.mjs\nschema.lua",
+}), Json.object({
+	["$id"] = "video-browser-catalog", name = "Video Browser catalog", runtime = "node-22",
+	enabled = true, execute = {}, scopes = {"rows.read", "rows.write"},
+	interval = 86400,
+	timeout = 180, logging = false,
+	entrypoint = "refresh.js", commands = "", path = "../apps/youtube/backend",
+	ignore = "test.mjs\ncatalog.test.mjs\nschema.lua",
 })}
 local file <close> = assert(io.open(output, "w"))
 file:write(Schema.encode(config), "\n")

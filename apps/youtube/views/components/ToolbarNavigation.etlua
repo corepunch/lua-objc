@@ -1,5 +1,5 @@
 <ToolbarItemGroup id="history" label="Navigation" placement="navigation">
-	<ToolbarItem id="back" label="Back" icon="chevron.left" tooltip="Back to Results"
+	<ToolbarItem id="back" label="Back" icon="chevron.left" tooltip="Go Back"
 		action="back" validate="canGoBack" />
 	<ToolbarItem id="forward" label="Forward" icon="chevron.right" tooltip="Return to Video"
 		action="forward" validate="canGoForward" />

@@ -2,13 +2,9 @@ local YouTube = {}
 YouTube.__index = YouTube
 
 local API = "https://www.googleapis.com/youtube/v3/"
-local SNIPPET_FIELDS = "title,channelTitle,channelId,thumbnails(medium(url),default(url))"
+local SNIPPET_FIELDS = "title,channelTitle,channelId,publishedAt,thumbnails(medium(url),default(url))"
 local PLAYBACK_FIELDS = "contentDetails(duration)"
-local HOME_CHARTS = {
-	{id = "25", title = "News"},
-	{id = "10", title = "Music"},
-	{id = "20", title = "Gaming"},
-}
+local HOME_CHARTS = require("apps.youtube.models.Categories")
 local SHELF_LIMIT = 10
 local PAGE_SIZE = 25
 local COMMENT_PAGE_SIZE = 20
@@ -117,6 +113,7 @@ local function videoRow(id, snippet)
 		channelId = type(snippet.videoOwnerChannelId) == "string" and snippet.videoOwnerChannelId
 			or type(snippet.channelId) == "string" and snippet.channelId or nil,
 		thumbnail = thumbnailURL(snippet),
+		publishedAt = snippet.publishedAt,
 	}
 end
 
@@ -126,7 +123,7 @@ local function addPlaybackDetails(row, item)
 	row.duration = displayDuration(seconds)
 end
 
-function YouTube:_videos(endpoint, parameters, idField, done, chart)
+function YouTube:_videos(endpoint, parameters, idField, done, chart, chartLimit)
 	local includePlayback = endpoint == "videos"
 	local parts = includePlayback and "snippet,contentDetails" or "snippet"
 	local snippet = (chart and "categoryId," or "") .. SNIPPET_FIELDS
@@ -144,11 +141,46 @@ function YouTube:_videos(endpoint, parameters, idField, done, chart)
 				if chart then row.category = chart.title end
 				if includePlayback then addPlaybackDetails(row, item) end
 				table.insert(rows, row)
-				if chart and #rows == SHELF_LIMIT then break end
+				if chart and #rows == (chartLimit or SHELF_LIMIT) then break end
 			end
 		end
 		done(rows)
 	end)
+end
+
+function YouTube:channels(ids, done)
+	return self:_request("channels", "part=snippet,contentDetails&id=" .. encode(table.concat(ids, ",")),
+		"items(id,snippet(title,description,thumbnails(medium(url),default(url))),contentDetails/relatedPlaylists/uploads)",
+		function(items, message)
+			if not items then return done(nil, message) end
+			local rows = {}
+			for _, item in ipairs(items) do
+				local snippet, details = item.snippet, item.contentDetails
+				if type(snippet) == "table" and type(snippet.title) == "string" then
+					table.insert(rows, {id = item.id, title = decodeTitle(snippet.title),
+						description = snippet.description or "", thumbnail = thumbnailURL(snippet),
+						uploads = details and details.relatedPlaylists and details.relatedPlaylists.uploads})
+				end
+			end
+			done(rows)
+		end)
+end
+
+function YouTube:videos(ids, done)
+	if #ids == 0 then return done({}) end
+	local cancelled, cancel, rows = false, nil, {}
+	local function batch(offset)
+		local current = {}
+		for index = offset, math.min(offset + PAGE_SIZE - 1, #ids) do table.insert(current, ids[index]) end
+		cancel = self:_videos("videos", "&id=" .. encode(table.concat(current, ",")), "id", function(videos, message)
+			if cancelled then return end
+			if not videos then return done(nil, message) end
+			for _, video in ipairs(videos) do table.insert(rows, video) end
+			if offset + PAGE_SIZE <= #ids then batch(offset + PAGE_SIZE) else done(rows) end
+		end)
+	end
+	batch(1)
+	return function() cancelled = true; if cancel then cancel() end end
 end
 
 function YouTube:uploadPlaylists(channelIDs, done)
@@ -203,6 +235,11 @@ function YouTube:search(query, done)
 		cancelled = true
 		if cancelDetails then cancelDetails() elseif cancelSearch then cancelSearch() end
 	end
+end
+
+function YouTube:popularCategory(category, done)
+	return self:_videos("videos", "&chart=mostPopular&videoCategoryId=" .. category.id, "id",
+		done, category, PAGE_SIZE)
 end
 
 function YouTube:popular(done)

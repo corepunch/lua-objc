@@ -1,37 +1,13 @@
-<% if accountPage then %>
-<VStack safeAreaPadding="top" maxWidth="infinity" maxHeight="infinity">
-<ScrollView id="pageScroll" vertical="true" maxWidth="infinity" maxHeight="infinity" scrollOnKeyboard="true" background="@contentBackground">
-	<VStack padding="@pagePadding" alignment="center" maxWidth="infinity" maxHeight="infinity">
-	<Spacer />
-	<VStack id="accountContent" spacing="@headingPadding" alignment="leading" maxWidth="@accountWidth" flexShrink="1">
-	<Label id="accountHeading" text="Account" size="@headingSize" weight="semibold" />
-	<% if not user or user.anonymous then %>
-	<% if not user then %><Label text="Connect to Appwrite to register, or sign in to an existing account." color="secondary" lines="0" /><% end %>
-	<Label text="Register to keep subscriptions and ratings across your devices, or sign in to an existing account." lines="0" />
-	<TextField placeholder="Email" text="<%= emailDraft %>" onChange="setEmail" accessibilityLabel="Email" />
-	<TextField placeholder="Password" secure="true" onChange="setPassword" accessibilityLabel="Password" />
-	<HStack spacing="@cardSpacing" alignment="center">
-		<Button title="Register" action="register" disabled="<%= busy or not user %>" />
-		<Button title="Sign In" action="signIn" disabled="<%= busy %>" />
-		<% if not user then %><Button title="Retry" action="retryAccount" disabled="<%= busy %>" /><% end %>
-	</HStack>
-	<% else %>
-	<Label text="Signed in as <%= user.email %>" />
-	<Label text="Account ID: <%= user.id %>" color="secondaryLabel" lines="0" />
-	<Button title="Sign Out" action="signOut" disabled="<%= busy %>" />
-	<% if accountError then %><Button title="Retry" action="retryAccount" disabled="<%= busy %>" /><% end %>
-	<% end %>
-	<% if accountError then %><Label text="<%= accountError %>" color="systemRed" lines="0" /><% end %>
-	</VStack>
-	<Spacer />
-	</VStack>
-</ScrollView>
-</VStack>
+<% if featurePage then %>
+<%- partial("Features.etlua", featureData) %>
 <% elseif state == "results" then %>
 <ContentPage>
 	<HStack spacing="@cardSpacing" alignment="center" maxWidth="infinity">
-		<% if #sections > 1 or searching then %>
-		<Label id="resultsHeading" text="<%= searching and heading or sections[1].title %>" size="@headingSize" weight="semibold" truncation="tail"
+		<% if sections[1] then %>
+		<%- partial("../components/CategoryHeading.etlua", {section = sections[1]}) %>
+		<Spacer />
+		<% elseif searching then %>
+		<Label id="resultsHeading" text="<%= heading %>" size="@headingSize" weight="semibold" truncation="tail"
 			maxWidth="infinity" flexShrink="1" />
 		<% else %>
 		<Spacer />
@@ -47,10 +23,10 @@
 	<% if notice then %>
 	<Label text="<%= notice %>" color="secondaryLabel" lines="0" maxWidth="infinity" />
 	<% end %>
-	<% if #sections > 1 then %>
+	<% if #sections > 0 then %>
 	<% for index, section in ipairs(sections) do %>
 	<% if index > 1 then %>
-	<Label text="<%= section.title %>" size="@headingSize" weight="semibold" />
+	<%- partial("../components/CategoryHeading.etlua", {section = section}) %>
 	<% end %>
 	<ScrollView id="shelf<%= index %>" horizontal="true" vertical="false" maxWidth="infinity" height="@shelfCardHeight">
 		<HStack spacing="@gridSpacing" alignment="top">
@@ -85,7 +61,7 @@
 	<ContentUnavailable title="No Subscription Uploads" systemImage="play.rectangle.on.rectangle"
 		description="New videos from channels you subscribe to will appear here." />
 	<% elseif browse then %>
-	<ContentUnavailable title="No Popular Videos" systemImage="film" description="YouTube has no videos in these charts right now." />
+	<ContentUnavailable title="<%= categoryPage and ('No videos in ' .. heading) or 'No Popular Videos' %>" systemImage="film" description="YouTube has no videos in these charts right now." />
 	<% else %>
 	<ContentUnavailable title="No Videos Found" systemImage="magnifyingglass"
 		description="Try a different search term." />

@@ -105,6 +105,8 @@ for _, entry in ipairs(notes.columns) do columns[entry.key] = entry end
 t.expect(columns.title.type == "varchar" and columns.title.size == 255 and columns.title.required == true
 	and columns.title.array == false, "string(n) is a varchar of n")
 t.expect(columns.body.type == "text" and columns.body.size == nil and columns.body.required == false, "text has no size")
+t.expect(columns.title.encrypt == false and columns.body.encrypt == false,
+	"the CLI must not treat ordinary columns as encryption changes and recreate them")
 t.expect(columns.weight.type == "double" and columns.weight.min == 0, "float is Appwrite's double")
 t.expect(columns.priority.type == "integer" and columns.priority.max == 3 and columns.priority.default == 0, "integers keep bounds")
 t.expect(columns.done.type == "boolean" and columns.dueAt.type == "datetime", "booleans and datetimes")

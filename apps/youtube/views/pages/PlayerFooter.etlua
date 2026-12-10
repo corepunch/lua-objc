@@ -1,17 +1,19 @@
-<HStack paddingVertical="@headingPadding" spacing="@cardSpacing" maxWidth="infinity" alignment="center">
-	<VStack spacing="@metadataSpacing" maxWidth="infinity" flexShrink="1" alignment="leading">
-		<Label text="<%= title %>" size="@headingSize" weight="semibold" lines="2" maxWidth="infinity" />
-		<% if channelURL then %>
-		<Link id="channelLink" title="<%= channel %>" url="<%= channelURL %>" />
-		<% else %>
-		<Label text="<%= channel %>" color="secondary" truncation="tail" maxWidth="infinity" />
-		<% end %>
-		<% if message then %>
-		<Paragraph text="<%= message %>" color="secondary" maxWidth="infinity" />
-		<% end %>
-	</VStack>
+<VStack paddingVertical="@headingPadding" spacing="@cardSpacing" maxWidth="infinity" alignment="leading">
+<HStack spacing="@cardSpacing" maxWidth="infinity" alignment="center">
+	<% if channelURL then %>
+	<Button id="channelLink" systemImage="person.crop.circle" title="" action="channel" help="Open channel" accessibilityLabel="Open channel" />
+	<% end %>
 	<% if channelId then %>
 	<Button title="<%= subscribed and 'Unsubscribe' or 'Subscribe' %>" action="subscribe" disabled="<%= subscriptionBusy %>" />
 	<% end %>
-	<%- partial("../components/YouTubeAttribution.etlua", {}) %>
+	<Menu id="videoSaveMenu" title="Save" systemImage="text.badge.plus" accessibilityLabel="Save video">
+		<MenuItem title="Watch Later" checked="<%= watchLaterSaved %>" action="watchLater" disabled="<%= libraryBusy %>" />
+		<% for _, playlist in ipairs(savePlaylists) do %>
+		<MenuItem title="<%= playlist.name %>" checked="<%= playlist.saved %>" action="save-to-<%= playlist.id %>" disabled="<%= libraryBusy %>" />
+		<% end %>
+		<Separator />
+		<MenuItem title="New Playlist…" systemImage="plus" action="newVideoPlaylist" disabled="<%= libraryBusy %>" />
+	</Menu>
 </HStack>
+<% if message then %><Paragraph text="<%= message %>" color="secondary" maxWidth="infinity" /><% end %>
+</VStack>

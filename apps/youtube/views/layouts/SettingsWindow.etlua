@@ -1,0 +1,6 @@
+<Window title="Settings" width="@formWidth" height="@windowHeight" minWidth="@accountWidth"
+	visible="false" onClose="closeSettings">
+	<ScrollView vertical="true" maxWidth="infinity" maxHeight="infinity">
+		<VStack id="settingsBody" padding="@pagePadding" maxWidth="infinity" alignment="leading" />
+	</ScrollView>
+</Window>

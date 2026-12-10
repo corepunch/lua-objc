@@ -259,6 +259,9 @@ and writes the
 that the official Appwrite CLI pushes: the database, one table per remote
 model, its columns, indexes and table permissions. The generated file
 lives in `build/` and is not committed; the models are the source.
+Ordinary `varchar` and `text` columns explicitly declare `encrypt=false`,
+matching Appwrite's default so the CLI does not mistake an omitted value
+for a column change.
 
 We do not write our own provisioning: Appwrite's CLI already creates,
 changes and removes tables, as `asc` does for App Store Connect. The CLI

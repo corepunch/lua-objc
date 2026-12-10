@@ -1,11 +1,14 @@
+<% if menuAction then %><ZStack alignment="bottomTrailing" maxWidth="infinity" maxHeight="infinity" id="card-<%= video.id %>"><% end %>
 <Button style="plain" pointerStyle="link" action="play-<%= video.id %>" help="<%= video.title %>"
-	accessibilityLabel="Play <%= video.title %>, <%= video.channel %>" <% if shelf then %>width="@shelfCardWidth" height="@shelfCardHeight"<% else %>maxWidth="infinity" maxHeight="infinity"<% end %>>
+	accessibilityLabel="Play <%= video.title %>, <%= video.channel %>" <% if menuAction then %>contextMenu="context-<%= video.id %>"<% end %> <% if shelf then %>width="@shelfCardWidth" height="@shelfCardHeight"<% else %>maxWidth="infinity" maxHeight="infinity"<% end %>>
 	<VStack spacing="@cardSpacing" alignment="leading" maxWidth="infinity" maxHeight="infinity">
 		<%- partial("Thumbnail.etlua", {video = video}) %>
-		<VStack height="@cardFooterHeight" spacing="@metadataSpacing" alignment="leading" maxWidth="infinity">
-			<Label text="<%= video.title %>" weight="semibold" lines="2" truncation="tail" maxWidth="infinity" />
-			<Label text="<%= video.channel %>" color="secondary" truncation="tail" maxWidth="infinity" />
-			<Spacer />
-		</VStack>
+		<%- partial("VideoMetadata.etlua", {video = video, menuAction = menuAction}) %>
 	</VStack>
 </Button>
+<% if menuAction then %>
+<Menu id="videoMenu-<%= video.id %>" systemImage="ellipsis" style="plain" accessibilityLabel="More actions for <%= video.title %>">
+	<MenuItem title="<%= menuTitle %>" action="<%= menuAction %>-<%= video.id %>" disabled="<%= busy %>" />
+</Menu>
+</ZStack>
+<% end %>

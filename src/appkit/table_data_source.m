@@ -27,6 +27,7 @@
 @property (nonatomic, strong) NSTextField *valueField;
 @property (nonatomic) NSInteger lines;
 @property (nonatomic) CGFloat imageWidth;
+@property (nonatomic) CGFloat sidebarSymbolScale;
 @property (nonatomic, strong) NSProgressIndicator *loadingIndicator;
 @property (nonatomic, strong) NSButton *actionButton;
 @property (nonatomic, strong) NSTextField *badgeField;
@@ -38,11 +39,13 @@
 @implementation LuaTableCellView
 
 - (CGFloat)sidebarSymbolPointSize {
+	CGFloat pointSize;
 	switch (self.rowSizeStyle) {
-		case NSTableViewRowSizeStyleSmall: return kSidebarSmallSymbolPointSize;
-		case NSTableViewRowSizeStyleLarge: return kSidebarLargeSymbolPointSize;
-		default: return kSidebarMediumSymbolPointSize;
+		case NSTableViewRowSizeStyleSmall: pointSize = kSidebarSmallSymbolPointSize; break;
+		case NSTableViewRowSizeStyleLarge: pointSize = kSidebarLargeSymbolPointSize; break;
+		default: pointSize = kSidebarMediumSymbolPointSize; break;
 	}
+	return pointSize * (self.sidebarSymbolScale > 0 ? self.sidebarSymbolScale : 1);
 }
 
 - (void)updateSidebarSymbol {
@@ -523,6 +526,7 @@ static NSView *table_cell_view(NSTableView *tableView, NSTableColumn *column, NS
 		}
 	}
 	cell.imageWidth = [cellSpec[@"imageSize"] doubleValue];
+	cell.sidebarSymbolScale = [cellSpec[@"sidebarSymbolScale"] doubleValue];
 	if (cell.actionButton) {
 		NSString *symbolKey = cellSpec[@"image"];
 		NSString *symbol = symbolKey ? rowData[symbolKey] : nil;

@@ -1,0 +1,7 @@
+<VStack paddingTrailing="@durationInset" paddingBottom="@durationInset" allowsHitTesting="false">
+	<HStack paddingHorizontal="@durationPaddingX" paddingVertical="@durationPaddingY"
+		background="#171717" cornerRadius="@durationRadius" clipsToBounds="true">
+		<Label text="<%= duration %>" color="white" weight="semibold" size="@suggestionCaptionSize"
+			monospacedDigit="true" fixedSize="horizontal" lines="1" />
+	</HStack>
+</VStack>

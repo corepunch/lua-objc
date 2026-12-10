@@ -1,0 +1,5 @@
+<HStack alignment="center" spacing="@cardSpacing" maxWidth="infinity">
+	<Spacer />
+	<Button id="sheetCancel" title="<%= confirm and 'Cancel' or 'Done' %>" action="cancel" keyboardShortcut="cancelAction" />
+	<% if confirm then %><Button title="<%= confirmTitle or 'Save' %>" action="confirm" style="borderedProminent" keyboardShortcut="defaultAction" /><% end %>
+</HStack>

@@ -450,7 +450,7 @@ local function layoutProps(attrs)
 
         props.onClick = renderData.actions[attrs.onClick]
     end
-    bindActions(props, attrs, { "onDrop", "onFileDragChanged", "onScroll" })
+    bindActions(props, attrs, { "onDrop", "onFileDragChanged", "onScroll", "contextMenu" })
     for _, key in ipairs({ "onTap", "onDrag", "onEdgeSwipe" }) do
         if attrs[key] and type(attrs[key]) == "string" and renderData and renderData.actions then
             props[key] = renderData.actions[attrs[key]]
@@ -1494,6 +1494,7 @@ local TAG_SCHEMA = {
             alignment = "str",
             systemImage = "str",
             imageKey = "str",
+            sidebarSymbolScale = "num",
             imagePathKey = "str",
             subtitleKey = "str",
             fileIconKey = "str",
@@ -1516,7 +1517,7 @@ local TAG_SCHEMA = {
             helpKey = "str",
         },
         collect = function(props)
-            for key, field in pairs({enabledKey = "enabled", visibleKey = "visible", badgeKey = "badge", loadingKey = "loading", controlSize = "controlSize", buttonSymbol = "button", buttonMenu = "buttonMenu", badgeColorKey = "badgeColor", appIconKey = "appIcon", subtitleKey = "secondary", fileIconKey = "fileIcon", imageKey = "image", imagePathKey = "imagePath", imageColorKey = "imageColor", imageSize = "imageSize", levelKey = "level", levelColorKey = "levelColor", valueKey = "value", lines = "lines", labelStyle = "labelStyle", helpKey = "help"}) do
+            for key, field in pairs({enabledKey = "enabled", visibleKey = "visible", badgeKey = "badge", loadingKey = "loading", controlSize = "controlSize", buttonSymbol = "button", buttonMenu = "buttonMenu", badgeColorKey = "badgeColor", appIconKey = "appIcon", subtitleKey = "secondary", fileIconKey = "fileIcon", imageKey = "image", imagePathKey = "imagePath", imageColorKey = "imageColor", imageSize = "imageSize", sidebarSymbolScale = "sidebarSymbolScale", levelKey = "level", levelColorKey = "levelColor", valueKey = "value", lines = "lines", labelStyle = "labelStyle", helpKey = "help"}) do
                 if props[key] then
                     props.cell = props.cell or {}
                     props.cell[field] = props[key]

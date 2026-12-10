@@ -51,7 +51,8 @@ local function menuItem(menuTitle, itemTitle)
 end
 
 local function selectSidebar(tab, destination)
-	local rows = {home = 0, search = 1, subscriptions = 2, history = 4, bookmarks = 5}
+	local rows = {home = 0, forYou = 1, search = 2, subscriptions = 3, channels = 4,
+		watchLater = 6, playlists = 7, history = 8, bookmarks = 9}
 	tab.navigation.list:selectRow(assert(rows[destination]), false)
 end
 
@@ -239,20 +240,22 @@ t.assertEqual(player.window.titleVisibility, 0, "the video window shows its nati
 t.assertEqual(player.window.title, "Cats & dogs 🐱", "the toolbar shows the video title")
 t.assertEqual(player.window.subtitle, "AB", "the toolbar shows the video channel")
 local web = assert(player.content.refs.web)
-t.assertEqual(player.footer.refs.youtubeAttribution.accessibilityLabel, "Developed with YouTube, browse videos",
-	"the video footer has a clickable attribution badge")
+t.assertEqual(player.suggestions.refs.youtubeAttribution.accessibilityLabel, "Developed with YouTube, browse videos",
+	"the suggestions heading has a clickable attribution badge")
+t.expect(findLabel(player.footer.view, player.video.title) == nil and findLabel(player.footer.view, player.video.channel) == nil,
+	"the watch page does not repeat the title or channel from the title bar")
 t.expect(player.footer.refs.watchLink == nil, "the embedded player provides its own YouTube link")
 t.assertEqual(accountButton(first).accessibilityLabel, "Account")
 local previousSearchText = first.searchField.stringValue
 native._invokeAction(accountButton(first))
-t.expect(first.accountPage, "the sidebar opens the account page")
+t.expect(app.settings and app.settings.window.title == "Settings", "the sidebar opens native Settings")
 t.assertEqual(first.searchField.stringValue, previousSearchText, "account keeps the existing search field")
-first.accountPage = false
+app.settings.window:close()
 first.actions.forward()
 for _, size in ipairs({ns.Size(620, 330), ns.Size(1000, 660), ns.Size(1200, 420), ns.Size(850, 850)}) do
 	player.window.size = size
 	player.window:layout(size.width)
-	t.assertSize(player.footer.refs.youtubeAttribution, 200, 40, "the playback badge stays readable while resizing")
+	t.assertSize(player.suggestions.refs.youtubeAttribution, 200, 40, "the playback badge stays readable while resizing")
 	local view = web.frame.size
 	t.expect(view.width > 0 and math.abs(view.width * 9 - view.height * 16) < 0.01,
 		("the player fits 16:9 at %dx%d"):format(size.width, size.height))
@@ -332,16 +335,24 @@ for _, width in ipairs({620, 1000, 1500}) do
 	player.window.size = ns.Size(width, 660)
 	player.window:layout(width)
 	local card = suggestionGrid.subviews[2].subviews[1]
-	local channel = assert(findLabel(card, "Channel 1"))
-	local duration = assert(findLabel(card, "10:00"))
-	local channelFrame, durationFrame = channel.frameInWindow, duration.frameInWindow
-	t.assertEqual(channelFrame.origin.y + channelFrame.size.height / 2,
-		durationFrame.origin.y + durationFrame.size.height / 2,
-		"the thumbnail channel and duration share a single centered line")
-	t.expect(channelFrame.origin.x + channelFrame.size.width < durationFrame.origin.x,
-		"the duration follows the channel without overlap")
+	local artwork = assert(player.suggestions.refs["suggestionArtwork-fixture0001"])
+	local metadata = assert(player.suggestions.refs["suggestionMetadata-fixture0001"])
+	local title = assert(findLabel(metadata, "Video 1"))
+	local artFrame, titleFrame = artwork.frameInWindow, title.frameInWindow
+	t.expect(titleFrame.origin.y + titleFrame.size.height <= artFrame.origin.y,
+		"the suggestion title is below the picture instead of overlaid")
+	t.expect(findLabel(artwork, "Channel 1") == nil and findLabel(artwork, "Video 1") == nil,
+		"title and channel never overlay the picture")
+	local duration = assert(findLabel(artwork, "10:00"))
+	local durationFrame = duration.frameInWindow
 	t.expect(durationFrame.size.width >= duration.intrinsicContentSize.width,
-		"the thumbnail duration is never truncated at narrow widths")
+		"the duration badge is never truncated at narrow widths")
+	t.expect(durationFrame.origin.x + durationFrame.size.width <= artFrame.origin.x + artFrame.size.width - 4,
+		"duration badge is inset from the trailing edge")
+	t.expect(durationFrame.origin.y >= artFrame.origin.y + 4
+		and durationFrame.origin.y + durationFrame.size.height < artFrame.origin.y + artFrame.size.height,
+		"duration badge sits inside the lower corner")
+	t.expect(durationFrame.size.width < artFrame.size.width / 2, "duration is a small badge, not a strip")
 end
 player.window.size = previousSize
 player.suggestions.actions["play-fixture0001"]()
@@ -415,7 +426,7 @@ app:installCommands()
 native._performMainMenuItem("Video", "Bookmark")
 t.assertEqual(first.page:data().state, "empty", "removing a bookmark updates the open bookmarks grid")
 t.expect(remoteRatings[playedID] == "like" and #savedMarks == 0, "removing a bookmark keeps the rating")
-native._invokeAction(player.footer.refs.youtubeAttribution)
+native._invokeAction(player.suggestions.refs.youtubeAttribution)
 t.expect(not first.page:data().bookmarks, "the playback attribution returns to YouTube browsing")
 t.assertEqual(first.player, player, "following attribution preserves the window’s player")
 selectSidebar(first, "bookmarks")
@@ -572,5 +583,102 @@ for _, width in ipairs({200, 620, 1200}) do
 		"the embedded grid routes wheel events to the page")
 	window:close()
 end
+
+-- Exercise real macOS category links, native toolbar state, and the library layouts.
+do
+	local chartAPI = YouTube.new(function(request, done)
+		t.expect(request.url:find("chart=mostPopular&videoCategoryId=20", 1, true) ~= nil,
+			"Gaming uses the category chart, not a text search")
+		local items = {}
+		for n = 1, 15 do
+			items[n] = ('{"id":"%011d","snippet":{"categoryId":"20","title":"Video %d"}}'):format(n, n)
+		end
+		done({status = 200, body = '{"items":[' .. table.concat(items, ",") .. ']}'})
+	end, ns.json_parse, "fixture")
+	chartAPI:popularCategory(assert(require("apps.youtube.models.Categories").route("/filter/gaming")), function(rows)
+		t.assertEqual(#rows, 15, "category pages do not inherit Home's ten-card limit")
+	end)
+end
+local homeLoads, categoryLoads = 0, 0
+local gaming = {id = "aqz-KE-bpKQ", title = "A gaming video", channel = "Player", category = "Gaming"}
+api.popular = function(_, done)
+	homeLoads = homeLoads + 1
+	done({gaming, {id = "jNQXAC9IVRw", title = "The news", channel = "Newsroom", category = "News"}})
+end
+api.popularCategory = function(_, category, done)
+	categoryLoads = categoryLoads + 1
+	t.assertEqual(category.id, "20", "the route resolves to the YouTube Gaming chart")
+	done({gaming})
+end
+local browser = app:newTab()
+local gamingHeading = assert(browser.results.refs["category-gaming"])
+t.assertEqual(gamingHeading.accessibilityLabel, "See all Gaming videos")
+t.assertEqual(assert(findLabel(gamingHeading, "Gaming")).font.pointSize, 18)
+ns._invokeAction(gamingHeading)
+t.assertEqual(browser.page.route, "/filter/gaming")
+t.assertEqual(browser.window.title, "Gaming")
+t.assertEqual(browser.window.titleVisibility, 0)
+t.assertEqual(browser.navigation.selected, "home")
+t.expect(browser.results.refs.videos ~= nil, "category uses the full content grid")
+t.expect(not browser.page:openRoute("/filter/unknown"), "unknown category routes are rejected")
+t.expect(browser.actions.canGoBack(), "category enables native Back")
+browser.actions.back()
+t.assertEqual(browser.page.route, "/")
+t.assertEqual(browser.window.titleVisibility, 1)
+t.expect(browser.results.refs["category-gaming"] ~= nil, "Back restores the Home shelves")
+t.assertEqual(homeLoads, 1, "Back does not reload charts")
+t.assertEqual(categoryLoads, 1)
+
+browser.actions.playlists()
+t.expect(browser.results.refs.libraryRows ~= nil, "Playlists opens its own page")
+t.expect(browser.results.refs.createLibraryItem ~= nil and browser.featureSheet == nil,
+	"empty Playlists offers creation without a management sheet")
+browser.actions.channels()
+t.expect(browser.results.refs.libraryRows ~= nil and browser.featureSheet == nil,
+	"Channels opens inline without a management sheet")
+local savedLater = true
+local baseList, baseCall = fakeAccount.rows.list, fakeAccount.client.call
+fakeAccount.rows.list = function(self, name, query, done)
+	if name == "playlists" then return done({{id = "test-later", kind = "watchLater", name = "Watch Later"}}) end
+	if name == "playlist-items" then
+		return done(savedLater and {{id = "test-item", playlistId = "test-later", videoId = gaming.id, createdAt = "2026-01-01"}} or {})
+	end
+	return baseList(self, name, query, done)
+end
+fakeAccount.client.call = function(self, request, done)
+	local data = ns.json_parse(request.body.body)
+	if data.kind == "watch-later" then
+		t.assertEqual(data.id, gaming.id)
+		savedLater = data.value
+		return done({status = "completed", responseBody = '{"ok":true}'})
+	end
+	return baseCall(self, request, done)
+end
+api.videos = function(_, ids, done) done(#ids == 1 and {gaming} or {}) end
+app.features:load()
+browser.actions.watchLater()
+local contextItems = assert(browser.results.actions["context-" .. gaming.id])()
+t.assertEqual(contextItems[1].title, "Remove from Watch Later")
+contextItems[1].action()
+t.expect(not savedLater, "the menu removes only the saved entry")
+local undoButton = assert(browser.results.refs.undoVideoRemoval, "Undo stays visible when the last video was removed")
+ns._invokeAction(undoButton)
+t.expect(savedLater and browser.results.refs.undoVideoRemoval == nil, "Undo restores the video and clears the notice")
+browser.window:close()
+
+local _, cardRefs = xml.renderFile("apps/youtube/views/components/VideoCard.etlua", {
+	video = gaming, resources = app.resources, menuAction = "dismiss", menuTitle = "Not interested",
+	actions = {["play-" .. gaming.id] = function() end, ["dismiss-" .. gaming.id] = function() end,
+		["context-" .. gaming.id] = function() return {{title = "Not interested", action = function() end}} end},
+}, ns)
+t.expect(cardRefs["videoMenu-" .. gaming.id] ~= nil and cardRefs["overlay-" .. gaming.id] == nil,
+	"cards use an accessible More menu with no direct Remove button")
+
+local _, saveRefs = xml.renderFile("apps/youtube/views/pages/PlayerFooter.etlua", {
+	resources = app.resources, savePlaylists = {}, watchLaterSaved = false, libraryBusy = false,
+	actions = {watchLater = function() end, newVideoPlaylist = function() end},
+}, ns)
+t.expect(saveRefs.videoSaveMenu ~= nil and saveRefs.addToPlaylist == nil,
+	"the single Save menu is present even with no existing playlists")
 
 os.exit(t.summary() and 0 or 1)
