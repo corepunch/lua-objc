@@ -20,7 +20,9 @@ videos. Duration and aspect ratio never exclude a result.
 ## Account and subscriptions
 
 The sidebar Account button opens a centered Sign In page. Create Account switches
-the form in place and asks for a display name. Signed-in users can view their
+the form in place and asks for a display name. Before creating an account, users
+review and accept the app’s terms and privacy notice; the accepted revision and
+time are saved with their Appwrite account. Signed-in users can view their
 account, open Discovery Settings, or sign out. Command-comma also opens Discovery Settings. The app
 starts with an anonymous account; register it to keep subscriptions and ratings
 across devices, or sign in to an existing account. Choose Subscribe while watching a channel to add it to

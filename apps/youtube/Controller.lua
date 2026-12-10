@@ -60,7 +60,8 @@ function Controller.new(api, backend, library)
 	self.channels, self.ratings = {}, {}
 	self.channelsReady, self.ratingsReady = false, false
 	self.accountPage = AccountPage.new(self.account, self.online, self.tabs,
-		function() self:accountChanged() end, function() self:openSettings() end)
+		function() self:accountChanged() end, function() self:openSettings() end,
+		function() self:openAccountPolicy() end, self.resources.accountAgreementVersion)
 	self.features = Features.new({ns = ns, online = self.online, api = self.api, store = self.store, tabs = self.tabs, resources = self.resources,
 		channels = function() return self.channels end,
 		openSettings = function() self:openSettings() end,
@@ -178,6 +179,22 @@ function Controller:accountChanged()
 	end
 end
 
+function Controller:openAccountPolicy()
+	if not self.accountPolicy then
+		local scope = ns.Scope.new()
+		local actions = {closePolicy = function()
+			self.accountPolicy = nil
+			scope:dispose()
+		end}
+		self.accountPolicy = ns.Scope.withScope(scope, function()
+			local config = xml.renderFile(VIEWS .. "layouts/AccountPolicyWindow.etlua",
+				{resources = self.resources, actions = actions}, ns)
+			return ns.Window(config)
+		end)
+	end
+	return ns.showWindow(self.accountPolicy)
+end
+
 function Controller:openSettings()
 	if self.settings then
 		if not _G.__headless then self.settings.window:show() end
@@ -189,6 +206,7 @@ function Controller:openSettings()
 			if self.settings == settings then self.settings = nil end
 			settings.scope:dispose()
 		end,
+		reviewPolicy = function() self:openAccountPolicy() end,
 		historyPersonalization = function(value) settings.historyEnabled = value end,
 		saveDiscovery = function()
 			local selected = {}
@@ -460,7 +478,7 @@ function Controller:newTab(source, query)
 		close = Model.bound(self.store, function() self:closeTab(tab) end),
 		back = function()
 			if self.accountPage:isVisible(tab) and tab.accountForm and tab.accountForm.mode == "register" then
-				self.accountPage:switch(tab, "login")
+				self.accountPage:backFromRegistration(tab)
 			else self:moveHistory(tab, "back") end
 		end,
 		canGoBack = function()

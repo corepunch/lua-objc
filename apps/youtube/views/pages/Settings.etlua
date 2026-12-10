@@ -13,4 +13,5 @@
 		<Spacer />
 		<Button title="Save Discovery Settings" action="saveDiscovery" disabled="<%= not discoveryEnabled %>" />
 	</HStack>
+	<Button title="Terms &amp; Privacy" action="reviewPolicy" style="plain" foregroundStyle="accent" />
 </VStack>

@@ -145,7 +145,7 @@ end
 
 -- Name the existing guest before converting it, so no second account is
 -- created and the user's library stays attached to the same ID.
-function Account:registerProfile(name, email, password, done)
+function Account:registerProfile(name, email, password, agreementVersion, done)
 	local guest = self.user
 	if not (guest and guest.anonymous) then
 		return done(nil, {type = "account_not_anonymous", message = "Only an anonymous account can be registered."})
@@ -154,12 +154,30 @@ function Account:registerProfile(name, email, password, done)
 	if not length or length < 1 or length > 128 then
 		return done(nil, {type = "invalid_name", message = "Use a display name between 1 and 128 characters."})
 	end
+	if type(agreementVersion) ~= "string" or not agreementVersion:match("^%d%d%d%d%-%d%d%-%d%d$") then
+		return done(nil, {type = "missing_agreement", message = "Review and accept the Terms and Privacy Notice."})
+	end
+	local function sameGuest(err)
+		if err then done(nil, err); return false end
+		if self.user == guest then return true end
+		done(nil, invalid("Could not confirm the guest account. Try again."))
+		return false
+	end
 	return self.client:call({method = "PATCH", path = "/account/name", body = {name = name}}, function(value, err)
-		if err then return done(nil, err) end
-		if self.user ~= guest or type(value) ~= "table" or value["$id"] ~= guest.id then
+		if not sameGuest(err) then return end
+		if type(value) ~= "table" or value["$id"] ~= guest.id then
 			return done(nil, invalid("Could not confirm the guest account. Try again."))
 		end
-		self:register(email, password, done)
+		-- Appwrite replaces the preferences document. Keep unrelated keys and
+		-- record the exact revision the user agreed to before conversion.
+		self.client:call({path = "/account/prefs"}, function(prefs, prefsError)
+			if not sameGuest(prefsError) then return end
+			if type(prefs) ~= "table" then return done(nil, invalid("Could not read account preferences.")) end
+			prefs.videoBrowserAgreement = {version = agreementVersion, acceptedAt = os.date("!%Y-%m-%dT%H:%M:%SZ")}
+			self.client:call({method = "PATCH", path = "/account/prefs", body = {prefs = prefs}}, function(_, saveError)
+				if sameGuest(saveError) then self:register(email, password, done) end
+			end)
+		end)
 	end)
 end
 

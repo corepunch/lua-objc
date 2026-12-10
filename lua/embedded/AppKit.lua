@@ -1166,7 +1166,7 @@ end
 --- @prop onCommand function optional. Callback invoked for the corresponding keyboard command.
 --- @prop onFocus function optional. Callback invoked when editing begins and the keyboard is shown.
 --- @prop placeholder string optional. Component-specific setting passed to the native control.
---- @prop style string optional. `plain` removes the field bezel and background; `roundedBorder` keeps the system field bezel.
+--- @prop style string optional. `plain` removes the field bezel and background; `roundedBorder` uses the native rounded field bezel.
 --- @prop secure boolean optional. Masks entered text when true.
 --- @prop selectable boolean optional. Allows text or rows to be selected when true.
 --- @prop size number optional. Component-specific setting passed to the native control.
@@ -1187,8 +1187,14 @@ function AppKit.TextField(props)
 	field.placeholder = props.placeholder or ""
 	field.editable = props.editable ~= false
 	field.selectable = props.selectable ~= false
-	field.bezeled = not plain and props.bezeled ~= false
-	field.bordered = not plain and props.bordered ~= false
+	if props.style == "roundedBorder" then
+		field.bezelStyle = 1 -- NSTextFieldRoundedBezel
+		field.bordered = false
+		field.bezeled = props.bezeled ~= false
+	else
+		field.bezeled = not plain and props.bezeled ~= false
+		field.bordered = not plain and props.bordered ~= false
+	end
 	field.drawsBackground = not plain and props.drawsBackground ~= false
 	if props.focusRing == false then field.focusRingType = 1 end
 	if props.size then field.font = bridge._font(props.size, props.weight, false, props.design) end

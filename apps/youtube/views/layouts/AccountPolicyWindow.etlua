@@ -1,0 +1,19 @@
+<Window title="Video Browser Terms &amp; Privacy" width="600" height="520" minWidth="380" minHeight="300"
+	visible="false" onClose="closePolicy">
+	<ScrollView vertical="true" scrollOnKeyboard="true" maxWidth="infinity" maxHeight="infinity">
+		<VStack padding="@pagePadding" spacing="@headingPadding" alignment="leading" maxWidth="infinity">
+			<Label text="Video Browser Terms of Use" size="@sectionSize" weight="semibold" />
+			<Label text="Version <%= resources.accountAgreementVersion %>" color="secondaryLabel" />
+			<Paragraph text="Video Browser is an independent app by Igor Chernakov. It uses YouTube API Services to find and play videos. By using Video Browser, you agree to be bound by YouTube’s Terms of Service. Use the app lawfully and respect the rights of creators." maxWidth="infinity" />
+			<Link title="YouTube Terms of Service" url="https://www.youtube.com/t/terms" />
+			<Divider />
+			<Label text="Privacy Notice" size="@sectionSize" weight="semibold" />
+			<Paragraph text="You can browse without registering. Appwrite creates a guest session so you can save a library and settings. If you register, Appwrite processes your display name, email and password to manage your sign-in. Video Browser saves a session credential on this Mac so you can stay signed in. Your account is separate from YouTube. Don’t enter your YouTube or Google password here." maxWidth="infinity" />
+			<Paragraph text="Appwrite stores your subscriptions, playlists, ratings, discovery preferences and account agreement. Bookmarks and local watch history stay on this Mac. If you turn on watch-history recommendations, Video Browser also syncs watched video and channel IDs. Turning it off deletes the synced watch history but leaves local History alone." maxWidth="infinity" />
+			<Paragraph text="Video Browser sends search queries and video or channel IDs to YouTube to fetch results and related information. The embedded YouTube player can use cookies or similar storage and display YouTube ads. Google handles its own processing under its Privacy Policy." maxWidth="infinity" />
+			<Link title="Google Privacy Policy" url="https://policies.google.com/privacy" />
+			<Paragraph text="You can clear local History from the History page and reset Discovery in Settings. For questions about privacy or to request deletion of your Video Browser account data, contact Igor Chernakov." maxWidth="infinity" />
+			<Link title="Contact Igor Chernakov" url="mailto:igor.chernakov@gmail.com" />
+		</VStack>
+	</ScrollView>
+</Window>

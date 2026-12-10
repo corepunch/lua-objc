@@ -11,7 +11,10 @@ local account = {user = {id = "alice", anonymous = true}}
 function account:signIn(email, _, done)
 	self.user = {id = "alice", email = email, anonymous = false}; done(self.user)
 end
-function account:registerProfile(name, email, _, done)
+local registrationCount = 0
+function account:registerProfile(name, email, _, agreementVersion, done)
+	registrationCount = registrationCount + 1
+	t.assertEqual(agreementVersion, "2026-12-10", "registration records the revision displayed in the app")
 	self.user = {id = self.user.id, email = email, name = name, anonymous = false}; done(self.user)
 end
 function account:signOut(done) self.user = nil; done(true) end
@@ -55,6 +58,11 @@ local emailField, passwordField = tab.results.refs.accountEmail, tab.results.ref
 t.assertEqual(emailField.frame.size.height, emailField.fittingSize.height, "the email field uses its natural height")
 t.assertEqual(passwordField.frame.size.height, passwordField.fittingSize.height, "the secure field uses its natural height")
 t.assertEqual(emailField.frame.size.height, passwordField.frame.size.height, "both fields match")
+t.assertEqual(emailField.bezelStyle, 1, "email uses the native rounded bezel")
+t.assertEqual(passwordField.bezelStyle, 1, "secure fields use the same rounded bezel")
+t.assertEqual(emailField.placeholder, "Email")
+t.assertEqual(emailField.accessibilityLabel, "Email", "placeholder-only email still has an accessibility name")
+t.assertEqual(passwordField.accessibilityLabel, "Password", "the field name remains available after typing")
 native._invokeAction(tab.results.refs.submitAccount)
 t.assertEqual(tab.results.refs.accountMessage.text, "Enter a valid email address.", "form validation stays inside the page")
 tab.results.actions.setEmail("alice@example.com")
@@ -107,6 +115,15 @@ tab.results.actions.setName("Visitor")
 tab.results.actions.setEmail("new@example.com")
 tab.results.actions.setPassword("password123")
 native._invokeAction(tab.results.refs.submitAccount)
+t.expect(tab.accountForm.review and not tab.accountForm.accepted and tab.results.refs.accountAgreement, "Continue shows an unchecked agreement")
+tab.results.actions.submit()
+t.assertEqual(registrationCount, 0, "registration cannot run until accepted")
+native._invokeAction(tab.results.refs.reviewAccountPolicy)
+t.expect(app.accountPolicy ~= nil, "the terms and privacy notice opens from registration")
+app.accountPolicy:close()
+tab.results.actions.acceptAgreement(true)
+native._invokeAction(tab.results.refs.submitAccount)
+t.assertEqual(registrationCount, 1, "acceptance enables creation")
 t.assertEqual(account.user.email, "new@example.com", "register submits credentials from its own form")
 t.expect(tab.accountForm.mode == "profile" and tab.results.refs.profileName.text == "Visitor",
 	"successful registration shows the display name")

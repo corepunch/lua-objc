@@ -45,7 +45,7 @@
 	<Number id="accountWidth" value="440" />
 	<Number id="accountFieldFont" value="15" />
 	<Number id="accountFormWidth" value="320" />
-	<Number id="accountLabelWidth" value="72" />
+	<Number id="accountFieldsWidth" value="260" />
 	<Number id="accountFormSpacing" value="9" />
 	<Number id="formWidth" value="540" />
 	<Number id="sheetWidth" value="380" />
@@ -55,6 +55,7 @@
 	<Number id="navigationIndicatorWidth" value="12" />
 	<Number id="aboutWidth" value="540" />
 	<Number id="aboutCornerRadius" value="10" />
+	<String id="accountAgreementVersion" value="2026-12-10" />
 	<String id="interestNews" value="News" />
 	<String id="interestMusic" value="Music" />
 	<String id="interestGaming" value="Gaming" />
