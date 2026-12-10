@@ -1,7 +1,16 @@
 <VStack alignment="leading" spacing="@cardSpacing" maxWidth="infinity">
 	<HStack id="commentMeta-<%= row.id %>" alignment="center" spacing="@cardSpacing" maxWidth="infinity">
+		<% if row.channelId then %>
+		<Button id="commentAuthor-<%= row.id %>" action="author-<%= row.id %>" style="plain" pointerStyle="link"
+			help="<%= row.author %>" accessibilityLabel="Open channel: <%= row.author %>"
+			maxWidth="infinity" flexGrow="1" flexBasis="0">
+			<Label text="<%= row.author %>" weight="semibold" color="accent"
+				lines="1" truncation="tail" maxWidth="infinity" />
+		</Button>
+		<% else %>
 		<Label id="commentAuthor-<%= row.id %>" text="<%= row.author %>" weight="semibold"
 			lines="1" truncation="tail" maxWidth="infinity" flexGrow="1" flexBasis="0" />
+		<% end %>
 		<% if row.ageLabel then %>
 		<Label id="commentAge-<%= row.id %>" text="<%= row.ageLabel %>" color="secondary" size="@commentMetaSize"
 			fixedSize="horizontal" flexShrink="0" />

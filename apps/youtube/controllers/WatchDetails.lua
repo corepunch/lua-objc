@@ -34,8 +34,8 @@ local function cancel(request)
 	if request and request.cancel then request.cancel() end
 end
 
-function WatchDetails.new(api, view, scope, withScope)
-	return setmetatable({api = api, view = view, scope = scope, withScope = withScope}, WatchDetails)
+function WatchDetails.new(api, view, scope, withScope, openAuthor)
+	return setmetatable({api = api, view = view, scope = scope, withScope = withScope, openAuthor = openAuthor}, WatchDetails)
 end
 
 function WatchDetails:render()
@@ -46,10 +46,19 @@ function WatchDetails:render()
 	for _, order in ipairs(orders) do
 		actions["sort-" .. order.id] = function() self:sort(order.id) end
 	end
+	local function bindAuthor(row)
+		if row.channelId then
+			actions["author-" .. row.id] = function() self.openAuthor(row.channelId, row.author) end
+		end
+	end
 	for _, row in ipairs(comments.rows) do
+		bindAuthor(row)
 		local replies = comments.replies[row.id]
 		actions["replies-" .. row.id] = function() self:toggleReplies(row) end
 		if replies then
+			if replies.expanded then
+				for _, reply in ipairs(replies.rows) do bindAuthor(reply) end
+			end
 			actions["more-replies-" .. row.id] = function() self:loadReplies(row, replies.nextPage) end
 		end
 	end

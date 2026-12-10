@@ -326,13 +326,15 @@ function YouTube:videoDetails(id, done)
 		end)
 end
 
-local COMMENT_FIELDS = "id,snippet(authorDisplayName,textDisplay,publishedAt,likeCount)"
+local COMMENT_FIELDS = "id,snippet(authorDisplayName,authorChannelId(value),textDisplay,publishedAt,likeCount)"
 
 local function commentRow(comment)
 	local snippet = type(comment) == "table" and comment.snippet
 	if type(snippet) ~= "table" or type(comment.id) ~= "string" or type(snippet.textDisplay) ~= "string" then return end
+	local channel = type(snippet.authorChannelId) == "table" and snippet.authorChannelId.value
+	local channelId = type(channel) == "string" and #channel <= 128 and channel:match("^[%w_%-]+$") and channel or nil
 	return {
-		id = comment.id, author = snippet.authorDisplayName or "", text = snippet.textDisplay,
+		id = comment.id, author = snippet.authorDisplayName or "", channelId = channelId, text = snippet.textDisplay,
 		publishedAt = snippet.publishedAt, likes = tonumber(snippet.likeCount) or 0,
 	}
 end

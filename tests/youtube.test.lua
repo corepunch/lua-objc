@@ -83,14 +83,14 @@ local api = YouTube.new(http, ns.json_parse, "test")
 api.popular = function(_, done) done({}) end
 api.videoDetails = function(_, _, done) done({description = "The first line.\nMore about the clip."}) end
 api.comments = function(_, _, _, _, done)
-	done({{id = "test-comment", author = "@GoogleDevelopers", text = "@sectionSize", publishedAt = "2024-01-01", likes = 1, replyCount = 6}})
+	done({{id = "test-comment", author = "@GoogleDevelopers", channelId = "UC-test-channel", text = "@sectionSize", publishedAt = "2024-01-01", likes = 1, replyCount = 6}})
 end
 local replyRequests = 0
 api.replies = function(_, _, _, done)
 	replyRequests = replyRequests + 1
 	local rows = {}
 	for index = 1, 6 do
-		table.insert(rows, {id = "test-reply-" .. index, author = "Viewer " .. index, text = "Reply " .. index, likes = 0})
+		table.insert(rows, {id = "test-reply-" .. index, author = "Viewer " .. index, channelId = index == 1 and "UC-test-channel" or nil, text = "Reply " .. index, likes = 0})
 	end
 	done(rows)
 end
@@ -898,6 +898,22 @@ t.expect(currentPlayer.refs.shortNavigation.hidden and not currentPlayer.refs.su
 t.expect(math.abs(currentPlayer.refs.web.frame.size.width * 9 - currentPlayer.refs.web.frame.size.height * 16) < 1)
 publicTab.actions.shorts()
 t.assertEqual(shortsRequests, 1, "reopening the Shorts feed reuses a short-lived result")
+local firstShort = shortsFeed[1]
+publicTab.results.actions["play-" .. firstShort.id]()
+local detailsView = publicTab.player.details.view
+native._invokeAction(detailsView.refs["commentAuthor-test-comment"])
+t.expect(not publicTab.watching and publicTab.featurePage == "channel", "the comment author's link opens the channel")
+t.assertEqual(publicTab.featureId, "UC-test-channel")
+publicTab.actions.back()
+t.expect(publicTab.watching and publicTab.player.details.view == detailsView, "Back returns to the same comments")
+native._invokeAction(detailsView.refs["replyToggle-test-comment"])
+local replyAuthor = assert(detailsView.refs["commentAuthor-test-reply-1"])
+t.assertEqual(replyAuthor.accessibilityLabel, "Open channel: Viewer 1")
+t.expect(not detailsView.actions["author-test-reply-2"], "a reply with no channel ID is not a link")
+native._invokeAction(replyAuthor)
+t.assertEqual(publicTab.featureId, "UC-test-channel", "reply authors open the same native channel route")
+publicTab.actions.back()
+t.expect(detailsView.refs["replyThread-test-comment"] ~= nil, "Back preserves the expanded reply thread")
 app:closeTab(publicTab)
 
 os.exit(t.summary() and 0 or 1)
