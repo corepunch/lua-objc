@@ -54,9 +54,7 @@ and Forward restores the same player. Use **File → New Search Tab** to open an
 The full-width player keeps its 16:9 aspect ratio above a horizontally scrollable
 row of suggestions from the source grid. Selecting another thumbnail reuses the same player. Playback
 suspends when you return to results or hide the tab, and closing the tab releases the player.
-Move the pointer over the video or playback bar to show the native controls.
-The **Video** menu can keep the bar visible or switch to YouTube's built-in
-controls for captions and player settings.
+YouTube’s embedded player provides play, pause, seeking, captions, settings and fullscreen.
 Descriptions, public comments, and replies use the Data API key and load
 independently of playback.
 Use the video toolbar to like, dislike, or share the current video. The **Video**

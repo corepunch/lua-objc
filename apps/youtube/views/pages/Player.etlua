@@ -1,2 +1,0 @@
-<WebView id="web" page="page" onMessage="playbackChanged" allowsMediaAutoplay="true" allowsBackForwardNavigation="false"
-	suspendsMediaWhenHidden="true" maxWidth="infinity" maxHeight="infinity" />

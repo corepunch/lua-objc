@@ -10,7 +10,6 @@ local History = require("apps.youtube.models.WatchHistory")
 local Search = require("apps.youtube.pages.Search")
 local Account = require("apps.youtube.controllers.Account")
 local Navigation = require("apps.youtube.controllers.Navigation")
-local Playback = require("apps.youtube.controllers.Playback")
 local WatchDetails = require("apps.youtube.controllers.WatchDetails")
 local GoogleAccount = require("apps.youtube.services.GoogleAccount")
 local YouTube = require("apps.youtube.services.YouTube")
@@ -80,16 +79,6 @@ function Controller:installCommands()
 		bookmark = videoAction("bookmark"),
 		bookmarked = markState("bookmarked"),
 		copyLink = videoAction("copyLink"),
-		pinPlaybackBar = videoAction("pinPlaybackBar"),
-		playbackPinned = function()
-			local player = self:activeVideo()
-			return player ~= nil and not player.playback.standard, player ~= nil and player.playback.pinned == true
-		end,
-		standardControls = videoAction("standardControls"),
-		youtubeControls = function()
-			local player = self:activeVideo()
-			return player ~= nil, player ~= nil and player.playback.standard == true
-		end,
 	}}, ns)
 	ns.setCommands(commands)
 end
@@ -169,7 +158,6 @@ end
 
 function Controller:closeTab(tab)
 	if tab.player then
-		tab.player.playback:close()
 		tab.player.details:close()
 		if tab.player.toolbarScope then tab.player.toolbarScope:dispose() end
 		tab.player = nil
@@ -332,33 +320,20 @@ function Controller:showPlayer(tab)
 		dislike = function() self:toggleMark(player, "disliked") end,
 		bookmark = function() self:toggleMark(player, "bookmarked") end,
 		copyLink = function() ns.copyToClipboard(YouTube.watchURL(player.video.id)) end,
-		playbackChanged = function(load) player.playback:changed(load) end,
-		playbackHover = function(inside) if player.playback then player.playback:hover(inside) end end,
-		playPause = function() player.playback:toggle() end,
-		seek = function(value) player.playback:seek(value) end,
-		pinPlaybackBar = function() player.playback:togglePinned() end,
-		standardControls = function() player.playback:toggleStandard() end,
 		browse = function()
 			self:backFromVideo(tab)
 			tab.actions.browse()
 		end,
 	}
 	ns.Scope.withScope(tab.scope, function()
-		local watch = Template.new(tab.watchHost, VIEWS .. "pages/Watch.etlua", ns)
-		local _, refs = watch:update({resources = self.resources, actions = player.actions})
+		player.content = Template.new(tab.watchHost, VIEWS .. "pages/Watch.etlua", ns)
+		local _, refs = player.content:update({resources = self.resources, page = player.page, actions = player.actions})
 		player.refs = refs
 		local resources = function() return self.resources end
-		player.content = Template.new(refs.player, VIEWS .. "pages/Player.etlua", ns)
 		player.footer = Template.new(refs.footer, VIEWS .. "pages/PlayerFooter.etlua", ns, resources)
 		player.suggestions = Template.new(refs.suggestions, VIEWS .. "pages/Suggestions.etlua", ns, resources)
 		local details = Template.new(refs.watchDetails, VIEWS .. "pages/WatchDetails.etlua", ns, resources)
 		player.details = WatchDetails.new(self.api, details, player.scope, ns.Scope.withScope)
-		player.content:update({page = player.page, actions = player.actions})
-		player.playback = Playback.new(player.page, refs, ns.json_parse, ns._timerAfter,
-			function()
-				refs.watchScroll:scrollTo("top")
-				return refs.watchScroll.contentSize.height > refs.player.frame.size.height / 2
-			end)
 	end)
 	player.page:observe(function(property, value)
 		if property ~= "title" or tab.player ~= player then return end
@@ -413,7 +388,10 @@ function Controller:play(row, origin)
 	self:updateSuggestions(player)
 	if not changed then return end
 	self:renderVideoDetails(player)
-	player.playback:open(row.id, nil, true)
+	local refs = player.refs
+	refs.watchScroll:scrollTo("top")
+	local autoplay = refs.watchScroll.contentSize.height > refs.web.frame.size.height / 2
+	player.page:loadURL(YouTube.embed(row.id, autoplay))
 	player.details:open(row.id)
 	Model.bind(self.store)
 	self:updateHistory(History:visited(row))

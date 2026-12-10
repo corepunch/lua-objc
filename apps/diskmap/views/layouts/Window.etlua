@@ -6,7 +6,7 @@
   <Number id="windowMinHeight" value="580" />
   <Number id="sidebarWidth" value="226" />
 </Resources>
-<Window title="<%= windowTitle or "Diskmap" %>" subtitle="<%= subtitle or "" %>" hideTitle="false" width="@windowWidth" height="@windowHeight" minWidth="<%= navigation and "@windowMinWidth" or "@isolatedMinWidth" %>" minHeight="@windowMinHeight" <% if navigation then %>sidebarWidth="@sidebarWidth"<% end %> onBack="back" onForward="forward">
+<Window title="<%= windowTitle or "Diskmap" %>" subtitle="<%= subtitle or "" %>" hideTitle="false" width="@windowWidth" height="@windowHeight" minWidth="@<%= navigation and "windowMinWidth" or "isolatedMinWidth" %>" minHeight="@windowMinHeight" <% if navigation then %>sidebarWidth="@sidebarWidth"<% end %> onBack="back" onForward="forward">
   <Commands appName="Diskmap">
     <CommandGroup replacing="importExport">
       <MenuItem title="Open Folder…" keyEquivalent="o" action="openFolder" />

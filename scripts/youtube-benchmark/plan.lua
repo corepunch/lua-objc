@@ -24,9 +24,11 @@ end
 
 local function playbackTime(capture, page)
 	local ready, result
-	page:evaluateJavaScript("window.videoBrowserState?.()", function(value)
-		local ok, state = pcall(ns.json_parse, value or "")
-		result, ready = ok and type(state) == "table" and state.state == 1 and state.time or -1, true
+	page:evaluateJavaScript([[
+		const video = document.querySelector("video");
+		video && !video.paused && !video.ended ? video.currentTime : -1
+	]], function(value)
+		result, ready = tonumber(value), true
 	end)
 	for _ = 1, 10 do
 		if ready then break end

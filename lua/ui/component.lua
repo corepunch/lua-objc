@@ -181,7 +181,14 @@ local function instantiate(node, component, isBuiltin, depth)
 		error("component <" .. node.tag .. "> takes no content: <" .. content[1].tag .. ">")
 	end
 	for name, value in pairs(node.attrs) do
-		if not (module.props and module.props[name] ~= nil) then root.attrs[name] = value end
+		if not (module.props and module.props[name] ~= nil) then
+			root.attrs[name] = value
+			if root.references then root.references[name] = nil end
+			if node.references and node.references[name] then
+				root.references = root.references or {}
+				root.references[name] = node.references[name]
+			end
+		end
 	end
 	-- The component's own tags resolve from its folder.
 	return expand({ root }, component.dir, isBuiltin, depth + 1)[1]

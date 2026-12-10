@@ -68,7 +68,9 @@ end
 local api = YouTube.new(http, ns.json_parse, "test")
 api.popular = function(_, done) done({}) end
 api.videoDetails = function(_, _, done) done({description = "The first line.\nMore about the clip."}) end
-api.comments = function(_, _, _, _, done) done({}) end
+api.comments = function(_, _, _, _, done)
+	done({{id = "test-comment", author = "@GoogleDevelopers", text = "@sectionSize", likes = 1, replyCount = 0}})
+end
 local signInDone
 local fakeAccount = {signIn = function(_, done) signInDone = done end}
 local savedMarks = {}
@@ -185,10 +187,10 @@ t.expect(queued[6].cancelled, "closing a tab cancels its request")
 queued[6].done(nil)
 t.assertEqual(#app.tabs, 1)
 
-local originalLoad = WebPage.loadHTML
+local originalLoad = WebPage.loadURL
 local navigations = {}
-WebPage.loadHTML = function(_, html, origin)
-	table.insert(navigations, {html = html, origin = origin})
+WebPage.loadURL = function(_, url, headers)
+	table.insert(navigations, {url = url, headers = headers})
 end
 first.page:data().actions["play-M7lc1UVf-VE"]()
 local player = assert(first.player)
@@ -309,9 +311,9 @@ t.assertEqual(#requests, previous, "a late callback after cancellation is ignore
 t.assertEqual(player.video.id, "M7lc1UVf-VE")
 t.expect(#(player.window.tabbedWindows or {}) <= 1, "the native tab group gains no playback window")
 t.expect(web.suspendsMediaWhenHidden, "playback suspends when the tab is hidden")
-t.expect(navigations[1].html:find("https://www.youtube.com/embed/M7lc1UVf-VE?", 1, true) ~= nil)
-t.expect(navigations[1].html:find("controls=0&amp;autoplay=1", 1, true) ~= nil)
-t.assertEqual(navigations[1].origin, "https://org.luaobjc.youtube-browser")
+t.assertEqual(navigations[1].url, "https://www.youtube.com/embed/M7lc1UVf-VE?autoplay=1")
+t.assertEqual(navigations[1].headers.Referer, "https://org.luaobjc.youtube-browser")
+t.expect(web.configuration.preferences.elementFullscreenEnabled, "YouTube can present its fullscreen player")
 native._invokeAction(watchBack)
 t.expect(not first.watching and first.actions.canGoForward(), "Back restores the source results")
 t.assertEqual(first.window.title, "new query")
@@ -331,7 +333,13 @@ t.assertEqual(first.player, player)
 t.assertEqual(first.player.content.refs.web, web, "other videos reuse the same native player")
 t.assertEqual(#navigations, 2)
 t.assertEqual(savedHistory[1].id, "aqz-KE-bpKQ", "the most recently opened video leads local history")
-t.expect(player.details.view.refs.descriptionToggle ~= nil, "video descriptions can expand")
+t.assertEqual(player.details.view.refs.description.text, "The first line.\nMore about the clip.",
+	"the About card displays the complete multiline description immediately")
+t.expect(player.details.view.refs["comment-test-comment"] ~= nil, "the native watch page renders @handles")
+for _, lines in ipairs({true, false}) do
+	t.assertEqual(native._testScrollWheel(web, -2, 0, lines), player.refs.watchScroll,
+		"scrolling over the video reaches the watch page")
+end
 first.page.tab:finish({first.page.tab.rows[1],
 	{id = "G-YNNJIe2Vk", title = "Third result"},
 	{id = "dQw4w9WgXcQ", title = "Fourth result"},
@@ -426,7 +434,7 @@ t.expect(not first.actions.canGoForward(), "closing playback clears the source's
 t.assertEqual(#app.tabs, 0, "closing the window closes both browse and watch pages")
 t.expect(not menuItem("Video", "Bookmark").enabled, "closing playback disables video commands")
 t.expect(player.content:isDisposed(), "closing playback unmounts the WebView")
-WebPage.loadHTML = originalLoad
+WebPage.loadURL = originalLoad
 
 local noKey = YouTube.new(http, ns.json_parse, nil)
 local unconfigured = Controller.new(noKey, fakeAccount, fakeLibrary)

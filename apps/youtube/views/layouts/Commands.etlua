@@ -12,8 +12,5 @@
 		<MenuItem title="Dislike in Video Browser" action="dislike" validate="disliked" />
 		<MenuItem title="Bookmark" action="bookmark" validate="bookmarked" />
 		<MenuItem title="Copy Video Link" action="copyLink" validate="hasVideo" />
-		<Separator />
-		<MenuItem title="Keep Playback Bar Visible" action="pinPlaybackBar" validate="playbackPinned" />
-		<MenuItem title="Use YouTube Controls" action="standardControls" validate="youtubeControls" />
 	</CommandMenu>
 </Commands>

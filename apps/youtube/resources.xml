@@ -23,8 +23,6 @@
 	<Number id="sidebarWidth" value="188" />
 	<Number id="sidebarAvatarSize" value="28" />
 	<Number id="sidebarAvatarRadius" value="14" />
-	<Number id="playbackBarHeight" value="38" />
-	<Number id="playbackTimeWidth" value="110" />
 	<Number id="suggestionWidth" value="220" />
 	<Number id="suggestionHeight" value="124" />
 	<Number id="suggestionSpacing" value="12" />
@@ -38,4 +36,6 @@
 	<Number id="replyIndent" value="20" />
 	<Number id="thumbnailOverlayPadding" value="5" />
 	<Number id="contentPadding" value="12" />
+	<Number id="aboutWidth" value="540" />
+	<Number id="aboutCornerRadius" value="10" />
 </Resources>

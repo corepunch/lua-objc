@@ -108,13 +108,6 @@ function WebPage:loadURL(url, headers)
 	end
 end
 
--- Load a local document. Its base URL also determines the referrer of embeds.
-function WebPage:loadHTML(html, baseURL)
-	assert(type(html) == "string", "loadHTML requires a document")
-	assert(self._nativeAction, "WebPage is not attached to a WebView")
-	self._nativeAction("loadHTML", html, baseURL)
-end
-
 -- Called by native layer as page loads
 function WebPage:_setProgress(value)
 	self.progress = math.max(0, math.min(1, value or 0))
@@ -271,7 +264,8 @@ function WebPage.install(ns, bridge, applyLayout)
 	--- @tag WebView
 	--- @prop page table optional. Observable `ui.webpage` state object.
 	--- @prop url string optional. Initial URL when no page object is supplied.
-	--- @prop onMessage function optional. Receives main-frame strings posted to window.webkit.messageHandlers.lua.
+	--- @prop scrollDisabled boolean optional. Leaves scrolling to the enclosing page.
+	--- @prop allowsElementFullscreen boolean optional. Allows a page to enter fullscreen using WebKit.
 	--- @prop allowsMagnification boolean optional. Pinch to magnify (macOS).
 	--- @prop allowsMediaAutoplay boolean optional. Allows a page to start media without a gesture inside the view.
 	--- @prop suspendsMediaWhenHidden boolean optional. Suspends media while the containing macOS window or tab is hidden.
@@ -286,12 +280,13 @@ function WebPage.install(ns, bridge, applyLayout)
 		local view = bridge._webView(url, function(event, value)
 			local target = weakPage[1]
 			if target then target:_nativeEvent(event, value) end
-		end, props.allowsMediaAutoplay == true, props.onMessage)
+		end, props.allowsMediaAutoplay == true, props.allowsElementFullscreen == true)
 		view.allowsBackForwardNavigationGestures = props.allowsBackForwardNavigation ~= false
 		if ns.platform == "AppKit" and props.suspendsMediaWhenHidden then view.suspendsMediaWhenHidden = true end
 		if props.allowsMagnification ~= nil then
 			bridge._webViewAction(view, "allowsMagnification", props.allowsMagnification)
 		end
+		if props.scrollDisabled then view.scrollDisabled = true end
 		if props.pageZoom then view.pageZoom = props.pageZoom end
 		if props.contentBackground == "hidden" then bridge._webViewAction(view, "hideBackground") end
 		if page then page:_attachNative(view, bridge._webViewAction) end

@@ -1,6 +1,7 @@
 <VStack alignment="leading" spacing="@headingPadding" maxWidth="infinity">
+	<Label text="About" weight="semibold" size="@sectionSize" />
 	<VStack alignment="leading" spacing="@cardSpacing" padding="@contentPadding"
-		background="controlBackground" cornerRadius="@thumbnailCornerRadius" maxWidth="infinity">
+		background="controlBackground" cornerRadius="@aboutCornerRadius" maxWidth="@aboutWidth">
 		<% if video.loading then %>
 		<Label text="Loading description…" color="secondary" />
 		<% elseif video.error then %>
@@ -14,12 +15,8 @@
 			<Label text="<%= video.details.publishedAt:sub(1, 10) %>" color="secondary" />
 			<% end %>
 		</HStack>
-		<% local text = video.expanded and video.details.description or video.preview %>
-		<Paragraph text="<%= text ~= '' and text or 'No description' %>" maxWidth="infinity" />
-		<% if video.preview ~= video.details.description then %>
-		<Button id="descriptionToggle" title="<%= video.expanded and 'Show Less' or 'Show More' %>"
-			action="toggleDescription" style="plain" foregroundStyle="accent" />
-		<% end %>
+		<Paragraph id="description" text="<%= video.details.description ~= '' and video.details.description or 'No description' %>"
+			color="secondary" maxWidth="infinity" />
 		<% end %>
 	</VStack>
 	<HStack alignment="center" spacing="@commentSpacing" maxWidth="infinity">

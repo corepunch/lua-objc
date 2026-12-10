@@ -34,14 +34,14 @@
        local entryTop = index == 1 and earlierEntries == 0 and 0 or "@textGap"
   %>
   <% if entry.kind == "banner" then %>
-  <VStack id="entry_<%= index %>" spacing="<%= PAGE.creditGap %>" alignment="leading" maxWidth="infinity" paddingTop="<%= entryTop %>">
+  <VStack id="entry_<%= index %>" spacing="<%= PAGE.creditGap %>" alignment="leading" maxWidth="infinity" paddingTop="<%- entryTop %>">
     <Label id="bannerTitle_<%= index %>" text="<%= entry.title %>" size="<%= size + PAGE.titleExtra %>" weight="bold" design="<%= reading.font %>" color="<%= reading.primary %>" alignment="leading" lines="0" />
     <% for lineIndex, line in ipairs(entry.lines) do %>
     <Label id="bannerLine_<%= index %>_<%= lineIndex %>" text="<%= line %>" size="<%= size - PAGE.creditReduction %>" design="<%= reading.font %>" color="<%= reading.secondary %>" alignment="leading" lines="0" />
     <% end %>
   </VStack>
   <% elseif entry.kind == "scene" then %>
-  <VStack id="entry_<%= index %>" spacing="@textGap" alignment="leading" maxWidth="infinity" paddingTop="<%= entryTop %>">
+  <VStack id="entry_<%= index %>" spacing="@textGap" alignment="leading" maxWidth="infinity" paddingTop="<%- entryTop %>">
     <Label id="sceneTitle_<%= index %>" text="<%= entry.title %>" size="<%= size + 9 %>" design="<%= reading.font %>" weight="semibold" color="<%= reading.primary %>" lines="0" <%- waiting(index) %> />
     <% for paragraphIndex, paragraph in ipairs(entry.paragraphs) do %>
     <Paragraph id="paragraph_<%= index %>_<%= paragraphIndex %>" text="<%= paragraph %>" size="<%= size %>" design="<%= reading.font %>" color="<%= reading.primary %>" lineSpacing="<%= lead %>" firstLineIndent="<%= PAGE.firstLineIndent %>" alignment="<%= reading.alignment %>" hyphenation="<%= hyphenate %>" <%- revealed(index, paragraphIndex) %>>
@@ -57,7 +57,7 @@
     </HStack>
   </VStack>
   <% else %>
-  <VStack id="entry_<%= index %>" spacing="@textGap" alignment="leading" maxWidth="infinity" paddingTop="<%= entryTop %>">
+  <VStack id="entry_<%= index %>" spacing="@textGap" alignment="leading" maxWidth="infinity" paddingTop="<%- entryTop %>">
     <% for paragraphIndex, paragraph in ipairs(entry.paragraphs) do %>
     <Paragraph id="paragraph_<%= index %>_<%= paragraphIndex %>" text="<%= paragraph %>" size="<%= size %>" design="<%= reading.font %>" color="<%= reading.primary %>" lineSpacing="<%= lead %>" firstLineIndent="<%= PAGE.firstLineIndent %>" alignment="<%= reading.alignment %>" hyphenation="<%= hyphenate %>" <%- revealed(index, paragraphIndex) %>>
       <%- partial("ProseQuotes.etlua", { paragraph = paragraph, quoteRanges = quoteRanges }) %>

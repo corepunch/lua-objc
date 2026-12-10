@@ -1,19 +1,10 @@
 local WatchDetails = {}
 WatchDetails.__index = WatchDetails
 
-local PREVIEW_CHARACTERS = 220
-
 local function countLabel(value)
 	if not value then return nil end
 	local formatted = tostring(value):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
 	return formatted
-end
-
-local function descriptionPreview(text)
-	local first = text:match("^([^\r\n]*)")
-	if first == "" then first = text:match("^%s*([^\r\n]+)") or text end
-	local boundary = utf8.offset(first, PREVIEW_CHARACTERS + 1)
-	return boundary and first:sub(1, boundary - 1) or first
 end
 
 local orders = {
@@ -47,7 +38,6 @@ end
 function WatchDetails:render()
 	local video, comments = self.video, self.comments
 	local actions = {
-		toggleDescription = function() video.expanded = not video.expanded; self:render() end,
 		moreComments = function() self:loadComments(comments.nextPage) end,
 	}
 	for _, order in ipairs(orders) do
@@ -85,7 +75,6 @@ function WatchDetails:open(id)
 			video.loading, video.error, video.request = false, message, nil
 			if details then
 				video.details = details
-				video.preview = descriptionPreview(details.description)
 				video.views = countLabel(details.views)
 				video.commentCount = countLabel(details.commentCount)
 			end

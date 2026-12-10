@@ -9,6 +9,7 @@
 
 @interface LuaWebView : WKWebView <WKNavigationDelegate>
 @property(nonatomic, strong) LuaReg *stateCallback;
+@property(nonatomic) BOOL scrollDisabled;
 #if !TARGET_OS_IPHONE
 @property(nonatomic) BOOL suspendsMediaWhenHidden;
 @property(nonatomic) BOOL mediaSuspended;
@@ -23,22 +24,6 @@ static void webview_call(LuaReg *reg, int count, const char *context, void (^pus
 	if (lua_pcall(L, count, 0, 0) != LUA_OK) report_lua_error(L, context);
 }
 
-// A page opts in to string messages from its main document. Embedded frames
-// cannot invoke the Lua action, and the handler has no reference to the view.
-@interface LuaWebMessageHandler : NSObject <WKScriptMessageHandler>
-@property(nonatomic, strong) LuaReg *callback;
-@end
-@implementation LuaWebMessageHandler
-- (void)userContentController:(__unused WKUserContentController *)controller
-	didReceiveScriptMessage:(WKScriptMessage *)message {
-	if (!message.frameInfo.mainFrame || ![message.body isKindOfClass:NSString.class]) return;
-	webview_call(self.callback, 1, "WebView message callback", ^(lua_State *L) {
-		NSData *bytes = [(NSString *)message.body dataUsingEncoding:NSUTF8StringEncoding];
-		lua_pushlstring(L, bytes.bytes, bytes.length);
-	});
-}
-@end
-
 @implementation LuaWebView
 - (instancetype)initWithFrame:(CGRect)frame configuration:(WKWebViewConfiguration *)configuration {
 	self = [super initWithFrame:frame configuration:configuration];
@@ -48,6 +33,19 @@ static void webview_call(LuaReg *reg, int count, const char *context, void (^pus
 }
 - (void)dealloc { [self removeObserver:self forKeyPath:@"estimatedProgress"]; }
 #if !TARGET_OS_IPHONE
+// WebKit hit-tests its own descendants. A fixed embed gives the wheel to its
+// page while every other event continues through the normal WebKit hit test.
+- (NSView *)hitTest:(NSPoint)point {
+	NSView *hit = [super hitTest:point];
+	if (hit && self.scrollDisabled && NSApp.currentEvent.type == NSEventTypeScrollWheel
+		&& self.enclosingScrollView) return self;
+	return hit;
+}
+- (void)scrollWheel:(NSEvent *)event {
+	NSScrollView *parent = self.enclosingScrollView;
+	if (self.scrollDisabled && parent) [parent scrollWheel:event];
+	else [super scrollWheel:event];
+}
 - (void)updateMediaVisibility {
 	NSWindow *window = self.window;
 	NSWindow *selected = window.tabGroup.selectedWindow;
@@ -70,6 +68,11 @@ static void webview_call(LuaReg *reg, int count, const char *context, void (^pus
 			name:NSWindowDidChangeOcclusionStateNotification object:self.window];
 	}
 	[self updateMediaVisibility];
+}
+#else
+- (void)setScrollDisabled:(BOOL)disabled {
+	_scrollDisabled = disabled;
+	self.scrollView.scrollEnabled = !disabled;
 }
 #endif
 - (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object
@@ -116,17 +119,13 @@ static void webview_call(LuaReg *reg, int count, const char *context, void (^pus
 }
 @end
 
-// _webView(url, onState, allowsMediaAutoplay, onMessage) -> view
+// _webView(url, onState, allowsMediaAutoplay, allowsElementFullscreen) -> view
 static int bridge_webview(lua_State *L) {
 	const char *url = luaL_checkstring(L, 1);
 	luaL_checktype(L, 2, LUA_TFUNCTION);
 	WKWebViewConfiguration *config = [WKWebViewConfiguration new];
 	if (lua_toboolean(L, 3)) config.mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypeNone;
-	if (lua_isfunction(L, 4)) {
-		LuaWebMessageHandler *handler = [LuaWebMessageHandler new];
-		handler.callback = lua_reg_create(L, 4, YES);
-		[config.userContentController addScriptMessageHandler:handler name:@"lua"];
-	}
+	config.preferences.elementFullscreenEnabled = lua_toboolean(L, 4);
 	LuaWebView *view = [[LuaWebView alloc] initWithFrame:CGRectZero configuration:config];
 	view.stateCallback = lua_reg_create(L, 2, YES);
 	view.navigationDelegate = view;
@@ -140,7 +139,7 @@ static int bridge_webview(lua_State *L) {
 	return 1;
 }
 
-// _webViewAction(view, action, ...): back, forward, reload, stop, load(url, headers), loadHTML(html, baseURL),
+// _webViewAction(view, action, ...): back, forward, reload, stop, load(url, headers),
 // evaluateJavaScript(script, callback), find(query, backwards, caseSensitive,
 // wraps, callback), setPageZoom(zoom), hideBackground and, on the Mac,
 // setMagnification(scale) and allowsMagnification(enabled). iOS has no
@@ -167,10 +166,6 @@ static int bridge_webview_action(lua_State *L) {
 			}
 		}
 		[view loadRequest:request];
-	} else if (strcmp(action, "loadHTML") == 0) {
-		NSString *html = @(luaL_checkstring(L, 3));
-		const char *baseURL = luaL_optstring(L, 4, NULL);
-		[view loadHTMLString:html baseURL:baseURL ? [NSURL URLWithString:@(baseURL)] : nil];
 	} else if (strcmp(action, "evaluateJavaScript") == 0) {
 		NSString *script = @(luaL_checkstring(L, 3));
 		LuaReg *callback = lua_isfunction(L, 4) ? lua_reg_create(L, 4, YES) : nil;

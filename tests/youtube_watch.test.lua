@@ -1,7 +1,6 @@
 local t = require("TestKit")
 local ns = require("AppKit")
 local YouTube = require("apps.youtube.services.YouTube")
-local Playback = require("apps.youtube.controllers.Playback")
 local WatchDetails = require("apps.youtube.controllers.WatchDetails")
 
 local requests = {}
@@ -69,48 +68,10 @@ t.assertEqual(#rendered.comments.rows, 0)
 details:close()
 t.expect(latest().cancelled)
 
-local loaded, pending, scripts = {}, {}, {}
-local sample = {load = 1, ready = true, time = 25.5, duration = 150, state = 1}
-local page = {
-	loadHTML = function(_, html, origin) table.insert(loaded, {html = html, origin = origin}) end,
-	evaluateJavaScript = function(_, script, done)
-		table.insert(scripts, script)
-		if done then done(ns._jsonEncode(sample)) end
-	end,
-}
-local refs = {playPause = {}, seek = {}, playbackTime = {}, playbackBar = {hidden = true}}
-local playback = Playback.new(page, refs, ns.json_parse,
-	function(_, done) table.insert(pending, done) end, function() end)
-playback:open(id, nil, true)
-t.assertEqual(#pending, 0, "hidden controls do not poll")
-t.expect(loaded[1].html:find("controls=0&amp;autoplay=1", 1, true) ~= nil)
-playback:hover(true)
-t.expect(not refs.playbackBar.hidden and refs.seek.enabled)
-t.assertEqual(refs.seek.doubleValue, 25.5)
-t.assertEqual(refs.playbackTime.stringValue, "0:25 / 2:30")
-playback:seek(42)
-t.expect(scripts[#scripts]:find("(42)", 1, true) ~= nil)
-playback:hover(false)
-t.expect(refs.playbackBar.hidden, "pointer exit hides the native bar synchronously")
-local scriptCount = #scripts
-pending[1]()
-t.assertEqual(#scripts, scriptCount, "a queued refresh does no work after pointer exit")
-sample.state = 2
-playback:hover(true)
-local pausedTimers = #pending
-playback:changed("1")
-t.assertEqual(#pending, pausedTimers, "paused controls wait for player events")
-local pausedCalls = #scripts
-playback:changed("0")
-t.assertEqual(#scripts, pausedCalls, "events from the previous document are ignored")
-sample.state = 1
-playback:changed("1")
-t.assertEqual(#pending, pausedTimers + 1, "resuming playback restarts the visible clock")
-playback:toggleStandard()
-t.expect(loaded[2].html:find("controls=1&amp;autoplay=1&amp;start=25", 1, true) ~= nil)
-t.assertEqual(loaded[2].origin, "https://org.luaobjc.youtube-browser")
-playback:hover(true)
-t.expect(refs.playbackBar.hidden, "the native bar is hidden in YouTube controls mode")
-playback:close()
+local url, headers = YouTube.embed(id, false)
+t.assertEqual(url, "https://www.youtube.com/embed/" .. id, "the embed uses YouTube’s default controls")
+t.assertEqual(headers.Referer, "https://org.luaobjc.youtube-browser")
+t.assertEqual((YouTube.embed(id, true)), url .. "?autoplay=1")
+t.assertThrows(function() YouTube.embed("../watch") end)
 
 os.exit(t.summary() and 0 or 1)

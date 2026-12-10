@@ -68,6 +68,14 @@ t.assertEqual(literal.text, "a@gap", "a reference inside a longer string is a li
 local mail = render('<Label text="igor@example.com" />')
 t.assertEqual(mail.text, "igor@example.com", "an address is a literal")
 
+for _, handle in ipairs({"@GoogleDevelopers", "@title", "@title & friends", "&#64;title"}) do
+	local label = render('<Label text="<%= author %>" />', {author = handle})
+	t.assertEqual(label.text, handle, "escaped content remains literal with resources in scope")
+end
+
+t.assertEqual(render('<Label text="<%= prefix %>title" />', {prefix = "@"}).text, "@title",
+	"an interpolated prefix cannot turn the following text into a resource lookup")
+
 -- The app's file loads from disk.
 local path = os.tmpname()
 local file = assert(io.open(path, "w"))

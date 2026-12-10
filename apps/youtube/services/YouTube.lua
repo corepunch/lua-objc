@@ -324,14 +324,11 @@ function YouTube:replies(commentID, pageToken, done)
 		end)
 end
 
-function YouTube.embed(id, options)
+function YouTube.embed(id, autoplay)
 	assert(isVideoID(id), "Invalid YouTube video ID")
 	local url = "https://www.youtube.com/embed/" .. id
-		.. "?enablejsapi=1&origin=" .. encode(REFERER)
-		.. "&controls=" .. (options.standard and "1" or "0")
-		.. "&autoplay=" .. (options.autoplay and "1" or "0")
-	if options.start and options.start >= 1 then url = url .. "&start=" .. math.floor(options.start) end
-	return url, REFERER
+	if autoplay then url = url .. "?autoplay=1" end
+	return url, {Referer = REFERER}
 end
 
 function YouTube.watchURL(id)

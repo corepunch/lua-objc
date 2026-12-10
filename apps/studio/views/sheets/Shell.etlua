@@ -1,4 +1,4 @@
-<Sheet width="<%= widthResource or '@sheetWidth' %>" height="<%= heightResource or '@sheetHeight' %>">
+<Sheet width="@sheetWidth" height="@sheetHeight">
 	<%- partial("../layouts/SheetResources.etlua") %>
 	<VStack id="content" maxWidth="infinity" maxHeight="infinity" />
 </Sheet>

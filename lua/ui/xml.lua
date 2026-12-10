@@ -38,8 +38,9 @@ local SANDBOX = {
     math = math, string = string, table = table, utf8 = utf8,
 }
 
-local HTML_ENTITIES = { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&#039;" }
-local function escapeHTML(text) return (tostring(text):gsub("[\"><'&]", HTML_ENTITIES)) end
+-- An escaped @ is literal data. Only an @ written in the template starts a resource reference.
+local HTML_ENTITIES = { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&#039;", ["@"] = "&#64;" }
+local function escapeHTML(text) return (tostring(text):gsub("[\"><'&@]", HTML_ENTITIES)) end
 
 local function renderTemplate(src, data, sourceName)
     local parser = etlua.Parser()
@@ -83,14 +84,16 @@ end
 -- ── Minimal XML parser ────────────────────────────────────────────────────
 
 local function parseAttrs(attrStr)
-    local attrs = {}
-    for key, val in attrStr:gmatch('%s+([%w_:%-]+)%s*=%s*"([^"]*)"') do
-        attrs[key] = decodeXMLText(val)
+    local attrs, references = {}, nil
+    for key, _, raw in attrStr:gmatch("%s+([%w_:%-]+)%s*=%s*(['\"])(.-)%2") do
+        attrs[key] = decodeXMLText(raw)
+        local name = raw:match("^@([%a_][%w_]*)$")
+        if name then
+            references = references or {}
+            references[key] = name
+        end
     end
-    for key, val in attrStr:gmatch("%s+([%w_:%-]+)%s*=%s*'([^']*)'") do
-        attrs[key] = decodeXMLText(val)
-    end
-    return attrs
+    return attrs, references
 end
 
 local function parseXML(src, opts)
@@ -168,9 +171,9 @@ local function parseXML(src, opts)
 
             local tag, rest = inner:match("^([%w_%-%.]+)(.*)$")
             if not tag then error("xml: bad tag near pos " .. lt) end
-            local attrs = parseAttrs(rest or "")
+            local attrs, references = parseAttrs(rest or "")
 
-            local node = { kind = "element", tag = tag, attrs = attrs, children = {} }
+            local node = { kind = "element", tag = tag, attrs = attrs, references = references, children = {} }
             table.insert(current().children, node)
 
             if not selfClose then
@@ -1803,10 +1806,11 @@ local TAG_SCHEMA = {
             pageZoom = "num",
             allowsMagnification = "bool",
             allowsMediaAutoplay = "bool",
+            allowsElementFullscreen = "bool",
+            scrollDisabled = "bool",
             suspendsMediaWhenHidden = "bool",
         },
         transform = function(props, attrs)
-            bindActions(props, attrs, { "onMessage" })
             if type(props.page) == "string" and renderData then
                 props.page = renderData[props.page]
             end

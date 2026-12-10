@@ -124,16 +124,16 @@ function Resources.resolve(nodes, inherited)
 			if node.kind ~= "element" or node.tag ~= "Resources" then
 				if node.kind == "element" then
 					local own = extend(node.children, scope)
-					for key, value in pairs(node.attrs) do
-						local name = type(value) == "string" and own[ANY] and value:match("^@([%a_][%w_]*)$")
-						if name then
+					if node.references and own[ANY] then
+						for key, name in pairs(node.references) do
 							local resolved = own[name]
 							if resolved == nil then
-								error("xml: <" .. node.tag .. "> " .. key .. "=\"" .. value
+								error("xml: <" .. node.tag .. "> " .. key .. "=\"@" .. name
 									.. "\" names a resource that is not declared", 0)
 							end
 							node.attrs[key] = resolved
 						end
+						node.references = nil
 					end
 					node.children = visit(node.children, own)
 				end
