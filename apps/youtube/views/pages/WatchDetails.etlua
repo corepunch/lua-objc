@@ -1,73 +1,76 @@
-<VStack alignment="leading" spacing="@headingPadding" maxWidth="infinity">
-	<Label text="About" weight="semibold" size="@sectionSize" />
-	<VStack alignment="leading" spacing="@cardSpacing" padding="@contentPadding"
-		background="controlBackground" cornerRadius="@aboutCornerRadius" maxWidth="@aboutWidth">
-		<% if video.loading then %>
-		<Label text="Loading description…" color="secondary" />
-		<% elseif video.error then %>
-		<Label text="<%= video.error %>" color="secondary" lines="0" maxWidth="infinity" />
-		<% elseif video.details then %>
-		<HStack alignment="center" spacing="@commentSpacing">
-			<% if video.views then %>
-			<Label text="<%= video.views %> views" weight="semibold" />
+<HStack alignment="top" spacing="@watchDetailsSpacing" maxWidth="infinity">
+	<VStack id="watchAbout" alignment="leading" spacing="@headingPadding"
+		maxWidth="infinity" flexGrow="1" flexBasis="0" flexShrink="1">
+		<Label text="About" weight="semibold" size="@sectionSize" />
+		<VStack alignment="leading" spacing="@cardSpacing" padding="@contentPadding"
+			background="controlBackground" cornerRadius="@aboutCornerRadius" maxWidth="infinity">
+			<% if video.loading then %>
+			<Label text="Loading description…" color="secondary" />
+			<% elseif video.error then %>
+			<Label text="<%= video.error %>" color="secondary" lines="0" maxWidth="infinity" />
+			<% elseif video.details then %>
+			<% local views = video.views and (video.views .. ' views')
+			local date = video.details.publishedAt and video.details.publishedAt:sub(1, 10)
+			local metadata = views and date and (views .. ' · ' .. date) or views or date %>
+			<% if metadata then %>
+			<Label text="<%= metadata %>" color="secondary" lines="0" maxWidth="infinity" />
 			<% end %>
-			<% if video.details.publishedAt then %>
-			<Label text="<%= video.details.publishedAt:sub(1, 10) %>" color="secondary" />
+			<Paragraph id="description" text="<%= video.details.description ~= '' and video.details.description or 'No description' %>"
+				color="secondary" maxWidth="infinity" />
+			<% end %>
+		</VStack>
+	</VStack>
+	<VStack id="watchComments" alignment="leading" spacing="@headingPadding"
+		maxWidth="infinity" flexGrow="1" flexBasis="0" flexShrink="1">
+		<HStack alignment="center" spacing="@commentSpacing" maxWidth="infinity">
+			<Label text="<%= video.commentCount and (video.commentCount .. ' Comments') or 'Comments' %>"
+				weight="semibold" size="@sectionSize" lines="0" maxWidth="infinity" flexGrow="1" flexBasis="0" />
+			<% if not comments.disabled then %>
+			<Menu systemImage="arrow.up.arrow.down" accessibilityLabel="Sort comments" style="plain">
+				<% for _, order in ipairs(orders) do %>
+				<MenuItem title="<%= order.title %>" action="sort-<%= order.id %>" checked="<%= comments.order == order.id %>" />
+				<% end %>
+			</Menu>
 			<% end %>
 		</HStack>
-		<Paragraph id="description" text="<%= video.details.description ~= '' and video.details.description or 'No description' %>"
-			color="secondary" maxWidth="infinity" />
-		<% end %>
-	</VStack>
-	<HStack alignment="center" spacing="@commentSpacing" maxWidth="infinity">
-		<Label text="<%= video.commentCount and (video.commentCount .. ' Comments') or 'Comments' %>"
-			weight="semibold" size="@sectionSize" />
-		<Spacer />
-		<% if not comments.disabled then %>
-		<Menu systemImage="arrow.up.arrow.down" accessibilityLabel="Sort comments" style="plain">
-			<% for _, order in ipairs(orders) do %>
-			<MenuItem title="<%= order.title %>" action="sort-<%= order.id %>" checked="<%= comments.order == order.id %>" />
+		<% for _, row in ipairs(comments.rows) do %>
+		<VStack id="comment-<%= row.id %>" alignment="leading" spacing="@cardSpacing" maxWidth="infinity">
+			<%- partial("../components/Comment.etlua", {row = row}) %>
+			<% local replies = comments.replies[row.id] %>
+			<% if row.replyCount > 0 then %>
+			<Button title="<%= replies and replies.expanded and 'Hide Replies'
+				or (row.replyCount == 1 and '1 Reply' or (row.replyCount .. ' Replies')) %>"
+				action="replies-<%= row.id %>" style="plain" foregroundStyle="accent" />
 			<% end %>
-		</Menu>
-		<% end %>
-	</HStack>
-	<% for _, row in ipairs(comments.rows) do %>
-	<VStack id="comment-<%= row.id %>" alignment="leading" spacing="@cardSpacing" maxWidth="infinity">
-		<%- partial("../components/Comment.etlua", {row = row}) %>
-		<% local replies = comments.replies[row.id] %>
-		<% if row.replyCount > 0 then %>
-		<Button title="<%= replies and replies.expanded and 'Hide Replies'
-			or (row.replyCount == 1 and '1 Reply' or (row.replyCount .. ' Replies')) %>"
-			action="replies-<%= row.id %>" style="plain" foregroundStyle="accent" />
-		<% end %>
-		<% if replies and replies.expanded then %>
-		<VStack alignment="leading" paddingLeading="@replyIndent" spacing="@headingPadding" maxWidth="infinity">
-			<% for _, reply in ipairs(replies.rows) do %>
-			<%- partial("../components/Comment.etlua", {row = reply}) %>
-			<% end %>
-			<% if replies.request then %>
-			<Label text="Loading replies…" color="secondary" />
-			<% elseif replies.message or replies.nextPage then %>
-			<% if replies.message then %>
-			<Label text="<%= replies.message %>" color="secondary" lines="0" maxWidth="infinity" />
-			<% end %>
-			<Button title="<%= replies.message and 'Retry Replies' or 'More Replies' %>"
-				action="more-replies-<%= row.id %>" style="plain" foregroundStyle="accent" />
+			<% if replies and replies.expanded then %>
+			<VStack alignment="leading" paddingLeading="@replyIndent" spacing="@headingPadding" maxWidth="infinity">
+				<% for _, reply in ipairs(replies.rows) do %>
+				<%- partial("../components/Comment.etlua", {row = reply}) %>
+				<% end %>
+				<% if replies.request then %>
+				<Label text="Loading replies…" color="secondary" />
+				<% elseif replies.message or replies.nextPage then %>
+				<% if replies.message then %>
+				<Label text="<%= replies.message %>" color="secondary" lines="0" maxWidth="infinity" />
+				<% end %>
+				<Button title="<%= replies.message and 'Retry Replies' or 'More Replies' %>"
+					action="more-replies-<%= row.id %>" style="plain" foregroundStyle="accent" />
+				<% end %>
+			</VStack>
 			<% end %>
 		</VStack>
 		<% end %>
+		<% if comments.request then %>
+		<Label text="Loading comments…" color="secondary" />
+		<% elseif comments.message then %>
+		<Label text="<%= comments.message %>" color="secondary" lines="0" maxWidth="infinity" />
+		<% if not comments.disabled then %>
+		<Button title="Retry Comments" style="plain" foregroundStyle="accent" action="moreComments" />
+		<% end %>
+		<% elseif comments.nextPage then %>
+		<Button title="More Comments" style="plain" foregroundStyle="accent" action="moreComments" />
+		<% elseif #comments.rows == 0 then %>
+		<Label text="No comments yet" color="secondary" />
+		<% end %>
 	</VStack>
-	<% end %>
-	<% if comments.request then %>
-	<Label text="Loading comments…" color="secondary" />
-	<% elseif comments.message then %>
-	<Label text="<%= comments.message %>" color="secondary" lines="0" maxWidth="infinity" />
-	<% if not comments.disabled then %>
-	<Button title="Retry Comments" style="plain" foregroundStyle="accent" action="moreComments" />
-	<% end %>
-	<% elseif comments.nextPage then %>
-	<Button title="More Comments" style="plain" foregroundStyle="accent" action="moreComments" />
-	<% elseif #comments.rows == 0 then %>
-	<Label text="No comments yet" color="secondary" />
-	<% end %>
-</VStack>
+</HStack>

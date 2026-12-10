@@ -383,6 +383,16 @@ local previousSize = player.window.size
 for _, width in ipairs({620, 1000, 1500}) do
 	player.window.size = ns.Size(width, 660)
 	player.window:layout(width)
+	local watchDetails = player.details.view.refs
+	local about, comments = watchDetails.watchAbout, watchDetails.watchComments
+	local left, right = about.frameInWindow, comments.frameInWindow
+	t.expect(left.origin.x + left.size.width < right.origin.x and math.abs(left.size.width - right.size.width) <= 1,
+		"About and Comments retain two equally sized columns as the window resizes")
+	t.expect(math.abs(left.origin.y + left.size.height - right.origin.y - right.size.height) <= 1,
+		"the columns share a top edge")
+	t.expect(watchDetails.description.frame.size.width <= left.size.width
+		and watchDetails["comment-test-comment"].frame.size.width <= right.size.width,
+		"the description and comments stay within their respective columns")
 	local card = suggestionGrid.subviews[2].subviews[1]
 	local artwork = assert(player.suggestions.refs["suggestionArtwork-fixture0001"])
 	local metadata = assert(player.suggestions.refs["suggestionMetadata-fixture0001"])
