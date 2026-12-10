@@ -1,0 +1,4 @@
+<VStack alignment="leading" spacing="@headingPadding" maxWidth="infinity">
+	<%- partial("../components/CategoryHeading.etlua", {section = section}) %>
+	<%- partial("../components/VideoShelf.etlua", {section = section, index = 1, showDuration = true}) %>
+</VStack>

@@ -29,11 +29,7 @@
 	<Number id="sidebarSymbolScale" value="1.18" />
 	<Number id="sidebarAvatarSize" value="28" />
 	<Number id="sidebarAvatarRadius" value="14" />
-	<Number id="suggestionColumns" value="4" />
-	<Number id="suggestionSpacing" value="12" />
-	<Number id="suggestionFooterHeight" value="52" />
-	<Number id="suggestionTitleSize" value="13" />
-	<Number id="suggestionCaptionSize" value="12" />
+	<Number id="durationFontSize" value="12" />
 	<Number id="durationInset" value="5" />
 	<Number id="durationPaddingX" value="5" />
 	<Number id="durationPaddingY" value="2" />

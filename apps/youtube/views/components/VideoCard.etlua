@@ -2,7 +2,7 @@
 <Button style="plain" pointerStyle="link" action="play-<%= video.id %>" help="<%= video.title %>"
 	accessibilityLabel="Play <%= video.title %>, <%= video.channel %>" <% if menuAction then %>contextMenu="context-<%= video.id %>"<% end %> <% if shelf then %>width="@shelfCardWidth" height="@shelfCardHeight"<% else %>maxWidth="infinity" maxHeight="infinity"<% end %>>
 	<VStack spacing="@cardSpacing" alignment="leading" maxWidth="infinity" maxHeight="infinity">
-		<%- partial("Thumbnail.etlua", {video = video}) %>
+		<%- partial("Thumbnail.etlua", {video = video, showDuration = showDuration}) %>
 		<%- partial("VideoMetadata.etlua", {video = video, menuAction = menuAction}) %>
 	</VStack>
 </Button>

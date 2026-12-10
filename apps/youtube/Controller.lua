@@ -14,6 +14,7 @@ local WatchDetails = require("apps.youtube.controllers.WatchDetails")
 local App = require("data.app")
 local Online = require("apps.youtube.services.Online")
 local YouTube = require("apps.youtube.services.YouTube")
+local ChannelUploads = require("apps.youtube.services.ChannelUploads")
 local Subscriptions = require("apps.youtube.services.Subscriptions")
 local Library = require("apps.youtube.services.Library")
 local Features = require("apps.youtube.controllers.Features")
@@ -295,7 +296,7 @@ function Controller:toggleMark(player, flag)
 	local bookmarks = Marks:bookmarks()
 	for _, tab in ipairs(self.tabs) do
 		if tab.page.destination == "bookmarks" and not tab.featurePage then
-			tab.page:showLibrary(bookmarks, "bookmarks")
+			tab.page:showCollection(bookmarks, "bookmarks")
 		end
 	end
 end
@@ -387,7 +388,7 @@ end
 
 local function browseHistoryKey(page)
 	if not page.destination then return nil end
-	local suffix = page.destination == "category" and (":" .. page.route)
+	local suffix = (page.destination == "category" or page.destination == "suggested") and (":" .. page.route)
 		or page.destination == "search" and (":" .. page.tab.query) or ""
 	return "browse:" .. page.destination .. suffix
 end
@@ -440,7 +441,7 @@ function Controller:moveHistory(tab, direction)
 		local destination = entry.snapshot.destination
 		Model.bind(self.store)
 		if destination == "history" or destination == "bookmarks" then
-			tab.page:showLibrary(destination == "history" and History:recent() or Marks:bookmarks(), destination)
+			tab.page:showCollection(destination == "history" and History:recent() or Marks:bookmarks(), destination)
 		else
 			tab.page:restore(entry.snapshot)
 		end
@@ -455,6 +456,7 @@ function Controller:closeTab(tab)
 	if tab.featureToolbarScope then tab.featureToolbarScope:dispose() end
 	if tab.player then
 		tab.player.details:close()
+		if tab.player.cancelChannelUploads then tab.player.cancelChannelUploads() end
 		if tab.player.toolbarScope then tab.player.toolbarScope:dispose() end
 		tab.player = nil
 	end
@@ -492,7 +494,7 @@ function Controller:newTab(source, query)
 		account = function()
 			if self.accountPage:isVisible(tab) then return end
 			self:beginNavigation(tab, "browse:account")
-			tab.page:showLibrary({}, "account")
+			tab.page:showCollection({}, "account")
 			local email = tab.results.refs.accountEmail
 			if email then tab.window:focus(email) end
 		end,
@@ -510,11 +512,11 @@ function Controller:newTab(source, query)
 		end,
 		bookmarks = Model.bound(self.store, function()
 			self:beginNavigation(tab, "browse:bookmarks")
-			tab.page:showLibrary(Marks:bookmarks(), "bookmarks")
+			tab.page:showCollection(Marks:bookmarks(), "bookmarks")
 		end),
 		history = Model.bound(self.store, function()
 			self:beginNavigation(tab, "browse:history")
-			tab.page:showLibrary(History:recent(), "history")
+			tab.page:showCollection(History:recent(), "history")
 		end),
 		clearHistory = Model.bound(self.store, function()
 			local response = ns.Alert({title = "Clear Watch History?", parent = tab.window,
@@ -713,7 +715,8 @@ function Controller:showPlayer(tab)
 		player.refs = refs
 		local resources = function() return self.resources end
 		player.footer = Template.new(refs.footer, VIEWS .. "pages/PlayerFooter.etlua", ns, resources)
-		player.suggestions = Template.new(refs.suggestions, VIEWS .. "pages/Suggestions.etlua", ns, resources)
+		player.suggestions = Template.new(refs.suggestions, VIEWS .. "sections/WatchShelf.etlua", ns, resources)
+		player.channelShelf = Template.new(refs.moreFromChannel, VIEWS .. "sections/WatchShelf.etlua", ns, resources)
 		local details = Template.new(refs.watchDetails, VIEWS .. "pages/WatchDetails.etlua", ns, resources)
 		player.details = WatchDetails.new(self.api, details, player.scope, ns.Scope.withScope)
 	end)
@@ -756,17 +759,52 @@ function Controller:renderVideoDetails(player, message)
 	self:updateWatchToolbar(player)
 end
 
+local function renderWatchShelf(host, template, section, browse, play)
+	host.hidden = #section.videos == 0
+	if host.hidden then return end
+	local actions = {["category-" .. section.slug] = browse}
+	for _, row in ipairs(section.videos) do actions["play-" .. row.id] = function() play(row) end end
+	template:update({section = section, actions = actions})
+	template.refs.shelf1:scrollTo("top", false)
+end
+
 function Controller:updateSuggestions(player, source)
-	local tab = player.origin.page.tab
+	local origin = player.origin
+	local tab = origin.page.tab
 	source = source or tab.rows
-	if player.queueRows == source and player.queueVideo == player.video.id then return end
-	player.queueRows, player.queueVideo = source, player.video.id
-	local rows = tab:suggestions(player.video.id, source)
-	local actions = {}
-	for _, row in ipairs(rows) do
-		actions["play-" .. row.id] = function() self:play(row, player.origin) end
-	end
-	player.suggestions:update({rows = rows, actions = actions})
+	local id = player.video.id
+	if player.queueRows == source and player.queueVideo == id then return end
+	player.queueRows, player.queueVideo = source, id
+	local rows = tab:suggestions(id, source)
+	local route = "/suggested/" .. id
+	renderWatchShelf(player.refs.suggestions, player.suggestions,
+		{title = "Suggested", slug = "suggested", videos = rows}, function()
+		self:beginNavigation(origin, "browse:suggested:" .. route)
+		origin.page:showCollection(rows, "suggested", route)
+	end, function(row) self:play(row, origin, source) end)
+end
+
+function Controller:updateChannelShelf(player)
+	if player.cancelChannelUploads then player.cancelChannelUploads() end
+	player.refs.moreFromChannel.hidden = true
+	local origin, video = player.origin, player.video
+	if not video.channelId or video.channelId == "" then return end
+	player.cancelChannelUploads = ns.Scope.withScope(player.scope, ChannelUploads.load, self.api, video.channelId,
+		function(uploads, _, channel)
+			if not uploads or not channel then return end
+			local rows, seen = {}, {[video.id] = true}
+			for _, row in ipairs(uploads) do
+				if not seen[row.id] then
+					seen[row.id] = true
+					table.insert(rows, row)
+				end
+			end
+			renderWatchShelf(player.refs.moreFromChannel, player.channelShelf,
+				{title = "More From " .. channel.title, slug = "channel", videos = rows,
+					accessibilityLabel = "See all videos from " .. channel.title},
+				function() self:navigateFeature(origin, "channel", channel.id, channel) end,
+				function(row) self:play(row, origin, rows) end)
+		end)
 end
 
 function Controller:updateHistory(rows)
@@ -774,13 +812,13 @@ function Controller:updateHistory(rows)
 	History:replace(rows)
 	for _, tab in ipairs(self.tabs) do
 		if tab.page.destination == "history" and not tab.featurePage then
-			tab.page:showLibrary(rows, "history")
+			tab.page:showCollection(rows, "history")
 		end
 	end
 	return true
 end
 
-function Controller:play(row, origin)
+function Controller:play(row, origin, queue)
 	local tab = origin or self:activeTab()
 	local current = self:historyEntry(tab)
 	if current and current.key ~= "video:" .. row.id then
@@ -789,7 +827,7 @@ function Controller:play(row, origin)
 		tab.page:cancel()
 		self.features:cancel(tab)
 	end
-	self:displayVideo(row, tab)
+	self:displayVideo(row, tab, queue)
 end
 
 function Controller:displayVideo(row, tab, queue, restoring)
@@ -807,6 +845,7 @@ function Controller:displayVideo(row, tab, queue, restoring)
 	local autoplay = refs.watchScroll.contentSize.height > refs.web.frame.size.height / 2
 	player.page:loadURL(YouTube.embed(row.id, autoplay))
 	player.details:open(row.id)
+	self:updateChannelShelf(player)
 	if not restoring then
 		Model.bind(self.store)
 		self:updateHistory(History:visited(row))

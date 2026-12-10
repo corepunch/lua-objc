@@ -32,6 +32,7 @@ function Search:data()
 	local heading = self.category and self.category.title or destination == "bookmarks" and "Bookmarks"
 		or destination == "history" and "History"
 		or destination == "account" and "Account"
+		or destination == "suggested" and "Suggested"
 		or subscriptions and "Subscriptions"
 		or searching and (query ~= "" and "Results for “" .. query .. "”" or "Search")
 		or "Popular on YouTube"
@@ -52,9 +53,9 @@ function Search:cancel()
 	if pending and pending.cancel then pending.cancel() end
 end
 
-function Search:showLibrary(rows, destination)
+function Search:showCollection(rows, destination, route)
 	self:cancel()
-	self.destination, self.feed, self.notice, self.category, self.route = destination, nil, nil, nil, nil
+	self.destination, self.feed, self.notice, self.category, self.route = destination, nil, nil, nil, route
 	self.tab:begin("")
 	self.tab:finish(rows)
 	self.render()

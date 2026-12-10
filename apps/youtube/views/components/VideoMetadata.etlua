@@ -1,11 +1,6 @@
-<VStack <% if compact then %>id="suggestionMetadata-<%= video.id %>" height="@suggestionFooterHeight"<% else %>height="@cardFooterHeight"<% end %>
+<VStack height="@cardFooterHeight"
 	<% if menuAction then %>paddingTrailing="@videoMenuSpace"<% end %> spacing="@metadataSpacing" alignment="leading" maxWidth="infinity">
-	<Label text="<%= video.title %>" weight="semibold" <% if compact then %>size="@suggestionTitleSize"<% end %> lines="2" truncation="tail" maxWidth="infinity" />
-	<% if compact then %>
-	<Label text="<%= video.channel or '' %>" size="@suggestionCaptionSize" color="secondaryLabel"
-		maxWidth="infinity" truncation="tail" lines="1" />
-	<% else %>
+	<Label text="<%= video.title %>" weight="semibold" lines="2" truncation="tail" maxWidth="infinity" />
 	<Label text="<%= video.channel %>" color="secondary" truncation="tail" maxWidth="infinity" />
-	<% end %>
 	<Spacer />
 </VStack>

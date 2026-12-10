@@ -40,6 +40,7 @@ end}
 function backend:start(done) done(self.account.user) end
 local api = {
 	popular = function(_, done) done({}) end,
+	channels = function(_, _, done) done({}) end,
 	videoDetails = function(_, _, done) done({}) end,
 	comments = function(_, _, _, _, done) done({}) end,
 	uploadPlaylists = function(_, _, done) done({}) end,

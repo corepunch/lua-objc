@@ -1,0 +1,7 @@
+<ScrollView id="shelf<%= index %>" horizontal="true" vertical="false" maxWidth="infinity" height="@shelfCardHeight">
+	<HStack spacing="@gridSpacing" alignment="top">
+		<% for _, video in ipairs(section.videos) do %>
+		<%- partial("VideoCard.etlua", {video = video, shelf = true, showDuration = showDuration}) %>
+		<% end %>
+	</HStack>
+</ScrollView>

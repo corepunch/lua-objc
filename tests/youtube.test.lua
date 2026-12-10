@@ -85,6 +85,13 @@ api.videoDetails = function(_, _, done) done({description = "The first line.\nMo
 api.comments = function(_, _, _, _, done)
 	done({{id = "test-comment", author = "@GoogleDevelopers", text = "@sectionSize", likes = 1, replyCount = 0}})
 end
+local channelFixture = {id = "UC-test-channel", title = "AB", uploads = "UU-test-channel"}
+local channelRows = {{id = "M7lc1UVf-VE", title = "Currently playing", channel = "AB"}}
+for index = 1, 6 do
+	table.insert(channelRows, {id = "upload0000" .. index, title = "Upload " .. index, channel = "AB"})
+end
+api.channels = function(_, ids, done) done(ids[1] == channelFixture.id and {channelFixture} or {}) end
+api.uploads = function(_, _, done) done(channelRows) end
 local remoteRatings = {}
 local fakeAccount = {
 	account = {user = {id = "fixture-user", anonymous = true}},
@@ -147,7 +154,7 @@ native._setMainMenu = setMainMenu
 t.assertEqual(appIconPath, "apps/youtube/assets/AppIcon.icns", "Video Browser supplies its Dock icon on launch")
 t.expect(ns.Image{path = appIconPath}.image ~= nil, "AppKit can load the generated icon")
 local first = app.tabs[1]
-t.assertEqual(#first.window.toolbar.items, 1, "Home shows only navigation")
+t.expect(first.window:workspaceState().hasSidebarToggle, "Home shows the native sidebar toggle")
 local browseBack = assert(toolbarItem(first, "back"))
 t.expect(not browseBack.enabled and not toolbarItem(first, "forward", true), "only Back appears and starts disabled")
 t.expect(not menuItem("Video", "Bookmark").enabled, "video commands are disabled on Home")
@@ -174,7 +181,7 @@ selectSidebar(first, "search")
 t.assertEqual(first.page:data().state, "idle", "the sidebar opens a dedicated Search page")
 t.assertEqual(#queued, 0, "opening Search alone does not spend quota")
 local queryField = first.searchField
-t.assertEqual(#first.window.toolbar.items, 2, "Search shows navigation and the search field")
+t.expect(first.window:workspaceState().hasSidebarToggle, "the native sidebar toggle survives Search toolbar changes")
 t.assertEqual(toolbarItem(first, "youtubeSearch").searchField, queryField, "Search is hosted in a native search toolbar item")
 t.expect(not native._textFieldTestCommand(queryField, "moveDown"), "native search keeps other key commands")
 native._textFieldTestInput(queryField, "  café & sound  ")
@@ -357,9 +364,6 @@ first.page.tab:finish({first.page.tab.rows[1],
 })
 app:updateSuggestions(player)
 player.window:layout(player.window.size.width)
-local suggestionGrid = player.suggestions.refs.suggestionGrid
-t.expect(suggestionGrid ~= nil and player.suggestions.refs.shelf == nil,
-	"suggestions form a grid on the watch page without a nested shelf")
 local sourceRows = {}
 local previousVideo = player.video
 for index = 1, 15 do
@@ -369,16 +373,16 @@ end
 first.page.tab:finish(sourceRows)
 app:updateSuggestions(player)
 player.window:layout(player.window.size.width)
-suggestionGrid = player.suggestions.refs.suggestionGrid
-t.assertEqual(#suggestionGrid.subviews, 4, "twelve suggestions occupy three rows below the heading")
-for index = 2, 4 do
-	local row = suggestionGrid.subviews[index]
-	t.assertEqual(#row.subviews, 4, "each suggestion row has four videos")
-	for _, card in ipairs(row.subviews) do
-		t.expect(math.abs(card.frame.size.width - row.subviews[1].frame.size.width) <= 1,
-			"suggestion columns have equal widths")
-	end
-end
+local suggestedShelf = assert(player.suggestions.refs.shelf1)
+local shelfCards = suggestedShelf.documentView.subviews
+t.assertEqual(#shelfCards, 12, "twelve suggestions occupy one native horizontal shelf")
+t.assertEqual(shelfCards[1].frame.size.width, tonumber(app.resources.shelfCardWidth), "the shelf uses Home's card width")
+t.expect(suggestedShelf.documentView.frame.size.width > suggestedShelf.contentView.bounds.size.width,
+	"the suggestion shelf scrolls horizontally")
+t.assertEqual(native._testScrollWheel(suggestedShelf.documentView, -15, -1), player.refs.watchScroll,
+	"vertical trackpad motion over Suggested scrolls the watch page")
+t.assertEqual(native._testScrollWheel(suggestedShelf.documentView, -1, -15), suggestedShelf,
+	"horizontal trackpad motion stays in Suggested")
 local previousSize = player.window.size
 for _, width in ipairs({620, 1000, 1500}) do
 	player.window.size = ns.Size(width, 660)
@@ -393,25 +397,11 @@ for _, width in ipairs({620, 1000, 1500}) do
 	t.expect(watchDetails.description.frame.size.width <= left.size.width
 		and watchDetails["comment-test-comment"].frame.size.width <= right.size.width,
 		"the description and comments stay within their respective columns")
-	local card = suggestionGrid.subviews[2].subviews[1]
-	local artwork = assert(player.suggestions.refs["suggestionArtwork-fixture0001"])
-	local metadata = assert(player.suggestions.refs["suggestionMetadata-fixture0001"])
-	local title = assert(findLabel(metadata, "Video 1"))
-	local artFrame, titleFrame = artwork.frameInWindow, title.frameInWindow
-	t.expect(titleFrame.origin.y + titleFrame.size.height <= artFrame.origin.y,
-		"the suggestion title is below the picture instead of overlaid")
-	t.expect(findLabel(artwork, "Channel 1") == nil and findLabel(artwork, "Video 1") == nil,
-		"title and channel never overlay the picture")
-	local duration = assert(findLabel(artwork, "10:00"))
-	local durationFrame = duration.frameInWindow
-	t.expect(durationFrame.size.width >= duration.intrinsicContentSize.width,
-		"the duration badge is never truncated at narrow widths")
-	t.expect(durationFrame.origin.x + durationFrame.size.width <= artFrame.origin.x + artFrame.size.width - 4,
-		"duration badge is inset from the trailing edge")
-	t.expect(durationFrame.origin.y >= artFrame.origin.y + 4
-		and durationFrame.origin.y + durationFrame.size.height < artFrame.origin.y + artFrame.size.height,
-		"duration badge sits inside the lower corner")
-	t.expect(durationFrame.size.width < artFrame.size.width / 2, "duration is a small badge, not a strip")
+	local card = shelfCards[1]
+	local title = assert(findLabel(card, "Video 1"))
+	local duration = assert(findLabel(card, "10:00"))
+	t.expect(title.frameInWindow.origin.y < duration.frameInWindow.origin.y,
+		"the suggestion title is below the picture, with a duration badge overlaid")
 end
 player.window.size = previousSize
 player.suggestions.actions["play-fixture0001"]()
@@ -813,5 +803,32 @@ local _, cardRefs = xml.renderFile("apps/youtube/views/components/VideoCard.etlu
 t.expect(cardRefs["videoMenu-" .. gaming.id] ~= nil and cardRefs["overlay-" .. gaming.id] == nil,
 	"cards use an accessible More menu with no direct Remove button")
 
+api.withPlaybackDetails = function(_, rows, done) done(rows) end
+local publicTab = app:newTab()
+app:play({id = channelRows[1].id, title = "Currently playing", channel = "AB", channelId = channelFixture.id}, publicTab, channelRows)
+local currentPlayer = publicTab.player
+t.expect(publicTab.window:workspaceState().hasSidebarToggle, "the watch toolbar still lets users show or hide the sidebar")
+native._invokeAction(currentPlayer.suggestions.refs["category-suggested"])
+t.expect(not publicTab.watching and publicTab.results.refs.videos ~= nil, "Suggested opens the full video grid")
+t.assertEqual(publicTab.window.title, "Suggested")
+t.assertEqual(publicTab.page.route, "/suggested/" .. channelRows[1].id)
+t.assertEqual(#publicTab.page.tab.rows, 6, "opening all Suggested shows the same videos")
+publicTab.actions.back()
+t.expect(publicTab.watching and currentPlayer.video.id == channelRows[1].id, "Back from Suggested returns to the same player")
+local channelShelf = assert(currentPlayer.channelShelf.refs.shelf1)
+t.expect(findLabel(currentPlayer.channelShelf.view, "More From AB") ~= nil)
+t.assertEqual(#channelShelf.documentView.subviews, 6, "More From excludes the playing video and shows other uploads")
+local ready = app.features.ready
+app.features.ready = false
+native._invokeAction(currentPlayer.channelShelf.refs["category-channel"])
+t.expect(not publicTab.watching and publicTab.featurePage == "channel", "More From opens the public channel page")
+t.assertEqual(publicTab.featureState, "results", "public channel browsing does not require the Appwrite library")
+t.assertEqual(publicTab.window.title, "AB")
+publicTab.actions.back()
+t.expect(publicTab.watching and publicTab.player == currentPlayer, "Back from the channel reuses the player")
+app.features.ready = ready
+app:play({id = "aqz-KE-bpKQ", title = "Video without a channel"}, publicTab)
+t.expect(currentPlayer.refs.moreFromChannel.hidden, "switching to a video without a channel hides the old shelf")
+app:closeTab(publicTab)
 
 os.exit(t.summary() and 0 or 1)

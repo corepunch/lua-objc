@@ -1,5 +1,10 @@
-<ZStack maxWidth="infinity" maxHeight="infinity" flexGrow="1" flexBasis="0"
+<ZStack alignment="bottomTrailing" maxWidth="infinity" maxHeight="infinity" flexGrow="1" flexBasis="0"
 	background="quaternaryLabel" cornerRadius="@thumbnailCornerRadius" clipsToBounds="true">
-	<SystemImage name="film" size="@placeholderIconSize" color="secondaryLabel" accessibilityLabel="" />
-	<AsyncImage url="<%= video.thumbnail %>" contentMode="fill" maxWidth="infinity" maxHeight="infinity" />
+	<ZStack maxWidth="infinity" maxHeight="infinity">
+		<SystemImage name="film" size="@placeholderIconSize" color="secondaryLabel" accessibilityLabel="" />
+		<AsyncImage url="<%= video.thumbnail %>" contentMode="fill" maxWidth="infinity" maxHeight="infinity" />
+	</ZStack>
+	<% if showDuration and video.duration and video.duration ~= "" then %>
+	<%- partial("DurationBadge.etlua", {duration = video.duration}) %>
+	<% end %>
 </ZStack>

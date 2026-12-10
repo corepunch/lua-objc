@@ -7,6 +7,7 @@ local Items = require("apps.youtube.models.PlaylistItems")
 local Groups = require("apps.youtube.models.SubscriptionGroups")
 local Preferences = require("apps.youtube.models.Preferences")
 local Discovery = require("apps.youtube.models.Discovery")
+local ChannelUploads = require("apps.youtube.services.ChannelUploads")
 local Subscriptions = require("apps.youtube.services.Subscriptions")
 local History = require("apps.youtube.models.RemoteHistory")
 require("apps.youtube.models.Dismissals")
@@ -33,8 +34,10 @@ function Features:load(done)
 	self.ready, self.error = false, nil
 	for _, name in ipairs(TABLES) do self.options.store[name] = {} end
 	for _, tab in ipairs(self.options.tabs) do
-		self:cancel(tab)
-		tab.featureRows, tab.featureState = {}, "loading"
+		if tab.featurePage ~= "channel" then
+			self:cancel(tab)
+			tab.featureRows, tab.featureState = {}, "loading"
+		end
 	end
 	self:refreshTabs()
 	if not self.options.online.account.user then
@@ -57,7 +60,10 @@ end
 
 function Features:refreshTabs()
 	for _, tab in ipairs(self.options.tabs) do
-		if tab.featurePage and not tab.watching then self:show(tab, tab.featurePage, tab.featureId) end
+		if tab.featurePage and not tab.watching then
+			if tab.featurePage == "channel" then self:render(tab)
+			else self:show(tab, tab.featurePage, tab.featureId) end
+		end
 	end
 end
 
@@ -190,7 +196,7 @@ function Features:show(tab, page, id, channel)
 	tab.featureError, tab.featureNotice, tab.featureRows = nil, nil, {}
 	tab.featureRename = nil
 	tab.featureState = self.error and "error" or self.ready and "results" or "loading"
-	if not self.ready then tab.featureError = self.error; return self:render(tab) end
+	if not self.ready and page ~= "channel" then tab.featureError = self.error; return self:render(tab) end
 	local pending = {}
 	local function loaded(rows, message, notice)
 		if tab.featurePending ~= pending then return end
@@ -230,15 +236,10 @@ function Features:show(tab, page, id, channel)
 		end)
 	elseif page == "channel" then
 		tab.featureState, tab.featurePending = "loading", pending
-		pending.cancel = self.options.api:channels({id}, function(channels, message)
+		pending.cancel = ChannelUploads.load(self.options.api, id, function(rows, message, found)
 			if tab.featurePending ~= pending then return end
-			local found = channels and channels[1]
-			if not found or not found.uploads then return loaded(nil, message or "This channel is unavailable on YouTube.") end
-			tab.featureChannel = found
-			pending.cancel = self.options.api:uploads(found.uploads, function(rows, uploadError)
-				if not rows then return loaded(nil, uploadError) end
-				pending.cancel = self.options.api:withPlaybackDetails(rows, loaded)
-			end)
+			if found then tab.featureChannel = found end
+			loaded(rows, message)
 		end)
 	elseif page == "channels" then
 		tab.featureState, tab.featurePending = "loading", pending
@@ -266,7 +267,7 @@ function Features:render(tab)
 	local actions = {
 		browse = function() tab.actions.browse() end,
 		retryFeature = function()
-			if self.ready then self:show(tab, page, tab.featureId) else self:load() end
+			if self.ready or page == "channel" then self:show(tab, page, tab.featureId) else self:load() end
 		end,
 		openPreferences = self.options.openSettings,
 		undoVideoRemoval = function()

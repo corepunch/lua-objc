@@ -123,8 +123,8 @@ tab.actions.search("submit", {stringValue = "lua"})
 t.assertEqual(tab.page:data().heading, "Results for “lua”")
 tab.navigation.list:selectRow(0, false)
 t.assertEqual(tab.page.feed, "popular", "sidebar Home opens the public charts")
-t.assertEqual(#window.toolbar.items, 1, "Home keeps only the navigation controls")
-t.assertEqual(window.toolbar.items[1].itemIdentifier, "back")
+t.expect(window:workspaceState().hasSidebarToggle, "Home keeps the native sidebar toggle")
+t.assertEqual(window.toolbar.items[#window.toolbar.items].itemIdentifier, "back")
 browseAPI.popular = function(_, done) done({{id = "kXYiU_JCYtU", title = "Music clip", category = "Music"}}) end
 tab.actions.home()
 t.expect(tab.results.refs.shelf1 and tab.results.refs["category-music"] and not tab.results.refs.shelf2,

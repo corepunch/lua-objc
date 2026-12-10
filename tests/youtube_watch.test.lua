@@ -74,4 +74,21 @@ t.assertEqual(headers.Referer, "https://org.luaobjc.youtube-browser")
 t.assertEqual((YouTube.embed(id, true)), url .. "?autoplay=1")
 t.assertThrows(function() YouTube.embed("../watch") end)
 
+local ChannelUploads = require("apps.youtube.services.ChannelUploads")
+local uploadReply, uploadCancelled
+local load = {
+	channels = function(_, _, done)
+		done({{id = "test", uploads = "upload-playlist"}})
+		return function() error("a completed stage must not be cancelled") end
+	end,
+	uploads = function(_, _, done)
+		uploadReply = done
+		return function() uploadCancelled = true end
+	end,
+	withPlaybackDetails = function() error("a late reply must not start another request") end,
+}
+local cancelUploads = ChannelUploads.load(load, "test", function() error("a cancelled shelf must not render") end)
+cancelUploads()
+t.expect(uploadCancelled, "cancelling the channel shelf cancels the active uploads stage")
+uploadReply({})
 os.exit(t.summary() and 0 or 1)
