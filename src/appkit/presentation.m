@@ -364,7 +364,7 @@ static NSMenu *main_menu_build(lua_State *L, int index, NSString *title) {
 	return menu;
 }
 
-/* _setMainMenu(appName, menus, helpTopics): replaces NSApp.mainMenu with
+/* _setMainMenu(appName, menus, helpTopics, appIconPath): replaces NSApp.mainMenu with
  * `{title, role, items}` menus assembled by the Lua command layer. Roles
  * hand AppKit the menus it manages itself: `services`, `windows` (window
  * list and tiling items) and `help` (the Help search field). */
@@ -372,6 +372,13 @@ static int bridge_set_main_menu(lua_State *L) {
 	NSString *appName = [NSString stringWithUTF8String:luaL_checkstring(L, 1)];
 	luaL_checktype(L, 2, LUA_TTABLE);
 	set_application_name(appName);
+	const char *iconPath = luaL_optstring(L, 4, NULL);
+	// Apps launched from a Lua entry point have no bundle icon of their own.
+	if (iconPath) {
+		NSImage *icon = [[NSImage alloc] initWithContentsOfFile:@(iconPath)];
+		if (!icon) return luaL_error(L, "Could not load app icon: %s", iconPath);
+		NSApp.applicationIconImage = icon;
+	}
 	if (!main_menu_about_target) main_menu_about_target = [LuaAboutTarget new];
 	main_menu_about_target.applicationName = appName;
 

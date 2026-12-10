@@ -3,7 +3,7 @@
 	transparentTitlebar="false" hideTitle="true" visible="false" tabbingMode="preferred" onForward="forward"
 	tabbingIdentifier="YouTubeSearch" tabBarVisible="false" onClose="close">
 	<% if primary then %>
-	<Commands appName="Video Browser">
+	<Commands appName="Video Browser" appIconPath="apps/youtube/assets/AppIcon.icns">
 		<CommandGroup replacing="newItem">
 			<MenuItem title="New Search Tab" keyEquivalent="t" action="newTabFromMenu" />
 		</CommandGroup>

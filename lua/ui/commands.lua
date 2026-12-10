@@ -167,7 +167,7 @@ function commands.build(spec)
 		end
 		addStandard(layout)
 	end
-	return {appName = appName, menus = menus, helpTopics = spec.helpTopics}
+	return {appName = appName, menus = menus, helpTopics = spec.helpTopics, appIconPath = spec.appIconPath}
 end
 
 return commands

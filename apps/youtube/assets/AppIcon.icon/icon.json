@@ -1,0 +1,19 @@
+{
+  "fill": {
+    "solid": "srgb:0.93,0.84,0.70,1.0"
+  },
+  "groups": [
+    {
+      "layers": [
+        {
+          "glass": false,
+          "image-name": "RetroTV.png",
+          "name": "Retro TV"
+        }
+      ]
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}

@@ -275,9 +275,10 @@ end
 --- Installs the application menu bar from a `<Commands>` spec: standard
 --- macOS menus named after the app, `CommandGroup` edits and `CommandMenu`
 --- additions, plus topics offered by the Help menu's search field.
+--- The optional `appIconPath` supplies the Dock icon for an unbundled app.
 function AppKit.setCommands(spec)
 	local built = commands.build(spec)
-	bridge._setMainMenu(built.appName, built.menus, built.helpTopics)
+	bridge._setMainMenu(built.appName, built.menus, built.helpTopics, built.appIconPath)
 	AppKit._commandsInstalled = true
 	return built
 end

@@ -1210,7 +1210,7 @@ local TAG_SCHEMA = {
     Commands = {
         kind = "record",
         flag = "__commands",
-        props = { appName = "str" },
+        props = { appName = "str", appIconPath = "str" },
         collect = function(rec, children)
             rec.groups, rec.menus, rec.helpTopics = {}, {}, {}
             for _, child in ipairs(children) do

@@ -79,7 +79,16 @@ local fakeLibrary = {
 	save = function(_, rows) savedMarks = rows; return true end,
 }
 local app = Controller.new(api, fakeAccount, fakeLibrary)
+local setMainMenu = native._setMainMenu
+local appIconPath
+native._setMainMenu = function(name, menus, helpTopics, iconPath)
+	appIconPath = iconPath
+	return setMainMenu(name, menus, helpTopics, iconPath)
+end
 app:createWindow()
+native._setMainMenu = setMainMenu
+t.assertEqual(appIconPath, "apps/youtube/assets/AppIcon.icns", "Video Browser supplies its Dock icon on launch")
+t.expect(ns.Image{path = appIconPath}.image ~= nil, "AppKit can load the generated icon")
 local first = app.tabs[1]
 local searchBack, searchForward = navigationItems(first.window)
 t.expect(not searchBack.enabled and not searchForward.enabled, "the first search has no navigation yet")
