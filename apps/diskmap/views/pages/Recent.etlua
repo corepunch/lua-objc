@@ -1,24 +1,23 @@
-<TablePage id="page">
-  <PageActions>
-    <Button title="<%= files and 'Show Locations' or 'Show Largest Files' %>" action="toggleFiles" />
-    <Button title="Measure Again" systemImage="arrow.clockwise" action="measure" disabled="<%= scanning and 'true' or 'false' %>" />
-  </PageActions>
+<% local shell = #rows > 0 and "ContentPage" or "TablePage" %>
+<<%= shell %> id="page">
   <%- partial("../components/PageBreakdown.etlua", {bar = bar}) %>
-  <% if #rows > 0 then %>
-    <% if scanning then %>
-    <HStack spacing="8" alignment="center">
-      <ProgressView indeterminate="true" controlSize="small" />
-      <Label text="Measuring recent files…" color="secondary" />
-    </HStack>
+  <% if #rows > 0 or files then %>
+  <VStack spacing="8" alignment="leading" maxWidth="infinity">
+    <SectionHeader title="<%= files and 'Largest Files' or 'Locations' %>" detail="<%= scanning and 'Refreshing recent activity…' or '' %>">
+      <Button title="<%= files and 'Show Locations' or 'Show Largest Files' %>" action="toggleFiles" />
+    </SectionHeader>
+    <% if #rows > 0 then %>
+    <GroupBox>
+      <%- partial("../components/ItemList.etlua", {id = "rows", variant = "readOnly", activate = "reveal"}) %>
+    </GroupBox>
     <% end %>
+  </VStack>
+  <% end %>
+  <% if #rows > 0 then %>
     <% if failure then %>
     <%- partial("../components/Warning.etlua", {id = "recentError", text = failure}) %>
     <% end %>
-  <List id="rows" style="fullWidth" header="true" alternatingRows="false" drawsBackground="false" rowHeight="44" maxHeight="infinity" flexGrow="1" flexBasis="0" onActivate="reveal">
-    <Column id="name" title="<%= files and 'File' or 'Location' %>" subtitleKey="subtitle" imageKey="icon" minWidth="260" />
-    <Column id="size" title="On Disk" width="100" minWidth="90" alignment="trailing" />
-  </List>
-  <%- partial("../components/Footnote.etlua", {id = "recentScope", text = (incomplete and "Some locations could not be fully read. " or "") .. "Shared APFS blocks can make these sizes larger than the space a cleanup frees."}) %>
+    <%- partial("../components/Footnote.etlua", {id = "recentScope", text = (incomplete and "Some locations could not be fully read. " or "") .. "Shared APFS blocks can make these sizes larger than the space a cleanup frees."}) %>
   <% elseif scanning then %>
   <%- partial("../components/CenteredProgress.etlua", {text = "Measuring recent files…"}) %>
   <% elseif failure then %>
@@ -26,4 +25,4 @@
   <% else %>
   <ContentUnavailable title="No Recent Files" systemImage="clock" description="No matching files were found in the measured locations." flexGrow="1" flexBasis="0" maxHeight="infinity" />
   <% end %>
-</TablePage>
+</<%= shell %>>

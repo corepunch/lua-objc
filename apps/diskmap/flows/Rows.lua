@@ -24,7 +24,6 @@ function Rows:present(rows, now, queueView)
 		if Keeps:contains(row.id) then row.verdict, row.action, row.reason = "keep", "none", "Marked Keep." end
 		Verdict.present(row, now)
 		row.relative = row.bytes and largest > 0 and row.bytes / largest or 0
-		row.shareText = ""
 		-- The symbol wears its source's colour; the meter the verdict's.
 		local category = Categories:find(row.category)
 		row.levelColor = Verdict.styles[row.verdict] and Verdict.styles[row.verdict].color or "systemGray"

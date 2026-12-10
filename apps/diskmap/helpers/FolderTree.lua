@@ -147,14 +147,14 @@ function FolderTree:rows(focus, now, describe)
 				size = Format.size(child.bytes), directory = child.directory,
 				subtitle = subtitle(child, now, describe and describe(child.path)),
 				icon = iconFor(child), color = child.directory and "systemBlue" or FileKind.of(child.name).color,
-				relative = largest > 0 and child.bytes / largest or 0, shareText = Format.percent(child.bytes, root.bytes)})
+				relative = largest > 0 and child.bytes / largest or 0})
 		end
 	end
 	if root.otherCount > 0 and root.otherBytes > 0 then
 		table.insert(rows, {id = root.path .. "#other", name = Format.count(root.otherCount) .. " smaller items",
 			bytes = root.otherBytes, size = Format.size(root.otherBytes), subtitle = "Each under " .. Format.size(FolderTree.scanOptions.treeMinimumBytes),
 			icon = "ellipsis.circle.fill", color = "systemGray", other = true,
-			relative = largest > 0 and root.otherBytes / largest or 0, shareText = Format.percent(root.otherBytes, root.bytes)})
+			relative = largest > 0 and root.otherBytes / largest or 0})
 	end
 	return rows
 end

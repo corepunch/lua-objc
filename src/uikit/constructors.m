@@ -841,6 +841,7 @@ static int bridge_UIKitControls_button(lua_State *L) {
 static int bridge_UIKitControls_link(lua_State *L) {
 	const char *title = luaL_checkstring(L, 1);
 	const char *urlString = luaL_checkstring(L, 2);
+	const char *symbol = luaL_optstring(L, 3, "");
 	NSURL *url = [NSURL URLWithString:[NSString stringWithUTF8String:urlString]];
 	if (!url) return luaL_error(L, "Link URL is invalid");
 
@@ -848,6 +849,7 @@ static int bridge_UIKitControls_link(lua_State *L) {
 	UIButtonConfiguration *configuration =
 		[UIButtonConfiguration plainButtonConfiguration];
 	configuration.title = [NSString stringWithUTF8String:title];
+	if (symbol[0]) configuration.image = [UIImage systemImageNamed:@(symbol)];
 	button.configuration = configuration;
 	button.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
 	LuaLinkTarget *target = [[LuaLinkTarget alloc] init];

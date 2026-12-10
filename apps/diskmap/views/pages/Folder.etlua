@@ -1,9 +1,4 @@
 <TablePage id="page">
-  <% if phase == "loaded" and not hidden.up then %>
-  <PageActions>
-    <Button id="up" title="Up" systemImage="chevron.up" action="up" help="Show the enclosing folder" />
-  </PageActions>
-  <% end %>
   <%- partial("../components/PageBreakdown.etlua", {bar = bar}) %>
   <%- partial("../components/Notice.etlua", {id = "notice", text = notice}) %>
   <% if phase == "empty" then %>
@@ -21,12 +16,7 @@
     <Label id="measuringStatus" text="<%= measuring %>" color="secondary" />
   </HStack>
   <% end %>
-  <List flexGrow="1" flexBasis="0" flexShrink="1" maxHeight="infinity" id="folderList" rowMenu="rowMenu" dragKey="path" onSelect="selectRow" onActivate="drillRow" onColumnButton="removeRow" style="fullWidth" header="false" alternatingRows="false" rowHeight="44">
-    <Column id="name" title="Name" subtitleKey="subtitle" imageKey="icon" badgeColorKey="color" imageSize="28" minWidth="220" />
-    <Column id="shareText" title="Size" width="150" minWidth="130" levelKey="relative" levelColorKey="levelColor" valueKey="size" />
-    <Column id="remove" title="Remove" width="40" minWidth="40" buttonSymbol="trash" imageKey="removeIcon" enabledKey="removable" helpKey="removeHelp" />
-    <Column id="more" title="" width="40" minWidth="40" buttonSymbol="ellipsis.circle" buttonMenu="true" />
-  </List>
+  <%- partial("../components/ItemList.etlua", {id = "folderList", variant = "folder", activate = "drillRow"}) %>
   <% if incomplete then %>
   <%- partial("../components/Footnote.etlua", {text = "Some folders could not be read. Sizes are a lower bound."}) %>
   <% end %>

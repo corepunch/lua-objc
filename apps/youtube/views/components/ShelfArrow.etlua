@@ -1,0 +1,6 @@
+<GlassEffect id="<%= action %>Glass" style="regular" cornerRadius="@shelfArrowRadius"
+	width="@shelfArrowWidth" height="@shelfArrowHeight" clipsToBounds="true">
+	<Button id="<%= action %>" systemImage="<%= symbol %>" symbolSize="@shelfArrowSymbolSize"
+		style="plain" action="<%= action %>" accessibilityLabel="<%= label %>"
+		width="@shelfArrowWidth" height="@shelfArrowHeight" />
+</GlassEffect>

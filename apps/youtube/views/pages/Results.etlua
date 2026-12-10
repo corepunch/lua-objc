@@ -7,6 +7,9 @@
 		<% if refreshing then %>
 		<ProgressView indeterminate="true" controlSize="small" accessibilityLabel="Updating subscriptions" />
 		<% end %>
+		<% if history then %>
+		<Button title="Clear History…" style="bordered" action="clearHistory" />
+		<% end %>
 		<%- partial("../components/YouTubeAttribution.etlua", {}) %>
 	</HStack>
 	<% if notice then %>
@@ -24,8 +27,12 @@
 	<Spacer />
 	<% if state == "loading" then %>
 	<ProgressView indeterminate="true" accessibilityLabel="Loading videos" />
+	<% elseif state == "idle" then %>
 	<% elseif state == "empty" then %>
-	<% if bookmarks then %>
+	<% if history then %>
+	<ContentUnavailable title="No Watch History" systemImage="clock"
+		description="Videos opened in Video Browser appear here." />
+	<% elseif bookmarks then %>
 	<ContentUnavailable title="No Bookmarks" systemImage="bookmark"
 		description="Bookmark a video from its playback toolbar." />
 	<% elseif subscriptions then %>

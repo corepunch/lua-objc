@@ -1125,6 +1125,34 @@ static int bridge_add_hover_tooltip(lua_State *L) {
 	return 0;
 }
 
+static const char kHoverActionKey;
+
+@interface LuaHoverAction : NSObject
+@property(nonatomic, strong) LuaReg *callback;
+@end
+
+@implementation LuaHoverAction
+- (void)publish:(BOOL)inside {
+	if (!lua_reg_push(self.callback)) return;
+	lua_State *L = self.callback.owner.L;
+	lua_pushboolean(L, inside);
+	lua_objc_pcall(L, 1, 0, "hover");
+}
+- (void)mouseEntered:(__unused NSEvent *)event { [self publish:YES]; }
+- (void)mouseExited:(__unused NSEvent *)event { [self publish:NO]; }
+@end
+
+static int bridge_add_hover_action(lua_State *L) {
+	NSView *view = check_view(L, 1);
+	LuaHoverAction *owner = [LuaHoverAction new];
+	owner.callback = lua_reg_create(L, 2, YES);
+	objc_setAssociatedObject(view, &kHoverActionKey, owner, OBJC_ASSOCIATION_RETAIN);
+	[view addTrackingArea:[[NSTrackingArea alloc] initWithRect:NSZeroRect
+		options:NSTrackingMouseEnteredAndExited | NSTrackingActiveInKeyWindow | NSTrackingInVisibleRect
+		owner:owner userInfo:nil]];
+	return 0;
+}
+
 static int bridge_NSView_clearContainer(lua_State *L) {
 @autoreleasepool {
 	NSView *container = check_view(L, 1);

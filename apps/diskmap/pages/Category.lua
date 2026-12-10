@@ -1,6 +1,7 @@
 local Model = require("data.model")
 local Categories = require("apps.diskmap.models.Categories")
 local Items = require("apps.diskmap.models.Items")
+local Queue = require("apps.diskmap.models.CleanupQueue")
 local Format = require("apps.diskmap.helpers.Format")
 local Breakdown = require("apps.diskmap.helpers.Breakdown")
 
@@ -107,10 +108,11 @@ function Category:data()
 	local note = self.app.sourceNote and self.app.sourceNote(category.id) or nil
 	return {
 		title = category.title, subtitle = subtitle, bar = Breakdown.build(sections, category.title),
-		phase = count > 0 and "results" or (measuring and "measuring" or "empty"), canAddFolder = canAddFolder,
+		phase = count > 0 and "results" or (measuring and "measuring" or "empty"),
+		toolbar = {measure = not Model.db.scan.running, addFolder = canAddFolder,
+			removeSafe = safe > 0 and not measuring and not Queue:running()},
 		sections = sections, lists = lists, note = note or "", notice = Model.db.notice or "",
-		hidden = {note = note == nil, notice = Model.db.notice == nil, removeSafe = safe == 0, addFolder = not canAddFolder},
-		disabled = {removeSafe = safe == 0},
+		hidden = {note = note == nil, notice = Model.db.notice == nil},
 		emptyText = note or category.empty,
 	}
 end

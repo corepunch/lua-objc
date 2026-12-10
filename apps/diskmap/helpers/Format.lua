@@ -37,19 +37,6 @@ function Format.sizeLabel(row, status, bytes)
 	return row
 end
 
--- Counts with thousands separators, as Finder shows item counts.
--- Whole percentages, "<1%" for a sliver, so share labels stay one width
--- across every list.
--- A measured zero is "0%", so empty rows keep the same label-and-bar layout
--- as the rest; only an unmeasured size has no share.
-function Format.percent(bytes, total)
-	if not bytes or bytes < 0 or not total or total <= 0 then return "" end
-	if bytes == 0 then return "0%" end
-	local value = bytes * 100 / total
-	if value < 1 then return "<1%" end
-	return string.format("%d%%", math.floor(value + 0.5))
-end
-
 -- A path as it is shown: from the home folder, "~/Developer/app".
 function Format.tilde(path, home)
 	if path and home and home ~= "" and path:sub(1, #home + 1) == home .. "/" then return "~" .. path:sub(#home + 1) end

@@ -1,0 +1,7 @@
+<VStack alignment="leading" maxWidth="infinity" maxHeight="infinity">
+	<List id="sidebar" style="sourceList" header="false" alternatingRows="false" data="destinations"
+		onSelect="navigate" maxWidth="infinity" maxHeight="infinity">
+		<Column id="name" title="" imageKey="icon" />
+	</List>
+	<VStack id="accountFooter" padding="@contentPadding" maxWidth="infinity" />
+</VStack>

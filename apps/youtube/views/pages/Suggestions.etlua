@@ -1,0 +1,45 @@
+<% if #rows > 0 then %>
+<VStack alignment="leading" spacing="@cardSpacing" maxWidth="infinity" paddingTop="@contentPadding">
+	<HStack alignment="center" maxWidth="infinity" paddingHorizontal="@pagePadding">
+		<Label text="Suggested Videos" weight="semibold" size="@sectionSize" />
+	</HStack>
+	<ZStack alignment="leading" height="@suggestionHeight" maxWidth="infinity">
+		<ZStack alignment="trailing" height="@suggestionHeight" maxWidth="infinity">
+			<ScrollView id="shelf" horizontal="true" vertical="false" contentWidth="<%= width %>"
+				height="@suggestionHeight" maxWidth="infinity">
+				<HStack spacing="@suggestionSpacing" paddingHorizontal="@pagePadding" width="<%= width %>" height="@suggestionHeight">
+					<% for _, video in ipairs(rows) do %>
+					<Button style="plain" pointerStyle="link" action="play-<%= video.id %>" help="<%= video.title %>"
+						accessibilityLabel="Play <%= video.title %><%= video.duration and ', ' .. video.duration or '' %>"
+						width="@suggestionWidth" height="@suggestionHeight" flexShrink="0">
+						<ZStack alignment="bottom" width="@suggestionWidth" height="@suggestionHeight"
+							cornerRadius="@thumbnailCornerRadius" clipsToBounds="true">
+							<%- partial("../components/Thumbnail.etlua", {video = video}) %>
+							<GlassEffect style="regular" cornerRadius="@thumbnailCornerRadius"
+								height="@suggestionCaptionHeight" maxWidth="infinity">
+								<HStack paddingHorizontal="@thumbnailOverlayPadding" alignment="center" maxWidth="infinity"
+									spacing="@cardSpacing">
+									<Label text="<%= video.title %>" weight="semibold" maxWidth="infinity"
+										flexShrink="1" truncation="tail" lines="2" />
+									<% if video.duration then %>
+									<Label text="<%= video.duration %>" color="secondary" monospacedDigit="true" />
+									<% end %>
+								</HStack>
+							</GlassEffect>
+						</ZStack>
+					</Button>
+					<% end %>
+				</HStack>
+			</ScrollView>
+			<% if #rows > 1 then %>
+			<%- partial("../components/ShelfArrow.etlua", {action = "nextSuggestions",
+				symbol = "chevron.right", label = "More suggested videos"}) %>
+			<% end %>
+		</ZStack>
+		<% if #rows > 1 then %>
+		<%- partial("../components/ShelfArrow.etlua", {action = "previousSuggestions",
+			symbol = "chevron.left", label = "Previous suggested videos"}) %>
+		<% end %>
+	</ZStack>
+</VStack>
+<% end %>

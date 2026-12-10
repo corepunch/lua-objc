@@ -211,7 +211,7 @@ function System.processMemory(completion)
 			end
 		end
 		if #processes > 0 then completion(processes)
-		else completion(nil, "The process list could not be read.") end
+		else completion(nil, "The process list could not be read.", Scanner.systemMemory()) end
 	end)
 end
 

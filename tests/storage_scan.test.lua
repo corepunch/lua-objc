@@ -4,6 +4,11 @@ local native = require("StorageScan")
 local System = require("apps.diskmap.services.System")
 local Scanner = require("apps.diskmap.services.Scanner")
 t.assertEqual(native.backend, "getattrlistbulk", "plugin uses native bulk metadata enumeration")
+local memory = native.systemMemory()
+t.expect(memory.physical > 0, "system memory includes the installed physical RAM")
+for _, kind in ipairs({"active", "inactive", "wired", "compressed", "free"}) do
+	t.expect(memory[kind] >= 0, "system memory reports a nonnegative byte count for " .. kind)
+end
 local empty = native.scan({})
 t.assertEqual(empty.completed, 0, "empty scan has no invented roots")
 t.assertEqual(empty.failure, "", "empty scan completes successfully")
@@ -51,6 +56,22 @@ write(file, string.rep("b", 16384))
 local second = native.scan({file})
 t.assertEqual(first.trees[1].kb, 8, "first scan measures original allocation")
 t.assertEqual(second.trees[1].kb, 16, "new scan measures changed allocation without a cache")
+local searchOnly = root .. "/search-only"
+local selected = searchOnly .. "/selected"
+mkdir(searchOnly); mkdir(selected)
+write(selected .. "/sample", string.rep("c", 8192))
+assert(os.execute("/bin/chmod 100 " .. System.quote(searchOnly)))
+local scoped = native.scan({selected}, {}, {treeDepth = 2})
+assert(os.execute("/bin/chmod 700 " .. System.quote(searchOnly)))
+t.assertEqual(scoped.rootStates[1], "measured", "scanning a selected root needs no read access to its ancestors")
+t.assertEqual(scoped.folders[1].kb, 8, "the selected directory is enumerated and measured")
+local linked = root .. "/linked"
+assert(os.execute("/bin/ln -s " .. System.quote(searchOnly) .. " " .. System.quote(linked)))
+local links = native.scan({linked, linked .. "/selected"})
+t.assertEqual(links.rootStates[1], "skipped", "a symlink cannot be scanned as a root")
+t.assertEqual(links.rootStates[2], "skipped", "a symlink ancestor cannot redirect a scan root")
+t.assertEqual(links.visited, 0, "neither symlink visits its target")
+for _, path in ipairs({linked, selected .. "/sample", selected, searchOnly}) do os.remove(path) end
 local sparse = root .. "/sparse"
 local f = assert(io.open(sparse, "wb")); f:seek("set", 32 * 1024 * 1024); f:write("x"); f:close()
 local allocation = native.scan({sparse})

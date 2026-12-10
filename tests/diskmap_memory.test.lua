@@ -50,14 +50,54 @@ t.assertEqual(Items:find(first.udid).deviceState, "Shutdown", "the disk view als
 t.assertEqual(Items:find(first.udid).bytes, bytes, "shutdown leaves the disk measurement in place")
 t.assertEqual(#runtime, 2, "shutdown leaves both device definitions available")
 local Controller = require("apps.diskmap.Controller")
-local app = Controller.new(host.service, {isolated = true, page = "/memory"})
+local app = Controller.new(host.service, {isolated = true, page = "/overview"})
 app:createWindow()
-t.expect(app:windowData().memoryPage, "the native toolbar uses the Memory refresh action")
-t.expect(app.commandActions.canRefreshMemory(), "the Memory refresh is available")
+t.expect(app.navigation.badges.memory ~= nil, "the Memory badge appears before visiting the Memory page")
+local refresh
+for _, item in ipairs(app.window.toolbar.items) do
+	if item.itemIdentifier == "refresh" then refresh = item end
+end
+t.expect(refresh ~= nil and refresh.label == "Refresh", "the native toolbar has a single Refresh item")
+app:show("memory")
+t.expect(app.commandActions.canRefresh(), "Refresh is available on Memory")
 runtime[1].state = "Booted"
-app.commandActions.refreshMemory()
-t.assertEqual(app.page.refs.devices.rowCount, 1, "toolbar refresh detects a simulator booted elsewhere")
-app:show("overview")
-t.expect(not app:windowData().memoryPage and not app.commandActions.canRefreshMemory(), "the disk toolbar is restored on another page")
+app.commandActions.refresh()
+t.assertEqual(app.page.refs.devices.rowCount, 1, "Refresh detects a simulator booted elsewhere")
+t.assertEqual(app.navigation.badges.memory, app.pageSubtitle:match("^(.-) resident"), "the Memory badge and page show the same measurement")
+app:show("recent")
+app.page.request.result = nil
+app.commandActions.refresh()
+t.expect(app.page.request.result ~= nil and app.page.refs.rows.rowCount > 0, "Refresh repeats the Recent Disk Activity scan")
+app:show("xcode")
+local measured
+local run = app.env.sources.run
+app.env.sources.run = function(sources, requested)
+	measured = requested
+	return run(sources, requested)
+end
+app.commandActions.refresh()
+t.assertEqual(table.concat(measured or {}, " "), "xcode", "a source refresh measures only that source")
+app:show("history")
+t.expect(not app.commandActions.canRefresh() and not refresh.enabled, "the same native item is disabled for history")
+local installedRefresh
+for _, item in ipairs(app.window.toolbar.items) do
+	if item.itemIdentifier == "refresh" then installedRefresh = item end
+end
+t.assertEqual(installedRefresh, refresh, "navigation retains the native toolbar item")
 app:dispose()
+
+local limited = require("apps.diskmap.services.Fixture").new({showcase = true})
+limited.processMemory = function(done)
+	done(nil, "The process list could not be read.", {
+		physical = 8e9, active = 3e9, inactive = 1e9, wired = 1e9, compressed = 1e9, free = 2e9,
+	})
+end
+limited.simulatorDevices = function(done) done(nil, "Device state could not be read.") end
+local sandbox = Harness.env({service = limited})
+local system = Harness.mount("memory", sandbox)
+t.expect(not sandbox.presented.unavailable, "system memory remains available when both process commands fail")
+t.assertEqual(sandbox.presented.subtitle, "8.0 GB physical memory", "installed memory is identified separately from resident totals")
+t.assertEqual(sandbox.presented.systemBar.total, 8e9, "the system chart uses the actual page-state counts")
+t.expect(system.refs.capacity ~= nil, "the fallback renders a native capacity bar")
+t.expect(system.refs.groups == nil, "unavailable process groups are not presented as measured")
 os.exit(t.summary() and 0 or 1)

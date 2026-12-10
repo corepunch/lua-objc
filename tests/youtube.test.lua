@@ -28,27 +28,27 @@ local function rightEdge(view)
 	return frame.origin.x + frame.size.width
 end
 
-local function navigationItems(window)
-	for _, item in ipairs(window.toolbar.items) do
-		t.expect(item.itemIdentifier ~= "youtubeBrand", "YouTube attribution is outside the toolbar")
+local function toolbarItem(tab, identifier)
+	for _, item in ipairs(tab.window.toolbar.items) do
+		if item.itemIdentifier == identifier then return item end
 	end
-	local group = window.toolbar.items[1]
-	t.assertEqual(group.itemIdentifier, "history", "the native toolbar group leads the toolbar")
-	local back, forward = table.unpack(group.subitems)
-	t.assertEqual(back.itemIdentifier, "back", "Back leads the navigation pair")
-	t.assertEqual(forward.itemIdentifier, "forward", "Forward sits beside Back")
-	t.expect(group.navigational and group.bordered, "the native group provides one navigation capsule")
-	t.expect(back.image ~= nil and forward.image ~= nil, "both directions display a chevron")
-	return back, forward
+	error("Missing toolbar item " .. identifier)
 end
 
-local function newTabItem(window)
-	local items = window.toolbar.items
-	local button = items[#items - 1]
-	t.assertEqual(button.itemIdentifier, "newTab", "New Search Tab sits immediately before the account control")
-	t.assertEqual(button.visibilityPriority, items[#items].visibilityPriority,
-		"New Search Tab and the account control share the same toolbar visibility priority")
-	return button
+local function menuItem(menuTitle, itemTitle)
+	for _, menu in ipairs(native._mainMenuSnapshot().menus) do
+		if menu.title == menuTitle then
+			for _, item in ipairs(menu.items) do
+				if item.title == itemTitle then return item end
+			end
+		end
+	end
+	error("Missing menu item " .. itemTitle)
+end
+
+local function selectSidebar(tab, destination)
+	local rows = {home = 0, search = 1, subscriptions = 2, history = 4, bookmarks = 5}
+	tab.navigation.list:selectRow(assert(rows[destination]), false)
 end
 
 local queued = {}
@@ -71,12 +71,17 @@ end
 local api = YouTube.new(http, ns.json_parse, "test")
 api.popular = function(_, done) done({}) end
 api.durations = false
+api.videoDetails = function(_, _, done) done({description = "The first line.\nMore about the clip."}) end
+api.comments = function(_, _, _, _, done) done({}) end
 local signInDone
 local fakeAccount = {signIn = function(_, done) signInDone = done end}
 local savedMarks = {}
+local savedHistory = {}
 local fakeLibrary = {
 	load = function() return savedMarks end,
 	save = function(_, rows) savedMarks = rows; return true end,
+	loadHistory = function() return savedHistory end,
+	saveHistory = function(_, rows) savedHistory = rows; return true end,
 }
 local app = Controller.new(api, fakeAccount, fakeLibrary)
 local setMainMenu = native._setMainMenu
@@ -90,21 +95,39 @@ native._setMainMenu = setMainMenu
 t.assertEqual(appIconPath, "apps/youtube/assets/AppIcon.icns", "Video Browser supplies its Dock icon on launch")
 t.expect(ns.Image{path = appIconPath}.image ~= nil, "AppKit can load the generated icon")
 local first = app.tabs[1]
-local searchBack, searchForward = navigationItems(first.window)
-t.expect(not searchBack.enabled and not searchForward.enabled, "the first search has no navigation yet")
-t.assertEqual(first.window.toolbar.centeredItemIdentifier, "youtubeSearch",
-	"the results toolbar centers the native search field")
-t.assertEqual(first.refs.accountButton.title, "Sign in", "the account button displays a sign-in label")
-t.expect(first.refs.accountButton.image ~= nil and first.refs.accountButton.bordered,
-	"the sign-in button has a native border and account symbol")
-t.assertEqual(first.refs.accountButton.accessibilityLabel, "Sign in with Google")
+t.assertEqual(#first.window.toolbar.items, 1, "Home shows only navigation")
+local browseBack, browseForward = table.unpack(toolbarItem(first, "history").subitems)
+t.expect(not browseBack.enabled and not browseForward.enabled, "navigation starts disabled with no history")
+t.expect(not menuItem("Video", "Bookmark").enabled, "video commands are disabled on Home")
+t.assertEqual(menuItem("File", "New Search Tab").keyEquivalent, "t")
+local sidebar = first.navigation.list
+t.expect(not sidebar.drawsBackground and not sidebar.contentView.drawsBackground,
+	"the list lets the native translucent sidebar show through")
+local sidebarTable = sidebar.documentView
+t.assertEqual(sidebarTable.rowSizeStyle, -1, "the sidebar follows the macOS row size preference")
+sidebarTable.rowSizeStyle = 1
+local small = native._tableCell(sidebar, 0, 0).imageView.frame.size.width
+sidebarTable.rowSizeStyle = 3
+local large = native._tableCell(sidebar, 0, 0).imageView.frame.size.width
+t.expect(small > 0 and large > small, "larger sidebar rows use larger symbols")
+sidebarTable.rowSizeStyle = -1
+local function accountButton(tab) return tab.navigation.footer.refs.accountButton end
+t.assertEqual(first.navigation.selected, "home", "the source list starts on Home")
+t.assertEqual(accountButton(first).accessibilityLabel, "Sign in with Google")
 t.expect(first.results.refs.youtubeAttribution == nil, "empty results show no attribution badge")
 t.assertEqual(app.player, nil, "launch has no WebView")
 t.assertEqual(first.page:data().state, "empty", "launch opens the browse page")
 t.expect(not first.window.tabGroup.tabBarVisible, "the native tab bar is hidden in a single-tab window")
-t.expect(not native._textFieldTestCommand(first.refs.query, "moveDown"), "native search keeps other key commands")
-native._textFieldTestInput(first.refs.query, "  café & sound  ")
-t.expect(native._textFieldTestCommand(first.refs.query, "submit"), "Return submits the XML search field")
+selectSidebar(first, "search")
+t.assertEqual(first.page:data().state, "idle", "the sidebar opens a dedicated Search page")
+t.assertEqual(#queued, 0, "opening Search alone does not spend quota")
+local queryField = first.searchField
+t.assertEqual(#first.window.toolbar.items, 2, "Search shows navigation and the search field")
+t.assertEqual(toolbarItem(first, "youtubeSearch").searchField, queryField, "Search is hosted in a native search toolbar item")
+t.expect(not native._textFieldTestCommand(queryField, "moveDown"), "native search keeps other key commands")
+native._textFieldTestInput(queryField, "  café & sound  ")
+t.expect(native._textFieldTestCommand(queryField, "submit"), "Return submits the sidebar's Search page")
+t.assertEqual(toolbarItem(first, "youtubeSearch").searchField, queryField, "submitting keeps the native Search field mounted")
 t.assertEqual(first.page:data().state, "loading")
 t.assertEqual(first.window.titleVisibility, 1, "the native search window hides its title bar text")
 t.assertEqual(first.window.title, "café & sound", "the search tab keeps its title")
@@ -146,7 +169,7 @@ t.assertEqual(tonumber(app.resources.gridMinimumColumnWidth), 300,
 	"desktop browse uses a larger thumbnail width")
 t.assertEqual(app.player, nil, "search results use no WebView")
 
-native._invokeAction(newTabItem(first.window))
+native._performMainMenuItem("File", "New Search Tab")
 local second = assert(app.tabs[2], "New Search Tab opens a search tab")
 t.assertEqual(second.page:data().state, "empty")
 second.page:submit("nothing")
@@ -166,63 +189,57 @@ t.expect(queued[6].cancelled, "closing a tab cancels its request")
 queued[6].done(nil)
 t.assertEqual(#app.tabs, 1)
 
-local originalLoad = WebPage.loadURL
+local originalLoad = WebPage.loadHTML
 local navigations = {}
-WebPage.loadURL = function(_, url, headers)
-	table.insert(navigations, {url = url, headers = headers})
+WebPage.loadHTML = function(_, html, origin)
+	table.insert(navigations, {html = html, origin = origin})
 end
 first.page:data().actions["play-M7lc1UVf-VE"]()
 local player = assert(app.player)
 t.assertEqual(player.window.contentMinSize.width, first.window.contentMinSize.width, "both tabs share a minimum width")
 t.assertEqual(player.window.contentMinSize.height, first.window.contentMinSize.height, "both tabs share a minimum height")
-local videoBack, videoForward = navigationItems(player.window)
-t.expect(videoBack.enabled and not videoForward.enabled, "the video is at the forward end of the pair")
 t.expect(app:canGoForward(first), "the source results can return to this video")
-t.assertEqual(player.window.toolbar.centeredItemIdentifier, "youtubeSearch",
-	"the video toolbar centers the native search field")
-t.assertEqual(player.window.titleVisibility, 1, "the video toolbar hides the window title too")
+t.assertEqual(#player.refs.watchScroll.superview.subviews, 1, "the native watch pane contains only its scroll view")
+local watchBack, watchForward = table.unpack(toolbarItem(player, "history").subitems)
+t.expect(watchBack.enabled and not watchForward.enabled and browseForward.enabled,
+	"Back from playback and Forward from its source are enabled")
+local share = toolbarItem(player, "share")
+t.assertEqual(player.window.toolbar.items[#player.window.toolbar.items], share, "Share sits at the trailing edge")
+t.assertEqual(share.shareURL.absoluteString, YouTube.watchURL(player.video.id), "Share carries the playing video's URL")
+local like, dislike = table.unpack(toolbarItem(player, "rating").subitems)
+t.expect(like.enabled and dislike.enabled, "video ratings are available when watching")
+t.assertEqual(player.window.titleVisibility, 1, "the video window hides its title bar text")
 t.assertEqual(player.window.title, "Cats & dogs 🐱", "the video tab keeps its title")
 local web = assert(player.content.refs.web)
 t.assertEqual(player.footer.refs.youtubeAttribution.accessibilityLabel, "Developed with YouTube, browse videos",
 	"the video footer has a clickable attribution badge")
 t.expect(player.footer.refs.watchLink == nil, "the embedded player provides its own YouTube link")
-t.assertEqual(player.refs.accountButton.title, "Sign in", "the shared player has the account button too")
-local previousSearchText = first.refs.query.stringValue
-native._invokeAction(player.refs.accountButton)
-t.expect(signInDone ~= nil, "the native toolbar button starts sign-in")
+t.assertEqual(accountButton(player).accessibilityLabel, "Sign in with Google")
+local previousSearchText = first.searchField.stringValue
+native._invokeAction(accountButton(player))
+t.expect(signInDone ~= nil, "the sidebar account button starts sign-in")
 signInDone({name = "Example viewer", picture = "https://example.com/avatar.png"})
-newTabItem(first.window)
-local function accountItem(tab)
-	return tab.window.toolbar.items[#tab.window.toolbar.items]
-end
 for _, tab in ipairs({first, player}) do
-	local item = accountItem(tab)
-	t.assertEqual(item.itemIdentifier, "accountProfile", "every tab reflects the connected account")
-	t.assertEqual(item.view.accessibilityLabel, "Example viewer, Google account")
-	t.expect(item.bordered and item.image ~= nil, "the native account button has a single image and system border")
+	t.assertEqual(accountButton(tab).accessibilityLabel, "Example viewer, Google account")
 end
-t.assertEqual(first.refs.query.stringValue, previousSearchText, "the toolbar update keeps the existing search field")
-t.assertEqual(first.page:data().state, "results", "the toolbar update keeps the search results")
-native._invokeAction(accountItem(first).view)
-t.assertEqual(accountItem(first).itemIdentifier, "signIn", "sign-out restores the button on the search tab")
-t.assertEqual(accountItem(player).itemIdentifier, "signIn", "sign-out restores the button on the playback tab")
-for _, size in ipairs({ns.Size(600, 330), ns.Size(1000, 660), ns.Size(1200, 420), ns.Size(850, 850)}) do
+t.assertEqual(first.searchField.stringValue, previousSearchText, "the account update keeps the existing search field")
+t.assertEqual(first.page:data().state, "results", "sign-in keeps the search results")
+native._invokeAction(accountButton(first))
+t.assertEqual(accountButton(first).accessibilityLabel, "Sign in with Google", "sign-out refreshes the search sidebar")
+t.assertEqual(accountButton(player).accessibilityLabel, "Sign in with Google", "sign-out refreshes the playback sidebar")
+for _, size in ipairs({ns.Size(620, 330), ns.Size(1000, 660), ns.Size(1200, 420), ns.Size(850, 850)}) do
 	player.window.size = size
 	player.window:layout(size.width)
 	t.assertSize(player.footer.refs.youtubeAttribution, 200, 40, "the playback badge stays readable while resizing")
-	t.assertEqual(rightEdge(player.rail.view), rightEdge(player.window.contentView),
-		"the video rail reaches the window's trailing edge after resizing")
 	local view = web.frame.size
 	t.expect(view.width > 0 and math.abs(view.width * 9 - view.height * 16) < 0.01,
 		("the player fits 16:9 at %dx%d"):format(size.width, size.height))
-	local playerFrame, footerFrame = player.refs.player.frame, player.refs.footer.frame
-	local gap = tonumber(app.resources.cardSpacing)
-	local column = player.refs.player.superview.frame.size
-	local maxWidth = math.min(column.width, (column.height - footerFrame.size.height - gap) * 16 / 9)
-	t.expect(math.abs(view.width - maxWidth) < 0.01, "the player uses the available width or height")
+	t.expect(math.abs(view.width - player.refs.watchScroll.contentSize.width) < 0.01,
+		"the player fills the watch pane without an inset")
 	t.expect(view.height >= 200, "the embedded player keeps its minimum viewport")
-	t.expect(math.abs(playerFrame.origin.y - footerFrame.origin.y - footerFrame.size.height - gap) < 0.01,
-		"video details sit directly below the resized frame")
+	local pane, videoFrame = player.refs.watchScroll.frameInWindow, web.frameInWindow
+	t.expect(math.abs(pane.origin.y + pane.size.height - videoFrame.origin.y - videoFrame.size.height) <= 1,
+		"the video starts at the top of the native scroll pane")
 end
 
 local browserURL, authorize, receivedProfile, accountError
@@ -291,81 +308,109 @@ authorize("stale", "test_verifier", "http://127.0.0.1:1234/oauth/callback")
 t.assertEqual(#requests, previous, "a late callback after cancellation is ignored")
 t.assertEqual(player.video.id, "M7lc1UVf-VE")
 t.assertEqual(#player.window.tabbedWindows, 2, "video is a tab in the source tab group")
-t.expect(player.rail.view ~= nil, "the video tab has a separate thumbnail rail")
 t.expect(web.suspendsMediaWhenHidden, "playback suspends when the tab is hidden")
-t.assertEqual(navigations[1].url, "https://www.youtube.com/embed/M7lc1UVf-VE?autoplay=1")
-t.assertEqual(navigations[1].headers.Referer, "https://org.luaobjc.youtube-browser")
-native._invokeAction(videoBack)
-t.expect(searchForward.enabled, "the Forward button is enabled when returning to the source")
-native._invokeAction(searchForward)
+t.expect(navigations[1].html:find("https://www.youtube.com/embed/M7lc1UVf-VE?", 1, true) ~= nil)
+t.expect(navigations[1].html:find("controls=0&amp;autoplay=1", 1, true) ~= nil)
+t.assertEqual(navigations[1].origin, "https://org.luaobjc.youtube-browser")
+native._invokeAction(watchBack)
+native._invokeAction(browseForward)
 t.assertEqual(#navigations, 1, "Back and Forward reuse playback without loading the video again")
 app:play(first.page:data().rows[1])
 t.assertEqual(#navigations, 1, "the current video keeps its position")
 app:play({id = "aqz-KE-bpKQ", title = "Another video"})
 t.assertEqual(player.window.title, "Another video", "switching videos updates the tab title")
+t.assertEqual(toolbarItem(player, "share"), share, "switching videos reuses the native share item")
+t.assertEqual(share.shareURL.absoluteString, YouTube.watchURL(player.video.id), "Share updates to the new video")
 t.assertEqual(app.player, player)
 t.assertEqual(app.player.content.refs.web, web, "other videos reuse the same native player")
 t.assertEqual(#navigations, 2)
+t.assertEqual(savedHistory[1].id, "aqz-KE-bpKQ", "the most recently opened video leads local history")
+t.expect(player.details.view.refs.descriptionToggle ~= nil, "video descriptions can expand")
+first.page.tab:finish({first.page.tab.rows[1],
+	{id = "G-YNNJIe2Vk", title = "Third result"},
+	{id = "dQw4w9WgXcQ", title = "Fourth result"},
+	{id = "YQHsXMglC9A", title = "Fifth result"},
+})
+app:updateSuggestions(player, first)
+player.window:layout(player.window.size.width)
+local shelf = player.suggestions.refs.shelf
+local nextArrow = player.suggestions.refs.nextSuggestionsGlass
+t.expect(shelf.hasHorizontalScroller, "suggestions scroll horizontally")
+t.expect(not shelf.hasVerticalScroller, "suggestions share the vertical watch page")
+t.assertSize(nextArrow, 30, 52, "the native chevron has a vertical glass capsule")
+t.expect(math.abs(rightEdge(nextArrow) - rightEdge(shelf)) <= 1, "the right chevron sits on the shelf edge")
+native._invokeAction(player.suggestions.refs.nextSuggestions)
+t.expect(shelf.contentView.bounds.origin.x > 0, "activating the native chevron pages through the shelf")
 
-t.expect(not native._textFieldTestCommand(player.refs.query, "moveDown"), "video search keeps other key commands")
-native._textFieldTestInput(player.refs.query, "sound design")
-t.expect(native._textFieldTestCommand(player.refs.query, "submit"), "Return submits from the video toolbar")
-local fromVideo = app.tabs[2]
+selectSidebar(player, "search")
+t.expect(first.searching, "the video sidebar routes Search to the browsing tab")
+local fromVideo = app:newTab(player, "sound design")
 t.expect(not app:canGoForward(fromVideo), "unrelated results do not forward to the video")
 t.assertEqual(#queued, 7, "video search goes straight to the query")
 t.expect(queued[7].request.url:find("q=sound%20design", 1, true) ~= nil)
-t.assertEqual(fromVideo.refs.query.stringValue, "sound design", "the results toolbar displays the submitted query")
+t.assertEqual(fromVideo.searchField.stringValue, "sound design", "the search page displays the submitted query")
 t.assertEqual(#fromVideo.window.tabbedWindows, 3, "the search opens in the same window group")
 queued[7].done({status = 200, body = '{"items":[]}'})
 t.assertEqual(fromVideo.page:data().state, "empty")
 t.assertEqual(first.page:data().state, "results", "the source results stay open")
 t.assertEqual(app.player, player, "video search keeps the player")
 fromVideo.window:close()
-local function toolbarItem(tab, id)
-	for _, item in ipairs(tab.window.toolbar.items) do
-		if item.itemIdentifier == id then return item end
-	end
-	error("Toolbar item is missing: " .. id)
-end
+-- Menu validation uses the key window. Headless AppKit leaves the windows hidden.
+app.activeVideo = function() return app.player end
 local playedID = player.video.id
-native._invokeAction(toolbarItem(player, "like"))
+native._invokeAction(like)
 t.expect(savedMarks[1].liked and not savedMarks[1].bookmarked, "Like stores a local mark")
-native._invokeAction(toolbarItem(player, "bookmark"))
+t.assertEqual(like.label, "Remove Like")
+native._invokeAction(dislike)
+t.expect(savedMarks[1].disliked and not savedMarks[1].liked, "Dislike replaces Like")
+t.expect(dislike.label == "Remove Dislike" and like.label == "Like", "the toolbar shows the selected rating")
+t.expect(menuItem("Video", "Dislike in Video Browser").checked, "the menu reflects the toolbar rating")
+native._invokeAction(dislike)
+t.expect(#savedMarks == 0, "clicking an active rating clears it")
+native._performMainMenuItem("Video", "Like in Video Browser")
+native._performMainMenuItem("Video", "Bookmark")
 t.expect(savedMarks[1].liked and savedMarks[1].bookmarked, "bookmarking preserves the local like")
-t.assertEqual(toolbarItem(player, "bookmark").label, "Remove Bookmark")
-native._invokeAction(toolbarItem(first, "bookmarks"))
+t.expect(menuItem("Video", "Bookmark").checked, "the menu shows the current bookmark state")
+selectSidebar(first, "bookmarks")
 t.assertEqual(first.page:data().heading, "Bookmarks")
 t.assertEqual(first.page:data().rows[1].id, playedID)
 local oldClipboard, copied = ns.copyToClipboard
 ns.copyToClipboard = function(url) copied = url end
-native._invokeAction(toolbarItem(player, "copyLink"))
+native._performMainMenuItem("Video", "Copy Video Link")
 ns.copyToClipboard = oldClipboard
 t.assertEqual(copied, YouTube.watchURL(playedID))
 local reopenedLibrary = Controller.new(api, fakeAccount, fakeLibrary)
 reopenedLibrary:createWindow()
 local reopenedTab = reopenedLibrary.tabs[1]
-native._invokeAction(toolbarItem(reopenedTab, "bookmarks"))
+reopenedTab.actions.history()
+t.assertEqual(reopenedTab.page:data().heading, "History")
+t.assertEqual(reopenedTab.page:data().rows[1].id, playedID, "watch history survives reopening")
+reopenedTab.actions.clearHistory()
+t.assertEqual(reopenedTab.page:data().rows[1].id, playedID, "Cancel keeps local history")
+selectSidebar(reopenedTab, "bookmarks")
 t.assertEqual(reopenedTab.page:data().rows[1].id, playedID, "bookmarks survive a fresh app instance")
 native._invokeAction(reopenedTab.results.refs.youtubeAttribution)
 t.expect(not reopenedTab.page:data().bookmarks, "the grid attribution opens YouTube browsing")
 reopenedTab.window:close()
-native._invokeAction(toolbarItem(player, "bookmark"))
+app:installCommands()
+native._performMainMenuItem("Video", "Bookmark")
 t.assertEqual(first.page:data().state, "empty", "removing a bookmark updates the open bookmarks grid")
 t.expect(savedMarks[1].liked and not savedMarks[1].bookmarked, "removing a bookmark keeps the local like")
 native._invokeAction(player.footer.refs.youtubeAttribution)
 t.expect(not first.page:data().bookmarks, "the playback attribution returns to YouTube browsing")
 t.assertEqual(app.player, player, "following attribution preserves the shared player")
-native._invokeAction(toolbarItem(first, "bookmarks"))
-native._invokeAction(toolbarItem(player, "home"))
+selectSidebar(first, "bookmarks")
+selectSidebar(player, "home")
 t.expect(first.page:data().browse, "Home opens Popular on YouTube from playback when signed out")
 t.assertEqual(app.player, player, "Home keeps the shared playback tab available")
 
 player.window:close()
 t.assertEqual(app.player, nil, "closing playback releases its controller")
 t.expect(not app:canGoForward(first), "closing playback clears the source's forward destination")
-t.expect(not searchForward.enabled, "closing playback immediately disables Forward")
+t.expect(not browseForward.enabled, "closing playback disables Forward")
+t.expect(not menuItem("Video", "Bookmark").enabled, "closing playback disables video commands")
 t.expect(player.content:isDisposed(), "closing playback unmounts the WebView")
-WebPage.loadURL = originalLoad
+WebPage.loadHTML = originalLoad
 
 local noKey = YouTube.new(http, ns.json_parse, nil)
 local unconfigured = Controller.new(noKey, fakeAccount, fakeLibrary)

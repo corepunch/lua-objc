@@ -1,21 +1,13 @@
-<Window title="Video Browser" width="@windowWidth" height="@windowHeight" background="@contentBackground"
-	minWidth="@minimumWindowWidth" minHeight="@minimumWindowHeight"
+<Window title="Video Browser" width="@windowWidth" height="@windowHeight"
+	minWidth="@minimumWindowWidth" minHeight="@minimumWindowHeight" sidebarWidth="@sidebarWidth"
 	transparentTitlebar="false" hideTitle="true" visible="false" tabbingMode="preferred" onForward="forward"
 	tabbingIdentifier="YouTubeSearch" tabBarVisible="false" onClose="close">
-	<% if primary then %>
-	<Commands appName="Video Browser" appIconPath="apps/youtube/assets/AppIcon.icns">
-		<CommandGroup replacing="newItem">
-			<MenuItem title="New Search Tab" keyEquivalent="t" action="newTabFromMenu" />
-		</CommandGroup>
-	</Commands>
-	<% end %>
 	<Toolbar>
 		<%- partial("../components/ToolbarNavigation.etlua", {video = false}) %>
-		<%- partial("../components/ToolbarSearch.etlua", {}) %>
-		<ToolbarItem id="subscriptions" label="YouTube Subscriptions" icon="play.rectangle.on.rectangle" action="subscriptions" />
-		<ToolbarItem id="bookmarks" label="Bookmarks" icon="book" action="bookmarks" />
-		<ToolbarItem id="newTab" label="New Search Tab" icon="plus" action="newTab" visibilityPriority="100" />
-		<%- partial("../components/ToolbarAccount.etlua", {profile = profile}) %>
+		<ToolbarItem id="youtubeSearch" placement="principal" label="Search YouTube">
+			<SearchField id="query" placeholder="Search YouTube" accessibilityLabel="Search YouTube"
+				width="@searchWidth" onCommand="search" />
+		</ToolbarItem>
 	</Toolbar>
-	<VStack id="results" spacing="0" maxWidth="infinity" maxHeight="infinity" />
+	<VStack id="results" spacing="0" maxWidth="infinity" maxHeight="infinity" background="@contentBackground" />
 </Window>

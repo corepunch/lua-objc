@@ -1,0 +1,19 @@
+<Commands appName="Video Browser" appIconPath="apps/youtube/assets/AppIcon.icns">
+	<CommandGroup replacing="newItem">
+		<MenuItem title="New Search Tab" keyEquivalent="t" action="newTab" />
+	</CommandGroup>
+	<CommandGroup replacing="toolbar" />
+	<CommandMenu title="Go">
+		<MenuItem title="Search" systemImage="magnifyingglass" keyEquivalent="f"
+			modifiers="command,shift" action="search" validate="canSearch" />
+	</CommandMenu>
+	<CommandMenu title="Video">
+		<MenuItem title="Like in Video Browser" action="like" validate="liked" />
+		<MenuItem title="Dislike in Video Browser" action="dislike" validate="disliked" />
+		<MenuItem title="Bookmark" action="bookmark" validate="bookmarked" />
+		<MenuItem title="Copy Video Link" action="copyLink" validate="hasVideo" />
+		<Separator />
+		<MenuItem title="Keep Playback Bar Visible" action="pinPlaybackBar" validate="playbackPinned" />
+		<MenuItem title="Use YouTube Controls" action="standardControls" validate="youtubeControls" />
+	</CommandMenu>
+</Commands>

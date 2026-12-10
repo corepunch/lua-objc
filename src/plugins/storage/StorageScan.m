@@ -13,6 +13,7 @@
 #import <lauxlib.h>
 #import <os/lock.h>
 #import <sys/resource.h>
+#import <mach/mach.h>
 
 static const NSUInteger ScanBufferSize = 64 * 1024;
 static const NSUInteger ScanIssueLimit = 1000;
@@ -432,75 +433,63 @@ static uint64_t volumeUsedBytes(NSString *path) {
 }
 - (void)root:(NSString *)path {
 	NSString *state = nil; NSDictionary *tree = nil, *rootFolder = nil;
-	NSArray *parts = path.pathComponents;
-	int parent = open("/", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-	const char *name = parts.count == 1 ? "." : [parts.lastObject fileSystemRepresentation];
+	const char *rootPath = path.fileSystemRepresentation;
 	NSUInteger before = self.errors;
-	// Resolve every ancestor through an open descriptor so symlinks cannot redirect roots.
-	for (NSUInteger i = 1; parent >= 0 && i + 1 < parts.count; i++) {
-		const char *part = [parts[i] fileSystemRepresentation];
-		int next = openat(parent, part, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
-		if (next < 0) {
-			int code = errno; struct stat link;
-			if (!fstatat(parent, part, &link, AT_SYMLINK_NOFOLLOW) && S_ISLNK(link.st_mode)) state = @"skipped";
-			else if (code == ENOENT) state = @"missing";
-			else { state = @"unreadable"; [self issue:path code:code]; }
+	// An open-panel grant covers the selected root, not its ancestors.
+	// Let the kernel walk the path without following a symlink at any level.
+	struct stat st;
+	if (fstatat(AT_FDCWD, rootPath, &st, AT_SYMLINK_NOFOLLOW_ANY)) {
+		int code = errno;
+		if (code == ELOOP) state = @"skipped";
+		else if (code == ENOENT) state = @"missing";
+		else { state = @"unreadable"; [self issue:path code:code]; }
+	} else if (S_ISDIR(st.st_mode)) {
+		int fd = open(rootPath, O_RDONLY | O_DIRECTORY | O_NOFOLLOW_ANY | O_CLOEXEC);
+		uint64_t bytes = 0;
+		NSString *logicalPath = self.logicalRoots[path] ?: path;
+		self.currentBreakdown = self.collectsBreakdown ? [NSMutableArray array] : nil;
+		self.rootLogical = self.rootCloudBytes = self.rootCloudCount = 0;
+		NSMutableDictionary *folder = self.treeDepth ? [NSMutableDictionary dictionary] : nil;
+		NSTimeInterval used = 0;
+		if (fd < 0) [self issue:path code:errno];
+		else { bytes = [self directory:fd path:logicalPath device:st.st_dev depth:0 node:folder latest:&used]; close(fd); }
+		// A whole volume never measures more than it uses: what its files
+		// claim beyond that is shared between clones, reported as
+		// `sharedKb`, and the children give it up in proportion so they
+		// still add up to their root.
+		uint64_t volume = fd < 0 ? 0 : volumeUsedBytes(path), shared = 0;
+		if (volume && bytes > volume) {
+			shared = bytes - volume;
+			double scale = (double)volume / (double)bytes;
+			for (NSUInteger index = 0; index < self.currentBreakdown.count; index++) {
+				NSMutableDictionary *child = [self.currentBreakdown[index] mutableCopy];
+				child[@"kb"] = @([child[@"kb"] doubleValue] * scale);
+				self.currentBreakdown[index] = child;
+			}
+			bytes = volume;
 		}
-		close(parent); parent = next;
-	}
-	if (parent >= 0) {
-		struct stat st;
-		if (fstatat(parent, name, &st, AT_SYMLINK_NOFOLLOW)) {
-			int code = errno; state = code == ENOENT ? @"missing" : @"unreadable";
-			if (code != ENOENT) [self issue:path code:code];
-		} else if (S_ISDIR(st.st_mode)) {
-			int fd = openat(parent, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
-			uint64_t bytes = 0;
-			NSString *logicalPath = self.logicalRoots[path] ?: path;
-			self.currentBreakdown = self.collectsBreakdown ? [NSMutableArray array] : nil;
-			self.rootLogical = self.rootCloudBytes = self.rootCloudCount = 0;
-			NSMutableDictionary *folder = self.treeDepth ? [NSMutableDictionary dictionary] : nil;
-			NSTimeInterval used = 0;
-			if (fd < 0) [self issue:path code:errno];
-			else { bytes = [self directory:fd path:logicalPath device:st.st_dev depth:0 node:folder latest:&used]; close(fd); }
-			// A whole volume never measures more than it uses: what its files
-			// claim beyond that is shared between clones, reported as
-			// `sharedKb`, and the children give it up in proportion so they
-			// still add up to their root.
-			uint64_t volume = fd < 0 ? 0 : volumeUsedBytes(path), shared = 0;
-			if (volume && bytes > volume) {
-				shared = bytes - volume;
-				double scale = (double)volume / (double)bytes;
-				for (NSUInteger index = 0; index < self.currentBreakdown.count; index++) {
-					NSMutableDictionary *child = [self.currentBreakdown[index] mutableCopy];
-					child[@"kb"] = @([child[@"kb"] doubleValue] * scale);
-					self.currentBreakdown[index] = child;
-				}
-				bytes = volume;
-			}
-			if (folder) {
-				folder[@"name"] = logicalPath.lastPathComponent; folder[@"kb"] = @(bytes / 1024.0);
-				folder[@"used"] = @(used); folder[@"directory"] = @YES;
-				if (!folder[@"children"]) folder[@"children"] = @[];
-				rootFolder = folder;
-			}
-			tree = @{@"kb": @(bytes / 1024.0), @"partial": self.errors > before ? @YES : @NO, @"logicalKb": @(self.rootLogical / 1024.0),
-				@"cloudKb": @(self.rootCloudBytes / 1024.0), @"cloudFiles": @(self.rootCloudCount),
-				@"volumeKb": @(volume / 1024.0), @"sharedKb": @(shared / 1024.0)};
-		} else if (S_ISREG(st.st_mode)) {
-			[self countVisited];
-			BOOL alreadyCounted = [self seenInode:st.st_ino device:st.st_dev];
-			uint64_t fileBytes = (uint64_t)st.st_blocks * 512;
-			NSString *logicalPath = self.logicalRoots[path] ?: path;
-			if (!alreadyCounted) [self summarize:logicalPath name:name bytes:fileBytes created:st.st_birthtimespec modified:st.st_mtimespec accessed:st.st_atimespec];
-			BOOL evicted = (st.st_flags & SF_DATALESS) != 0 && !alreadyCounted;
-			if (self.treeDepth) rootFolder = @{@"name": logicalPath.lastPathComponent, @"kb": @(alreadyCounted ? 0 : fileBytes / 1024.0),
-				@"used": @(lastUse(st.st_mtimespec, st.st_atimespec)), @"directory": @NO};
-			tree = @{@"kb": @(alreadyCounted ? 0 : fileBytes / 1024.0), @"logicalKb": @(alreadyCounted || evicted ? 0 : st.st_size / 1024.0),
-				@"cloudKb": @(evicted ? st.st_size / 1024.0 : 0), @"cloudFiles": @(evicted ? 1 : 0)};
-		} else state = @"skipped";
-		close(parent);
-	} else if (!state) { state = @"unreadable"; [self issue:path code:errno]; }
+		if (folder) {
+			folder[@"name"] = logicalPath.lastPathComponent; folder[@"kb"] = @(bytes / 1024.0);
+			folder[@"used"] = @(used); folder[@"directory"] = @YES;
+			if (!folder[@"children"]) folder[@"children"] = @[];
+			rootFolder = folder;
+		}
+		tree = @{@"kb": @(bytes / 1024.0), @"partial": self.errors > before ? @YES : @NO, @"logicalKb": @(self.rootLogical / 1024.0),
+			@"cloudKb": @(self.rootCloudBytes / 1024.0), @"cloudFiles": @(self.rootCloudCount),
+			@"volumeKb": @(volume / 1024.0), @"sharedKb": @(shared / 1024.0)};
+	} else if (S_ISREG(st.st_mode)) {
+		[self countVisited];
+		BOOL alreadyCounted = [self seenInode:st.st_ino device:st.st_dev];
+		uint64_t fileBytes = (uint64_t)st.st_blocks * 512;
+		NSString *logicalPath = self.logicalRoots[path] ?: path;
+		const char *name = path.lastPathComponent.fileSystemRepresentation;
+		if (!alreadyCounted) [self summarize:logicalPath name:name bytes:fileBytes created:st.st_birthtimespec modified:st.st_mtimespec accessed:st.st_atimespec];
+		BOOL evicted = (st.st_flags & SF_DATALESS) != 0 && !alreadyCounted;
+		if (self.treeDepth) rootFolder = @{@"name": logicalPath.lastPathComponent, @"kb": @(alreadyCounted ? 0 : fileBytes / 1024.0),
+			@"used": @(lastUse(st.st_mtimespec, st.st_atimespec)), @"directory": @NO};
+		tree = @{@"kb": @(alreadyCounted ? 0 : fileBytes / 1024.0), @"logicalKb": @(alreadyCounted || evicted ? 0 : st.st_size / 1024.0),
+			@"cloudKb": @(evicted ? st.st_size / 1024.0 : 0), @"cloudFiles": @(evicted ? 1 : 0)};
+	} else state = @"skipped";
 	// A cancelled or timed-out root never becomes a complete measurement.
 	if ([self stopped]) return;
 	if (self.collectsBreakdown) [self.breakdowns addObject:self.currentBreakdown ?: @[]];
@@ -752,6 +741,20 @@ static int poll(lua_State *L) {
 static int cancel(lua_State *L) { checkJob(L).cancelled = YES; return 0; }
 // Lightweight item counter for callers that do not need a full snapshot.
 static int progress(lua_State *L) { lua_pushinteger(L, (lua_Integer)[checkJob(L) liveVisited]); return 1; }
+static int systemMemory(lua_State *L) {
+	vm_statistics64_data_t stats;
+	mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
+	mach_port_t host = mach_host_self();
+	kern_return_t status = host_statistics64(host, HOST_VM_INFO64, (host_info64_t)&stats, &count);
+	mach_port_deallocate(mach_task_self(), host);
+	if (status != KERN_SUCCESS) { lua_pushnil(L); return 1; }
+	uint64_t pageSize = vm_page_size;
+	pushValue(L, @{@"physical": @(NSProcessInfo.processInfo.physicalMemory),
+		@"active": @(pageSize * stats.active_count), @"inactive": @(pageSize * stats.inactive_count),
+		@"wired": @(pageSize * stats.wire_count), @"compressed": @(pageSize * stats.compressor_page_count),
+		@"free": @(pageSize * stats.free_count)});
+	return 1;
+}
 static int collect(lua_State *L) {
 	CFTypeRef *ref = luaL_checkudata(L, 1, JobMetatable);
 	if (*ref) { ((__bridge StorageScanJob *)*ref).cancelled = YES; CFRelease(*ref); *ref = NULL; }
@@ -770,7 +773,7 @@ int luaopen_StorageScan(lua_State *L) {
 	luaL_newmetatable(L, JobMetatable);
 	lua_pushcfunction(L, collect); lua_setfield(L, -2, "__gc"); lua_pop(L, 1);
 	const luaL_Reg functions[] = {{"commandStart", commandStart}, {"commandPoll", commandPoll}, {"start", start}, {"poll", poll},
-		{"progress", progress}, {"cancel", cancel}, {"scan", scan}, {NULL, NULL}};
+		{"progress", progress}, {"cancel", cancel}, {"scan", scan}, {"systemMemory", systemMemory}, {NULL, NULL}};
 	luaL_newlib(L, functions); lua_pushliteral(L, "getattrlistbulk"); lua_setfield(L, -2, "backend");
 	return 1;
 }

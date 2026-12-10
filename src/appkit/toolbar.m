@@ -6,6 +6,22 @@ static const char kToolbarValidateKey;
 static void toolbar_size_content(NSView *view);
 static NSURLSessionDataTask *load_async_image(NSURL *url, void (^completion)(NSImage *));
 
+@interface LuaShareToolbarItem : NSSharingServicePickerToolbarItem <NSSharingServicePickerToolbarItemDelegate>
+@property (nonatomic, copy) NSURL *shareURL;
+@end
+
+@implementation LuaShareToolbarItem
+- (NSArray *)itemsForSharingServicePickerToolbarItem:(NSSharingServicePickerToolbarItem *)item {
+	return self.shareURL ? @[self.shareURL] : @[];
+}
+@end
+
+static void toolbar_share_apply(LuaShareToolbarItem *item, NSDictionary *description) {
+	NSString *address = description[@"shareURL"];
+	item.shareURL = address.length ? [NSURL URLWithString:address] : nil;
+	item.enabled = item.shareURL != nil;
+}
+
 /* A button item whose description names `validate` autovalidates: NSToolbar
  * calls -validate on window updates (events, not a timer), and the Lua
  * function answers whether the item is enabled, as NSToolbarItemValidation
@@ -276,6 +292,16 @@ static BOOL page_item_is_leading(NSDictionary *item) {
 
 	for (NSDictionary *item in [_items arrayByAddingObjectsFromArray:_pageItems ?: @[]]) {
 		if ([toolbar_item_identifier(item[@"id"]) isEqualToString:identifier]) {
+			if (item[@"shareURL"]) {
+				LuaShareToolbarItem *share = [[LuaShareToolbarItem alloc] initWithItemIdentifier:identifier];
+				share.delegate = share;
+				share.label = item[@"label"] ?: identifier;
+				share.paletteLabel = share.label;
+				share.toolTip = item[@"tooltip"];
+				share.autovalidates = NO;
+				toolbar_share_apply(share, item);
+				return share;
+			}
 			NSView *content = item[@"view"];
 			NSToolbarItem *ti = item[@"subitems"]
 				? [[LuaToolbarItemGroup alloc] initWithItemIdentifier:identifier]
@@ -442,7 +468,7 @@ static NSMutableArray<NSDictionary *> *toolbar_items_from_lua(lua_State *L, int 
 		lua_rawgeti(L, idx, i);
 		int item = lua_gettop(L);
 		NSMutableDictionary *dict = [NSMutableDictionary dictionary];
-		for (NSString *key in @[@"id", @"label", @"icon", @"avatarURL", @"tooltip", @"type", @"value", @"placement"]) {
+		for (NSString *key in @[@"id", @"label", @"icon", @"avatarURL", @"shareURL", @"tooltip", @"type", @"value", @"placement"]) {
 			lua_getfield(L, item, key.UTF8String);
 			if (lua_type(L, -1) == LUA_TSTRING) dict[key] = @(lua_tostring(L, -1));
 			lua_pop(L, 1);
@@ -559,6 +585,7 @@ static int bridge_NSWindow_updateToolbar(lua_State *L) {
 		for (NSToolbarItem *installed in window.toolbar.items) {
 			if (![installed.itemIdentifier isEqualToString:identifier]) continue;
 			if ([installed isKindOfClass:LuaToolbarItemGroup.class]) toolbar_group_apply((LuaToolbarItemGroup *)installed, item);
+			else if ([installed isKindOfClass:LuaShareToolbarItem.class]) toolbar_share_apply((LuaShareToolbarItem *)installed, item);
 			else if ([installed isKindOfClass:LuaToolbarItem.class]) toolbar_button_apply(installed, item);
 		}
 	}

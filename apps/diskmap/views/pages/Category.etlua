@@ -1,11 +1,5 @@
 <% local shell = phase == "results" and "ContentPage" or "TablePage" %>
 <<%= shell %> id="page">
-  <% if not hidden.addFolder or not hidden.removeSafe then %>
-  <PageActions>
-    <Button id="addFolder" title="Add Folder…" action="addFolder" help="Search another folder for projects and worktrees" />
-    <Button id="removeSafe" title="Queue Safe Items" action="removeSafe" help="Add every safe item on this page to the cleanup queue" />
-  </PageActions>
-  <% end %>
   <%- partial("../components/PageBreakdown.etlua", {bar = bar}) %>
   <% if phase == "results" then %>
   <%- partial("../components/Warning.etlua", {id = "note", text = note}) %>

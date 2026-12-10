@@ -676,6 +676,9 @@ local TAG_SCHEMA = {
         children    = "array",
         props = {
         },
+        transform = function(props, attrs)
+            bindActions(props, attrs, { "onHover" })
+        end,
     },
     LazyVStack = {
         constructor = "LazyVStack",
@@ -1154,6 +1157,8 @@ local TAG_SCHEMA = {
         props = {
             title = { aliases = { "label" }, default = "", type = "str" },
             url = { default = "", type = "str" },
+            systemImage = "str",
+            accessibilityLabel = "str",
         },
     },
     -- A pull-down menu button. With `imagePath`, `cornerRadius` makes the
@@ -1292,6 +1297,8 @@ local TAG_SCHEMA = {
 			disabled                = "bool",
 			tint                    = "str",
 			style                   = "str",
+            continuous              = "bool",
+            accessibilityLabel      = "str",
         },
 		transform = function(props, attrs)
 			if attrs.onChange and renderData and renderData.actions then
@@ -1641,6 +1648,7 @@ local TAG_SCHEMA = {
             label   = { default = "", type = "str" },
             icon    = { default = "", type = "str" },
             avatarURL = "str",
+            shareURL = "str",
             tooltip = { default = "", type = "str" },
             action  = "str",
             validate = "str",
@@ -2425,9 +2433,10 @@ local TEXT = setter("text", function(v) return v or "" end)
 -- drawn again with it, as a SwiftUI binding does; writing the same string
 -- back would move the caret to the end.
 local EDITED_TEXT = function(view, v)
-    if not hasProperty(view, "text") then return nil end
+    local key = hasProperty(view, "text") and "text" or hasProperty(view, "stringValue") and "stringValue"
+    if not key then return nil end
     local text = v or ""
-    return function() if view.text ~= text then view.text = text end end
+    return function() if view[key] ~= text then view[key] = text end end
 end
 local INNER = {
     hidden = function(view, v) return function() view.hidden = v ~= nil and bool(v) end end,
@@ -2445,6 +2454,7 @@ local TAG_INNER = {
         firstLineIndent = setter("firstLineIndent", number(0)),
         revealedCharacters = setter("revealedCharacters", number(-1)) },
     TextField = { text = EDITED_TEXT, value = EDITED_TEXT },
+    SearchField = { text = EDITED_TEXT, value = EDITED_TEXT },
     TextEditor = { text = EDITED_TEXT, value = EDITED_TEXT },
     CodeView = { text = EDITED_TEXT, value = EDITED_TEXT },
     Preview = { appearance = setter("appearance", function(v) return v or "system" end), landscape = setter("landscape", function(v) return v == "true" or v == true end), zoom = setter("zoom", number(1)) },

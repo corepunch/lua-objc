@@ -560,6 +560,7 @@ end
 --- @prop alignment string optional. Cross-axis alignment.
 --- @prop fillWidth boolean optional. Expand to the parent width.
 --- @prop fillHeight boolean optional. Expand to the parent height.
+--- @prop onHover function optional. Receives whether the mouse is inside the stack on macOS.
 --- @platform AppKit NSView (vertical layout). UIKit UIView (vertical layout).
 --- @example <VStack><Label>Line 1</Label><Label>Line 2</Label></VStack>
 --- @see HStack, ZStack, FlowStack, Spacer
@@ -567,6 +568,7 @@ function AppKit.VStack(props)
 	local view = bridge._vstack()
 	if type(props) == "table" then
 		applyLayout(view, props)
+		if props.onHover then bridge._addHoverAction(view, props.onHover) end
 		addChildren(view, props)
 	end
 	return view
@@ -1465,8 +1467,8 @@ function AppKit.List(props)
 		drawsBackground = props.drawsBackground ~= false,
 		gridLines = props.gridLines,
 		style = props.style,
+		rowHeight = props.rowHeight,
 	})
-	if props.rowHeight then tv.documentView.rowHeight = props.rowHeight end
 	if props.scrollDisabled then tv.scrollDisabled = true end
 
 	if props.data and type(props.data) == "table" then
@@ -1769,13 +1771,23 @@ end
 --- @prop label value optional. Component-specific setting passed to the native control.
 --- @prop title value optional. Component-specific setting passed to the native control.
 --- @prop url string optional. Component-specific setting passed to the native control.
+--- @prop systemImage string optional. SF Symbol shown with or in place of the title.
+--- @prop accessibilityLabel string optional. Spoken label for an icon-only link.
 --- @example <Link />
 --- @platform AppKit uses the AppKit implementation. UIKit uses the UIKit implementation.
 function AppKit.Link(props)
 	props = props or {}
 	assert(props.url, "Link requires a URL")
-	return applyLayout(bridge._link(props.title or props.label or props[1] or props.url,
-		props.url), props)
+	local title = props.title or props.label or props[1] or (props.systemImage and "" or props.url)
+	local button = bridge._link(title, props.url)
+	if props.systemImage and props.systemImage ~= "" then
+		button.image = AppKit.SystemImage(props.systemImage).image
+		button.imagePosition = title == "" and 1 or 2
+		local fitting, image = button.fittingSize, button.image.size
+		button.size = AppKit.Size(math.max(fitting.width, image.width), math.max(fitting.height, image.height))
+	end
+	if props.accessibilityLabel then button.accessibilityLabel = props.accessibilityLabel end
+	return applyLayout(button, props)
 end
 
 local UNAVAILABLE = { spacing = 8, imageSize = 28, actionsTop = 8 }
@@ -1920,6 +1932,8 @@ function AppKit.Slider(props)
 		slider.allowsTickMarkValuesOnly = true
 	end
 	if props.disabled ~= nil then slider.enabled = not props.disabled end
+	if props.continuous ~= nil then slider.continuous = props.continuous end
+	if props.accessibilityLabel then slider.accessibilityLabel = props.accessibilityLabel end
 	if props.tint then
 		-- The track fill for sliders and knobs; the fill for a level bar.
 		local color = bridge._systemColor(props.tint)

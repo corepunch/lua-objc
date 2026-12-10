@@ -4,8 +4,8 @@ local Controller = {}; Controller.__index = Controller
 
 -- The menu bar: its actions and their validation. Window.etlua lays the
 -- menus out; this controller supplies what they do. `handlers` come from
--- the root controller: `show(id, params)`, `destination()`, `measuring()`,
--- `refresh()`, `history()`, `openFolder()`,
+-- the root controller: `show(id, params)`, `destination()`, `pageAction()`,
+-- `canPageAction()`, `history()`, `openFolder()`,
 -- `quickLook()`/`canQuickLook()` and `navigation`, the back/forward history.
 function Controller.new(service, handlers)
 	return setmetatable({service = service, handlers = handlers}, Controller)
@@ -14,10 +14,14 @@ end
 function Controller:actions()
 	local h = self.handlers
 	local actions = {
-		refresh = h.refresh,
-		canRefresh = function() return not h.measuring() end,
-		refreshMemory = h.refreshMemory,
-		canRefreshMemory = h.canRefreshMemory,
+		refresh = function() return h.pageAction("measure") end,
+		canRefresh = function() return h.canPageAction("measure") end,
+		up = function() return h.pageAction("up") end,
+		canGoUp = function() return h.canPageAction("up") end,
+		addFolder = function() return h.pageAction("addFolder") end,
+		canAddFolder = function() return h.canPageAction("addFolder") end,
+		queueSafe = function() return h.pageAction("removeSafe") end,
+		canQueueSafe = function() return h.canPageAction("removeSafe") end,
 		storageSettings = function() self.service.openSettings() end,
 		privacy = function() self.service.openSettings("privacy") end,
 		back = function() h.navigation:back() end,

@@ -3,9 +3,13 @@
   <% if not ready then %>
   <%- partial("../components/CenteredProgress.etlua", {text = "Reading memory usage…"}) %>
   <% elseif unavailable then %>
-  <ContentUnavailable title="Memory and Simulators Unavailable" systemImage="exclamationmark.triangle" description="Use Refresh Memory to try again." flexGrow="1" flexBasis="0" maxHeight="infinity" />
+  <ContentUnavailable title="Memory and Simulators Unavailable" systemImage="exclamationmark.triangle" description="Use Refresh to try again." flexGrow="1" flexBasis="0" maxHeight="infinity" />
   <% else %>
   <%- partial("../components/PageBreakdown.etlua", {bar = bar}) %>
+  <% if systemBar then %>
+  <SectionHeader title="System Memory" />
+  <%- partial("../components/PageBreakdown.etlua", {bar = systemBar}) %>
+  <% end %>
   <SectionHeader title="Running Simulators" detail="<%= busy and 'Shutting down simulators…' or '' %>">
     <% if hasDevices then %>
     <Button id="shutDownAll" title="Shut Down All…" systemImage="power" action="shutdownAll" disabled="<%= not canShutDownAll %>" />
@@ -15,11 +19,7 @@
   <%- partial("../components/Warning.etlua", {id = "simulatorError", text = simulatorError}) %>
   <% elseif hasDevices then %>
   <GroupBox>
-    <List id="devices" onColumnButton="shutdownDevice" scrollDisabled="true" drawsBackground="false" style="fullWidth" header="false" alternatingRows="false" gridLines="horizontal" rowHeight="44">
-      <Column id="name" title="Device" subtitleKey="subtitle" imageKey="icon" badgeColorKey="color" imageSize="28" minWidth="180" />
-      <Column id="detail" title="State" width="120" />
-      <Column id="shutdown" title="Shut Down" width="52" buttonSymbol="power" enabledKey="stoppable" helpKey="shutdownHelp" />
-    </List>
+    <%- partial("../components/ItemList.etlua", {id = "devices", variant = "device"}) %>
   </GroupBox>
   <% else %>
   <Label text="No simulators are running." color="secondary" />
@@ -29,10 +29,7 @@
   <%- partial("../components/Warning.etlua", {id = "memoryError", text = memoryError}) %>
   <% elseif hasGroups then %>
   <GroupBox>
-    <List id="groups" scrollDisabled="true" drawsBackground="false" style="fullWidth" header="false" alternatingRows="false" gridLines="horizontal" rowHeight="44">
-      <Column id="name" title="Group" subtitleKey="subtitle" imageKey="icon" badgeColorKey="color" imageSize="28" minWidth="180" />
-      <Column id="memory" title="Resident Memory" width="150" minWidth="130" levelKey="relative" levelColorKey="color" valueKey="size" />
-    </List>
+    <%- partial("../components/ItemList.etlua", {id = "groups", variant = "readOnly"}) %>
   </GroupBox>
   <% else %>
   <Label text="No resident memory was reported." color="secondary" />

@@ -31,9 +31,31 @@
 @property (nonatomic, strong) NSButton *actionButton;
 @property (nonatomic, strong) NSTextField *badgeField;
 @property (nonatomic) BOOL iconOnly;
+@property (nonatomic) BOOL sizesSidebarSymbol;
+- (void)updateSidebarSymbol;
 @end
 
 @implementation LuaTableCellView
+
+- (CGFloat)sidebarSymbolPointSize {
+	switch (self.rowSizeStyle) {
+		case NSTableViewRowSizeStyleSmall: return kSidebarSmallSymbolPointSize;
+		case NSTableViewRowSizeStyleLarge: return kSidebarLargeSymbolPointSize;
+		default: return kSidebarMediumSymbolPointSize;
+	}
+}
+
+- (void)updateSidebarSymbol {
+	self.imageView.symbolConfiguration = self.sizesSidebarSymbol
+		? [NSImageSymbolConfiguration configurationWithPointSize:self.sidebarSymbolPointSize
+			weight:NSFontWeightRegular] : nil;
+	[self setNeedsLayout:YES];
+}
+
+- (void)setRowSizeStyle:(NSTableViewRowSizeStyle)rowSizeStyle {
+	[super setRowSizeStyle:rowSizeStyle];
+	if (self.sizesSidebarSymbol) [self updateSidebarSymbol];
+}
 
 /* A level cell is one meter, like Spectrum's Meter or SwiftUI's Gauge: a
  * value (a size such as "52.3 GB") leads and the column text (a share such
@@ -106,6 +128,9 @@
 	}
 	NSImageView *image = self.imageView;
 	CGFloat imageWidth = image.image ? (_imageWidth > 0 ? _imageWidth : kTableCellImageWidth) : 0;
+	if (image.image && self.sizesSidebarSymbol) {
+		imageWidth = MIN(self.bounds.size.height, self.sidebarSymbolPointSize + kSidebarSymbolSlotExtra);
+	}
 	/* SwiftUI's `.labelStyle(.iconOnly)`: the symbol is centred in the
 	 * column and the title survives as tooltip and accessibility label. A
 	 * trailing column keeps it on the trailing edge, where the other rows'
@@ -607,17 +632,22 @@ static NSView *table_cell_view(NSTableView *tableView, NSTableColumn *column, NS
 		? rowData[imageKey] : objc_getAssociatedObject(column, &kKeys[kColumnSystemImageKey]);
 	NSString *fileKey = cellSpec[@"fileIcon"];
 	NSString *filePath = fileKey && [rowData[fileKey] isKindOfClass:NSString.class] ? rowData[fileKey] : nil;
+	cell.sizesSidebarSymbol = symbolName.length > 0 && cell.imageWidth == 0
+		&& tableView.effectiveStyle == NSTableViewStyleSourceList
+		&& tableView.rowSizeStyle != NSTableViewRowSizeStyleCustom;
 	if (symbolName.length > 0) {
 		NSImage *image = [NSImage imageWithSystemSymbolName:symbolName
 			accessibilityDescription:text];
 		NSImageSymbolConfiguration *configuration =
 		[NSImageSymbolConfiguration configurationWithPointSize:(cell.imageWidth > 0 ? cell.imageWidth - 3 : kTableCellSymbolPointSize)
 													 weight:NSFontWeightRegular];
-		cell.imageView.image = [image imageWithSymbolConfiguration:configuration];
+		cell.imageView.image = cell.sizesSidebarSymbol ? image : [image imageWithSymbolConfiguration:configuration];
 		cell.imageView.accessibilityLabel = cell.iconOnly ? text : helpText;
 	} else {
 		cell.imageView.image = nil;
 	}
+	if (cell.sizesSidebarSymbol) cell.rowSizeStyle = tableView.effectiveRowSizeStyle;
+	else cell.imageView.symbolConfiguration = nil;
 	LuaSymbolImageView *symbolView = (LuaSymbolImageView *)cell.imageView;
 	symbolView.badgeColorName = cellSpec[@"badgeColor"] ? rowData[cellSpec[@"badgeColor"]] : nil;
 	symbolView.appBundleId = cellSpec[@"appIcon"] ? rowData[cellSpec[@"appIcon"]] : nil;
@@ -873,6 +903,9 @@ static CGFloat lua_objc_size_columns(NSArray<NSTableColumn *> *columns,
 	CGFloat headerHeight = _tableView.headerView
 		? _tableView.headerView.frame.size.height : 0;
 	CGFloat rowsHeight = _rows.count * _tableView.rowHeight + headerHeight;
+	if (_rows.count && _tableView.effectiveStyle == NSTableViewStyleSourceList) {
+		rowsHeight = NSMaxY([_tableView rectOfRow:(NSInteger)_rows.count - 1]) + headerHeight;
+	}
 	NSSize viewport = clipView.bounds.size;
 
 	/*

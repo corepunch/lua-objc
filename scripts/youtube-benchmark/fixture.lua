@@ -44,7 +44,11 @@ end
 function Fixture.new()
 	return Controller.new({
 		popular = function(_, done) done(Fixture.videos()) end,
-	}, {}, {load = function() return {} end})
+	}, {}, {
+		load = function() return {} end,
+		loadHistory = function() return {} end,
+		saveHistory = function() return true end,
+	})
 end
 
 return Fixture

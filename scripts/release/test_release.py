@@ -138,15 +138,15 @@ class ReleaseTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             profile_path = Path(directory) / 'store.provisionprofile'
             profile_path.touch()
-            argv = ['release.py', 'store-package', '--app', 'diskmap', '--version', '1.2.3',
+            argv = ['release.py', 'store-package', '--app', 'diskmap', '--version', '1.0',
                     '--build-number', '7', '--profile', str(profile_path)]
             bundle = Path('build/store/diskmap/unsigned/Diskmap.app')
             with patch('sys.argv', argv), patch('release.build', return_value=bundle) as build, \
                     patch('release.store_package') as package, patch('release.dmg') as dmg, patch('builtins.print'):
                 main()
             record = next(record for record in apps() if record['app'] == 'diskmap')
-            build.assert_called_once_with(record, '1.2.3', '7', Path('build/store'))
-            package.assert_called_once_with(record, bundle, '1.2.3', profile_path)
+            build.assert_called_once_with(record, '1.0', '7', Path('build/store'))
+            package.assert_called_once_with(record, bundle, '1.0', profile_path)
             dmg.assert_not_called()
 
     def test_studio_is_a_universal_app_store_release(self):

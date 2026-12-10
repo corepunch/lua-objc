@@ -1,20 +1,39 @@
-<% --[[ The one list every source page uses: the item's symbol, its name
-  and a line saying whose it is and when it was written; the verdict as one
-  symbol with the verdict word as its tooltip; a detail column for rows that
-  have one (a device's state, a worktree's role); the size over a share bar;
-  the remove button; and the "More" button that opens the row's menu. There are no
-  column headers, as in SwiftUI's List: the section title says what the
-  rows are. Fixed columns total 358 points so the name keeps its width in
-  the narrowest window. ]]
+<%
+  local source = variant == "source"
+  local folder = variant == "folder"
+  local history = variant == "history"
+  local device = variant == "device"
+  local editable = not variant or folder
   local COLUMNS = {name = 180, status = 28, statusSymbol = 20, detail = 120, share = 150, review = 40, more = 40}
 %>
-<List id="<%= id %>" rowMenu="rowMenu" dragKey="path" onColumnButton="removeRow" onActivate="open" scrollDisabled="true" drawsBackground="false" style="fullWidth" header="false" alternatingRows="false" gridLines="horizontal" rowHeight="44"<% if height then %> height="<%= height %>"<% end %>>
-  <Column id="name" title="Name" subtitleKey="subtitle" imageKey="icon" badgeColorKey="color" imageSize="28" helpKey="help" minWidth="<%= COLUMNS.name %>" />
+<List id="<%= id %>" style="fullWidth" header="false" alternatingRows="false" gridLines="horizontal" rowHeight="<%= source and 52 or 44 %>"
+  <% if folder or history then %>flexGrow="1" flexBasis="0" flexShrink="1" maxHeight="infinity"<% else %>scrollDisabled="true" drawsBackground="false"<% end %>
+  <% if folder then %>onSelect="selectRow"<% end %>
+  <% if editable then %>rowMenu="rowMenu" dragKey="path" onColumnButton="removeRow"<% elseif source then %>onColumnButton="open"<% elseif device then %>onColumnButton="shutdownDevice"<% end %>
+  <% if activate or source or editable then %>onActivate="<%= activate or "open" %>"<% end %>>
+  <Column id="name" title="Name" subtitleKey="subtitle" <% if not history then %>imageKey="icon" badgeColorKey="color" imageSize="<%= source and 30 or 28 %>" helpKey="help"<% end %> minWidth="<%= (source or folder or history) and 220 or COLUMNS.name %>" />
   <% if detail then %>
   <Column id="detail" title="Detail" width="<%= COLUMNS.detail %>" minWidth="<%= COLUMNS.detail %>" lines="2" />
   <% end %>
+  <% if not variant then %>
   <Column id="status" title="Status" width="<%= COLUMNS.status %>" minWidth="<%= COLUMNS.status %>" imageKey="statusIcon" imageColorKey="statusColor" imageSize="<%= COLUMNS.statusSymbol %>" labelStyle="iconOnly" helpKey="status" />
-  <Column id="shareText" title="Size" width="<%= COLUMNS.share %>" minWidth="<%= COLUMNS.share %>" levelKey="relative" levelColorKey="levelColor" valueKey="size" loadingKey="calculating" />
+  <% elseif source then %>
+  <Column id="safe" title="Safe" width="130" minWidth="110" alignment="trailing" />
+  <% end %>
+  <% if history then %>
+  <Column id="date" title="When" width="160" minWidth="130" />
+  <Column id="result" title="Result" width="110" minWidth="80" />
+  <Column id="size" title="Size" width="90" minWidth="70" alignment="trailing" />
+  <% elseif device then %>
+  <Column id="detail" title="State" width="<%= COLUMNS.detail %>" />
+  <Column id="shutdown" title="Shut Down" width="52" buttonSymbol="power" enabledKey="stoppable" helpKey="shutdownHelp" />
+  <% else %>
+  <Column id="usage" title="Size" width="<%= COLUMNS.share %>" minWidth="<%= variant and 130 or COLUMNS.share %>" levelKey="relative" levelColorKey="<%= editable and 'levelColor' or 'color' %>" valueKey="size" loadingKey="calculating" />
+  <% end %>
+  <% if editable then %>
   <Column id="remove" title="Remove" width="<%= COLUMNS.review %>" minWidth="<%= COLUMNS.review %>" buttonSymbol="trash" imageKey="removeIcon" enabledKey="removable" helpKey="removeHelp" />
-  <Column id="more" title="" width="<%= COLUMNS.more %>" minWidth="<%= COLUMNS.more %>" buttonSymbol="ellipsis.circle" buttonMenu="true" visibleKey="hasMenu" />
+  <Column id="more" title="" width="<%= COLUMNS.more %>" minWidth="<%= COLUMNS.more %>" buttonSymbol="ellipsis.circle" buttonMenu="true"<% if not folder then %> visibleKey="hasMenu"<% end %> />
+  <% elseif source then %>
+  <Column id="more" title="" width="<%= COLUMNS.more %>" minWidth="<%= COLUMNS.more %>" buttonSymbol="chevron.right.circle" />
+  <% end %>
 </List>

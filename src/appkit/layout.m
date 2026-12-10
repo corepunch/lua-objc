@@ -1393,6 +1393,19 @@ static NSView *view_with_identifier(NSView *view, NSString *identifier) {
  * SwiftUI's scrollTo(_:anchor:) does: "bottom" (the default) or "top". The
  * offset is clamped, so a view near the end of the document rests as far up
  * as the document allows. */
+static void scroll_view_set_origin(NSScrollView *scroll, NSPoint origin, BOOL animated) {
+	if (animated && (scroll.window.occlusionState & NSWindowOcclusionStateVisible)
+		&& !NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) {
+		[NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+			context.duration = kScrollToAnimationDuration;
+			[[scroll.contentView animator] setBoundsOrigin:origin];
+		} completionHandler:nil];
+	} else {
+		[scroll.contentView scrollToPoint:origin];
+		[scroll reflectScrolledClipView:scroll.contentView];
+	}
+}
+
 static void scroll_view_apply_target(NSScrollView *scroll, NSString *target, BOOL animated, BOOL top) {
 	NSView *document = scroll.documentView;
 	if (!document || target.length == 0) return;
@@ -1415,15 +1428,23 @@ static void scroll_view_apply_target(NSScrollView *scroll, NSString *target, BOO
 			: MAX(-bottom, MIN(limit, y));
 	}
 	origin.x = 0;
-	if (animated && scroll.window) {
-		[NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
-			context.duration = kScrollToAnimationDuration;
-			[[scroll.contentView animator] setBoundsOrigin:origin];
-		} completionHandler:nil];
-	} else {
-		[scroll.contentView scrollToPoint:origin];
-		[scroll reflectScrolledClipView:scroll.contentView];
-	}
+	scroll_view_set_origin(scroll, origin, animated);
+}
+
+static int bridge_NSScrollView_scrollPage(lua_State *L) {
+	NSScrollView *scroll = lua_objc_check_object(L, 1, [NSScrollView class], "ScrollView");
+	const char *direction = luaL_checkstring(L, 2);
+	BOOL forward = strcmp(direction, "forward") == 0;
+	if (!forward && strcmp(direction, "back") != 0) return luaL_error(L, "expected forward or back");
+	flush_pending_layout();
+	[scroll tile];
+	NSPoint origin = scroll.contentView.bounds.origin;
+	CGFloat width = scroll.contentSize.width;
+	CGFloat page = MAX(width - scroll.horizontalPageScroll, scroll.horizontalLineScroll);
+	CGFloat end = MAX(0, scroll.documentView.frame.size.width - width);
+	origin.x = MIN(end, MAX(0, origin.x + (forward ? page : -page)));
+	scroll_view_set_origin(scroll, origin, lua_toboolean(L, 3));
+	return 0;
 }
 
 static int bridge_NSScrollView_scrollTo(lua_State *L) {

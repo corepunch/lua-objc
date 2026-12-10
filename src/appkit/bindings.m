@@ -475,6 +475,10 @@ if (objc_getAssociatedObject(obj, &kKeys[kNavigationControllerKey])) {
 		lua_pushcfunction(L, bridge_NSScrollView_scrollTo);
 		return 1;
 	}
+	if ([obj isKindOfClass:[NSScrollView class]] && strcmp(key, "scrollPage") == 0) {
+		lua_pushcfunction(L, bridge_NSScrollView_scrollPage);
+		return 1;
+	}
 }
 
 {

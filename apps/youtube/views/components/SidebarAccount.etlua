@@ -1,0 +1,14 @@
+<Button id="accountButton" style="plain" action="account" maxWidth="infinity"
+	accessibilityLabel="<%= profile and (profile.name .. ', ' .. (profile.channel and 'YouTube channel' or 'Google account')) or 'Sign in with Google' %>">
+	<HStack alignment="center" spacing="@commentSpacing" maxWidth="infinity">
+		<% if profile and profile.picture then %>
+		<ZStack width="@sidebarAvatarSize" height="@sidebarAvatarSize" cornerRadius="@sidebarAvatarRadius" clipsToBounds="true">
+			<SystemImage name="person.crop.circle" size="@sidebarAvatarSize" accessibilityLabel="" />
+			<AsyncImage url="<%= profile.picture %>" contentMode="fill" maxWidth="infinity" maxHeight="infinity" />
+		</ZStack>
+		<% else %>
+		<SystemImage name="person.crop.circle" size="@sidebarAvatarSize" width="@sidebarAvatarSize" accessibilityLabel="" />
+		<% end %>
+		<Label text="<%= profile and profile.name or 'Sign In' %>" weight="semibold" truncation="tail" maxWidth="infinity" />
+	</HStack>
+</Button>

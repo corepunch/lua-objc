@@ -142,6 +142,10 @@ static const NSTimeInterval kScrollToAnimationDuration = 0.2;
 #define kTableCellTextLeadingInset       8
 #define kTableCellTextTrailingInset      8
 #define kTableCellSymbolPointSize       13
+#define kSidebarSmallSymbolPointSize    14
+#define kSidebarMediumSymbolPointSize   17
+#define kSidebarLargeSymbolPointSize    20
+#define kSidebarSymbolSlotExtra          5
 #define kTableCellSecondaryFontSize     11
 #define kTableSectionHeaderFontSize     11
 /* Gauge thresholds above maxValue keep the capacity fill in its tint color. */
@@ -494,6 +498,7 @@ static const luaL_Reg bridge_lib[] = {
 	{"_addDoubleClick", bridge_add_double_click},
 	{"_addDrag", bridge_add_drag},
 	{"_addHoverTooltip", bridge_add_hover_tooltip},
+	{"_addHoverAction", bridge_add_hover_action},
 	{"_tableview", bridge_tableview},
 	{"_attachReorder", bridge_AppKitReorder_attach},
 	{"_testReorderMove", bridge_AppKitReorder_testMove},

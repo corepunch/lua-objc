@@ -59,7 +59,8 @@ function Recent:data()
 		createdBytes = createdBytes + made
 		modifiedBytes = modifiedBytes + record.bytes - made
 		table.insert(rows, {id = path, path = path, name = name, subtitle = detail,
-			bytes = record.bytes, size = Format.size(record.bytes), icon = self.files and "doc" or "folder"})
+			bytes = record.bytes, size = Format.size(record.bytes),
+			icon = self.files and "doc" or "folder", color = made >= record.bytes / 2 and "systemBlue" or "systemTeal"})
 	end
 	table.sort(rows, function(a, b)
 		if a.bytes ~= b.bytes then return a.bytes > b.bytes end
@@ -69,11 +70,17 @@ function Recent:data()
 		{name = "Created", bytes = createdBytes, color = "systemBlue"},
 		{name = "Older files modified", bytes = modifiedBytes, color = "systemTeal"},
 	}, self.files and "Largest recent files shown" or "Recent activity in the locations shown")
+	if bar then
+		for _, row in ipairs(rows) do
+			row.relative = row.bytes / bar.total
+		end
+	end
 	local partial = self.result and self.result.partial
 	local subtitle = "Last " .. DAYS .. " days"
 	if bar then subtitle = subtitle .. " · " .. Format.atLeast(bar.total, partial) end
 	return {rows = rows, lists = #rows > 0 and {rows = rows} or nil, scanning = self.loading, files = self.files,
-		failure = self.failure, incomplete = partial, title = "Recent Disk Activity", subtitle = subtitle, bar = bar}
+		failure = self.failure, incomplete = partial, title = "Recent Disk Activity", subtitle = subtitle, bar = bar,
+		toolbar = {measure = not self.loading}}
 end
 
 return {recent = Recent}

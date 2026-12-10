@@ -93,21 +93,33 @@ function Folder:setFocus(path)
 	if not self.tree then return end
 	local node = self.tree:find(path)
 	if not node or not node.directory then return end
-	if self.tree:needsScan(path) then
-		self:cancel()
-		local generation = self.generation
-		self.loading = {path = path, items = 0, deeper = true}
-		local job = self.service.scanFolder(path, FolderTree.scanOptions, function(folder, failure)
-			if generation ~= self.generation then return end
-			self.job, self.loading = nil, nil
-			if folder and self.tree:graft(path, folder) then self.focusPath = path
-			elseif failure then self.service.showError("Could not measure " .. node.name, failure) end
-			self.app.refresh()
-		end, function(items) self:progress(generation, items) end)
-		if generation == self.generation and self.loading then self.job = job end
-		return
-	end
+	if self.tree:needsScan(path) then return self:scanInside(path) end
 	self.focusPath, self.selected = path, nil
+end
+
+function Folder:scanInside(path)
+	local name = self.tree:find(path).name
+	self:cancel()
+	self.generation = self.generation + 1
+	local generation = self.generation
+	self.loading = {path = path, items = 0, deeper = true}
+	self.app.refresh()
+	local job = self.service.scanFolder(path, FolderTree.scanOptions, function(folder, failure)
+		if generation ~= self.generation then return end
+		self.job, self.loading = nil, nil
+		if folder and self.tree:graft(path, folder) then self.focusPath = path
+		elseif failure then self.service.showError("Could not measure " .. name, failure) end
+		if self.selected and not self.tree:find(self.selected) then self.selected = nil end
+		self.app.refresh()
+	end, function(items) self:progress(generation, items) end)
+	if generation == self.generation and self.loading then self.job = job end
+	return true
+end
+
+function Folder:measure()
+	if not self.path or self.loading then return false end
+	if self.tree and self.focusPath ~= self.path then return self:scanInside(self.focusPath) end
+	return self:open(self.path)
 end
 
 function Folder:up()
@@ -228,7 +240,8 @@ function Folder:data()
 	local path = focus and focus.path or self.path
 	local subtitle = path and Format.tilde(path, Model.db.home) or ""
 	local data = {title = focus and focus.name or self.path and self:displayName(self.path) or "Folder Map", subtitle = subtitle, phase = phase,
-		failure = self.failure or "", measuring = self:progressText(), notice = Model.db.notice or "", hidden = {notice = Model.db.notice == nil}}
+		failure = self.failure or "", measuring = self:progressText(), notice = Model.db.notice or "", hidden = {notice = Model.db.notice == nil},
+		toolbar = {measure = self.path ~= nil and not self.loading, up = focus ~= nil and focus.parent ~= nil and not self.loading}}
 	self.rowsByPath = {}
 	if phase ~= "loaded" then return data end
 	local now = os.time()
@@ -253,14 +266,12 @@ function Folder:data()
 	data.bar = Breakdown.build(parts, subtitle)
 	data.empty = #rows == 0
 	if not data.empty then data.lists = {folderList = rows} end
-	data.hidden.up = not (focus and focus.parent)
 	data.incomplete = self.stats and (self.stats.errors or 0) > 0
 	if data.bar then
 		local total = data.bar.total
 		data.subtitle = subtitle .. " · " .. Format.atLeast(total, data.incomplete)
 		for _, row in ipairs(rows) do
 			row.relative = row.bytes / total
-			row.shareText = Format.percent(row.bytes, total)
 		end
 	end
 	if self.loading and self.loading.deeper then data.drilling = true end

@@ -10,8 +10,10 @@ local queries = {
 }
 
 local function submit(tab, query)
-	native._textFieldTestInput(tab.refs.query, query)
-	assert(native._textFieldTestCommand(tab.refs.query, "submit"))
+	tab.actions.searchPage()
+	local field = tab.searchField
+	native._textFieldTestInput(field, query)
+	assert(native._textFieldTestCommand(field, "submit"))
 end
 
 local function stage(capture, name)
@@ -22,13 +24,9 @@ end
 
 local function playbackTime(capture, page)
 	local ready, result
-	page:evaluateJavaScript([[
-		(() => {
-			const video = document.querySelector("video");
-			return video && !video.paused && video.readyState >= 2 ? video.currentTime : -1;
-		})()
-	]], function(value)
-		result, ready = value, true
+	page:evaluateJavaScript("window.videoBrowserState?.()", function(value)
+		local ok, state = pcall(ns.json_parse, value or "")
+		result, ready = ok and type(state) == "table" and state.state == 1 and state.time or -1, true
 	end)
 	for _ = 1, 10 do
 		if ready then break end
@@ -91,7 +89,9 @@ return function(capture, app)
 		submit(tab, "Missing key")
 		shot("error-light")
 	end
-	app.api = {search = function(_, query, done)
+	app.api = {videoDetails = function(_, _, done) done({description = ""}) end,
+		comments = function(_, _, _, _, done) done({}) end,
+		search = function(_, query, done)
 		local videos = Fixture.videos()
 		-- Exercise duration overlays with fixture data while using a real embed.
 		for index, video in ipairs(videos) do

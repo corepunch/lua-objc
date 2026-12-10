@@ -14,12 +14,16 @@ function Search:data()
 		state = self.tab.state,
 		rows = self.tab.rows,
 		message = self.tab.message,
-		bookmarks = self.bookmarks,
+		bookmarks = self.library == "bookmarks",
+		history = self.library == "history",
+		searching = self.searching,
+		query = self.tab.query,
 		subscriptions = self.subscriptions,
 		refreshing = self.subscriptions and self.pending ~= nil and self.tab.state == "results",
-		browse = self.tab.query == "" and not self.bookmarks and not self.subscriptions,
+		browse = not self.searching and not self.library and not self.subscriptions,
 		notice = self.notice,
-		heading = self.bookmarks and "Bookmarks"
+		heading = self.library == "bookmarks" and "Bookmarks"
+			or self.library == "history" and "History"
 			or self.subscriptions and "Subscriptions"
 			or (self.tab.query == "" and self.browseTitle or "Results for “" .. self.tab.query .. "”"),
 		actions = actions,
@@ -32,23 +36,33 @@ function Search:cancel()
 	if pending and pending.cancel then pending.cancel() end
 end
 
-function Search:showBookmarks(rows)
+function Search:showLibrary(rows, destination)
 	self:cancel()
-	self.bookmarks = true
-	self.subscriptions, self.notice = false, nil
+	self.library = destination
+	self.subscriptions, self.notice, self.searching = false, nil, false
 	self.tab:begin("")
 	self.tab:finish(rows)
 	self.render()
 end
 
-function Search:submit(value, showSubscriptions)
+function Search:openSearch()
+	if not self.searching then self:submit("", false, true) end
+end
+
+function Search:submit(value, showSubscriptions, searchPage)
 	local query = value:match("^%s*(.-)%s*$")
-	local subscriptions = query == "" and showSubscriptions == true
-	if self.pending and query == self.tab.query and subscriptions == self.subscriptions then return end
+	local searching = searchPage == true or query ~= ""
+	local subscriptions = not searching and showSubscriptions == true
+	if self.pending and query == self.tab.query and subscriptions == self.subscriptions and searching == self.searching then return end
 	self:cancel()
-	self.bookmarks = false
-	self.subscriptions, self.notice = subscriptions, nil
+	self.library = nil
+	self.subscriptions, self.notice, self.searching = subscriptions, nil, searching
 	self.tab:begin(query)
+	if searching and query == "" then
+		self.tab.state = "idle"
+		self.render()
+		return
+	end
 	local request = {}
 	self.pending = request
 	local function display(rows, message, notice)

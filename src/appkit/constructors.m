@@ -581,6 +581,18 @@ static void configure_control_callback(
 	control.action = @selector(onAction:);
 }
 
+@interface LuaSlider : NSSlider
+@property(nonatomic, readonly, getter=isTracking) BOOL tracking;
+@end
+
+@implementation LuaSlider
+- (void)mouseDown:(NSEvent *)event {
+	_tracking = YES;
+	@try { [super mouseDown:event]; }
+	@finally { _tracking = NO; }
+}
+@end
+
 static int bridge_AppKitControls_slider(lua_State *L) {
 	CGFloat minimum = (CGFloat)luaL_optnumber(L, 1, 0);
 	CGFloat maximum = (CGFloat)luaL_optnumber(L, 2, 1);
@@ -605,7 +617,7 @@ static int bridge_AppKitControls_slider(lua_State *L) {
 		push_objc(L, level, "nsview");
 		return 1;
 	}
-	NSSlider *slider = [[NSSlider alloc] initWithFrame:NSZeroRect];
+	NSSlider *slider = [[LuaSlider alloc] initWithFrame:NSZeroRect];
 	slider.minValue = minimum;
 	slider.maxValue = maximum;
 	slider.doubleValue = MIN(MAX(value, minimum), maximum);

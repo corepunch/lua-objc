@@ -1457,13 +1457,17 @@ end
 --- @prop label value optional. Component-specific setting passed to the native control.
 --- @prop title value optional. Component-specific setting passed to the native control.
 --- @prop url string optional. Component-specific setting passed to the native control.
+--- @prop systemImage string optional. SF Symbol shown with or in place of the title.
+--- @prop accessibilityLabel string optional. Spoken label for an icon-only link.
 --- @example <Link />
 --- @platform AppKit uses the AppKit implementation. UIKit uses the UIKit implementation.
 function UIKit.Link(props)
 	props = props or {}
 	assert(props.url, "Link requires a URL")
-	return applyLayout(bridge._link(props.title or props.label or props[1] or props.url,
-		props.url), props)
+	local title = props.title or props.label or props[1] or (props.systemImage and "" or props.url)
+	local button = bridge._link(title, props.url, props.systemImage)
+	if props.accessibilityLabel then button.accessibilityLabel = props.accessibilityLabel end
+	return applyLayout(button, props)
 end
 
 --- Presents a native menu of related commands.

@@ -1,4 +1,0 @@
-<HStack id="pageActions" spacing="8" alignment="center" maxWidth="infinity">
-  <Spacer />
-  <ContentPresenter />
-</HStack>

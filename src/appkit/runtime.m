@@ -29,6 +29,7 @@ static int bridge_text_field_test_input(lua_State *L);
 static int bridge_text_field_test_command(lua_State *L);
 static int bridge_text_field_test_focus(lua_State *L);
 static int bridge_NSScrollView_scrollTo(lua_State *L);
+static int bridge_NSScrollView_scrollPage(lua_State *L);
 static int bridge_LuaArcView_arcBounds(lua_State *L);
 /* Declared here for the bindings; appkit/arc.m defines it. */
 @interface LuaArcView : NSView

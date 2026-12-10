@@ -30,4 +30,5 @@ function Scanner.poll(job)
 end
 Scanner.commandStart = native.commandStart
 Scanner.commandPoll = native.commandPoll
+Scanner.systemMemory = native.systemMemory
 return Scanner

@@ -1,0 +1,13 @@
+<VStack alignment="leading" spacing="@cardSpacing" maxWidth="infinity">
+	<HStack alignment="center" spacing="@commentSpacing">
+		<Label text="<%= row.author %>" weight="semibold" truncation="tail" flexShrink="1" />
+		<% if row.publishedAt then %>
+		<Label text="<%= row.publishedAt:sub(1, 10) %>" color="secondary" />
+		<% end %>
+	</HStack>
+	<Paragraph text="<%= row.text %>" maxWidth="infinity" />
+	<% if row.likes > 0 then %>
+	<Label text="<%= row.likes %>" systemImage="hand.thumbsup" color="secondary"
+		accessibilityLabel="<%= row.likes %> likes" />
+	<% end %>
+</VStack>

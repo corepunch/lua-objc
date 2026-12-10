@@ -108,6 +108,13 @@ function WebPage:loadURL(url, headers)
 	end
 end
 
+-- Load a local document. Its base URL also determines the referrer of embeds.
+function WebPage:loadHTML(html, baseURL)
+	assert(type(html) == "string", "loadHTML requires a document")
+	assert(self._nativeAction, "WebPage is not attached to a WebView")
+	self._nativeAction("loadHTML", html, baseURL)
+end
+
 -- Called by native layer as page loads
 function WebPage:_setProgress(value)
 	self.progress = math.max(0, math.min(1, value or 0))

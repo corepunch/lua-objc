@@ -19,7 +19,7 @@ t.assertEqual(rows[1].levelColor, host.presented.bar.segments[1].color, "the fol
 
 t.assertEqual(rows[1].name, "rustle", "the biggest project leads")
 t.expect(rows[1].subtitle:find("items", 1, true) and rows[1].subtitle:find("written", 1, true), "a row says how many items and when it was written")
-t.assertEqual(host.presented.hidden.up, true, "Up is hidden at the measured folder")
+t.assertEqual(host.presented.toolbar.up, false, "Up is disabled at the measured folder")
 t.expect(host.presented.subtitle:find("~/Developer", 1, true), "the subtitle names the folder from home")
 t.expect(rows[1].removable == true and rows[1].removeHelp == "Add to cleanup queue", "a folder in the home folder can be queued")
 
@@ -37,7 +37,17 @@ t.assertEqual(inside[1].name, "target", "the folder's contents are listed")
 t.expect(host.presented.bar.total < displayedBytes, "going inside a folder updates the bar's scope")
 
 t.expect(inside[1].subtitle:find("Cargo · Your decision", 1, true), "a measured build folder reads as what it is")
-t.assertEqual(host.presented.hidden.up, false, "Up is offered inside")
+t.assertEqual(host.presented.toolbar.up, true, "Up is offered inside")
+local scanFolder, refreshed = host.service.scanFolder
+host.service.scanFolder = function(path, ...)
+	refreshed = path
+	return scanFolder(path, ...)
+end
+page.actions.measure()
+t.assertEqual(refreshed, home .. "/Developer/rustle", "Refresh scans the folder currently shown")
+t.assertEqual(page:location().path, home .. "/Developer", "Refresh keeps the folder browser's root")
+t.assertEqual(page:location().focus, refreshed, "Refresh keeps the current folder selected")
+host.service.scanFolder = scanFolder
 page.actions.up()
 t.assertEqual(host.presented.title, "Developer", "Up returns to the folder")
 

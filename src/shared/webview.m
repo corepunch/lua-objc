@@ -119,7 +119,7 @@ static int bridge_webview(lua_State *L) {
 	return 1;
 }
 
-// _webViewAction(view, action, ...): back, forward, reload, stop, load(url, headers),
+// _webViewAction(view, action, ...): back, forward, reload, stop, load(url, headers), loadHTML(html, baseURL),
 // evaluateJavaScript(script, callback), find(query, backwards, caseSensitive,
 // wraps, callback), setPageZoom(zoom), hideBackground and, on the Mac,
 // setMagnification(scale) and allowsMagnification(enabled). iOS has no
@@ -146,6 +146,10 @@ static int bridge_webview_action(lua_State *L) {
 			}
 		}
 		[view loadRequest:request];
+	} else if (strcmp(action, "loadHTML") == 0) {
+		NSString *html = @(luaL_checkstring(L, 3));
+		const char *baseURL = luaL_optstring(L, 4, NULL);
+		[view loadHTMLString:html baseURL:baseURL ? [NSURL URLWithString:@(baseURL)] : nil];
 	} else if (strcmp(action, "evaluateJavaScript") == 0) {
 		NSString *script = @(luaL_checkstring(L, 3));
 		LuaReg *callback = lua_isfunction(L, 4) ? lua_reg_create(L, 4, YES) : nil;

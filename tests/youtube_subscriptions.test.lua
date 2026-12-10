@@ -119,25 +119,24 @@ local browseAPI = {
 	withPlaybackDetails = function(_, rows, done) done(rows) end,
 	search = function(_, _, done) done({{id = "aqz-KE-bpKQ", title = "Search result"}}) end,
 }
-local library = {load = function() return {} end}
+local library = {load = function() return {} end, loadHistory = function() return {} end}
 local app = Controller.new(browseAPI, account, library)
 local window = app:createWindow()
 local tab = app.tabs[1]
 t.assertEqual(tab.page:data().heading, "Popular on YouTube")
-native._invokeAction(tab.refs.accountButton)
+native._invokeAction(tab.navigation.footer.refs.accountButton)
 t.assertEqual(tab.page:data().heading, "Subscriptions")
 t.assertEqual(tab.page:data().rows[1].title, upload.title)
 local function accountItem()
-	return window.toolbar.items[#window.toolbar.items]
+	return tab.navigation.footer.refs.accountButton
 end
-t.assertEqual(accountItem().label, "My YouTube Channel, YouTube channel")
+t.assertEqual(accountItem().accessibilityLabel, "My YouTube Channel, YouTube channel")
 tab.actions.search("submit", {stringValue = "lua"})
 t.assertEqual(tab.page:data().heading, "Results for “lua”")
-for _, item in ipairs(window.toolbar.items) do
-	if item.itemIdentifier == "home" then native._invokeAction(item) end
-end
-t.assertEqual(tab.page:data().heading, "Subscriptions", "the native Home button opens subscriptions when connected")
-t.assertEqual(tab.refs.query.stringValue, "", "Home clears the search field")
+tab.navigation.list:selectRow(0, false)
+t.assertEqual(tab.page:data().heading, "Subscriptions", "sidebar Home opens subscriptions when connected")
+t.assertEqual(#window.toolbar.items, 1, "Home keeps only the navigation controls")
+t.assertEqual(window.toolbar.items[1].itemIdentifier, "history")
 tab.actions.search("submit", {stringValue = "lua"})
 native._invokeAction(accountItem())
 t.expect(inactive, "signing out clears the connection")

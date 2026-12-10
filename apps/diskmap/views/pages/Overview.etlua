@@ -14,12 +14,7 @@
       <%- partial("../components/SmartCleanupButton.etlua", {prominent = true}) %>
     </SectionHeader>
     <GroupBox>
-      <List id="categories" onActivate="open" onColumnButton="open" scrollDisabled="true" drawsBackground="false" style="fullWidth" header="false" alternatingRows="false" gridLines="horizontal" rowHeight="52">
-        <Column id="name" title="Source" subtitleKey="subtitle" imageKey="icon" badgeColorKey="color" imageSize="30" minWidth="220" />
-        <Column id="safe" title="Safe" width="130" minWidth="110" alignment="trailing" />
-        <Column id="shareText" title="Size" width="150" minWidth="130" levelKey="relative" levelColorKey="color" valueKey="size" loadingKey="calculating" />
-        <Column id="more" title="" width="40" minWidth="40" buttonSymbol="chevron.right.circle" />
-      </List>
+      <%- partial("../components/ItemList.etlua", {id = "categories", variant = "source"}) %>
     </GroupBox>
   </VStack>
 </ContentPage>

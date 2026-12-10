@@ -1,0 +1,75 @@
+<VStack alignment="leading" spacing="@headingPadding" maxWidth="infinity">
+	<VStack alignment="leading" spacing="@cardSpacing" padding="@contentPadding"
+		background="controlBackground" cornerRadius="@thumbnailCornerRadius" maxWidth="infinity">
+		<% if video.loading then %>
+		<Label text="Loading description…" color="secondary" />
+		<% elseif video.error then %>
+		<Label text="<%= video.error %>" color="secondary" lines="0" maxWidth="infinity" />
+		<% elseif video.details then %>
+		<HStack alignment="center" spacing="@commentSpacing">
+			<% if video.views then %>
+			<Label text="<%= video.views %> views" weight="semibold" />
+			<% end %>
+			<% if video.details.publishedAt then %>
+			<Label text="<%= video.details.publishedAt:sub(1, 10) %>" color="secondary" />
+			<% end %>
+		</HStack>
+		<% local text = video.expanded and video.details.description or video.preview %>
+		<Paragraph text="<%= text ~= '' and text or 'No description' %>" maxWidth="infinity" />
+		<% if video.preview ~= video.details.description then %>
+		<Button id="descriptionToggle" title="<%= video.expanded and 'Show Less' or 'Show More' %>"
+			action="toggleDescription" style="plain" foregroundStyle="accent" />
+		<% end %>
+		<% end %>
+	</VStack>
+	<HStack alignment="center" spacing="@commentSpacing" maxWidth="infinity">
+		<Label text="<%= video.commentCount and (video.commentCount .. ' Comments') or 'Comments' %>"
+			weight="semibold" size="@sectionSize" />
+		<Spacer />
+		<% if not comments.disabled then %>
+		<Menu systemImage="arrow.up.arrow.down" accessibilityLabel="Sort comments" style="plain">
+			<MenuItem title="Top Comments" action="topComments" checked="<%= comments.order == 'relevance' %>" />
+			<MenuItem title="Newest First" action="newestComments" checked="<%= comments.order == 'time' %>" />
+		</Menu>
+		<% end %>
+	</HStack>
+	<% for index, row in ipairs(comments.rows) do %>
+	<VStack id="comment-<%= row.id %>" alignment="leading" spacing="@cardSpacing" maxWidth="infinity">
+		<%- partial("../components/Comment.etlua", {row = row}) %>
+		<% local replies = comments.replies[row.id] %>
+		<% if row.replyCount > 0 then %>
+		<Button title="<%= replies and replies.expanded and 'Hide Replies'
+			or (row.replyCount == 1 and '1 Reply' or (row.replyCount .. ' Replies')) %>"
+			action="replies-<%= index %>" style="plain" foregroundStyle="accent" />
+		<% end %>
+		<% if replies and replies.expanded then %>
+		<VStack alignment="leading" paddingLeading="@replyIndent" spacing="@headingPadding" maxWidth="infinity">
+			<% for _, reply in ipairs(replies.rows) do %>
+			<%- partial("../components/Comment.etlua", {row = reply}) %>
+			<% end %>
+			<% if replies.request then %>
+			<Label text="Loading replies…" color="secondary" />
+			<% elseif replies.message or replies.nextPage then %>
+			<% if replies.message then %>
+			<Label text="<%= replies.message %>" color="secondary" lines="0" maxWidth="infinity" />
+			<% end %>
+			<Button title="<%= replies.message and 'Retry Replies' or 'More Replies' %>"
+				action="more-replies-<%= index %>" style="plain" foregroundStyle="accent" />
+			<% end %>
+		</VStack>
+		<% end %>
+	</VStack>
+	<% end %>
+	<% if comments.request then %>
+	<Label text="Loading comments…" color="secondary" />
+	<% elseif comments.message then %>
+	<Label text="<%= comments.message %>" color="secondary" lines="0" maxWidth="infinity" />
+	<% if not comments.disabled then %>
+	<Button title="Retry Comments" style="plain" foregroundStyle="accent" action="moreComments" />
+	<% end %>
+	<% elseif comments.nextPage then %>
+	<Button title="More Comments" style="plain" foregroundStyle="accent" action="moreComments" />
+	<% elseif #comments.rows == 0 then %>
+	<Label text="No comments yet" color="secondary" />
+	<% end %>
+</VStack>

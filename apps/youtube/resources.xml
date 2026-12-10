@@ -1,12 +1,11 @@
 <Resources>
 	<Color id="contentBackground" value="windowBackground|#121212" />
-	<Number id="searchWidth" value="260" />
 	<Number id="brandWidth" value="200" />
 	<Number id="brandHeight" value="40" />
 	<Number id="accountSize" value="36" />
 	<Number id="windowWidth" value="1000" />
 	<Number id="windowHeight" value="660" />
-	<Number id="minimumWindowWidth" value="600" />
+	<Number id="minimumWindowWidth" value="620" />
 	<Number id="minimumWindowHeight" value="330" />
 	<Number id="gridMinimumColumnWidth" value="300" />
 	<Number id="gridMinimumColumns" value="3" />
@@ -14,6 +13,7 @@
 	<Number id="pagePadding" value="20" />
 	<Number id="headingPadding" value="14" />
 	<Number id="headingSize" value="21" />
+	<Number id="searchWidth" value="330" />
 	<Number id="videoRatio" value="1.7777777777777777" />
 	<Number id="thumbnailCornerRadius" value="5" />
 	<Number id="cardFooterHeight" value="57" />
@@ -21,8 +21,22 @@
 	<Number id="cardSpacing" value="6" />
 	<Number id="metadataSpacing" value="2" />
 	<Number id="placeholderIconSize" value="24" />
-	<Number id="railWidth" value="180" />
-	<Number id="railSpacing" value="10" />
+	<Number id="sidebarWidth" value="188" />
+	<Number id="sidebarAvatarSize" value="28" />
+	<Number id="sidebarAvatarRadius" value="14" />
+	<Number id="playbackBarHeight" value="38" />
+	<Number id="playbackTimeWidth" value="110" />
+	<Number id="suggestionWidth" value="220" />
+	<Number id="suggestionHeight" value="124" />
+	<Number id="suggestionSpacing" value="12" />
+	<Number id="suggestionCaptionHeight" value="42" />
+	<Number id="shelfArrowWidth" value="30" />
+	<Number id="shelfArrowHeight" value="52" />
+	<Number id="shelfArrowRadius" value="15" />
+	<Number id="shelfArrowSymbolSize" value="16" />
+	<Number id="sectionSize" value="17" />
+	<Number id="commentSpacing" value="10" />
+	<Number id="replyIndent" value="20" />
 	<Number id="thumbnailOverlayHeight" value="32" />
 	<Number id="thumbnailOverlayPadding" value="5" />
 	<Number id="thumbnailOverlayFont" value="11" />

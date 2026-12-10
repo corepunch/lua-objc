@@ -37,13 +37,8 @@ function Controller.new(service, launch)
 	self.commands = CommandsController.new(self.env.service, {
 		show = function(id, params) self:show(id, params) end,
 		destination = function() return self.destination end,
-		measuring = function() return self.env.model.scan.running end,
-		refresh = function() self:measure() end,
-		refreshMemory = function() if self.destination == "memory" then self.page.actions.reload() end end,
-		canRefreshMemory = function()
-			return self.destination == "memory" and self.page.request.capture == nil
-				and not self.env.context.shuttingDownSimulators
-		end,
+		pageAction = function(name) return self:performPageAction(name) end,
+		canPageAction = function(name) return self.pageActions and self.pageActions[name] == true end,
 		navigation = self.navigation,
 		history = function() self:show("history") end,
 		cleanup = function() self:show("cleanup") end,
@@ -67,16 +62,23 @@ end
 
 function Controller:presented(entry, data)
 	self.pageTitle, self.pageSubtitle = data.title or entry.title, data.subtitle or ""
+	self.pageActions = data.toolbar or {}
 	if self.window then self.window.title, self.window.subtitle = self.pageTitle, self:windowSubtitle() end
 end
 
--- Sidebar badges: each source's total.
+function Controller:performPageAction(name)
+	if self.page and self.pageActions and self.pageActions[name] then return self.page.actions[name]() end
+end
+
+-- Sidebar badges: each source's total and the Memory page's resident snapshot.
 function Controller:badges()
 	local badges = {}
 	for _, category in ipairs(Categories:all()) do
 		local bytes, _, pending = category:totals()
 		if bytes > 0 and pending == 0 then badges[category.id] = Format.size(bytes) end
 	end
+	local memory = self.env:page("memory").residentBytes
+	if memory then badges.memory = Format.size(memory) end
 	return badges
 end
 
@@ -166,29 +168,28 @@ function Controller:keep(id)
 	self:updateRows()
 end
 
--- Window.etlua's data. Measure Again is disabled during an active scan.
+-- Window.etlua's data. Toolbar actions are validated against the current request.
 function Controller:windowData()
 	local data = self.commands:data()
 	data.windowTitle, data.subtitle = self.pageTitle or "Diskmap", self:windowSubtitle()
 	data.actions = setmetatable({}, {__index = self.commandActions})
 	data.navigation = not self.launch.isolated
-	data.measuring = self.env.model.scan.running
-	data.memoryPage = self.destination == "memory"
 	data.cleanupCount = #Queue:all()
-	data.canGoBack, data.canGoForward = self.navigation:canGoBack(), self.navigation:canGoForward()
 	return data
 end
 
-local function toolbarKey(data)
-	return table.concat({tostring(data.measuring), data.cleanupCount, tostring(data.canGoBack), tostring(data.canGoForward), tostring(data.memoryPage)}, ":")
-end
-
+-- Only availability and the queue badge change. The framework updates the
+-- existing native items in place, keeping their identifiers and positions.
 function Controller:updateToolbar()
-	local data = self:windowData()
-	local key = toolbarKey(data)
-	if not self.window or self.toolbarKey == key then return end
+	if not self.window then return end
+	local state = {#Queue:all()}
+	for _, validate in ipairs({"canGoBack", "canGoForward", "canRefresh", "canGoUp", "canAddFolder", "canQueueSafe"}) do
+		table.insert(state, self.commandActions[validate]() and 1 or 0)
+	end
+	local key = table.concat(state, ":")
+	if key == self.toolbarKey then return end
 	self.toolbarKey = key
-	self.window:updateToolbar(xml.toolbarFile(layout("Window"), data, ns))
+	self.window:updateToolbar(xml.toolbarFile(layout("Window"), self:windowData(), ns))
 end
 
 function Controller:createWindow()
@@ -222,7 +223,6 @@ function Controller:openMainWindow()
 	local startupWindow = self.startupWindow
 	self.startupWindow, self.progress, self.starting = nil, nil, nil
 	local data = self:windowData()
-	self.toolbarKey = toolbarKey(data)
 	local cfg = render("Window", data)
 	self.shortcuts = self.commands:shortcuts(cfg.commands)
 	local content, contentRefs = render("Content", {actions = {
@@ -236,6 +236,7 @@ function Controller:openMainWindow()
 	self.window = ns.Window(cfg)
 	if self.launch.page then self:go(self.launch.page) else self:show("overview") end
 	if self.openOnLaunch then self:openFolder(self.openOnLaunch); self.openOnLaunch = nil end
+	if self.destination ~= "memory" then self.env:page("memory"):readProcesses() end
 	if startupWindow then
 		-- Show the replacement before closing the last visible window.
 		ns.showWindow(self.window)

@@ -151,6 +151,7 @@ static int bridge_tableview(lua_State *L) {
 	__block BOOL bordered = NO;
 	__block BOOL alternatingRows = YES;
 	__block BOOL drawsBackground = YES;
+	__block CGFloat rowHeight = 0;
 	__block int gridLines = 0;
 	__block NSString *tableStyle = nil;
 
@@ -160,6 +161,7 @@ static int bridge_tableview(lua_State *L) {
 			{"bordered",        ^(lua_State *L, int idx) { bordered = lua_toboolean(L, idx); }},
 			{"alternatingRows", ^(lua_State *L, int idx) { alternatingRows = lua_toboolean(L, idx); }},
 			{"drawsBackground", ^(lua_State *L, int idx) { drawsBackground = lua_toboolean(L, idx); }},
+			{"rowHeight",       ^(lua_State *L, int idx) { rowHeight = luaL_checknumber(L, idx); }},
 			{"gridLines",       ^(lua_State *L, int idx) {
 				const char *g = lua_tostring(L, idx);
 				gridLines = g ? (int)lookupNameValue([NSString stringWithUTF8String:g], GridLinesMap, 0) : 0;
@@ -187,6 +189,8 @@ static int bridge_tableview(lua_State *L) {
 	tv.usesAlternatingRowBackgroundColors = isSourceList ? NO : alternatingRows;
 	tv.gridStyleMask = (NSTableViewGridLineStyle)gridLines;
 	tv.intercellSpacing = NSMakeSize(kTableIntercellSpacingH, kTableIntercellSpacingV);
+	if (rowHeight > 0) tv.rowHeight = rowHeight;
+	else if (isSourceList) tv.rowSizeStyle = NSTableViewRowSizeStyleDefault;
 	if (!drawsBackground) tv.backgroundColor = NSColor.clearColor;
 	tv.allowsColumnReordering = NO;
 	tv.allowsColumnResizing = YES;

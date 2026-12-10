@@ -4,44 +4,40 @@ local ProcessMemory = require("apps.diskmap.helpers.ProcessMemory")
 local Simulators = require("apps.diskmap.helpers.Simulators")
 local Memory = {view = "pages/Memory"}
 
-function Memory:activate()
-	self.active = true
-	self:reload()
-end
-
-function Memory:deactivate()
-	self.active, self.capture = false, nil
-end
-
-Memory.cancel = Memory.deactivate
-
-function Memory:reload()
-	local capture = {}
-	self.capture = capture
-	self.app.refresh()
-	local remaining = 2
-	local function received()
-		remaining = remaining - 1
-		if remaining ~= 0 or self.capture ~= capture then return end
-		self.snapshot, self.capture = capture, nil
+function Memory:readProcesses()
+	if self.readingProcesses or self.app.closed then return end
+	self.readingProcesses = true
+	self.app.service.processMemory(function(processes, failure, systemMemory)
+		self.readingProcesses = nil
+		if self.app.closed then return end
+		self.groups = ProcessMemory.groups(processes or {})
+		self.memoryError = failure
+		self.systemMemory = systemMemory
+		local bytes = 0
+		for _, group in ipairs(self.groups) do bytes = bytes + group.bytes end
+		self.residentBytes = processes and bytes or nil
 		self.app.refresh()
-	end
-	self.app.service.processMemory(function(processes, failure)
-		capture.groups = ProcessMemory.groups(processes or {})
-		capture.memoryError = failure
-		received()
-	end)
-	self.app.service.simulatorDevices(function(listed, failure)
-		capture.devices = Simulators.deviceRows(listed and listed.devices or {}, {})
-		capture.simulatorError = failure
-		received()
 	end)
 end
+
+function Memory:measure()
+	if self.readingDevices or self.app.closed then return end
+	self.readingDevices = true
+	self:readProcesses()
+	self.app.refresh()
+	self.app.service.simulatorDevices(function(listed, failure)
+		self.readingDevices = nil
+		if self.app.closed then return end
+		self.devices = Simulators.deviceRows(listed and listed.devices or {}, {})
+		self.simulatorError = failure
+		self.app.refresh()
+	end)
+end
+
+Memory.activate = Memory.measure
 
 function Memory:shutdown(row)
-	return self:flow("SimulatorActions"):shutdown(row, function()
-		if self.active then self:reload() end
-	end)
+	return self:flow("SimulatorActions"):shutdown(row, function() self:measure() end)
 end
 
 function Memory:shutdownDevice(_, _, row)
@@ -53,13 +49,13 @@ function Memory:shutdownAll()
 end
 
 function Memory:data()
-	local snapshot = self.snapshot or {}
 	local groups, devices, parts = {}, {}, {}
-	local total, other, booted = 0, 0, 0
+	local total, other, booted = self.residentBytes or 0, 0, 0
 	local claimed = {}
 	local busy = self.app.shuttingDownSimulators == true
-	local loading = self.capture ~= nil
-	local measured = snapshot.groups or {}
+	local loading = self.readingProcesses or self.readingDevices
+	local ready = self.groups ~= nil and self.devices ~= nil
+	local measured = self.groups or {}
 	local largest = measured[1] and measured[1].bytes or 0
 	for index, group in ipairs(measured) do
 		local color = "systemGray"
@@ -75,7 +71,6 @@ function Memory:data()
 		table.insert(groups, {id = group.id, name = group.name, icon = group.icon, color = color,
 			subtitle = (group.count == 1 and "1 process" or (group.count .. " processes")),
 			size = Format.size(group.bytes), relative = group.bytes / largest})
-		total = total + group.bytes
 		if index <= 5 then
 			table.insert(parts, {name = group.name, bytes = group.bytes, color = color})
 		else
@@ -83,7 +78,7 @@ function Memory:data()
 		end
 	end
 	if other > 0 then table.insert(parts, {name = "Remaining groups", bytes = other, color = "systemGray"}) end
-	for _, device in ipairs(snapshot.devices or {}) do
+	for _, device in ipairs(self.devices or {}) do
 		if device.running then
 			local canShutDown = device.deviceState == "Booted"
 			if canShutDown then booted = booted + 1 end
@@ -92,13 +87,25 @@ function Memory:data()
 				shutdownHelp = "Shut down " .. device.name, stoppable = canShutDown and not busy and not loading})
 		end
 	end
-	return {title = "Memory", subtitle = total > 0 and (Format.size(total) .. " resident · " .. Format.plural(#groups, "group")) or "",
+	local system = self.systemMemory
+	local systemBar = system and Breakdown.build({
+		{name = "Active", bytes = system.active, color = "systemBlue"},
+		{name = "Inactive", bytes = system.inactive, color = "systemTeal"},
+		{name = "Wired", bytes = system.wired, color = "systemPurple"},
+		{name = "Compressed", bytes = system.compressed, color = "systemOrange"},
+		{name = "Free", bytes = system.free, color = "systemGray"},
+	}, "System memory by page state")
+	local subtitle = total > 0 and (Format.size(total) .. " resident · " .. Format.plural(#groups, "group"))
+		or system and (Format.size(system.physical) .. " physical memory") or ""
+	return {title = "Memory", subtitle = subtitle,
 		bar = Breakdown.build(parts, "Resident memory of the process groups shown"),
-		ready = self.snapshot ~= nil, unavailable = snapshot.memoryError ~= nil and snapshot.simulatorError ~= nil, busy = busy,
+		systemBar = systemBar,
+		ready = ready,
+		unavailable = not systemBar and self.memoryError ~= nil and self.simulatorError ~= nil, busy = busy,
+		toolbar = {measure = not loading and not busy},
 		hasGroups = #groups > 0, hasDevices = #devices > 0, canShutDownAll = booted > 0 and not busy and not loading,
-		memoryError = snapshot.memoryError, simulatorError = snapshot.simulatorError,
-		lists = {groups = #groups > 0 and not snapshot.memoryError and groups or nil,
-			devices = #devices > 0 and not snapshot.simulatorError and devices or nil}}
+		memoryError = self.memoryError, simulatorError = self.simulatorError,
+		lists = ready and {groups = #groups > 0 and groups or nil, devices = #devices > 0 and devices or nil} or nil}
 end
 
 return {memory = Memory}

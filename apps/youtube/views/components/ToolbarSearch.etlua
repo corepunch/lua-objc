@@ -1,5 +1,0 @@
-<ToolbarItem id="youtubeSearch" placement="principal" label="Search YouTube">
-	<SearchField id="query" placeholder="Search YouTube" accessibilityLabel="Search YouTube"
-		width="@searchWidth" onCommand="search" />
-</ToolbarItem>
-<ToolbarItem id="flexibleSpace" />

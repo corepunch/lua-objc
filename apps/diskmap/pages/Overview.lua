@@ -58,7 +58,7 @@ function Overview:data(state)
 		local count = #category:items()
 		local pending = Model.db.scan.pending[category.id] == true
 		table.insert(categories, {id = category.id, name = category.title, icon = category.icon, color = category.color,
-			subtitle = category.summary, shareText = total > 0 and bytes > 0 and Format.percent(bytes, total) or "", size = pending and "Measuring…" or (count == 0 and "Nothing found" or Format.size(bytes)),
+			subtitle = category.summary, size = pending and "Measuring…" or (count == 0 and "Nothing found" or Format.size(bytes)),
 			safe = safeBytes > 0 and (Format.size(safeBytes) .. " safe") or "", calculating = pending,
 			relative = total > 0 and bytes / total or 0, bytes = bytes})
 	end
@@ -69,7 +69,7 @@ function Overview:data(state)
 	if safe > 0 then table.insert(facts, Format.size(safe) .. " safe to queue") end
 	if measuring then table.insert(facts, "Measuring…") end
 	return {
-		title = "Overview", subtitle = table.concat(facts, " · "), bar = bar,
+		title = "Overview", subtitle = table.concat(facts, " · "), bar = bar, toolbar = {measure = not measuring},
 		lists = {categories = categories},
 		notice = Model.db.notice or "",
 		hidden = {removeSafe = safe == 0 or measuring, access = denied == 0, notice = Model.db.notice == nil},
@@ -82,6 +82,7 @@ function Overview:open(_, _, row) if row then self.app.show(row.id) end end
 
 -- Queues every safe row from every measured source.
 function Overview:removeSafe() return self.rows:removeSafe(Items:all()) end
+function Overview:measure() return self.app.measure() end
 function Overview:smart() return self:flow("Cleanup"):smart() end
 function Overview:access() self.app.service.openSettings("privacy") end
 

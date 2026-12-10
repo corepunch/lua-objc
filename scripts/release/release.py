@@ -51,9 +51,10 @@ def apps(path=None):
     return records
 
 
-def release_version(version):
-    if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version):
-        raise ValueError('Expected a version like 1.2.3')
+def release_version(version, *, app_store=False):
+    pattern = r'[0-9]+\.[0-9]+(?:\.[0-9]+)?' if app_store else r'[0-9]+\.[0-9]+\.[0-9]+'
+    if not re.fullmatch(pattern, version):
+        raise ValueError('Expected a version like 1.2 or 1.2.3' if app_store else 'Expected a version like 1.2.3')
     return version
 
 
@@ -254,7 +255,7 @@ def main():
     if args.command == 'matrix':
         print(json.dumps({'include': records}, separators=(',', ':')))
         return
-    version = release_version(args.version or '')
+    version = release_version(args.version or '', app_store=args.command == 'store-package' or args.store)
     if args.command == 'publish':
         publish(records, version)
         return

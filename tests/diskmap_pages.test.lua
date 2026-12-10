@@ -18,7 +18,7 @@ end
 local page = Harness.mount("xcode", host)
 t.expect(page.refs.list_derived.rowCount == 4 and page.refs.list_support.rowCount == 4, "Xcode lists DerivedData and device support")
 t.expect(page.refs.section_backups ~= nil, "device backups are a section")
-t.assertEqual(host.presented.hidden.addFolder, true, "only project pages add folders")
+t.assertEqual(host.presented.toolbar.addFolder, false, "only project pages add folders")
 local tidepool = host.env.model.home .. "/Library/Developer/Xcode/DerivedData/Tidepool-abcdefghijklmnopqrstuvwxyzabcd"
 local menu = page.actions.rowMenu(nil, nil, {id = tidepool})
 local titles = {}
@@ -41,7 +41,7 @@ t.expect(tools[1].removable == false and tools[1].removeHelp:find("administrator
 
 -- Projects: Add Folder is offered; a system row cannot be removed.
 Harness.mount("projects", host)
-t.assertEqual(host.presented.hidden.addFolder, false, "Projects can add a folder")
+t.assertEqual(host.presented.toolbar.addFolder, true, "Projects can add a folder")
 Harness.mount("system", host)
 local volumes = host.lists.list_volumes
 t.expect(volumes[1].removable == false and volumes[1].status == "Managed by macOS", "a volume cannot be removed and says why")
