@@ -1,7 +1,10 @@
 <ScrollView id="pageScroll" vertical="true" maxWidth="infinity" maxHeight="infinity"
 	scrollOnKeyboard="true" background="@contentBackground">
-	<VStack padding="@pagePadding" spacing="@headingPadding" alignment="leading" maxWidth="infinity">
-		<ContentPresenter />
+	<VStack spacing="0" alignment="leading" maxWidth="infinity">
+		<VStack paddingTop="@pagePadding" paddingHorizontal="@pagePadding" spacing="@headingPadding"
+			alignment="leading" maxWidth="infinity">
+			<ContentPresenter />
+		</VStack>
 		<%- partial("../views/components/SourceFooter.etlua", {}) %>
 	</VStack>
 </ScrollView>

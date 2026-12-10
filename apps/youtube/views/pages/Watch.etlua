@@ -4,11 +4,11 @@
 			<WebView id="web" page="page" allowsMediaAutoplay="true" allowsElementFullscreen="true"
 				scrollDisabled="true" allowsBackForwardNavigation="false" suspendsMediaWhenHidden="true" maxWidth="infinity" maxHeight="infinity" />
 		</VStack>
-		<VStack padding="@pagePadding" spacing="@headingPadding" alignment="leading" maxWidth="infinity">
+		<VStack paddingTop="@pagePadding" paddingHorizontal="@pagePadding" spacing="@headingPadding" alignment="leading" maxWidth="infinity">
 			<VStack id="footer" hidden="true" spacing="0" maxWidth="infinity" />
 			<VStack id="suggestions" maxWidth="infinity" />
 			<VStack id="watchDetails" maxWidth="infinity" />
-			<%- partial("../components/SourceFooter.etlua", {}) %>
 		</VStack>
+		<%- partial("../components/SourceFooter.etlua", {}) %>
 	</VStack>
 </ScrollView>

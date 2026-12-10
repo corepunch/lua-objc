@@ -1,6 +1,6 @@
-<VStack id="sourceFooter" spacing="0" maxWidth="infinity" background="@contentBackground">
-	<Divider />
-	<HStack spacing="@headingPadding" alignment="center" maxWidth="infinity">
+<VStack id="sourceFooter" spacing="0" paddingTop="@footerTopMargin" maxWidth="infinity" background="@contentBackground">
+	<Divider id="sourceDivider" maxWidth="infinity" />
+	<HStack paddingHorizontal="@pagePadding" paddingBottom="@pagePadding" spacing="@headingPadding" alignment="center" maxWidth="infinity">
 		<VStack spacing="@metadataSpacing" alignment="leading">
 			<Label text="App © 2026 Igor Chernakov" size="11" color="secondaryLabel" />
 			<HStack spacing="@headingPadding">

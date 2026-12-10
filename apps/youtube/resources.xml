@@ -12,6 +12,7 @@
 	<Number id="shelfCardHeight" value="198" />
 	<Number id="gridSpacing" value="16" />
 	<Number id="pagePadding" value="20" />
+	<Number id="footerTopMargin" value="30" />
 	<Number id="headingPadding" value="14" />
 	<Number id="headingSize" value="18" />
 	<Number id="categoryChevronSize" value="12" />

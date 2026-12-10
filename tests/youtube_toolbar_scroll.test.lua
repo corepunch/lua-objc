@@ -24,6 +24,13 @@ local footer = assert(tab.results.refs.sourceFooter)
 t.assertEqual(scroll.frame.size.height, tab.pages.frame.size.height,
 	"the native scroll view fills the content pane instead of reserving a status bar")
 t.assertEqual(footer.superview, scroll.documentView, "the footer belongs to the scrolling document")
+local divider = assert(tab.results.refs.sourceDivider)
+t.assertEqual(divider.frame.size.width, scroll.contentSize.width, "the footer divider is edge to edge")
+t.expect(tab.results.refs.youtubeTerms.frameInWindow.origin.x > divider.frameInWindow.origin.x,
+	"the policy links keep their content inset")
+t.expect(footer.frameInWindow.origin.y + footer.frame.size.height
+	- divider.frameInWindow.origin.y - divider.frame.size.height >= 29,
+	"the divider has breathing room above it")
 local footerAtTop = footer.frameInWindow.origin.y
 t.expect(window.contentLayoutRect.size.height < scroll.frame.size.height,
 	"the scroll view reaches beyond the toolbar safe area")
