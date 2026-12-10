@@ -116,13 +116,13 @@ return function(capture, app)
 	end}
 	submit(tab, queries[1])
 	waitForThumbnails(capture, tab)
-	assert(not app.player)
+	assert(not tab.player)
 	stage(capture, "one-tab")
 
 	for index = 2, #queries do
 		tab = app:newTab(tab, queries[index])
 	end
-	assert(#app.tabs == 10 and not app.player)
+	assert(#app.tabs == 10 and not tab.player)
 	assert(#tab.window.tabbedWindows == 10, "AppKit has ten document tabs")
 	waitForThumbnails(capture, tab)
 	stage(capture, "ten-tabs")
@@ -132,8 +132,8 @@ return function(capture, app)
 	assert(demo.id == "M7lc1UVf-VE")
 	local card = assert(findCard(tab.results.refs.videos, "Play " .. demo.title .. ", " .. demo.channel))
 	native._invokeAction(card)
-	local player = assert(app.player)
-	assert(#player.window.tabbedWindows == 11, "video shares the search tab strip")
+	local player = assert(tab.player)
+	assert(#player.window.tabbedWindows == 10 and player.window == tab.window, "video opens in the current tab")
 	local previous = -1
 	local verified = false
 	for _ = 1, 48 do
@@ -149,20 +149,22 @@ return function(capture, app)
 	shot("player", player.window, true)
 	if verified then
 		assert(not player.content.refs.web.mediaSuspended)
-		app:backFromVideo()
+		app:backFromVideo(tab)
 		capture.wait(1)
 		assert(player.content.refs.web.mediaSuspended, "WebKit has not suspended the background tab")
 		assert(playbackTime(capture, player.page) < 0, "hidden video tab is still playing")
 	end
 	if output then
-		player.window.tabGroup.selectedWindow = player.window
+		app:forwardToVideo(tab)
 		player.window.appearanceStyle = "dark"
 		player.window.size = ns.Size(440, 320)
 		shot("player-dark-small", player.window, true)
 	end
 	player.window:close()
-	assert(app.player == nil and player.content:isDisposed())
+	assert(tab.player == nil and player.content:isDisposed())
 	if output then
+		tab = app.tabs[#app.tabs]
+		tab.window.tabGroup.selectedWindow = tab.window
 		tab.window.appearanceStyle = "dark"
 		local size = tab.window.size
 		tab.window.size = ns.Size(440, 320)

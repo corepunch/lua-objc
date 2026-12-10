@@ -20,7 +20,6 @@ local Library = require("apps.youtube.services.Library")
 local APP = "apps/youtube/"
 local VIEWS = APP .. "views/"
 local SEARCH_LAYOUT = VIEWS .. "layouts/SearchWindow.etlua"
-local WATCH_LAYOUT = VIEWS .. "layouts/VideoTab.etlua"
 
 local Controller = {}
 Controller.__index = Controller
@@ -47,8 +46,8 @@ function Controller.new(api, account, library)
 end
 
 function Controller:activeVideo()
-	local player = self.player
-	if player and player.video and player.window.keyWindow then return player end
+	local tab = self:activeTab()
+	if tab and tab.watching and tab.window.keyWindow then return tab.player end
 end
 
 function Controller:installCommands()
@@ -67,9 +66,9 @@ function Controller:installCommands()
 		end)
 	end
 	local commands = xml.renderFile(VIEWS .. "layouts/Commands.etlua", {actions = {
-		newTab = function() self:newTab(self:activeVideo() or self:activeTab()) end,
+		newTab = function() self:newTab(self:activeTab()) end,
 		search = function()
-			local active = self:activeVideo() or self:activeTab()
+			local active = self:activeTab()
 			if active then active.actions.searchPage() end
 		end,
 		canSearch = function() return self:activeTab() ~= nil end,
@@ -97,7 +96,6 @@ end
 
 function Controller:updateAccountRows()
 	for _, tab in ipairs(self.tabs) do tab.navigation:updateAccount(self.account.profile) end
-	if self.player then self.player.navigation:updateAccount(self.account.profile) end
 end
 
 function Controller:accountChanged()
@@ -127,7 +125,11 @@ function Controller:toggleMark(player, flag)
 			if tab.page.destination == "bookmarks" then tab.page:showLibrary(bookmarks, "bookmarks") end
 		end
 	else
-		self:updateWatchToolbar(player)
+		for _, tab in ipairs(self.tabs) do
+			if tab.watching and tab.player.video.id == player.video.id then
+				self:updateWatchToolbar(tab.player)
+			end
+		end
 	end
 end
 
@@ -135,16 +137,17 @@ function Controller:watchToolbarData(player)
 	Model.bind(self.store)
 	local video = player.video
 	local mark = video and Marks:find(video.id)
-	return {resources = self.resources, actions = player.actions,
+	return {resources = self.resources, actions = player.actions, watching = true,
 		liked = mark and mark.liked or false, disliked = mark and mark.disliked or false,
 		shareURL = video and YouTube.watchURL(video.id) or ""}
 end
 
 function Controller:updateWatchToolbar(player)
+	player.window.title, player.window.subtitle = player.video.title, player.video.channel or ""
 	if player.toolbarScope then player.toolbarScope:dispose() end
 	player.toolbarScope = ns.Scope.new()
 	ns.Scope.withScope(player.toolbarScope, function()
-		player.window:updateToolbar(xml.toolbarFile(WATCH_LAYOUT, self:watchToolbarData(player), ns))
+		player.window:updateToolbar(xml.toolbarFile(SEARCH_LAYOUT, self:watchToolbarData(player), ns))
 	end)
 end
 
@@ -161,13 +164,15 @@ function Controller:activeTab()
 	for _, tab in ipairs(self.tabs) do
 		if tab.window.visible then return tab end
 	end
-	return self.tabs[1] or self.player
+	return self.tabs[1]
 end
 
 function Controller:closeTab(tab)
-	if self.player and self.player.origin == tab then
-		self.player.origin = nil
-		self:updateSuggestions(self.player)
+	if tab.player then
+		tab.player.playback:close()
+		tab.player.details:close()
+		if tab.player.toolbarScope then tab.player.toolbarScope:dispose() end
+		tab.player = nil
 	end
 	tab.page:cancel()
 	tab.page.tab:delete()
@@ -175,7 +180,7 @@ function Controller:closeTab(tab)
 	for index, candidate in ipairs(self.tabs) do
 		if candidate == tab then
 			table.remove(self.tabs, index)
-			if #self.tabs == 0 and not self.player then self.account:cancel() end
+			if #self.tabs == 0 then self.account:cancel() end
 			return
 		end
 	end
@@ -188,9 +193,10 @@ function Controller:newTab(source, query)
 	local tab = {scope = ns.Scope.new()}
 	tab.actions = {
 		close = Model.bound(self.store, function() self:closeTab(tab) end),
-		unavailable = function() return false end,
+		back = function() self:backFromVideo(tab) end,
+		canGoBack = function() return tab.watching == true end,
 		forward = function() self:forwardToVideo(tab) end,
-		canGoForward = function() return self:canGoForward(tab) end,
+		canGoForward = function() return tab.player ~= nil and not tab.watching end,
 		account = function() self.account:show(tab.window) end,
 		subscriptions = function()
 			if not self.account:hasYouTubeAccess() then return self.account:connect(tab.window) end
@@ -229,12 +235,15 @@ function Controller:newTab(source, query)
 	}
 	tab.actions.home = tab.actions.browse
 	tab.actions.searchPage = function()
+		self:backFromVideo(tab)
 		tab.page:openSearch()
 		tab.window:focus(tab.searchField)
 	end
 	ns.Scope.withScope(tab.scope, function()
 		local config, refs = xml.renderFile(SEARCH_LAYOUT, {resources = self.resources, actions = tab.actions}, ns)
+		tab.pages, tab.watchHost = refs.pages, refs.watch
 		config.sidebar = self:sidebar(tab, function(destination)
+			self:backFromVideo(tab)
 			tab.actions[destination == "search" and "searchPage" or destination]()
 			if destination == "subscriptions" and not self.account:hasYouTubeAccess() then
 				tab.navigation:select(tab.navigation.selected)
@@ -266,6 +275,7 @@ function Controller:newTab(source, query)
 				tab.searchField.stringValue = data.query
 			end
 			tab.searchQuery = data.searching and data.query or nil
+			if tab.watching then return end
 			if tab.searching ~= data.searching then
 				tab.searching = data.searching
 				tab.window:updateToolbar(tab.searching and tab.searchItems or tab.browseItems)
@@ -291,38 +301,33 @@ function Controller:createWindow()
 	return tab.window
 end
 
-function Controller:backFromVideo()
-	local player = self.player
-	local tab = player.origin or self.tabs[1] or self:newTab(player)
-	self:setPlayerOrigin(player, tab)
-	if not _G.__headless then tab.window.tabGroup.selectedWindow = tab.window end
-end
-
-function Controller:setPlayerOrigin(player, origin)
-	local previous = player.origin
-	if previous == origin then return end
-	player.origin = origin
-	if previous then previous.window:validateToolbar() end
-	origin.window:validateToolbar()
-end
-
-function Controller:canGoForward(tab)
-	return self.player ~= nil and self.player.origin == tab
+function Controller:backFromVideo(tab)
+	if not tab.watching then return end
+	tab.watching = false
+	tab.pages:selectTab(0)
+	local data = tab.page:data()
+	tab.searching = data.searching
+	tab.window:updateToolbar(tab.searching and tab.searchItems or tab.browseItems)
+	tab.window.titleVisibility = 1
+	tab.window.title, tab.window.subtitle = data.title, ""
+	tab.navigation:select(tab.page.destination)
 end
 
 function Controller:forwardToVideo(tab)
-	if self:canGoForward(tab) and not _G.__headless then
-		self.player.window.tabGroup.selectedWindow = self.player.window
-	end
+	if not tab.player or tab.watching then return end
+	tab.watching = true
+	tab.pages:selectTab(1)
+	tab.navigation:select("watch")
+	tab.window.titleVisibility = 0
+	self:updateWatchToolbar(tab.player)
 end
 
-function Controller:showPlayer(source)
-	local player = {scope = ns.Scope.new(), page = WebPage.new(), origin = source}
+function Controller:showPlayer(tab)
+	local player = {scope = tab.scope, page = WebPage.new(), origin = tab, window = tab.window}
 	player.actions = {
-		back = function() self:backFromVideo() end,
-		unavailable = function() return false end,
-		hasVideo = function() return player.video ~= nil end,
-		account = function() self.account:show(player.window) end,
+		back = tab.actions.back, canGoBack = tab.actions.canGoBack,
+		forward = tab.actions.forward, canGoForward = tab.actions.canGoForward,
+		hasVideo = function() return tab.watching == true end,
 		like = function() self:toggleMark(player, "liked") end,
 		dislike = function() self:toggleMark(player, "disliked") end,
 		bookmark = function() self:toggleMark(player, "bookmarked") end,
@@ -334,30 +339,13 @@ function Controller:showPlayer(source)
 		pinPlaybackBar = function() player.playback:togglePinned() end,
 		standardControls = function() player.playback:toggleStandard() end,
 		browse = function()
-			self:backFromVideo()
-			player.origin.actions.browse()
-		end,
-		searchPage = function()
-			self:backFromVideo()
-			player.origin.actions.searchPage()
-		end,
-		close = function()
-			self.player = nil
-			if player.origin then player.origin.window:validateToolbar() end
-			player.playback:close()
-			player.details:close()
-			if player.toolbarScope then player.toolbarScope:dispose() end
-			player.scope:dispose()
-			if #self.tabs == 0 then self.account:cancel() end
+			self:backFromVideo(tab)
+			tab.actions.browse()
 		end,
 	}
-	ns.Scope.withScope(player.scope, function()
-		local config, refs = xml.renderFile(WATCH_LAYOUT, self:watchToolbarData(player), ns)
-		config.sidebar = self:sidebar(player, function(destination)
-			self:backFromVideo()
-			player.origin.actions[destination == "search" and "searchPage" or destination]()
-			player.navigation:select("watch")
-		end)
+	ns.Scope.withScope(tab.scope, function()
+		local watch = Template.new(tab.watchHost, VIEWS .. "pages/Watch.etlua", ns)
+		local _, refs = watch:update({resources = self.resources, actions = player.actions})
 		player.refs = refs
 		local resources = function() return self.resources end
 		player.content = Template.new(refs.player, VIEWS .. "pages/Player.etlua", ns)
@@ -366,7 +354,6 @@ function Controller:showPlayer(source)
 		local details = Template.new(refs.watchDetails, VIEWS .. "pages/WatchDetails.etlua", ns, resources)
 		player.details = WatchDetails.new(self.api, details, player.scope, ns.Scope.withScope)
 		player.content:update({page = player.page, actions = player.actions})
-		player.window = ns.Window(config)
 		player.playback = Playback.new(player.page, refs, ns.json_parse, ns._timerAfter,
 			function()
 				refs.watchScroll:scrollTo("top")
@@ -374,13 +361,11 @@ function Controller:showPlayer(source)
 			end)
 	end)
 	player.page:observe(function(property, value)
-		if property ~= "title" or self.player ~= player then return end
+		if property ~= "title" or tab.player ~= player then return end
 		local errorMessage = value:match("^Error: (.+)")
 		if errorMessage then self:renderVideoDetails(player, errorMessage) end
 	end)
-	self.player = player
-	source.window:addTabbedWindow(player.window)
-	source.window:validateToolbar()
+	tab.player = player
 	return player
 end
 
@@ -390,13 +375,12 @@ function Controller:renderVideoDetails(player, message)
 		message = message, actions = player.actions})
 end
 
-function Controller:updateSuggestions(player, origin)
-	if origin then self:setPlayerOrigin(player, origin) end
-	local tab = player.origin and player.origin.page.tab
-	local source = tab and tab.rows
+function Controller:updateSuggestions(player)
+	local tab = player.origin.page.tab
+	local source = tab.rows
 	if player.queueRows == source and player.queueVideo == player.video.id then return end
 	player.queueRows, player.queueVideo = source, player.video.id
-	local rows = tab and tab:suggestions(player.video.id) or {}
+	local rows = tab:suggestions(player.video.id)
 	local actions = {
 		previousSuggestions = function() player.suggestions.refs.shelf:scrollPage("back", true) end,
 		nextSuggestions = function() player.suggestions.refs.shelf:scrollPage("forward", true) end,
@@ -417,17 +401,18 @@ function Controller:updateHistory(rows)
 end
 
 function Controller:play(row, origin)
-	local player = self.player or self:showPlayer(origin or self:activeTab())
-	if not _G.__headless then player.window.tabGroup.selectedWindow = player.window end
-	if player.video and player.video.id == row.id then
-		self:updateSuggestions(player, origin)
-		return
-	end
+	local tab = origin or self:activeTab()
+	local player = tab.player or self:showPlayer(tab)
+	local changed = not player.video or player.video.id ~= row.id
 	player.video = row
-	player.window.title = row.title
-	self:updateWatchToolbar(player)
+	if not tab.watching then
+		self:forwardToVideo(tab)
+	elseif changed then
+		self:updateWatchToolbar(player)
+	end
+	self:updateSuggestions(player)
+	if not changed then return end
 	self:renderVideoDetails(player)
-	self:updateSuggestions(player, origin or player.origin)
 	player.playback:open(row.id, nil, true)
 	player.details:open(row.id)
 	Model.bind(self.store)

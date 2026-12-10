@@ -1,15 +1,24 @@
 <Window title="Video Browser" width="@windowWidth" height="@windowHeight"
 	minWidth="@minimumWindowWidth" minHeight="@minimumWindowHeight" sidebarWidth="@sidebarWidth"
-	transparentTitlebar="false" hideTitle="true" visible="false" tabbingMode="preferred" onForward="forward"
+	transparentTitlebar="false" hideTitle="true" visible="false" tabbingMode="preferred" onBack="back" onForward="forward"
 	tabbingIdentifier="YouTubeSearch" tabBarVisible="false" onClose="close">
 	<Toolbar>
-		<%- partial("../components/ToolbarNavigation.etlua", {video = false}) %>
-		<% if searching then %>
+		<%- partial("../components/ToolbarNavigation.etlua") %>
+		<% if watching then %>
+		<%- partial("../components/WatchToolbar.etlua", {liked = liked, disliked = disliked, shareURL = shareURL}) %>
+		<% elseif searching then %>
 		<ToolbarItem id="youtubeSearch" placement="principal" label="Search YouTube">
 			<SearchField id="query" placeholder="Search YouTube" accessibilityLabel="Search YouTube"
 				width="@searchWidth" onCommand="search" />
 		</ToolbarItem>
 		<% end %>
 	</Toolbar>
-	<VStack id="results" spacing="0" maxWidth="infinity" maxHeight="infinity" background="@contentBackground" />
+	<TabView id="pages" style="notabs" maxWidth="infinity" maxHeight="infinity">
+		<Tab title="Results">
+			<VStack id="results" spacing="0" maxWidth="infinity" maxHeight="infinity" background="@contentBackground" />
+		</Tab>
+		<Tab title="Video">
+			<VStack id="watch" spacing="0" maxWidth="infinity" maxHeight="infinity" background="@contentBackground" />
+		</Tab>
+	</TabView>
 </Window>

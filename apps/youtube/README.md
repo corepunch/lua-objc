@@ -49,11 +49,11 @@ and the public popular-video chart use the separate YouTube Data API key.
 The artwork next to results and video details is YouTube's
 [official API attribution](https://developers.google.com/youtube/terms/branding-guidelines).
 
-Click a thumbnail to open the shared Video tab in the same tab strip.
-Use Back and Forward or the native tabs to switch between the source grid and the video.
+Click a thumbnail to play it in the current tab. Back returns to the source grid,
+and Forward restores the same player. Use **File → New Search Tab** to open another tab.
 The full-width player keeps its 16:9 aspect ratio above a horizontally scrollable
 row of suggestions from the source grid. Selecting another thumbnail reuses the same player. Playback
-suspends when the Video tab is hidden, and closing the tab releases the player.
+suspends when you return to results or hide the tab, and closing the tab releases the player.
 Move the pointer over the video or playback bar to show the native controls.
 The **Video** menu can keep the bar visible or switch to YouTube's built-in
 controls for captions and player settings.
@@ -73,7 +73,7 @@ python3 scripts/youtube-benchmark/measure.py
 
 The benchmark uses 25 fixture results per tab with actual thumbnails. It takes
 the median of three macOS `footprint` samples after one search tab, after ten
-search tabs, and during verified playback in the additional Video tab.
+search tabs, and during verified playback in the tenth tab.
 Totals add the app footprint and WebKit processes that appeared during the
 run. Run it separately from other UI tests so their WebKit processes cannot
 enter the measurement. The optional `--captures <directory>` saves window

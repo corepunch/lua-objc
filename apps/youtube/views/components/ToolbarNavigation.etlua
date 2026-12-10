@@ -1,6 +1,6 @@
 <ToolbarItemGroup id="history" label="Navigation" placement="navigation">
 	<ToolbarItem id="back" label="Back" icon="chevron.left" tooltip="Back to Results"
-		<% if video then %>action="back"<% else %>validate="unavailable"<% end %> />
+		action="back" validate="canGoBack" />
 	<ToolbarItem id="forward" label="Forward" icon="chevron.right" tooltip="Return to Video"
-		<% if video then %>validate="unavailable"<% else %>action="forward" validate="canGoForward"<% end %> />
+		action="forward" validate="canGoForward" />
 </ToolbarItemGroup>

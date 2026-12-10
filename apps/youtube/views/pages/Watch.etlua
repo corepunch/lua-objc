@@ -1,0 +1,22 @@
+<ScrollView id="watchScroll" maxWidth="infinity" maxHeight="infinity" scrollOnKeyboard="true" background="@contentBackground">
+	<VStack spacing="0" alignment="leading" maxWidth="infinity">
+		<VStack spacing="0" maxWidth="infinity" alignment="leading" onHover="playbackHover">
+			<VStack id="player" spacing="0" maxWidth="infinity" aspectRatio="@videoRatio" />
+			<ZStack height="@playbackBarHeight" maxWidth="infinity">
+				<HStack id="playbackBar" hidden="true" alignment="center" maxWidth="infinity"
+					paddingHorizontal="@pagePadding" spacing="@cardSpacing">
+					<Button id="playPause" systemImage="playpause.fill" style="plain" action="playPause"
+						accessibilityLabel="Play or Pause" disabled="true" />
+					<Slider id="seek" onChange="seek" continuous="false" disabled="true"
+						accessibilityLabel="Playback Position" maxWidth="infinity" />
+					<Label id="playbackTime" width="@playbackTimeWidth" alignment="trailing" monospacedDigit="true" color="secondary" />
+				</HStack>
+			</ZStack>
+		</VStack>
+		<VStack id="suggestions" maxWidth="infinity" />
+		<VStack paddingHorizontal="@pagePadding" paddingBottom="@pagePadding" alignment="leading" maxWidth="infinity">
+			<VStack id="footer" spacing="0" maxWidth="infinity" />
+			<VStack id="watchDetails" maxWidth="infinity" />
+		</VStack>
+	</VStack>
+</ScrollView>
