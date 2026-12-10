@@ -461,6 +461,7 @@ class ReleaseTests(unittest.TestCase):
             try:
                 os.chdir(directory)
                 packages = [Path('build/release') / path for path in (
+                    'youtube/VideoBrowser-1.2.3.dmg',
                     'diskmap/Diskmap-1.2.3.dmg', 'diskmap/Diskmap-1.2.3.pkg',
                     'dnb/DrumAndBass-1.2.3.dmg', 'adventure-arena/AdventureArena-1.2.3.ipa')]
                 for package in packages:
