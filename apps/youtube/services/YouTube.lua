@@ -3,12 +3,10 @@ YouTube.__index = YouTube
 
 local API = "https://www.googleapis.com/youtube/v3/"
 local SNIPPET_FIELDS = "snippet(title,channelTitle,thumbnails(medium(url),default(url)))"
-local PLAYBACK_FIELDS = "contentDetails(duration),player(embedWidth,embedHeight)"
-local PLAYER_MAX_WIDTH = "&maxWidth=640"
+local PLAYBACK_FIELDS = "contentDetails(duration)"
 local PAGE_SIZE = 25
 local COMMENT_PAGE_SIZE = 20
 local TIMEOUT = 15
-local SHORT_MAX_SECONDS = 180
 local REFERER = "https://org.luaobjc.youtube-browser"
 
 local function encode(value)
@@ -115,20 +113,14 @@ local function videoRow(id, snippet)
 end
 
 local function addPlaybackDetails(row, item)
-	local details, player = item.contentDetails, item.player
+	local details = item.contentDetails
 	local seconds = type(details) == "table" and durationSeconds(details.duration) or nil
-	local width = type(player) == "table" and tonumber(player.embedWidth) or nil
-	local height = type(player) == "table" and tonumber(player.embedHeight) or nil
 	row.duration = displayDuration(seconds)
-	-- The public API provides embed dimensions but no Shorts flag. Exclude short
-	-- square and portrait videos, and short videos whose aspect ratio is unknown.
-	row.isShort = seconds and seconds > 0 and seconds <= SHORT_MAX_SECONDS
-		and (not width or not height or width <= 0 or height <= 0 or width <= height) or nil
 end
 
 function YouTube:_videos(endpoint, parameters, idField, done)
 	local includePlayback = endpoint == "videos"
-	local parts = includePlayback and "snippet,contentDetails,player" or "snippet"
+	local parts = includePlayback and "snippet,contentDetails" or "snippet"
 	local fields = "items(" .. idField .. "," .. SNIPPET_FIELDS
 		.. (includePlayback and "," .. PLAYBACK_FIELDS or "") .. ")"
 	return self:_request(endpoint, "part=" .. parts .. "&maxResults=" .. PAGE_SIZE .. parameters, fields, function(items, message)
@@ -231,14 +223,14 @@ function YouTube:search(query, done)
 end
 
 function YouTube:popular(done)
-	return self:_videos("videos", "&chart=mostPopular" .. PLAYER_MAX_WIDTH, "id", done)
+	return self:_videos("videos", "&chart=mostPopular", "id", done)
 end
 
 function YouTube:withPlaybackDetails(rows, done, accessToken)
 	if #rows == 0 then return done(rows) end
 	local ids = {}
 	for _, row in ipairs(rows) do table.insert(ids, row.id) end
-	return self:_request("videos", "part=contentDetails,player&id=" .. encode(table.concat(ids, ",")) .. PLAYER_MAX_WIDTH,
+	return self:_request("videos", "part=contentDetails&id=" .. encode(table.concat(ids, ",")),
 		"items(id," .. PLAYBACK_FIELDS .. ")", function(items, message)
 			if not items then return done(nil, message) end
 			local details = {}

@@ -1,6 +1,6 @@
 local Model = require("data.model")
 local Tabs, Tab = Model:extend("youtubeSearchTabs")
-local SUGGESTION_LIMIT = 16
+local SUGGESTION_LIMIT = 12
 
 function Tabs:open()
 	return assert(self:create({query = "", rows = {}}))
@@ -16,7 +16,7 @@ end
 function Tab:finish(rows, message)
 	self.rows = {}
 	for _, row in ipairs(rows or {}) do
-		if not row.isShort then table.insert(self.rows, row) end
+		table.insert(self.rows, row)
 	end
 	self.message = message
 	self.state = message and "error" or (#self.rows > 0 and "results" or "empty")

@@ -1,7 +1,6 @@
 <% if state == "results" then %>
-<VStack spacing="0" paddingLeading="@pagePadding" maxWidth="infinity" maxHeight="infinity" alignment="leading">
-	<HStack spacing="@cardSpacing" alignment="center" paddingTrailing="@pagePadding"
-		paddingVertical="@headingPadding" maxWidth="infinity">
+<ContentPage>
+	<HStack spacing="@cardSpacing" alignment="center" maxWidth="infinity">
 		<Label text="<%= heading %>" size="@headingSize" weight="semibold" truncation="tail"
 			maxWidth="infinity" flexShrink="1" />
 		<% if refreshing then %>
@@ -13,15 +12,15 @@
 		<%- partial("../components/YouTubeAttribution.etlua", {}) %>
 	</HStack>
 	<% if notice then %>
-	<Label text="<%= notice %>" color="secondaryLabel" paddingTrailing="@pagePadding" paddingBottom="@headingPadding" />
+	<Label text="<%= notice %>" color="secondaryLabel" lines="0" maxWidth="infinity" />
 	<% end %>
 	<LazyVGrid id="videos" columns="@gridMinimumColumns" minimumColumnWidth="@gridMinimumColumnWidth" itemAspectRatio="@videoRatio"
-		itemFooterHeight="@gridFooterHeight" spacing="@gridSpacing" drawsBackground="false" maxWidth="infinity" maxHeight="infinity">
+		itemFooterHeight="@gridFooterHeight" spacing="@gridSpacing" drawsBackground="false" scrollDisabled="true" maxWidth="infinity">
 		<% for _, video in ipairs(rows) do -%>
 		<%- partial("../components/VideoCard.etlua", {video = video}) %>
 		<% end -%>
 	</LazyVGrid>
-</VStack>
+</ContentPage>
 <% else %>
 <VStack padding="@contentPadding" alignment="center" maxWidth="infinity" maxHeight="infinity">
 	<Spacer />

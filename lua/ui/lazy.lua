@@ -20,6 +20,7 @@ function Lazy.install(ns, bridge, applyLayout)
 		local view = bridge._lazyCollection(props.itemCount or 0, props.columns,
 			props.rowHeight, props.spacing, props.itemFactory, onMove, isGrid,
 			props.minimumColumnWidth, props.itemAspectRatio, props.itemFooterHeight, props.drawsBackground)
+		if ns.platform == "AppKit" and props.scrollDisabled then view.scrollDisabled = true end
 		return applyLayout(view, props)
 	end
 
@@ -44,6 +45,7 @@ function Lazy.install(ns, bridge, applyLayout)
 	--- @prop itemFooterHeight number optional. Fixed height below the aspect-ratio portion.
 	--- @prop rowHeight number optional. Fixed row height when no aspect ratio is set.
 	--- @prop drawsBackground boolean optional. Set to false to show the surrounding background.
+	--- @prop scrollDisabled boolean optional. On macOS, fit all rows and leave scrolling to the enclosing page.
 	--- @prop spacing number optional. Gap between cells in points.
 	--- @prop reorderable boolean optional. Cells reorder by dragging.
 	--- @prop onReorder function optional. `onReorder(difference)` after a drag.

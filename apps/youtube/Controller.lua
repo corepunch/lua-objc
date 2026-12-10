@@ -356,10 +356,7 @@ function Controller:updateSuggestions(player)
 	if player.queueRows == source and player.queueVideo == player.video.id then return end
 	player.queueRows, player.queueVideo = source, player.video.id
 	local rows = tab:suggestions(player.video.id)
-	local actions = {
-		previousSuggestions = function() player.suggestions.refs.shelf:scrollPage("back", true) end,
-		nextSuggestions = function() player.suggestions.refs.shelf:scrollPage("forward", true) end,
-	}
+	local actions = {}
 	for _, row in ipairs(rows) do
 		actions["play-" .. row.id] = function() self:play(row, player.origin) end
 	end

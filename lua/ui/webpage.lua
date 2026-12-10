@@ -268,7 +268,7 @@ function WebPage.install(ns, bridge, applyLayout)
 	--- @prop allowsElementFullscreen boolean optional. Allows a page to enter fullscreen using WebKit.
 	--- @prop allowsMagnification boolean optional. Pinch to magnify (macOS).
 	--- @prop allowsMediaAutoplay boolean optional. Allows a page to start media without a gesture inside the view.
-	--- @prop suspendsMediaWhenHidden boolean optional. Suspends media while the containing macOS window or tab is hidden.
+	--- @prop suspendsMediaWhenHidden boolean optional. Suspends media while the macOS page, tab or window is hidden, not merely inactive or covered.
 	--- @prop contentBackground string optional. `hidden` shows the window's background behind the page.
 	--- @example <WebView page="page" />
 	--- @platform AppKit and UIKit WKWebView.

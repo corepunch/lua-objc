@@ -1,0 +1,6 @@
+<ScrollView id="pageScroll" vertical="true" maxWidth="infinity" maxHeight="infinity"
+	scrollOnKeyboard="true" background="@contentBackground">
+	<VStack padding="@pagePadding" spacing="@headingPadding" alignment="leading" maxWidth="infinity">
+		<ContentPresenter />
+	</VStack>
+</ScrollView>

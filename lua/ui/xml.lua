@@ -701,7 +701,7 @@ local TAG_SCHEMA = {
     },
     LazyVGrid = {
         constructor = "LazyVGrid",
-        props = { columns = "num", minimumColumnWidth = "num", itemAspectRatio = "num", drawsBackground = "bool",
+        props = { columns = "num", minimumColumnWidth = "num", itemAspectRatio = "num", drawsBackground = "bool", scrollDisabled = "bool",
             itemFooterHeight = "num", rowHeight = "num", reorderable = "bool",
             reorderContainer = "str" },
         collect = function(props, children)

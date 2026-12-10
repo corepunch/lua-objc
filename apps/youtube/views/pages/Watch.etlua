@@ -4,9 +4,9 @@
 			<WebView id="web" page="page" allowsMediaAutoplay="true" allowsElementFullscreen="true"
 				scrollDisabled="true" allowsBackForwardNavigation="false" suspendsMediaWhenHidden="true" maxWidth="infinity" maxHeight="infinity" />
 		</VStack>
-		<VStack id="suggestions" maxWidth="infinity" />
-		<VStack paddingHorizontal="@pagePadding" paddingBottom="@pagePadding" alignment="leading" maxWidth="infinity">
+		<VStack padding="@pagePadding" spacing="@headingPadding" alignment="leading" maxWidth="infinity">
 			<VStack id="footer" spacing="0" maxWidth="infinity" />
+			<VStack id="suggestions" maxWidth="infinity" />
 			<VStack id="watchDetails" maxWidth="infinity" />
 		</VStack>
 	</VStack>

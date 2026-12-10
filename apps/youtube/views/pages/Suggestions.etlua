@@ -1,45 +1,36 @@
 <% if #rows > 0 then %>
-<VStack alignment="leading" spacing="@cardSpacing" maxWidth="infinity" paddingTop="@contentPadding">
-	<HStack alignment="center" maxWidth="infinity" paddingHorizontal="@pagePadding">
-		<Label text="Suggested Videos" weight="semibold" size="@sectionSize" />
-	</HStack>
-	<ZStack alignment="leading" height="@suggestionHeight" maxWidth="infinity">
-		<ZStack alignment="trailing" height="@suggestionHeight" maxWidth="infinity">
-			<ScrollView id="shelf" horizontal="true" vertical="false"
-				height="@suggestionHeight" maxWidth="infinity">
-				<HStack spacing="@suggestionSpacing" paddingHorizontal="@pagePadding" height="@suggestionHeight">
-					<% for _, video in ipairs(rows) do %>
-					<Button style="plain" pointerStyle="link" action="play-<%= video.id %>" help="<%= video.title %>"
-						accessibilityLabel="Play <%= video.title %><%= video.duration and ', ' .. video.duration or '' %>"
-						width="@suggestionWidth" height="@suggestionHeight" flexShrink="0">
-						<ZStack alignment="bottom" width="@suggestionWidth" height="@suggestionHeight"
-							cornerRadius="@thumbnailCornerRadius" clipsToBounds="true">
-							<%- partial("../components/Thumbnail.etlua", {video = video}) %>
-							<GlassEffect style="regular" cornerRadius="@thumbnailCornerRadius"
-								height="@suggestionCaptionHeight" maxWidth="infinity">
-								<HStack paddingHorizontal="@thumbnailOverlayPadding" alignment="center" maxWidth="infinity"
-									spacing="@cardSpacing">
-									<Label text="<%= video.title %>" weight="semibold" maxWidth="infinity"
-										flexShrink="1" truncation="tail" lines="2" />
-									<% if video.duration then %>
-									<Label text="<%= video.duration %>" color="secondary" monospacedDigit="true" />
-									<% end %>
-								</HStack>
-							</GlassEffect>
-						</ZStack>
-					</Button>
-					<% end %>
-				</HStack>
-			</ScrollView>
-			<% if #rows > 1 then %>
-			<%- partial("../components/ShelfArrow.etlua", {action = "nextSuggestions",
-				symbol = "chevron.right", label = "More suggested videos"}) %>
-			<% end %>
-		</ZStack>
-		<% if #rows > 1 then %>
-		<%- partial("../components/ShelfArrow.etlua", {action = "previousSuggestions",
-			symbol = "chevron.left", label = "Previous suggested videos"}) %>
+<VStack id="suggestionGrid" alignment="leading" spacing="@suggestionSpacing" maxWidth="infinity">
+	<Label text="Suggested Videos" weight="semibold" size="@sectionSize" />
+	<% local columns = tonumber(resources.suggestionColumns) %>
+	<% for first = 1, #rows, columns do %>
+	<HStack alignment="top" spacing="@suggestionSpacing" maxWidth="infinity">
+		<% for column = 0, columns - 1 do %>
+		<% local video = rows[first + column] %>
+		<% if video then %>
+		<Button style="plain" pointerStyle="link" action="play-<%= video.id %>" help="<%= video.title %>"
+			accessibilityLabel="Play <%= video.title %>, <%= video.channel or '' %><%= video.duration and ', ' .. video.duration or '' %>"
+			maxWidth="infinity" flexGrow="1" flexBasis="0" flexShrink="1">
+			<ZStack alignment="bottom" maxWidth="infinity" aspectRatio="@videoRatio"
+				cornerRadius="@thumbnailCornerRadius" clipsToBounds="true">
+				<%- partial("../components/Thumbnail.etlua", {video = video}) %>
+				<GlassEffect style="regular" cornerRadius="0"
+					height="@suggestionCaptionHeight" maxWidth="infinity">
+					<HStack paddingHorizontal="@thumbnailOverlayPadding" alignment="center" maxWidth="infinity" spacing="@cardSpacing">
+						<Label text="<%= video.channel or '' %>" weight="semibold" size="@suggestionCaptionSize"
+							maxWidth="infinity" flexShrink="1" truncation="tail" lines="1" />
+						<% if video.duration then %>
+						<Label text="<%= video.duration %>" size="@suggestionCaptionSize" color="secondary" monospacedDigit="true" />
+						<% end %>
+					</HStack>
+				</GlassEffect>
+			</ZStack>
+		</Button>
 		<% end %>
-	</ZStack>
+		<% if not video then %>
+		<Spacer maxWidth="infinity" flexGrow="1" flexBasis="0" />
+		<% end %>
+		<% end %>
+	</HStack>
+	<% end %>
 </VStack>
 <% end %>

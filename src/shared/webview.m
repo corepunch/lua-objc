@@ -13,6 +13,7 @@
 #if !TARGET_OS_IPHONE
 @property(nonatomic) BOOL suspendsMediaWhenHidden;
 @property(nonatomic) BOOL mediaSuspended;
+@property(nonatomic, weak) NSWindowTabGroup *mediaTabGroup;
 #endif
 @end
 
@@ -31,7 +32,13 @@ static void webview_call(LuaReg *reg, int count, const char *context, void (^pus
 		options:NSKeyValueObservingOptionNew context:NULL];
 	return self;
 }
-- (void)dealloc { [self removeObserver:self forKeyPath:@"estimatedProgress"]; }
+- (void)dealloc {
+	[self removeObserver:self forKeyPath:@"estimatedProgress"];
+#if !TARGET_OS_IPHONE
+	if (_mediaTabGroup) [_mediaTabGroup removeObserver:self forKeyPath:@"selectedWindow"];
+	[NSNotificationCenter.defaultCenter removeObserver:self];
+#endif
+}
 #if !TARGET_OS_IPHONE
 // WebKit hit-tests its own descendants. A fixed embed gives the wheel to its
 // page while every other event continues through the normal WebKit hit test.
@@ -48,26 +55,49 @@ static void webview_call(LuaReg *reg, int count, const char *context, void (^pus
 }
 - (void)updateMediaVisibility {
 	NSWindow *window = self.window;
-	NSWindow *selected = window.tabGroup.selectedWindow;
-	BOOL suspended = !(window.occlusionState & NSWindowOcclusionStateVisible)
-		|| (selected && selected != window);
+	NSWindowTabGroup *group = window.tabGroup;
+	if (group != self.mediaTabGroup) {
+		if (self.mediaTabGroup) [self.mediaTabGroup removeObserver:self forKeyPath:@"selectedWindow"];
+		self.mediaTabGroup = group;
+		if (group) [group addObserver:self forKeyPath:@"selectedWindow"
+			options:NSKeyValueObservingOptionNew context:NULL];
+	}
+	NSWindow *selected = group.selectedWindow;
+	BOOL suspended = !window || !window.visible || window.miniaturized || NSApp.hidden
+		|| self.isHiddenOrHasHiddenAncestor || (selected && selected != window);
 	if (suspended == self.mediaSuspended) return;
 	self.mediaSuspended = suspended;
 	[self setAllMediaPlaybackSuspended:suspended completionHandler:nil];
 }
 - (void)windowVisibilityChanged:(__unused NSNotification *)notification {
 	[self updateMediaVisibility];
+	// AppKit finishes changing document-tab membership after posting window events.
+	__weak LuaWebView *view = self;
+	dispatch_async(dispatch_get_main_queue(), ^{ [view updateMediaVisibility]; });
 }
 - (void)viewDidMoveToWindow {
 	[super viewDidMoveToWindow];
 	if (!self.suspendsMediaWhenHidden) return;
 	NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
-	[center removeObserver:self name:NSWindowDidChangeOcclusionStateNotification object:nil];
+	[center removeObserver:self];
 	if (self.window) {
-		[center addObserver:self selector:@selector(windowVisibilityChanged:)
-			name:NSWindowDidChangeOcclusionStateNotification object:self.window];
+		for (NSNotificationName name in @[NSWindowDidChangeOcclusionStateNotification,
+			NSWindowDidBecomeKeyNotification, NSWindowDidResignKeyNotification,
+			NSWindowWillCloseNotification,
+			NSWindowDidMiniaturizeNotification, NSWindowDidDeminiaturizeNotification,
+			NSApplicationDidHideNotification, NSApplicationDidUnhideNotification]) {
+			[center addObserver:self selector:@selector(windowVisibilityChanged:) name:name object:nil];
+		}
 	}
 	[self updateMediaVisibility];
+}
+- (void)viewDidHide {
+	[super viewDidHide];
+	if (self.suspendsMediaWhenHidden) [self updateMediaVisibility];
+}
+- (void)viewDidUnhide {
+	[super viewDidUnhide];
+	if (self.suspendsMediaWhenHidden) [self updateMediaVisibility];
 }
 #else
 - (void)setScrollDisabled:(BOOL)disabled {
@@ -77,6 +107,9 @@ static void webview_call(LuaReg *reg, int count, const char *context, void (^pus
 #endif
 - (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object
 	change:(NSDictionary<NSKeyValueChangeKey, id> *)change context:(void *)context {
+#if !TARGET_OS_IPHONE
+	if ([keyPath isEqualToString:@"selectedWindow"]) { [self windowVisibilityChanged:nil]; return; }
+#endif
 	if ([keyPath isEqualToString:@"estimatedProgress"]) { [self publishState]; return; }
 	[super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
 }

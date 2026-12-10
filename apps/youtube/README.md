@@ -14,8 +14,8 @@ standalone macOS app, run `make youtube-app`. The output is
 
 Choose **Search** in the sidebar, enter a query in the top bar, and press Return.
 Use Command-T to open a new tab.
-The grids hide square and portrait videos up to three minutes long, plus short
-videos whose aspect ratio YouTube does not provide.
+The grids show YouTube’s returned videos, including short, square and portrait
+videos. Duration and aspect ratio never exclude a result.
 
 ## Google sign-in
 
@@ -51,9 +51,12 @@ The artwork next to results and video details is YouTube's
 
 Click a thumbnail to play it in the current tab. Back returns to the source grid,
 and Forward restores the same player. Use **File → New Search Tab** to open another tab.
-The full-width player keeps its 16:9 aspect ratio above a horizontally scrollable
-row of suggestions from the source grid. Selecting another thumbnail reuses the same player. Playback
-suspends when you return to results or hide the tab, and closing the tab releases the player.
+Page headings and video grids scroll together on one native scrolling surface.
+The full-width player keeps its 16:9 aspect ratio above its title and up to 12
+suggestions in a four-column grid, followed by the description and comments.
+Selecting another thumbnail reuses the same player. Playback continues when
+another app is active or covers the window. It suspends when you return to
+results, switch tabs, minimize the window or hide the app; closing the tab releases the player.
 YouTube’s embedded player provides play, pause, seeking, captions, settings and fullscreen.
 Descriptions, public comments, and replies use the Data API key and load
 independently of playback.

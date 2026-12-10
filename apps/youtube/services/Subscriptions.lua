@@ -59,14 +59,10 @@ function Subscriptions:_preview(request, token)
 	local first = table.move(request.rows, 1, math.min(#request.rows, PREVIEW_SIZE), 1, {})
 	self:_fetch(request, function(done) return self.api:withPlaybackDetails(first, done, token) end,
 		function(rows)
-			local visible = {}
-			for _, row in ipairs(rows or {}) do
-				if not row.isShort then table.insert(visible, row) end
-			end
-			if #visible == 0 then return end
-			request.preview = {rows = visible}
+			if not rows or #rows == 0 then return end
+			request.preview = {rows = rows}
 			for listener in pairs(request.listeners) do
-				if listener.preview then listener.preview(visible) end
+				if listener.preview then listener.preview(rows) end
 			end
 		end)
 end

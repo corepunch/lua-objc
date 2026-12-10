@@ -25,6 +25,14 @@ local function rightEdge(view)
 	return frame.origin.x + frame.size.width
 end
 
+local function findLabel(view, text)
+	if view.className == "LuaLabel" and view.text == text then return view end
+	for _, child in ipairs(view.subviews) do
+		local label = findLabel(child, text)
+		if label then return label end
+	end
+end
+
 local function toolbarItem(tab, identifier)
 	for _, item in ipairs(tab.window.toolbar.items) do
 		if item.itemIdentifier == identifier then return item end
@@ -50,7 +58,7 @@ end
 
 local queued = {}
 local function http(request, done)
-	if request.url:find("part=contentDetails,player", 1, true) then
+	if request.url:find("part=contentDetails&id=", 1, true) then
 		done({status = 200, body = [[
 			{"items":[
 				{"id":"M7lc1UVf-VE","contentDetails":{"duration":"PT10M"}},
@@ -144,25 +152,30 @@ queued[2].done({status = 200, body = [[
 	{"items":[
 		{"id":{"videoId":"M7lc1UVf-VE"},"snippet":{"title":"Cats &amp; dogs &#x1F431;","channelTitle":"AB","thumbnails":{"medium":{"url":"https://i.ytimg.com/vi/M7lc1UVf-VE/mqdefault.jpg"}}}},
 		{"id":{"videoId":"M7lc1UVf-VE"},"snippet":{"title":"Duplicate"}},
-		{"id":{"videoId":"jNQXAC9IVRw"},"snippet":{"title":"Short without dimensions"}},
+		{"id":{"videoId":"jNQXAC9IVRw"},"snippet":{"title":"Me at the zoo"}},
 		{"id":{"videoId":"aqz-KE-bpKQ"},"snippet":{"title":"Short portrait video"}},
 		{"id":{"videoId":"invalid/URL"},"snippet":{"title":"Bad ID"}}
 	]}
 ]]})
 t.assertEqual(first.page:data().state, "results")
-t.assertEqual(#first.page:data().rows, 1)
+t.assertEqual(#first.page:data().rows, 3, "YouTube results keep short and portrait videos")
+t.assertEqual(first.page:data().rows[2].id, "jNQXAC9IVRw", "Me at the zoo is not hidden")
+t.assertEqual(first.page:data().rows[2].duration, "0:19", "short videos retain duration metadata")
 t.assertEqual(first.page:data().rows[1].title, "Cats & dogs 🐱")
 t.assertEqual(first.page:data().rows[1].thumbnail, "https://i.ytimg.com/vi/M7lc1UVf-VE/mqdefault.jpg")
 local count, created = native._lazyCollectionStats(first.results.refs.videos)
-t.assertEqual(count, 1, "the result is in a native collection")
+t.assertEqual(count, 3, "all returned videos are in the native collection")
 t.expect(not first.results.refs.videos.drawsBackground, "the grid inherits the window background")
 t.assertEqual(first.results.refs.youtubeAttribution.accessibilityLabel, "Developed with YouTube, browse videos",
 	"the visible grid has a clickable attribution badge")
 t.assertEqual(created, 0, "offscreen cards are lazy")
 first.window:layout(first.window.size.width)
 t.assertSize(first.results.refs.youtubeAttribution, 200, 40, "the results badge uses the larger artwork")
-t.assertEqual(rightEdge(first.results.refs.videos), rightEdge(first.window.contentView),
-	"the results scroll view reaches the window's trailing edge")
+t.assertEqual(rightEdge(first.results.refs.pageScroll), rightEdge(first.window.contentView),
+	"the page scroll view reaches the window's trailing edge")
+t.expect(first.results.refs.videos.scrollDisabled, "the grid leaves scrolling to the whole page")
+t.assertEqual(native._testScrollWheel(first.results.refs.videos, -2, 0, true), first.results.refs.pageScroll,
+	"scrolling the grid scrolls the heading on the same page")
 t.assertEqual(tonumber(app.resources.gridMinimumColumnWidth), 300,
 	"desktop browse uses a larger thumbnail width")
 t.assertEqual(first.player, nil, "search results use no WebView")
@@ -316,6 +329,7 @@ t.assertEqual(navigations[1].headers.Referer, "https://org.luaobjc.youtube-brows
 t.expect(web.configuration.preferences.elementFullscreenEnabled, "YouTube can present its fullscreen player")
 native._invokeAction(watchBack)
 t.expect(not first.watching and first.actions.canGoForward(), "Back restores the source results")
+t.expect(web.mediaSuspended, "returning to results suspends the retained player")
 t.assertEqual(first.window.title, "new query")
 t.assertEqual(toolbarItem(first, "youtubeSearch").searchField, queryField, "Back restores the search field")
 native._invokeAction(toolbarItem(first, "history").subitems[2])
@@ -347,14 +361,51 @@ first.page.tab:finish({first.page.tab.rows[1],
 })
 app:updateSuggestions(player)
 player.window:layout(player.window.size.width)
-local shelf = player.suggestions.refs.shelf
-local nextArrow = player.suggestions.refs.nextSuggestionsGlass
-t.expect(shelf.hasHorizontalScroller, "suggestions scroll horizontally")
-t.expect(not shelf.hasVerticalScroller, "suggestions share the vertical watch page")
-t.assertSize(nextArrow, 30, 52, "the native chevron has a vertical glass capsule")
-t.expect(math.abs(rightEdge(nextArrow) - rightEdge(shelf)) <= 1, "the right chevron sits on the shelf edge")
-native._invokeAction(player.suggestions.refs.nextSuggestions)
-t.expect(shelf.contentView.bounds.origin.x > 0, "activating the native chevron pages through the shelf")
+local suggestionGrid = player.suggestions.refs.suggestionGrid
+t.expect(suggestionGrid ~= nil and player.suggestions.refs.shelf == nil,
+	"suggestions form a grid on the watch page without a nested shelf")
+local sourceRows = {}
+local previousVideo = player.video
+for index = 1, 15 do
+	table.insert(sourceRows, {id = string.format("fixture%04d", index), title = "Video " .. index,
+		channel = "Channel " .. index, duration = "10:00"})
+end
+first.page.tab:finish(sourceRows)
+app:updateSuggestions(player)
+player.window:layout(player.window.size.width)
+suggestionGrid = player.suggestions.refs.suggestionGrid
+t.assertEqual(#suggestionGrid.subviews, 4, "twelve suggestions occupy three rows below the heading")
+for index = 2, 4 do
+	local row = suggestionGrid.subviews[index]
+	t.assertEqual(#row.subviews, 4, "each suggestion row has four videos")
+	for _, card in ipairs(row.subviews) do
+		t.expect(math.abs(card.frame.size.width - row.subviews[1].frame.size.width) <= 1,
+			"suggestion columns have equal widths")
+	end
+end
+local previousSize = player.window.size
+for _, width in ipairs({620, 1000, 1500}) do
+	player.window.size = ns.Size(width, 660)
+	player.window:layout(width)
+	local card = suggestionGrid.subviews[2].subviews[1]
+	local channel = assert(findLabel(card, "Channel 1"))
+	local duration = assert(findLabel(card, "10:00"))
+	local channelFrame, durationFrame = channel.frameInWindow, duration.frameInWindow
+	t.assertEqual(channelFrame.origin.y + channelFrame.size.height / 2,
+		durationFrame.origin.y + durationFrame.size.height / 2,
+		"the thumbnail channel and duration share a single centered line")
+	t.expect(channelFrame.origin.x + channelFrame.size.width < durationFrame.origin.x,
+		"the duration follows the channel without overlap")
+	t.expect(durationFrame.size.width >= duration.intrinsicContentSize.width,
+		"the thumbnail duration is never truncated at narrow widths")
+end
+player.window.size = previousSize
+player.suggestions.actions["play-fixture0001"]()
+t.assertEqual(player.video.id, "fixture0001", "suggestion actions replace the current video")
+local watched = player.origin.page.tab:suggestions("fixture0001")
+t.assertEqual(#watched, 12, "suggestions stop at twelve")
+t.assertEqual(watched[1].id, "fixture0002", "the currently playing video is excluded")
+app:play(previousVideo, first)
 
 selectSidebar(first, "search")
 t.expect(first.searching, "the video sidebar routes Search to the browsing tab")
@@ -449,13 +500,12 @@ noKey:search("query", function(rows, message)
 end)
 t.assertEqual(#queued, 7, "missing key does not spend quota")
 YouTube.new(http, ns.json_parse, "test"):popular(function(rows)
+	t.assertEqual(#rows, 5, "the popular feed retains every returned video")
 	t.assertEqual(rows[1].id, "M7lc1UVf-VE", "chart responses have a direct video ID")
-	t.expect(not rows[1].isShort, "a three-minute landscape video stays visible")
-	t.expect(rows[2].isShort, "three-minute square videos are filtered")
+	t.assertEqual(rows[2].id, "aqz-KE-bpKQ", "short square videos remain visible")
 	t.assertEqual(rows[3].duration, "1:02:03")
-	t.expect(not rows[3].isShort, "long portrait videos stay visible")
-	t.expect(not rows[4].isShort, "live streams with no duration stay visible")
-	t.expect(rows[5].isShort, "short videos with unknown aspect ratios are filtered")
+	t.assertEqual(rows[4].duration, nil, "live streams can lack duration")
+	t.assertEqual(rows[5].duration, "0:59", "short videos with unknown dimensions remain visible")
 end)
 t.expect(queued[8].request.url:find("&chart=mostPopular", 1, true) ~= nil)
 queued[8].done({status = 200, body = [[{"items":[
@@ -471,13 +521,13 @@ resultTab:finish({{id = "jNQXAC9IVRw", duration = "1:02:03"}, {id = "M7lc1UVf-VE
 local suggestions = resultTab:suggestions("M7lc1UVf-VE")
 t.assertEqual(#suggestions, 1)
 t.assertEqual(suggestions[1].id, "jNQXAC9IVRw", "a video's ID alone never hides it")
-t.assertEqual(suggestions[1].duration, "1:02:03", "the shelf reuses the result's playback metadata")
+t.assertEqual(suggestions[1].duration, "1:02:03", "suggestions reuse the result's playback metadata")
 resultTab:delete()
 
 -- The test transport can still deliver a response after cancelling a request.
 local pendingDetails, detailsCancelled
 local filteredAPI = YouTube.new(function(request, done)
-	if request.url:find("part=contentDetails,player", 1, true) then
+	if request.url:find("part=contentDetails&id=", 1, true) then
 		pendingDetails = done
 		return function() detailsCancelled = true end
 	else
@@ -501,14 +551,6 @@ linkButton.pointerStyle = "link"
 t.assertEqual(#linkButton.trackingAreas, activeTrackingAreas, "reapplying the pointer style reuses the tracking area")
 linkButton.pointerStyle = "default"
 t.assertEqual(#linkButton.trackingAreas, activeTrackingAreas - 1, "resetting the pointer style removes its tracking area")
-
-local function findLabel(view, text)
-	if view.className == "LuaLabel" and view.text == text then return view end
-	for _, child in ipairs(view.subviews) do
-		local label = findLabel(child, text)
-		if label then return label end
-	end
-end
 
 local function metadataFrames(title)
 	local card = xml.renderFile("apps/youtube/views/components/VideoCard.etlua", {
@@ -550,6 +592,33 @@ for _, example in ipairs({
 	local rows = math.ceil(6 / columns)
 	t.assertEqual(grid.documentView.frame.size.height, rows * rowHeight + (rows - 1) * 10,
 		"adaptive columns preserve thumbnail aspect and footer space")
+	window:close()
+end
+
+for _, width in ipairs({200, 620, 1200}) do
+	local _, refs = xml.render([[
+		<ScrollView id="page" maxWidth="infinity" maxHeight="infinity">
+			<VStack maxWidth="infinity" spacing="14">
+				<Label id="heading" text="Videos" />
+				<LazyVGrid id="grid" minimumColumnWidth="200" columns="1" itemAspectRatio="2"
+					spacing="10" scrollDisabled="true" maxWidth="infinity">
+					<% for index = 1, 12 do %><Label text="Video <%= index %>" /><% end %>
+				</LazyVGrid>
+			</VStack>
+		</ScrollView>
+	]], {}, ns)
+	local window = ns.Window{content = refs.page, width = width, height = 100, visible = false}
+	native._appkitLayout(window)
+	local grid = refs.grid
+	local columns = math.max(1, math.floor((grid.frame.size.width - 1 + 10) / 210))
+	local height = math.ceil(math.floor((grid.frame.size.width - 1 - (columns - 1) * 10) / columns) / 2)
+	local rows = math.ceil(12 / columns)
+	t.assertEqual(grid.frame.size.height, rows * height + (rows - 1) * 10,
+		"an embedded grid fits every row at the proposed page width")
+	t.expect(refs.page.documentView.frame.size.height > grid.frame.size.height,
+		"the scrolling document includes its heading as well as the entire grid")
+	t.assertEqual(native._testScrollWheel(grid, -2, 0, true), refs.page,
+		"the embedded grid routes wheel events to the page")
 	window:close()
 end
 

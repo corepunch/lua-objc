@@ -233,15 +233,32 @@ static UIView *lazy_collection_view(LuaLazyCollectionSource *base, BOOL drawsBac
 @end
 
 /* The scroll view sizes its collection to the rows whenever it lays out. */
-@interface LuaLazyCollectionScroll : NSScrollView
+@interface LuaLazyCollectionScroll : LuaScrollView
 @property(nonatomic, weak) LuaLazyAppKitSource *source;
 @end
 @implementation LuaLazyCollectionScroll
+- (void)setFrameSize:(NSSize)size {
+	BOOL resized = self.frame.size.width != size.width;
+	[super setFrameSize:size];
+	if (resized) [self.source.collection.collectionViewLayout invalidateLayout];
+}
 - (void)layout {
 	[super layout];
 	[self.source updateDocumentFrame];
 }
 @end
+
+static BOOL measure_lazy_collection(NSView *view, CGFloat width, NSSize *size) {
+	if (![view isKindOfClass:LuaLazyCollectionScroll.class]
+		|| !((LuaLazyCollectionScroll *)view).scrollDisabled) return NO;
+	LuaLazyCollectionSource *source = ((LuaLazyCollectionScroll *)view).source;
+	CGFloat layoutWidth = MAX(kLazyMinimumItemWidth, width - kLazyLayoutGuardPixels);
+	NSInteger columns = [source columnsForWidth:layoutWidth];
+	NSInteger rows = (source.order.count + columns - 1) / columns;
+	*size = NSMakeSize(width, rows * [source itemSizeForWidth:layoutWidth scale:1].height
+		+ MAX(0, rows - 1) * source.spacing);
+	return YES;
+}
 
 @implementation LuaLazyAppKitSource
 - (void)updateDocumentFrame {

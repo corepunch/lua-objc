@@ -23,14 +23,10 @@
 	<Number id="sidebarWidth" value="188" />
 	<Number id="sidebarAvatarSize" value="28" />
 	<Number id="sidebarAvatarRadius" value="14" />
-	<Number id="suggestionWidth" value="220" />
-	<Number id="suggestionHeight" value="124" />
+	<Number id="suggestionColumns" value="4" />
 	<Number id="suggestionSpacing" value="12" />
-	<Number id="suggestionCaptionHeight" value="42" />
-	<Number id="shelfArrowWidth" value="30" />
-	<Number id="shelfArrowHeight" value="52" />
-	<Number id="shelfArrowRadius" value="15" />
-	<Number id="shelfArrowSymbolSize" value="16" />
+	<Number id="suggestionCaptionHeight" value="24" />
+	<Number id="suggestionCaptionSize" value="11" />
 	<Number id="sectionSize" value="17" />
 	<Number id="commentSpacing" value="10" />
 	<Number id="replyIndent" value="20" />

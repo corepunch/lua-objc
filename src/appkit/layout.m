@@ -1,5 +1,6 @@
 static void layout_recursive(NSView *view, CGFloat width);
 static void position_table_spinner(NSScrollView *sv);
+static BOOL measure_lazy_collection(NSView *view, CGFloat width, NSSize *size);
 
 /* The rectangle of a window's content view that its title bar and toolbar
  * leave uncovered. Only an ordinary full-size-content window has insets, so
@@ -701,6 +702,8 @@ static NSSize measure_view(NSView *view, LuaLayoutConstraint constraint) {
 			[(LuaLabel *)view fitFontToWidth:constraint.widthMode == LuaMeasureUndefined
 				? CGFLOAT_MAX : MAX(0, constraint.width - padX - padRight)];
 		natural = measure_leaf(view);
+		if (constraint.widthMode != LuaMeasureUndefined)
+			measure_lazy_collection(view, MAX(0, constraint.width - padX - padRight), &natural);
 		NSView *buttonContent = objc_getAssociatedObject(view, &kKeys[kButtonContentKey]);
 		if (buttonContent) natural = measure_view(buttonContent, constraint);
 		NSView *scrollContent = objc_getAssociatedObject(view, &kKeys[kScrollContentKey]);
