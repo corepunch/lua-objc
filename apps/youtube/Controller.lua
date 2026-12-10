@@ -367,7 +367,7 @@ function Controller:showBrowseChrome(tab, data, force)
 	end
 	tab.browseChromeKey, tab.searching = key, data.searching
 	tab.window.title, tab.window.subtitle, tab.window.titleVisibility = data.title, "", 0
-	tab.navigation:select(data.categoryPage and "home" or tab.page.destination)
+	tab.navigation:select(data.categoryPage and "home" or data.shortsGrid and "shorts" or tab.page.destination)
 	tab.window:validateToolbar()
 end
 
@@ -389,7 +389,7 @@ end
 
 local function browseHistoryKey(page)
 	if not page.destination then return nil end
-	local suffix = (page.destination == "category" or page.destination == "suggested") and (":" .. page.route)
+	local suffix = (page.destination == "category" or page.destination == "suggested" or page.destination == "shortsGrid") and (":" .. page.route)
 		or page.destination == "search" and (":" .. page.tab.query) or ""
 	return "browse:" .. page.destination .. suffix
 end

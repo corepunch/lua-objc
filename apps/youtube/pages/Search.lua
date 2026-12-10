@@ -2,11 +2,30 @@ local Categories = require("apps.youtube.models.Categories")
 
 local VideoFormat = require("apps.youtube.models.VideoFormat")
 
+local SHORTS_FEATURED_COUNT = 10
+local SHORTS_SHELVES = {
+	{slug = "popular", title = "Popular Shorts"},
+	{slug = "more", title = "More Shorts"},
+}
+
 local Search = {}
 Search.__index = Search
 
 function Search.new(tab, load, render, play, loadCategory, navigate)
 	return setmetatable({tab = tab, loadVideos = load, render = render, play = play, loadCategory = loadCategory, navigate = navigate, route = "/"}, Search)
+end
+
+local function shortsSections(rows)
+	local sections = {}
+	for index, shelf in ipairs(SHORTS_SHELVES) do
+		local first = index == 1 and 1 or SHORTS_FEATURED_COUNT + 1
+		local last = index == 1 and math.min(#rows, SHORTS_FEATURED_COUNT) or #rows
+		if first <= last then
+			table.insert(sections, {slug = shelf.slug, title = shelf.title, videos = table.move(rows, first, last, 1, {}),
+				accessibilityLabel = "See all " .. shelf.title})
+		end
+	end
+	return sections
 end
 
 function Search:data()
@@ -26,13 +45,18 @@ function Search:data()
 				actions["category-" .. category.slug] = function() self:openRoute(Categories.path(category)) end
 			end
 		end
+	elseif self.feed == "shorts" then
+		sections = shortsSections(self.tab.rows)
+		for _, section in ipairs(sections) do
+			actions["category-" .. section.slug] = function() self:openShortsShelf(section) end
+		end
 	end
 	local destination = self.destination
 	local query = self.tab.query
 	if destination == "shorts" then actions.retryFeature = function() self:openShorts() end end
 	local searching = destination == "search"
 	local subscriptions = self.feed == "subscriptions"
-	local heading = self.category and self.category.title or destination == "bookmarks" and "Bookmarks"
+	local heading = self.collectionTitle or self.category and self.category.title or destination == "bookmarks" and "Bookmarks"
 		or destination == "history" and "History"
 		or destination == "account" and "Account"
 		or destination == "suggested" and "Suggested"
@@ -47,7 +71,8 @@ function Search:data()
 		refreshing = subscriptions and self.pending ~= nil and self.tab.state == "results",
 		browse = self.feed == "popular", notice = self.notice, sections = sections, heading = heading,
 		title = searching and query ~= "" and query or self.feed == "popular" and "Home" or heading,
-		categoryPage = self.category ~= nil, shorts = destination == "shorts", route = self.route, actions = actions,
+		categoryPage = self.category ~= nil, shorts = destination == "shorts" or destination == "shortsGrid",
+		shortsGrid = destination == "shortsGrid", route = self.route, actions = actions,
 	}
 end
 
@@ -57,9 +82,10 @@ function Search:cancel()
 	if pending and pending.cancel then pending.cancel() end
 end
 
-function Search:showCollection(rows, destination, route)
+function Search:showCollection(rows, destination, route, title)
 	self:cancel()
 	self.destination, self.feed, self.notice, self.category, self.route = destination, nil, nil, nil, route
+	self.collectionTitle = title
 	self.tab:begin("")
 	self.tab:finish(rows)
 	self.render()
@@ -84,6 +110,12 @@ function Search:openShorts()
 	self:request("shorts", "shorts", "")
 end
 
+function Search:openShortsShelf(section)
+	local route = "/shorts/" .. section.slug
+	if self.navigate then self.navigate("browse:shortsGrid:" .. route) end
+	self:showCollection(section.videos, "shortsGrid", route, section.title)
+end
+
 function Search:openRoute(path)
 	if path == "/" then
 		if self.navigate then self.navigate("browse:home") end
@@ -98,7 +130,7 @@ function Search:openRoute(path)
 end
 
 function Search:snapshot()
-	return {destination = self.destination, feed = self.feed, category = self.category, route = self.route,
+	return {destination = self.destination, feed = self.feed, category = self.category, route = self.route, collectionTitle = self.collectionTitle,
 		state = self.tab.state, query = self.tab.query, rows = self.tab.rows,
 		message = self.tab.message, notice = self.notice}
 end
@@ -109,7 +141,7 @@ function Search:restore(snapshot)
 	end
 	self:cancel()
 	self.destination, self.feed, self.category, self.route = snapshot.destination, snapshot.feed, snapshot.category, snapshot.route
-	self.notice = snapshot.notice
+	self.notice, self.collectionTitle = snapshot.notice, snapshot.collectionTitle
 	self.tab.query, self.tab.state, self.tab.rows, self.tab.message = snapshot.query, snapshot.state, snapshot.rows, snapshot.message
 	self.render()
 end
@@ -118,6 +150,7 @@ function Search:request(destination, feed, query, category)
 	if self.pending and query == self.tab.query and feed == self.feed and destination == self.destination and category == self.category then return end
 	self:cancel()
 	self.destination, self.feed, self.notice, self.category = destination, feed, nil, category
+	self.collectionTitle = nil
 	self.route = category and Categories.path(category) or destination == "home" and "/" or destination == "shorts" and "/shorts" or nil
 	self.tab:begin(query)
 	if feed == "search" and query == "" then

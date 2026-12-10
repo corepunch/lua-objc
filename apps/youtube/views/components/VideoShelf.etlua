@@ -1,7 +1,11 @@
-<ScrollView id="shelf<%= index %>" horizontal="true" vertical="false" maxWidth="infinity" height="@shelfCardHeight">
-	<HStack spacing="@gridSpacing" alignment="top">
+<ScrollView id="shelf<%= index %>" horizontal="true" vertical="false" maxWidth="infinity" <% if portrait then %>height="@shortsShelfHeight"<% else %>height="@shelfCardHeight"<% end %>>
+	<HStack <% if portrait then %>spacing="@shortsGridSpacing"<% else %>spacing="@gridSpacing"<% end %> alignment="top">
 		<% for _, video in ipairs(section.videos) do %>
+		<% if portrait then %>
+		<%- partial("ShortCard.etlua", {video = video, shelf = true}) %>
+		<% else %>
 		<%- partial("VideoCard.etlua", {video = video, shelf = true, showDuration = showDuration}) %>
+		<% end %>
 		<% end %>
 	</HStack>
 </ScrollView>

@@ -3,12 +3,7 @@
 		itemAspectRatio="@shortRatio" itemFooterHeight="0" spacing="@shortsGridSpacing"
 		drawsBackground="false" scrollDisabled="true" maxWidth="infinity">
 		<% for _, video in ipairs(rows) do -%>
-		<Button id="short-<%= video.id %>" style="plain" pointerStyle="link"
-			action="play-<%= video.id %>" help="<%= video.title %>"
-			accessibilityLabel="Play Short: <%= video.title %><%= video.channel and video.channel ~= '' and (', ' .. video.channel) or '' %>"
-			maxWidth="infinity" maxHeight="infinity">
-			<%- partial("../components/Thumbnail.etlua", {video = video}) %>
-		</Button>
+		<%- partial("../components/ShortCard.etlua", {video = video}) %>
 		<% end -%>
 	</LazyVGrid>
 </ContentPage>

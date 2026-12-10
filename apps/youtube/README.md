@@ -14,7 +14,9 @@ standalone macOS app, run `make youtube-app`. The output is
 
 Choose **Search** in the sidebar, enter a query in the top bar, and press Return.
 Use Command-T to open a new tab. Click a Home shelf heading to open its full category, such as `/filter/gaming`; Back returns to the shelves.
-**Shorts** has a portrait-only browsing grid and a separate portrait watch layout.
+**Shorts** uses horizontal shelves of portrait thumbnails, with no visible labels.
+Click a shelf heading to open its portrait grid. Shorts have a separate portrait
+watch layout.
 Its feed uses recent embeddable YouTube search results tagged #shorts, not YouTube’s
 personalized Shorts feed. The public Data API does not expose a Shorts flag; the app
 uses duration, the player aspect ratio and the publish date to identify the format.

@@ -23,7 +23,8 @@
 	<Number id="shortPlayerWidth" value="288" />
 	<Number id="shortPlayerRadius" value="10" />
 	<Number id="shortsMinimumColumns" value="3" />
-	<Number id="shortsMinimumColumnWidth" value="142" />
+	<Number id="shortsMinimumColumnWidth" value="144" />
+	<Number id="shortsShelfHeight" value="256" />
 	<Number id="shortsGridSpacing" value="10" />
 	<Number id="thumbnailCornerRadius" value="5" />
 	<Number id="cardFooterHeight" value="57" />
