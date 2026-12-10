@@ -1,0 +1,57 @@
+<% local registered = mode == "profile" %>
+<% local creating = mode == "register" %>
+<% local title = registered and "Your Account" or creating and "Create an Account" or "Sign In to Video Browser" %>
+<VStack id="accountPage" safeAreaPadding="top" spacing="0" alignment="center" maxWidth="infinity" maxHeight="infinity">
+	<ContentUnavailable id="accountStatus" title="<%= title %>" systemImage="<%= creating and 'person.badge.plus' or 'person.crop.circle' %>">
+		<VStack id="accountForm" width="@accountFormWidth" spacing="@accountFormSpacing" alignment="center">
+			<% if registered then %>
+			<% if profileName ~= "" then %>
+			<Label id="profileName" text="<%= profileName %>" alignment="center" weight="semibold" lines="1" truncation="tail" maxWidth="infinity" />
+			<% end %>
+			<Label text="<%= profileEmail %>" alignment="center" color="secondaryLabel" lines="0" maxWidth="infinity" />
+			<% elseif creating and not canRegister then %>
+			<Label text="Connect to Video Browser before creating an account." alignment="center" color="secondaryLabel" lines="0" maxWidth="infinity" />
+			<% else %>
+			<Label text="<%= creating and 'Keep your library when you switch devices.' or 'Sync your subscriptions and playlists.' %>"
+				alignment="center" color="secondaryLabel" lines="0" maxWidth="infinity" />
+			<VStack spacing="@accountFormSpacing" alignment="leading" maxWidth="infinity">
+				<% if creating then %>
+				<HStack spacing="@accountFormSpacing" alignment="center" maxWidth="infinity">
+					<Label text="Name" width="@accountLabelWidth" alignment="trailing" />
+					<TextField id="accountName" text="<%= name %>" placeholder="Display name" onChange="setName"
+						accessibilityLabel="Display name" size="@accountFieldFont" disabled="<%= busy %>" maxWidth="infinity" />
+				</HStack>
+				<% end %>
+				<HStack spacing="@accountFormSpacing" alignment="center" maxWidth="infinity">
+					<Label text="Email" width="@accountLabelWidth" alignment="trailing" />
+					<TextField id="accountEmail" text="<%= email %>" placeholder="name@example.com" onChange="setEmail"
+						accessibilityLabel="Email" size="@accountFieldFont" disabled="<%= busy %>" maxWidth="infinity" />
+				</HStack>
+				<HStack spacing="@accountFormSpacing" alignment="center" maxWidth="infinity">
+					<Label text="Password" width="@accountLabelWidth" alignment="trailing" />
+					<TextField id="accountPassword" secure="true"
+						placeholder="<%= creating and 'At least 8 characters' or 'Password' %>" onChange="setPassword" onCommand="submitField"
+						accessibilityLabel="Password" size="@accountFieldFont" disabled="<%= busy %>" maxWidth="infinity" />
+				</HStack>
+			</VStack>
+			<% end %>
+			<% if message then %><Label id="accountMessage" text="<%= message %>" alignment="center" color="systemRed" lines="2" maxWidth="infinity" /><% end %>
+			<% if creating then %>
+			<HStack spacing="@headingPadding" alignment="center">
+				<Button id="backToLogin" title="Back to Sign In" style="plain" foregroundStyle="accent" action="backToLogin" disabled="<%= busy %>" />
+				<% if not canRegister then %>
+				<Button id="retryAccount" title="Retry" action="retry" style="borderedProminent" disabled="<%= busy %>" />
+				<% else %>
+				<Button id="submitAccount" title="Create Account" action="submit" style="borderedProminent" disabled="<%= busy %>" />
+				<% end %>
+			</HStack>
+			<% elseif registered then %>
+			<Button id="accountSettings" title="Discovery Settings…" action="openSettings" style="borderedProminent" />
+			<Button id="submitAccount" title="Sign Out" action="submit" style="plain" disabled="<%= busy %>" />
+			<% else %>
+			<Button id="submitAccount" title="Sign In" action="submit" style="borderedProminent" disabled="<%= busy %>" />
+			<Button id="openRegistration" title="Create Account…" style="plain" foregroundStyle="accent" action="createAccount" disabled="<%= busy %>" />
+			<% end %>
+		</VStack>
+	</ContentUnavailable>
+</VStack>

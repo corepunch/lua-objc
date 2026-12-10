@@ -1,4 +1,6 @@
-<% if featurePage then %>
+<% if account then %>
+<%- partial("Account.etlua", accountData) %>
+<% elseif featurePage then %>
 <%- partial("Features.etlua", featureData) %>
 <% elseif state == "results" then %>
 <ContentPage>

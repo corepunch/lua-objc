@@ -44,6 +44,9 @@
 	<Number id="contentPadding" value="12" />
 	<Number id="accountWidth" value="440" />
 	<Number id="accountFieldFont" value="15" />
+	<Number id="accountFormWidth" value="320" />
+	<Number id="accountLabelWidth" value="72" />
+	<Number id="accountFormSpacing" value="9" />
 	<Number id="formWidth" value="540" />
 	<Number id="sheetWidth" value="380" />
 	<Number id="managementSheetWidth" value="480" />

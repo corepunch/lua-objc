@@ -70,12 +70,13 @@ t.assertEqual(topClearance(), toolbarHeight, "the preview clears the toolbar bef
 complete(rows)
 native._runLoopTick(0.001)
 t.assertEqual(topClearance(), toolbarHeight, "completion keeps the heading in the same position")
-local title, feed = window.title, tab.results.refs.pageScroll
+local title = window.title
 tab.actions.account()
-t.expect(app.accountDialog.current and app.accountDialog.current.mode == "login" and not app.settings, "account opens a dedicated login sheet")
-t.assertEqual(window.title, title, "opening account does not replace the media page title")
-t.assertEqual(tab.results.refs.pageScroll, feed, "opening account preserves the feed and its scroll position")
-app.accountDialog.current.actions.cancel()
-t.assertEqual(tab.results.refs.pageScroll, feed, "closing login leaves the underlying feed in place")
+t.expect(tab.results.refs.accountPage and not window.attachedSheet and not app.settings,
+	"Account opens as a page, not a popup")
+t.assertEqual(window.title, "Account")
+tab.actions.back()
+t.assertEqual(window.title, title, "Back returns to the previous feed")
+t.expect(tab.results.refs.pageScroll ~= nil, "the feed is restored after leaving Account")
 window:close()
 os.exit(t.summary() and 0 or 1)

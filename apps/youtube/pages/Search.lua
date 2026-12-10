@@ -31,12 +31,13 @@ function Search:data()
 	local subscriptions = self.feed == "subscriptions"
 	local heading = self.category and self.category.title or destination == "bookmarks" and "Bookmarks"
 		or destination == "history" and "History"
+		or destination == "account" and "Account"
 		or subscriptions and "Subscriptions"
 		or searching and (query ~= "" and "Results for “" .. query .. "”" or "Search")
 		or "Popular on YouTube"
 	return {
 		state = self.tab.state, rows = self.tab.rows, message = self.tab.message,
-		bookmarks = destination == "bookmarks", history = destination == "history",
+		bookmarks = destination == "bookmarks", history = destination == "history", account = destination == "account",
 		searching = searching, query = query, subscriptions = subscriptions,
 		refreshing = subscriptions and self.pending ~= nil and self.tab.state == "results",
 		browse = self.feed == "popular", notice = self.notice, sections = sections, heading = heading,

@@ -1,3 +1,0 @@
-<Sheet width="@accountWidth">
-	<VStack id="accountBody" maxWidth="infinity" alignment="leading" />
-</Sheet>

@@ -143,6 +143,26 @@ function Account:register(email, password, done)
 		end)
 end
 
+-- Name the existing guest before converting it, so no second account is
+-- created and the user's library stays attached to the same ID.
+function Account:registerProfile(name, email, password, done)
+	local guest = self.user
+	if not (guest and guest.anonymous) then
+		return done(nil, {type = "account_not_anonymous", message = "Only an anonymous account can be registered."})
+	end
+	local length = utf8.len(name)
+	if not length or length < 1 or length > 128 then
+		return done(nil, {type = "invalid_name", message = "Use a display name between 1 and 128 characters."})
+	end
+	return self.client:call({method = "PATCH", path = "/account/name", body = {name = name}}, function(value, err)
+		if err then return done(nil, err) end
+		if self.user ~= guest or type(value) ~= "table" or value["$id"] ~= guest.id then
+			return done(nil, invalid("Could not confirm the guest account. Try again."))
+		end
+		self:register(email, password, done)
+	end)
+end
+
 -- Opens a session of an existing email account. The request carries no
 -- credential: Appwrite refuses a new session while one is active.
 function Account:signIn(email, password, done)

@@ -19,9 +19,9 @@ videos. Duration and aspect ratio never exclude a result.
 
 ## Account and subscriptions
 
-The sidebar Account button opens a native Sign In sheet, with a separate Create
-Account sheet. Signed-in users can view their account or sign out from the same
-sidebar button. Command-comma opens Discovery Settings separately. The app
+The sidebar Account button opens a centered Sign In page. Create Account switches
+the form in place and asks for a display name. Signed-in users can view their
+account, open Discovery Settings, or sign out. Command-comma also opens Discovery Settings. The app
 starts with an anonymous account; register it to keep subscriptions and ratings
 across devices, or sign in to an existing account. Choose Subscribe while watching a channel to add it to
 this app's Subscriptions feed. The app persists its Appwrite login in its native session-cookie store, not

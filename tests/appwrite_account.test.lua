@@ -98,6 +98,23 @@ account.user.anonymous = true
 account:register("taken@example.com", "pw123456", function(u, e) user, err = u, e end)
 t.expect(user == nil and err.type == "user_already_exists" and account.user.id == "anon1", "a taken email is reported")
 
+-- Named registration reuses the authenticated guest; it never creates another account.
+local guestId = account.user.id
+local requests = #mock.sent
+account:registerProfile("", "named@example.com", "pw123456", function(u, e) user, err = u, e end)
+t.expect(err.type == "invalid_name" and #mock.sent == requests, "an empty display name sends nothing")
+mock.answer({status = 400, body = {type = "invalid_name", message = "bad name"}})
+account:registerProfile("Visitor", "named@example.com", "pw123456", function(u, e) user, err = u, e end)
+t.expect(not user and err.type == "invalid_name" and #mock.sent == requests + 1 and account.user.anonymous,
+	"if updating the display name fails, the guest is not converted")
+mock.answer({status = 200, body = {["$id"] = guestId, email = "", name = "Visitor"}})
+mock.answer({status = 200, body = {["$id"] = guestId, email = "named@example.com", name = "Visitor"}})
+account:registerProfile("Visitor", "named@example.com", "pw123456", function(u, e) user, err = u, e end)
+local named = mock.sent[#mock.sent - 1]
+t.expect(named.method == "PATCH" and named.url:find("/account/name$"), "the name is sent before conversion")
+t.assertEqual(ns.json_parse(named.body).name, "Visitor")
+t.expect(user.id == guestId and user.name == "Visitor" and not user.anonymous, "the guest library keeps the same owner")
+
 -- Sign in: a new session without sending the current one.
 mock.answer({status = 201, headers = setCookie("mine77"), body = {["$id"] = "s2", userId = "u9", secret = ""}})
 mock.answer({status = 200, body = {["$id"] = "u9", email = "me@example.com", name = "Me"}})

@@ -17,7 +17,7 @@ local YouTube = require("apps.youtube.services.YouTube")
 local Subscriptions = require("apps.youtube.services.Subscriptions")
 local Library = require("apps.youtube.services.Library")
 local Features = require("apps.youtube.controllers.Features")
-local AccountDialog = require("apps.youtube.controllers.AccountDialog")
+local AccountPage = require("apps.youtube.controllers.AccountPage")
 local Playlists = require("apps.youtube.models.Playlists")
 local PlaylistItems = require("apps.youtube.models.PlaylistItems")
 
@@ -59,9 +59,8 @@ function Controller.new(api, backend, library)
 	self.feedScope = ns.Scope.new()
 	self.channels, self.ratings = {}, {}
 	self.channelsReady, self.ratingsReady = false, false
-	self.accountDialog = AccountDialog.new(self.account, self.online, self.resources, function()
-		self:accountChanged()
-	end)
+	self.accountPage = AccountPage.new(self.account, self.online, self.tabs,
+		function() self:accountChanged() end, function() self:openSettings() end)
 	self.features = Features.new({ns = ns, online = self.online, api = self.api, store = self.store, tabs = self.tabs, resources = self.resources,
 		channels = function() return self.channels end,
 		openSettings = function() self:openSettings() end,
@@ -129,11 +128,17 @@ function Controller:installCommands()
 	ns.setCommands(commands)
 end
 
+local function accountProfile(user)
+	if not user then return nil end
+	local name = not user.anonymous and user.name or nil
+	return {name = name and name ~= "" and name or "Account"}
+end
+
 function Controller:updateAccountRows()
-	local user = self.account.user
-	local profile = user and {name = user.anonymous and "Account" or user.email} or nil
+	local profile = accountProfile(self.account.user)
 	for _, tab in ipairs(self.tabs) do
 		tab.navigation:updateAccount(profile)
+		self.accountPage:refresh(tab)
 	end
 	self:renderSettings()
 end
@@ -348,7 +353,7 @@ end
 
 function Controller:sidebar(tab, navigate)
 	tab.navigation = Navigation.new(xml, ns, function() return self.resources end, navigate, tab.actions.account)
-	tab.navigation:updateAccount(self.account.user and {name = self.account.user.anonymous and "Account" or self.account.user.email} or nil)
+	tab.navigation:updateAccount(accountProfile(self.account.user))
 	return tab.navigation.view
 end
 
@@ -388,7 +393,10 @@ end
 
 function Controller:beginNavigation(tab, key)
 	local current = self:historyEntry(tab)
-	if current and current.key ~= key then tab.historyStack:record(current) end
+	if current and current.key ~= key then
+		tab.historyStack:record(current)
+		tab.accountForm = nil
+	end
 	self:hideVideo(tab)
 end
 
@@ -401,6 +409,7 @@ function Controller:moveHistory(tab, direction)
 	if not tab.historyStack:canMove(direction) then return end
 	local entry = tab.historyStack:move(direction, self:historyEntry(tab))
 	if not entry then return end
+	tab.accountForm = nil
 	if entry.kind == "video" then
 		self.features:cancel(tab)
 		tab.page:cancel()
@@ -422,8 +431,7 @@ function Controller:moveHistory(tab, direction)
 end
 
 function Controller:closeTab(tab)
-	local dialog = self.accountDialog.current
-	if dialog and dialog.tab == tab then self.accountDialog:close(dialog) end
+	tab.accountForm = nil
 	tab.historyStack = NavigationHistory.new()
 	self.features:cancel(tab)
 	if tab.featureToolbarScope then tab.featureToolbarScope:dispose() end
@@ -450,11 +458,26 @@ function Controller:newTab(source, query)
 	local tab = {scope = ns.Scope.new(), historyStack = NavigationHistory.new()}
 	tab.actions = {
 		close = Model.bound(self.store, function() self:closeTab(tab) end),
-		back = function() self:moveHistory(tab, "back") end,
-		canGoBack = function() return tab.historyStack:canMove("back") end,
+		back = function()
+			if self.accountPage:isVisible(tab) and tab.accountForm and tab.accountForm.mode == "register" then
+				self.accountPage:switch(tab, "login")
+			else self:moveHistory(tab, "back") end
+		end,
+		canGoBack = function()
+			if self.accountPage:isVisible(tab) and tab.accountForm and tab.accountForm.mode == "register" then
+				return not self.accountPage.busy
+			end
+			return tab.historyStack:canMove("back")
+		end,
 		forward = function() self:moveHistory(tab, "forward") end,
 		canGoForward = function() return tab.historyStack:canMove("forward") end,
-		account = function() self.accountDialog:open(tab) end,
+		account = function()
+			if self.accountPage:isVisible(tab) then return end
+			self:beginNavigation(tab, "browse:account")
+			tab.page:showLibrary({}, "account")
+			local email = tab.results.refs.accountEmail
+			if email then tab.window:focus(email) end
+		end,
 		subscriptions = function()
 			self:beginNavigation(tab, "browse:subscriptions")
 			self.subscriptions:invalidate()
@@ -530,6 +553,10 @@ function Controller:newTab(source, query)
 			local data = tab.page:data()
 			data.actions.browse = tab.actions.browse
 			data.actions.clearHistory = tab.actions.clearHistory
+			if data.account then
+				data.accountData = self.accountPage:data(tab)
+				data.actions = data.accountData.actions
+			else tab.accountForm = nil end
 			tab.results:update(data)
 			if data.searching and not tab.searchItems then
 				local items, searchRefs = ns.Scope.withScope(tab.scope, xml.toolbarFile, SEARCH_LAYOUT,
@@ -740,6 +767,7 @@ function Controller:play(row, origin)
 	local current = self:historyEntry(tab)
 	if current and current.key ~= "video:" .. row.id then
 		tab.historyStack:record(current)
+		tab.accountForm = nil
 		tab.page:cancel()
 		self.features:cancel(tab)
 	end
