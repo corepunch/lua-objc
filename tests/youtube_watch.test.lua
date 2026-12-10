@@ -109,4 +109,15 @@ reply(200, '{"items":[{"id":"M7lc1UVf-VE","contentDetails":{"duration":"PT2M26S"
 t.assertEqual(#shortResults, 1)
 t.assertEqual(shortResults[1].id, "M7lc1UVf-VE", "the Shorts grid source excludes short-duration landscape results")
 
+local CommentAge = require("apps.youtube.helpers.CommentAge")
+local today = {year = 2026, month = 12, day = 10}
+t.assertEqual(CommentAge.label("2026-12-10T00:00:00Z", today), "Today")
+t.assertEqual(CommentAge.label("2026-12-09", today), "1 day ago")
+t.assertEqual(CommentAge.label("2026-12-08", today), "2 days ago")
+t.assertEqual(CommentAge.label("2026-09-10", today), "3 months ago")
+t.assertEqual(CommentAge.label("2025-12-10", today), "1 year ago")
+t.assertEqual(CommentAge.label("2024-12-10", today), "2 years ago")
+t.assertEqual(CommentAge.label("2024-02-28", {year = 2024, month = 3, day = 1}), "2 days ago")
+t.assertEqual(CommentAge.label(nil, today), nil)
+
 os.exit(t.summary() and 0 or 1)

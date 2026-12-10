@@ -1,3 +1,5 @@
+local CommentAge = require("apps.youtube.helpers.CommentAge")
+
 local WatchDetails = {}
 WatchDetails.__index = WatchDetails
 
@@ -15,10 +17,11 @@ local orders = {
 -- A moving comment thread can repeat a row between two API pages.
 local function appendPage(list, page, rows, nextPage)
 	if not rows then return end
-	local ids = {}
+	local ids, today = {}, os.date("!*t")
 	for _, row in ipairs(list.rows) do ids[row.id] = true end
 	for _, row in ipairs(rows) do
 		if not ids[row.id] then
+			row.ageLabel = CommentAge.label(row.publishedAt, today)
 			table.insert(list.rows, row)
 			ids[row.id] = true
 		end

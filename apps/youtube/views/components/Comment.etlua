@@ -1,13 +1,16 @@
 <VStack alignment="leading" spacing="@cardSpacing" maxWidth="infinity">
-	<HStack alignment="center" spacing="@commentSpacing">
-		<Label text="<%= row.author %>" weight="semibold" truncation="tail" flexShrink="1" />
-		<% if row.publishedAt then %>
-		<Label text="<%= row.publishedAt:sub(1, 10) %>" color="secondary" />
+	<HStack id="commentMeta-<%= row.id %>" alignment="center" spacing="@cardSpacing" maxWidth="infinity">
+		<Label id="commentAuthor-<%= row.id %>" text="<%= row.author %>" weight="semibold"
+			lines="1" truncation="tail" maxWidth="infinity" flexGrow="1" flexBasis="0" />
+		<% if row.ageLabel then %>
+		<Label id="commentAge-<%= row.id %>" text="<%= row.ageLabel %>" color="secondary" size="@commentMetaSize"
+			fixedSize="horizontal" flexShrink="0" />
+		<% end %>
+		<% if row.likes > 0 then %>
+		<Label id="commentLikes-<%= row.id %>" text="<%= row.likes %>" systemImage="hand.thumbsup" color="secondary"
+			size="@commentMetaSize" fixedSize="horizontal" flexShrink="0"
+			accessibilityLabel="<%= row.likes == 1 and '1 like' or row.likes .. ' likes' %>" />
 		<% end %>
 	</HStack>
-	<Paragraph text="<%= row.text %>" maxWidth="infinity" />
-	<% if row.likes > 0 then %>
-	<Label text="<%= row.likes %>" systemImage="hand.thumbsup" color="secondary"
-		accessibilityLabel="<%= row.likes %> likes" />
-	<% end %>
+	<Paragraph id="commentBody-<%= row.id %>" text="<%= row.text %>" maxWidth="infinity" />
 </VStack>

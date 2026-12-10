@@ -83,7 +83,7 @@ local api = YouTube.new(http, ns.json_parse, "test")
 api.popular = function(_, done) done({}) end
 api.videoDetails = function(_, _, done) done({description = "The first line.\nMore about the clip."}) end
 api.comments = function(_, _, _, _, done)
-	done({{id = "test-comment", author = "@GoogleDevelopers", text = "@sectionSize", likes = 1, replyCount = 6}})
+	done({{id = "test-comment", author = "@GoogleDevelopers", text = "@sectionSize", publishedAt = "2024-01-01", likes = 1, replyCount = 6}})
 end
 local replyRequests = 0
 api.replies = function(_, _, _, done)
@@ -418,6 +418,13 @@ for _, width in ipairs({620, 1000, 1500}) do
 	player.window.size = ns.Size(width, 660)
 	player.window:layout(width)
 	local watchDetails = player.details.view.refs
+	local meta = watchDetails["commentMeta-test-comment"]
+	local likes = watchDetails["commentLikes-test-comment"]
+	local age = watchDetails["commentAge-test-comment"]
+	t.expect(age.text:match(" ago$") ~= nil and meta == likes.superview and meta == age.superview,
+		"relative dates and likes share the native author row")
+	t.expect(math.abs(rightEdge(likes) - rightEdge(meta)) <= 1, "the like count sits at the trailing edge")
+	t.expect(likes.frame.size.width >= likes.intrinsicContentSize.width, "likes fit without clipping")
 	local about, comments = watchDetails.watchAbout, watchDetails.watchComments
 	local left, right = about.frameInWindow, comments.frameInWindow
 	t.expect(left.origin.x + left.size.width < right.origin.x and math.abs(left.size.width - right.size.width) <= 1,
