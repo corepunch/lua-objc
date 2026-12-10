@@ -1,14 +1,15 @@
-<VStack id="sourceFooter" spacing="0" paddingTop="@footerTopMargin" maxWidth="infinity" background="@contentBackground">
+<VStack id="sourceFooter" spacing="0" alignment="center" paddingTop="@footerTopMargin"
+	maxWidth="infinity" background="@contentBackground">
 	<Divider id="sourceDivider" maxWidth="infinity" />
-	<HStack paddingHorizontal="@pagePadding" paddingVertical="@pagePadding" spacing="@headingPadding" alignment="center" maxWidth="infinity">
-		<VStack spacing="@metadataSpacing" alignment="leading">
-			<Label text="App © 2026 Igor Chernakov" size="11" color="secondaryLabel" />
-			<HStack spacing="@headingPadding">
-				<Link id="youtubeTerms" title="Terms" accessibilityLabel="YouTube Terms of Service" url="https://www.youtube.com/t/terms" />
-				<Link id="googlePrivacy" title="Google Privacy" accessibilityLabel="Google Privacy Policy" url="https://policies.google.com/privacy" />
-			</HStack>
-		</VStack>
-		<Spacer />
+	<HStack id="sourceFooterRow" paddingVertical="@pagePadding" spacing="@footerItemSpacing" alignment="center">
+		<Label id="appCopyright" text="© 2026 Igor Chernakov" accessibilityLabel="App copyright 2026 Igor Chernakov" size="11" color="secondaryLabel" lines="1" truncation="tail" />
+		<HStack alignment="center" spacing="0" flexShrink="0">
+			<Link id="youtubeTerms" title="Terms" accessibilityLabel="YouTube Terms of Service" url="https://www.youtube.com/t/terms" />
+			<Label text="|" color="tertiaryLabel" accessibilityLabel="" />
+			<Link id="googlePrivacy" title="Google" accessibilityLabel="Google Privacy Policy" url="https://policies.google.com/privacy" />
+			<Label text="|" color="tertiaryLabel" accessibilityLabel="" />
+			<Link id="appwritePrivacy" title="Appwrite" accessibilityLabel="Appwrite Privacy Policy" url="https://appwrite.io/privacy" />
+		</HStack>
 		<%- partial("YouTubeAttribution.etlua", {}) %>
 	</HStack>
 </VStack>

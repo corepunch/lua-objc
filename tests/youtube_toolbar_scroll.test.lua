@@ -1,6 +1,7 @@
 _G.__headless = true
 
 local native = require("AppKitNative")
+local ns = require("AppKit")
 
 local t = require("TestKit")
 local Controller = require("apps.youtube.Controller")
@@ -36,6 +37,24 @@ local bottomInset = badgeFrame.origin.y - footer.frameInWindow.origin.y
 local topInset = divider.frameInWindow.origin.y - badgeFrame.origin.y - badgeFrame.size.height
 t.expect(math.abs(topInset - bottomInset) <= 1 and math.abs(bottomInset - tonumber(app.resources.pagePadding)) <= 1,
 	"the content below the divider has matching top and bottom padding")
+for _, width in ipairs({620, 1000, 1500}) do
+	window.size = ns.Size(width, 660)
+	window:layout(width)
+	local refs = tab.results.refs
+	local rowFrame, footerFrame = refs.sourceFooterRow.frameInWindow, footer.frameInWindow
+	t.expect(math.abs((rowFrame.origin.x + rowFrame.size.width / 2)
+		- (footerFrame.origin.x + footerFrame.size.width / 2)) <= 1, "the legal row is centered in the content pane")
+	local badge = refs.youtubeAttribution.frameInWindow
+	for _, name in ipairs({"appCopyright", "youtubeTerms", "googlePrivacy", "appwritePrivacy"}) do
+		local view = refs[name]
+		local item = view.frameInWindow
+		t.expect(item.size.width >= view.intrinsicContentSize.width, "footer text is not clipped")
+		t.expect(math.abs((item.origin.y + item.size.height / 2)
+			- (badge.origin.y + badge.size.height / 2)) <= 1, "legal links and artwork share one line")
+	end
+end
+window.size = ns.Size(1000, 660)
+window:layout(1000)
 local footerAtTop = footer.frameInWindow.origin.y
 t.expect(window.contentLayoutRect.size.height < scroll.frame.size.height,
 	"the scroll view reaches beyond the toolbar safe area")

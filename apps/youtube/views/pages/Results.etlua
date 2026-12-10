@@ -2,6 +2,8 @@
 <%- partial("Account.etlua", accountData) %>
 <% elseif featurePage then %>
 <%- partial("Features.etlua", featureData) %>
+<% elseif state == "results" and shorts then %>
+<%- partial("Shorts.etlua", {rows = rows}) %>
 <% elseif state == "results" then %>
 <ContentPage>
 	<% if sections[1] or refreshing then %>
@@ -35,10 +37,12 @@
 	<% end %>
 </ContentPage>
 <% elseif state == "loading" then %>
-<%- partial("../components/PageStatus.etlua", {loading = "Loading videos"}) %>
+<%- partial("../components/PageStatus.etlua", {loading = shorts and "Loading Shorts" or "Loading videos"}) %>
 <% elseif state == "empty" then %>
 <% local title, symbol, description = "No Videos Found", "magnifyingglass", "Try a different search term."
-if history then
+if shorts then
+	title, symbol, description = "No Shorts Found", "play.rectangle", "Try opening Shorts again later."
+elseif history then
 	title, symbol, description = "No Watch History", "clock", "Videos opened in Video Browser appear here."
 elseif bookmarks then
 	title, symbol, description = "No Bookmarks", "bookmark", "Choose Bookmark in the Video menu while watching."
@@ -52,6 +56,6 @@ end %>
 <%- partial("../components/PageStatus.etlua", {title = title, symbol = symbol, description = description}) %>
 <% elseif state == "error" then %>
 <%- partial("../components/PageStatus.etlua", {title = subscriptions and "Subscriptions Unavailable"
-	or (browse or categoryPage) and "YouTube Unavailable" or "Search Unavailable",
-	symbol = "exclamationmark.triangle", description = message}) %>
+	or shorts and "Shorts Unavailable" or (browse or categoryPage) and "YouTube Unavailable" or "Search Unavailable",
+	symbol = "exclamationmark.triangle", description = message, retry = shorts}) %>
 <% end %>

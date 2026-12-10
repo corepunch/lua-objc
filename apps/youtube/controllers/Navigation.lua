@@ -5,6 +5,7 @@ Navigation.__index = Navigation
 
 local DESTINATIONS = {
 	{id = "home", name = "Home", icon = "house"},
+	{id = "shorts", name = "Shorts", icon = "play.rectangle"},
 	{id = "forYou", name = "For You", icon = "sparkles"},
 	{id = "search", name = "Search", icon = "magnifyingglass"},
 	{id = "subscriptions", name = "Subscriptions", icon = "play.rectangle.on.rectangle"},

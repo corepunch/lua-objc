@@ -14,8 +14,13 @@ standalone macOS app, run `make youtube-app`. The output is
 
 Choose **Search** in the sidebar, enter a query in the top bar, and press Return.
 Use Command-T to open a new tab. Click a Home shelf heading to open its full category, such as `/filter/gaming`; Back returns to the shelves.
-The grids show YouTube’s returned videos, including short, square and portrait
-videos. Duration and aspect ratio never exclude a result.
+**Shorts** has a portrait-only browsing grid and a separate portrait watch layout.
+Its feed uses recent embeddable YouTube search results tagged #shorts, not YouTube’s
+personalized Shorts feed. The public Data API does not expose a Shorts flag; the app
+uses duration, the player aspect ratio and the publish date to identify the format.
+Regular watch shelves, Home charts, channel grids, For You and Subscriptions skip those matches, but keep
+short landscape clips and videos with unknown dimensions. Search, History and saved
+lists still let users open a specific Short.
 
 ## Account and subscriptions
 
@@ -36,8 +41,7 @@ Pages showing YouTube content share a source footer at the end of their scrollab
 The clickable [official YouTube attribution](https://developers.google.com/youtube/terms/branding-guidelines)
 opens Home. Its two artwork variants keep the original logo pixels and clear
 space; only surplus transparent canvas was trimmed. The copyright notice
-covers the app, not the videos, and the footer links to YouTube's terms and
-Google's privacy policy.
+covers the app, not the videos, and the footer links to YouTube's terms and the privacy policies for Google and Appwrite.
 
 The Appwrite project uses eight private tables in `video-browser` for subscriptions,
 ratings, playlists, playlist items, subscription groups, discovery preferences,

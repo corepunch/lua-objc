@@ -12,6 +12,7 @@
 			<Paragraph text="Appwrite stores your subscriptions, playlists, ratings, discovery preferences and account agreement. Bookmarks and local watch history stay on this Mac. If you turn on watch-history recommendations, Video Browser also syncs watched video and channel IDs. Turning it off deletes the synced watch history but leaves local History alone." maxWidth="infinity" />
 			<Paragraph text="Video Browser sends search queries and video or channel IDs to YouTube to fetch results and related information. The embedded YouTube player can use cookies or similar storage and display YouTube ads. Google handles its own processing under its Privacy Policy." maxWidth="infinity" />
 			<Link title="Google Privacy Policy" url="https://policies.google.com/privacy" />
+			<Link title="Appwrite Privacy Policy" url="https://appwrite.io/privacy" />
 			<Paragraph text="You can clear local History from the History page and reset Discovery in Settings. For questions about privacy or to request deletion of your Video Browser account data, contact Igor Chernakov." maxWidth="infinity" />
 			<Link title="Contact Igor Chernakov" url="mailto:igor.chernakov@gmail.com" />
 		</VStack>

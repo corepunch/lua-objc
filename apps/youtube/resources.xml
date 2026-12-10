@@ -1,7 +1,7 @@
 <Resources>
 	<Color id="contentBackground" value="windowBackground|#121212" />
-	<Number id="brandWidth" value="195" />
-	<Number id="brandHeight" value="39" />
+	<Number id="brandWidth" value="125" />
+	<Number id="brandHeight" value="25" />
 	<Number id="windowWidth" value="1000" />
 	<Number id="windowHeight" value="660" />
 	<Number id="minimumWindowWidth" value="620" />
@@ -12,12 +12,19 @@
 	<Number id="shelfCardHeight" value="198" />
 	<Number id="gridSpacing" value="16" />
 	<Number id="pagePadding" value="20" />
+	<Number id="footerItemSpacing" value="6" />
 	<Number id="footerTopMargin" value="30" />
 	<Number id="headingPadding" value="14" />
 	<Number id="headingSize" value="18" />
 	<Number id="categoryChevronSize" value="12" />
 	<Number id="searchWidth" value="330" />
 	<Number id="videoRatio" value="1.7777777777777777" />
+	<Number id="shortRatio" value="0.5625" />
+	<Number id="shortPlayerWidth" value="288" />
+	<Number id="shortPlayerRadius" value="10" />
+	<Number id="shortsMinimumColumns" value="3" />
+	<Number id="shortsMinimumColumnWidth" value="142" />
+	<Number id="shortsGridSpacing" value="10" />
 	<Number id="thumbnailCornerRadius" value="5" />
 	<Number id="cardFooterHeight" value="57" />
 	<Number id="gridFooterHeight" value="63" />

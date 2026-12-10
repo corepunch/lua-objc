@@ -1,0 +1,7 @@
+<% if count > 1 then %>
+<HStack alignment="center" spacing="@headingPadding">
+	<Button title="Previous" systemImage="chevron.up" action="previous" disabled="<%= not hasPrevious %>" />
+	<Label text="<%= index %> of <%= count %>" color="secondary" monospacedDigit="true" />
+	<Button title="Next" systemImage="chevron.down" action="next" disabled="<%= not hasNext %>" />
+</HStack>
+<% end %>

@@ -10,6 +10,7 @@ local Marks = require("apps.youtube.models.VideoMarks")
 local History = require("apps.youtube.models.WatchHistory")
 local Search = require("apps.youtube.pages.Search")
 local Navigation = require("apps.youtube.controllers.Navigation")
+local VideoFormat = require("apps.youtube.models.VideoFormat")
 local WatchDetails = require("apps.youtube.controllers.WatchDetails")
 local App = require("data.app")
 local Online = require("apps.youtube.services.Online")
@@ -471,6 +472,15 @@ function Controller:closeTab(tab)
 	end
 end
 
+function Controller:loadShorts(done)
+	local feed = self.shortFeed
+	if feed and os.time() < feed.expires then return done(feed.rows) end
+	return self.api:shorts(function(rows, message)
+		if rows then self.shortFeed = {rows = rows, expires = os.time() + 600} end
+		done(rows, message)
+	end)
+end
+
 function Controller:newTab(source, query)
 	query = query or ""
 	Model.bind(self.store)
@@ -537,6 +547,7 @@ function Controller:newTab(source, query)
 		end,
 	}
 	tab.actions.home = tab.actions.browse
+	tab.actions.shorts = function() tab.page:openShorts() end
 	for _, destination in ipairs({"forYou", "watchLater", "playlists", "channels"}) do
 		tab.actions[destination] = function() self:navigateFeature(tab, destination) end
 	end
@@ -558,8 +569,9 @@ function Controller:newTab(source, query)
 		tab.browseItems = config.toolbar
 		local resources = function() return self.resources end
 		tab.results = Template.new(refs.results, VIEWS .. "pages/Results.etlua", ns, resources)
-		tab.page = Search.new(record, function(query, done, subscriptions, preview)
+		tab.page = Search.new(record, function(query, done, subscriptions, preview, feed)
 			done = Model.bound(self.store, done)
+			if feed == "shorts" then return self:loadShorts(done) end
 			if query ~= "" then return self.api:search(query, done) end
 			if subscriptions then
 				return ns.Scope.withScope(self.feedScope, function()
@@ -676,7 +688,7 @@ function Controller:saveVideo(player, playlist, videoID)
 		end)
 end
 
-function Controller:showPlayer(tab)
+function Controller:showPlayer(tab, short)
 	local player = {scope = tab.scope, page = WebPage.new(), origin = tab, window = tab.window}
 	player.actions = {
 		back = tab.actions.back, canGoBack = tab.actions.canGoBack,
@@ -711,12 +723,13 @@ function Controller:showPlayer(tab)
 	}
 	ns.Scope.withScope(tab.scope, function()
 		player.content = Template.new(tab.watchHost, VIEWS .. "pages/Watch.etlua", ns)
-		local _, refs = player.content:update({resources = self.resources, page = player.page, actions = player.actions})
-		player.refs = refs
+		local _, refs = player.content:update({resources = self.resources, page = player.page, short = short, actions = player.actions})
+		player.refs, player.short = refs, short
 		local resources = function() return self.resources end
 		player.footer = Template.new(refs.footer, VIEWS .. "pages/PlayerFooter.etlua", ns, resources)
 		player.suggestions = Template.new(refs.suggestions, VIEWS .. "sections/WatchShelf.etlua", ns, resources)
 		player.channelShelf = Template.new(refs.moreFromChannel, VIEWS .. "sections/WatchShelf.etlua", ns, resources)
+		player.shortNavigation = Template.new(refs.shortNavigation, VIEWS .. "sections/ShortNavigation.etlua", ns, resources)
 		local details = Template.new(refs.watchDetails, VIEWS .. "pages/WatchDetails.etlua", ns, resources)
 		player.details = WatchDetails.new(self.api, details, player.scope, ns.Scope.withScope)
 	end)
@@ -784,16 +797,35 @@ function Controller:updateSuggestions(player, source)
 	end, function(row) self:play(row, origin, source) end)
 end
 
+function Controller:updateShortNavigation(player, source)
+	local rows, index = {}, nil
+	for _, row in ipairs(source) do
+		if row.isShort then
+			table.insert(rows, row)
+			if row.id == player.video.id then index = #rows end
+		end
+	end
+	player.refs.shortNavigation.hidden = not index or #rows < 2
+	if player.refs.shortNavigation.hidden then return end
+	local function neighbor(offset)
+		local row = rows[index + offset]
+		if row then self:play(row, player.origin, source) end
+	end
+	player.shortNavigation:update({index = index, count = #rows,
+		hasPrevious = index > 1, hasNext = index < #rows,
+		actions = {previous = function() neighbor(-1) end, next = function() neighbor(1) end}})
+end
+
 function Controller:updateChannelShelf(player)
 	if player.cancelChannelUploads then player.cancelChannelUploads() end
 	player.refs.moreFromChannel.hidden = true
 	local origin, video = player.origin, player.video
-	if not video.channelId or video.channelId == "" then return end
+	if player.short or not video.channelId or video.channelId == "" then return end
 	player.cancelChannelUploads = ns.Scope.withScope(player.scope, ChannelUploads.load, self.api, video.channelId,
 		function(uploads, _, channel)
 			if not uploads or not channel then return end
 			local rows, seen = {}, {[video.id] = true}
-			for _, row in ipairs(uploads) do
+			for _, row in ipairs(VideoFormat.regular(uploads)) do
 				if not seen[row.id] then
 					seen[row.id] = true
 					table.insert(rows, row)
@@ -831,12 +863,26 @@ function Controller:play(row, origin, queue)
 end
 
 function Controller:displayVideo(row, tab, queue, restoring)
-	local player = tab.player or self:showPlayer(tab)
+	local short = row.isShort == true
+	local player = tab.player or self:showPlayer(tab, short)
+	if player.short ~= short then
+		local _, refs = player.content:update({
+			resources = self.resources, page = player.page, short = short, actions = player.actions})
+		player.refs, player.short = refs, short
+	end
 	local changed = not player.video or player.video.id ~= row.id
 	player.video = row
 	if not tab.watching then self:showVideoPage(tab)
 	elseif changed then self:updateWatchToolbar(player) end
-	self:updateSuggestions(player, queue)
+	local source = queue or tab.page.tab.rows
+	if short then
+		player.queueRows, player.queueVideo = source, nil
+		player.refs.suggestions.hidden = true
+		self:updateShortNavigation(player, source)
+	else
+		player.refs.shortNavigation.hidden = true
+		self:updateSuggestions(player, source)
+	end
 	if not changed then return end
 	player.refs.footer.hidden = true
 	player.footer:update({})

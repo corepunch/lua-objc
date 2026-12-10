@@ -1,8 +1,13 @@
 <ScrollView id="watchScroll" maxWidth="infinity" maxHeight="infinity" scrollOnKeyboard="true" background="@contentBackground">
 	<VStack spacing="0" alignment="leading" maxWidth="infinity">
-		<VStack spacing="0" maxWidth="infinity" aspectRatio="@videoRatio">
-			<WebView id="web" page="page" allowsMediaAutoplay="true" allowsElementFullscreen="true"
-				scrollDisabled="true" allowsBackForwardNavigation="false" suspendsMediaWhenHidden="true" maxWidth="infinity" maxHeight="infinity" />
+		<VStack alignment="center" spacing="@cardSpacing" maxWidth="infinity" <% if short then %>paddingTop="@pagePadding"<% end %>>
+			<VStack id="playerViewport" spacing="0" background="black"
+				<% if short then %>maxWidth="@shortPlayerWidth" aspectRatio="@shortRatio" cornerRadius="@shortPlayerRadius" clipsToBounds="true"
+				<% else %>maxWidth="infinity" aspectRatio="@videoRatio"<% end %>>
+				<WebView id="web" page="page" allowsMediaAutoplay="true" allowsElementFullscreen="true"
+					scrollDisabled="true" allowsBackForwardNavigation="false" suspendsMediaWhenHidden="true" maxWidth="infinity" maxHeight="infinity" />
+			</VStack>
+			<VStack id="shortNavigation" alignment="center" hidden="true" maxWidth="infinity" />
 		</VStack>
 		<VStack paddingTop="@pagePadding" paddingHorizontal="@pagePadding" spacing="@headingPadding" alignment="leading" maxWidth="infinity">
 			<VStack id="footer" hidden="true" spacing="0" maxWidth="infinity" />

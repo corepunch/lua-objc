@@ -3,7 +3,9 @@ YouTube.__index = YouTube
 
 local API = "https://www.googleapis.com/youtube/v3/"
 local SNIPPET_FIELDS = "title,channelTitle,channelId,publishedAt,thumbnails(medium(url),default(url))"
-local PLAYBACK_FIELDS = "contentDetails(duration)"
+local PLAYBACK_FIELDS = "contentDetails(duration),player(embedWidth,embedHeight)"
+local PLAYER_BOUNDS = "&maxWidth=640&maxHeight=640"
+local VideoFormat = require("apps.youtube.models.VideoFormat")
 local HOME_CHARTS = require("apps.youtube.models.Categories")
 local SHELF_LIMIT = 10
 local PAGE_SIZE = 25
@@ -121,15 +123,17 @@ local function addPlaybackDetails(row, item)
 	local details = item.contentDetails
 	local seconds = type(details) == "table" and durationSeconds(details.duration) or nil
 	row.duration = displayDuration(seconds)
+	local player = type(item.player) == "table" and item.player or {}
+	row.isShort = VideoFormat.isShort(seconds, tonumber(player.embedWidth), tonumber(player.embedHeight), row.publishedAt)
 end
 
 function YouTube:_videos(endpoint, parameters, idField, done, chart, chartLimit)
 	local includePlayback = endpoint == "videos"
-	local parts = includePlayback and "snippet,contentDetails" or "snippet"
+	local parts = includePlayback and "snippet,contentDetails,player" or "snippet"
 	local snippet = (chart and "categoryId," or "") .. SNIPPET_FIELDS
 	local fields = "items(" .. idField .. ",snippet(" .. snippet .. ")"
 		.. (includePlayback and "," .. PLAYBACK_FIELDS or "") .. ")"
-	return self:_request(endpoint, "part=" .. parts .. "&maxResults=" .. PAGE_SIZE .. parameters, fields, function(items, message)
+	return self:_request(endpoint, "part=" .. parts .. "&maxResults=" .. PAGE_SIZE .. parameters .. (includePlayback and PLAYER_BOUNDS or ""), fields, function(items, message)
 		if not items then return done(nil, message) end
 		local rows, seen = {}, {}
 		for _, item in ipairs(items) do
@@ -140,7 +144,7 @@ function YouTube:_videos(endpoint, parameters, idField, done, chart, chartLimit)
 				seen[id] = true
 				if chart then row.category = chart.title end
 				if includePlayback then addPlaybackDetails(row, item) end
-				table.insert(rows, row)
+				if not chart or not row.isShort then table.insert(rows, row) end
 				if chart and #rows == (chartLimit or SHELF_LIMIT) then break end
 			end
 		end
@@ -222,9 +226,9 @@ function YouTube:uploads(playlistID, done)
 		end)
 end
 
-function YouTube:search(query, done)
+function YouTube:_search(parameters, done)
 	local cancelled, cancelDetails
-	local cancelSearch = self:_videos("search", "&type=video&q=" .. encode(query), "id/videoId", function(rows, message)
+	local cancelSearch = self:_videos("search", "&type=video" .. parameters, "id/videoId", function(rows, message)
 		if cancelled then return end
 		if not rows then return done(nil, message) end
 		cancelDetails = self:withPlaybackDetails(rows, function(...)
@@ -235,6 +239,21 @@ function YouTube:search(query, done)
 		cancelled = true
 		if cancelDetails then cancelDetails() elseif cancelSearch then cancelSearch() end
 	end
+end
+
+function YouTube:search(query, done)
+	return self:_search("&q=" .. encode(query), done)
+end
+
+function YouTube:shorts(done)
+	local since = os.date("!%Y-%m-%dT%H:%M:%SZ", os.time() - 30 * 24 * 60 * 60)
+	return self:_search("&q=%23shorts&videoDuration=short&videoEmbeddable=true&order=viewCount&publishedAfter=" .. encode(since),
+		function(rows, message)
+			if not rows then return done(nil, message) end
+			local shorts = {}
+			for _, row in ipairs(rows) do if row.isShort then table.insert(shorts, row) end end
+			done(shorts)
+		end)
 end
 
 function YouTube:popularCategory(category, done)
@@ -270,7 +289,7 @@ function YouTube:withPlaybackDetails(rows, done)
 	if #rows == 0 then return done(rows) end
 	local ids = {}
 	for _, row in ipairs(rows) do table.insert(ids, row.id) end
-	return self:_request("videos", "part=contentDetails&id=" .. encode(table.concat(ids, ",")),
+	return self:_request("videos", "part=contentDetails,player&id=" .. encode(table.concat(ids, ",")) .. PLAYER_BOUNDS,
 		"items(id," .. PLAYBACK_FIELDS .. ")", function(items, message)
 			if not items then return done(nil, message) end
 			local details = {}

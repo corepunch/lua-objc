@@ -1,5 +1,7 @@
 local Categories = require("apps.youtube.models.Categories")
 
+local VideoFormat = require("apps.youtube.models.VideoFormat")
+
 local Search = {}
 Search.__index = Search
 
@@ -27,12 +29,14 @@ function Search:data()
 	end
 	local destination = self.destination
 	local query = self.tab.query
+	if destination == "shorts" then actions.retryFeature = function() self:openShorts() end end
 	local searching = destination == "search"
 	local subscriptions = self.feed == "subscriptions"
 	local heading = self.category and self.category.title or destination == "bookmarks" and "Bookmarks"
 		or destination == "history" and "History"
 		or destination == "account" and "Account"
 		or destination == "suggested" and "Suggested"
+		or destination == "shorts" and "Shorts"
 		or subscriptions and "Subscriptions"
 		or searching and (query ~= "" and "Results for “" .. query .. "”" or "Search")
 		or "Popular on YouTube"
@@ -43,7 +47,7 @@ function Search:data()
 		refreshing = subscriptions and self.pending ~= nil and self.tab.state == "results",
 		browse = self.feed == "popular", notice = self.notice, sections = sections, heading = heading,
 		title = searching and query ~= "" and query or self.feed == "popular" and "Home" or heading,
-		categoryPage = self.category ~= nil, route = self.route, actions = actions,
+		categoryPage = self.category ~= nil, shorts = destination == "shorts", route = self.route, actions = actions,
 	}
 end
 
@@ -73,6 +77,11 @@ end
 
 function Search:browse(destination)
 	self:request(destination, destination == "subscriptions" and "subscriptions" or "popular", "")
+end
+
+function Search:openShorts()
+	if self.navigate then self.navigate("browse:shorts") end
+	self:request("shorts", "shorts", "")
 end
 
 function Search:openRoute(path)
@@ -109,7 +118,7 @@ function Search:request(destination, feed, query, category)
 	if self.pending and query == self.tab.query and feed == self.feed and destination == self.destination and category == self.category then return end
 	self:cancel()
 	self.destination, self.feed, self.notice, self.category = destination, feed, nil, category
-	self.route = category and Categories.path(category) or destination == "home" and "/" or nil
+	self.route = category and Categories.path(category) or destination == "home" and "/" or destination == "shorts" and "/shorts" or nil
 	self.tab:begin(query)
 	if feed == "search" and query == "" then
 		self.tab.state = "idle"
@@ -120,6 +129,7 @@ function Search:request(destination, feed, query, category)
 	self.pending = request
 	local function display(rows, message, notice)
 		self.notice = notice
+		if feed == "popular" or feed == "category" or feed == "subscriptions" then rows = VideoFormat.regular(rows) end
 		self.tab:finish(rows, message)
 		self.render()
 	end
@@ -133,7 +143,7 @@ function Search:request(destination, feed, query, category)
 	else
 		request.cancel = self.loadVideos(query, complete, feed == "subscriptions", function(rows, notice)
 			if self.pending == request then display(rows, nil, notice) end
-		end)
+		end, feed)
 	end
 	if self.pending == request and self.tab.state == "loading" then self.render() end
 end

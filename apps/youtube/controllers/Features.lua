@@ -7,6 +7,7 @@ local Items = require("apps.youtube.models.PlaylistItems")
 local Groups = require("apps.youtube.models.SubscriptionGroups")
 local Preferences = require("apps.youtube.models.Preferences")
 local Discovery = require("apps.youtube.models.Discovery")
+local VideoFormat = require("apps.youtube.models.VideoFormat")
 local ChannelUploads = require("apps.youtube.services.ChannelUploads")
 local Subscriptions = require("apps.youtube.services.Subscriptions")
 local History = require("apps.youtube.models.RemoteHistory")
@@ -201,6 +202,7 @@ function Features:show(tab, page, id, channel)
 	local function loaded(rows, message, notice)
 		if tab.featurePending ~= pending then return end
 		tab.featurePending = nil
+		if page == "forYou" or page == "channel" or page == "groupFeed" then rows = VideoFormat.regular(rows) end
 		tab.featureRows, tab.featureError, tab.featureNotice = rows or {}, message, notice
 		tab.featureState = message and "error" or "results"
 		tab.page.tab:finish(rows or {}, message)
@@ -208,10 +210,15 @@ function Features:show(tab, page, id, channel)
 	end
 	if page == "forYou" then
 		tab.featureState, tab.featurePending = "loading", pending
-		pending.cancel = self:catalog(function(ok, message)
+		local cancelDetails
+		local cancelCatalog = self:catalog(function(ok, message)
+			if tab.featurePending ~= pending then return end
 			if not ok then return loaded(nil, message) end
-			loaded(Discovery:recommendations())
+			cancelDetails = self.options.api:withPlaybackDetails(Discovery:recommendations(), loaded)
 		end)
+		pending.cancel = function()
+			if cancelDetails then cancelDetails() elseif cancelCatalog then cancelCatalog() end
+		end
 	elseif page == "groupFeed" then
 		local group = Groups:find(id)
 		if not group then tab.featureState, tab.featureError = "error", "This subscription group no longer exists."

@@ -57,14 +57,14 @@ local function menuItem(menuTitle, itemTitle)
 end
 
 local function selectSidebar(tab, destination)
-	local rows = {home = 0, forYou = 1, search = 2, subscriptions = 3, channels = 4,
-		watchLater = 6, playlists = 7, history = 8, bookmarks = 9}
+	local rows = {home = 0, shorts = 1, forYou = 2, search = 3, subscriptions = 4, channels = 5,
+		watchLater = 7, playlists = 8, history = 9, bookmarks = 10}
 	tab.navigation.list:selectRow(assert(rows[destination]), false)
 end
 
 local queued = {}
 local function http(request, done)
-	if request.url:find("part=contentDetails&id=", 1, true) then
+	if request.url:find("part=contentDetails,player&id=", 1, true) then
 		done({status = 200, body = [[
 			{"items":[
 				{"id":"M7lc1UVf-VE","contentDetails":{"duration":"PT10M"}},
@@ -162,6 +162,7 @@ t.assertEqual(menuItem("File", "New Search Tab").keyEquivalent, "t")
 local sidebar = first.navigation.list
 t.expect(not sidebar.drawsBackground and not sidebar.contentView.drawsBackground,
 	"the list lets the native translucent sidebar show through")
+t.expect(native._tableCell(sidebar, 0, 1).imageView.image ~= nil, "Shorts has a native sidebar symbol")
 local sidebarTable = sidebar.documentView
 t.assertEqual(sidebarTable.rowSizeStyle, -1, "the sidebar follows the macOS row size preference")
 sidebarTable.rowSizeStyle = 1
@@ -224,7 +225,7 @@ t.assertEqual(first.results.refs.youtubeAttribution.accessibilityLabel, "Develop
 	"the visible grid has a clickable attribution badge")
 t.assertEqual(created, 0, "offscreen cards are lazy")
 first.window:layout(first.window.size.width)
-t.assertSize(first.results.refs.youtubeAttribution, 195, 39, "the results badge preserves its artwork aspect ratio")
+t.assertSize(first.results.refs.youtubeAttribution, 125, 25, "the results badge preserves its artwork aspect ratio")
 local function isInside(view, container)
 	while view do
 		if view == container then return true end
@@ -236,7 +237,7 @@ local resultsFooter = first.results.refs.sourceFooter
 t.expect(isInside(resultsFooter, first.results.refs.pageScroll.documentView), "browse attribution scrolls with the page")
 t.expect(first.results.refs.youtubeTerms ~= nil and first.results.refs.googlePrivacy ~= nil,
 	"the attributed footer has both service policy links")
-t.expect(findLabel(resultsFooter, "App © 2026 Igor Chernakov") ~= nil, "copyright applies to the app only")
+t.expect(findLabel(resultsFooter, "© 2026 Igor Chernakov") ~= nil, "copyright applies to the app only")
 t.assertEqual(rightEdge(first.results.refs.pageScroll), rightEdge(first.window.contentView),
 	"the page scroll view reaches the window's trailing edge")
 t.expect(first.results.refs.videos.scrollDisabled, "the grid leaves scrolling to the whole page")
@@ -311,7 +312,7 @@ first.actions.back()
 for _, size in ipairs({ns.Size(620, 330), ns.Size(1000, 660), ns.Size(1200, 420), ns.Size(850, 850)}) do
 	player.window.size = size
 	player.window:layout(size.width)
-	t.assertSize(player.refs.youtubeAttribution, 195, 39, "the playback badge stays readable while resizing")
+	t.assertSize(player.refs.youtubeAttribution, 125, 25, "the playback badge stays readable while resizing")
 	local view = web.frame.size
 	t.expect(view.width > 0 and math.abs(view.width * 9 - view.height * 16) < 0.01,
 		("the player fits 16:9 at %dx%d"):format(size.width, size.height))
@@ -539,7 +540,7 @@ resultTab:delete()
 -- The test transport can still deliver a response after cancelling a request.
 local pendingDetails, detailsCancelled
 local filteredAPI = YouTube.new(function(request, done)
-	if request.url:find("part=contentDetails&id=", 1, true) then
+	if request.url:find("part=contentDetails,player&id=", 1, true) then
 		pendingDetails = done
 		return function() detailsCancelled = true end
 	else
@@ -829,6 +830,38 @@ t.expect(publicTab.watching and publicTab.player == currentPlayer, "Back from th
 app.features.ready = ready
 app:play({id = "aqz-KE-bpKQ", title = "Video without a channel"}, publicTab)
 t.expect(currentPlayer.refs.moreFromChannel.hidden, "switching to a video without a channel hides the old shelf")
+local shortsFeed, shortsRequests = {}, 0
+for i = 1, 16 do
+	table.insert(shortsFeed, {id = string.format("short%06d", i), title = "Short " .. i, channel = "Short channel", isShort = true})
+end
+api.shorts = function(_, done) shortsRequests = shortsRequests + 1; done(shortsFeed) end
+selectSidebar(publicTab, "shorts")
+t.assertEqual(publicTab.page.route, "/shorts")
+t.assertEqual(publicTab.window.title, "Shorts")
+t.assertEqual(publicTab.navigation.selected, "shorts")
+t.expect(publicTab.results.refs.shortsGrid ~= nil and publicTab.results.refs.videos == nil, "Shorts have a separate portrait grid")
+t.expect(findLabel(publicTab.results.view, "Short 1") == nil, "the portrait grid has no visible video labels")
+publicTab.results.actions["play-" .. shortsFeed[1].id]()
+publicTab.window.size = ns.Size(1000, 660)
+publicTab.window:layout(1000)
+local portrait = currentPlayer.refs.web.frame.size
+t.expect(portrait.width >= 200 and math.abs(portrait.width * 16 - portrait.height * 9) < 1,
+	"Shorts use a portrait embed viewport with a playable width")
+t.expect(currentPlayer.refs.suggestions.hidden and currentPlayer.refs.moreFromChannel.hidden,
+	"Shorts do not show normal watch shelves")
+t.expect(not currentPlayer.refs.shortNavigation.hidden, "Shorts in a queue expose next and previous")
+currentPlayer.shortNavigation.actions.next()
+t.assertEqual(currentPlayer.video.id, shortsFeed[2].id)
+local mixed = {shortsFeed[3], channelRows[2], channelRows[3]}
+app:play({id = channelRows[1].id, title = "Normal video", channelId = channelFixture.id}, publicTab, mixed)
+publicTab.window:layout(1000)
+t.expect(findLabel(currentPlayer.suggestions.view, "Short 3") == nil, "the normal watch shelf never shows detected Shorts")
+t.assertEqual(#currentPlayer.suggestions.refs.shelf1.documentView.subviews, 2)
+t.expect(currentPlayer.refs.shortNavigation.hidden and not currentPlayer.refs.suggestions.hidden,
+	"switching back restores the regular watch layout")
+t.expect(math.abs(currentPlayer.refs.web.frame.size.width * 9 - currentPlayer.refs.web.frame.size.height * 16) < 1)
+publicTab.actions.shorts()
+t.assertEqual(shortsRequests, 1, "reopening the Shorts feed reuses a short-lived result")
 app:closeTab(publicTab)
 
 os.exit(t.summary() and 0 or 1)

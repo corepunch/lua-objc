@@ -3,7 +3,7 @@ local History = Model:extend("youtubeWatchHistory")
 
 local LIMIT = 150
 local RETENTION = 30 * 24 * 60 * 60
-local FIELDS = {"id", "title", "channel", "channelId", "thumbnail", "duration", "sequence", "openedAt"}
+local FIELDS = {"id", "title", "channel", "channelId", "thumbnail", "duration", "isShort", "sequence", "openedAt"}
 
 local function withinRetention(row)
 	return row.openedAt and row.openedAt >= os.time() - RETENTION
