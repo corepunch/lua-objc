@@ -22,12 +22,18 @@ videos. Duration and aspect ratio never exclude a result.
 The Account button and Command-comma open Settings for the Appwrite account and discovery preferences. The app starts with an anonymous
 account; register it to keep subscriptions and ratings across devices, or sign in
 to an existing account. Choose Subscribe while watching a channel to add it to
-this app's Subscriptions feed. These subscriptions and ratings are independent of
+this app's Subscriptions feed. The app persists its Appwrite login in its native session-cookie store, not
+Keychain. An older Keychain session is not imported; sign in once to restore the
+existing Appwrite library. These subscriptions and ratings are independent of
 YouTube's own account; they are not imported from or synchronized to YouTube.
 The feed shows up to 50 recent uploads, newest first. Home shows popular News,
 Music and Gaming videos. Search and public metadata use the YouTube Data API key.
-The artwork next to results and video details is YouTube's
-[official API attribution](https://developers.google.com/youtube/terms/branding-guidelines).
+Pages showing YouTube content share a source footer at the end of their scrollable content.
+The clickable [official YouTube attribution](https://developers.google.com/youtube/terms/branding-guidelines)
+opens Home. Its two artwork variants keep the original logo pixels and clear
+space; only surplus transparent canvas was trimmed. The copyright notice
+covers the app, not the videos, and the footer links to YouTube's terms and
+Google's privacy policy.
 
 The Appwrite project uses eight private tables in `video-browser` for subscriptions,
 ratings, playlists, playlist items, subscription groups, discovery preferences,

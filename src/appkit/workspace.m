@@ -43,6 +43,9 @@ static void lua_menu_fill_from_stack(lua_State *L, NSMenu *menu) {
 		lua_getfield(L, -1, "disabled");
 		if (lua_toboolean(L, -1)) item.enabled = NO;
 		lua_pop(L, 1);
+		lua_getfield(L, -1, "checked");
+		if (lua_toboolean(L, -1)) item.state = NSControlStateValueOn;
+		lua_pop(L, 1);
 
 		lua_getfield(L, -1, "systemImage");
 		const char *imgC = lua_tostring(L, -1);

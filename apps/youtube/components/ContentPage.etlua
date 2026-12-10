@@ -2,5 +2,6 @@
 	scrollOnKeyboard="true" background="@contentBackground">
 	<VStack padding="@pagePadding" spacing="@headingPadding" alignment="leading" maxWidth="infinity">
 		<ContentPresenter />
+		<%- partial("../views/components/SourceFooter.etlua", {}) %>
 	</VStack>
 </ScrollView>

@@ -3,8 +3,8 @@ local Categories = require("apps.youtube.models.Categories")
 local Search = {}
 Search.__index = Search
 
-function Search.new(tab, load, render, play, loadCategory)
-	return setmetatable({tab = tab, loadVideos = load, render = render, play = play, loadCategory = loadCategory, route = "/"}, Search)
+function Search.new(tab, load, render, play, loadCategory, navigate)
+	return setmetatable({tab = tab, loadVideos = load, render = render, play = play, loadCategory = loadCategory, navigate = navigate, route = "/"}, Search)
 end
 
 function Search:data()
@@ -40,7 +40,7 @@ function Search:data()
 		searching = searching, query = query, subscriptions = subscriptions,
 		refreshing = subscriptions and self.pending ~= nil and self.tab.state == "results",
 		browse = self.feed == "popular", notice = self.notice, sections = sections, heading = heading,
-		title = searching and query ~= "" and query or self.feed == "popular" and "Video Browser" or heading,
+		title = searching and query ~= "" and query or self.feed == "popular" and "Home" or heading,
 		categoryPage = self.category ~= nil, route = self.route, actions = actions,
 	}
 end
@@ -64,7 +64,9 @@ function Search:openSearch()
 end
 
 function Search:submit(value)
-	self:request("search", "search", value:match("^%s*(.-)%s*$"))
+	local query = value:match("^%s*(.-)%s*$")
+	if self.navigate then self.navigate("browse:search:" .. query) end
+	self:request("search", "search", query)
 end
 
 function Search:browse(destination)
@@ -72,27 +74,33 @@ function Search:browse(destination)
 end
 
 function Search:openRoute(path)
-	if path == "/" then self:browse("home"); return true end
+	if path == "/" then
+		if self.navigate then self.navigate("browse:home") end
+		self:browse("home")
+		return true
+	end
 	local category = Categories.route(path)
 	if not category then return false end
-	if self.destination == "home" and self.tab.state == "results" then
-		self.homeSnapshot = {rows = self.tab.rows, notice = self.notice}
-	end
+	if self.navigate then self.navigate("browse:category:" .. path) end
 	self:request("category", "category", "", category)
 	return true
 end
 
-function Search:backFromCategory()
-	if not self.category then return false end
-	local home = self.homeSnapshot
-	self.homeSnapshot = nil
-	if not home then return self:openRoute("/") end
+function Search:snapshot()
+	return {destination = self.destination, feed = self.feed, category = self.category, route = self.route,
+		state = self.tab.state, query = self.tab.query, rows = self.tab.rows,
+		message = self.tab.message, notice = self.notice}
+end
+
+function Search:restore(snapshot)
+	if snapshot.state == "loading" then
+		return self:request(snapshot.destination, snapshot.feed, snapshot.query, snapshot.category)
+	end
 	self:cancel()
-	self.destination, self.feed, self.notice, self.category, self.route = "home", "popular", home.notice, nil, "/"
-	self.tab:begin("")
-	self.tab:finish(home.rows)
+	self.destination, self.feed, self.category, self.route = snapshot.destination, snapshot.feed, snapshot.category, snapshot.route
+	self.notice = snapshot.notice
+	self.tab.query, self.tab.state, self.tab.rows, self.tab.message = snapshot.query, snapshot.state, snapshot.rows, snapshot.message
 	self.render()
-	return true
 end
 
 function Search:request(destination, feed, query, category)
@@ -100,7 +108,6 @@ function Search:request(destination, feed, query, category)
 	self:cancel()
 	self.destination, self.feed, self.notice, self.category = destination, feed, nil, category
 	self.route = category and Categories.path(category) or destination == "home" and "/" or nil
-	if not category then self.homeSnapshot = nil end
 	self.tab:begin(query)
 	if feed == "search" and query == "" then
 		self.tab.state = "idle"

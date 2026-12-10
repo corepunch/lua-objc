@@ -53,6 +53,26 @@ inner.documentView.frameSize = ns.Size(800, 40)
 t.assertEqual(bridge._testScrollWheel(inner.documentView, 0, -1), inner, "horizontal overflow handles horizontal input locally")
 t.assertEqual(bridge._testScrollWheel(inner.documentView, -1), outer, "horizontal overflow does not swallow vertical input")
 t.assertEqual(bridge._testScrollWheel(inner.documentView, -1, -1), inner, "diagonal input with a scrollable axis stays native")
+t.assertEqual(bridge._testScrollWheel(inner.documentView, -15, -1), outer,
+	"a mostly vertical trackpad swipe passes through a horizontal shelf")
+t.assertEqual(bridge._testScrollWheel(inner.documentView, -1, -15), inner,
+	"a mostly horizontal trackpad swipe keeps the shelf")
+
+-- Real NSEvent phases: finger-down, deltas, finger-up, then momentum.
+local function swipe(y, x, phase, momentum)
+	return bridge._testScrollWheel(inner.documentView, y, x, false, phase, momentum)
+end
+t.assertEqual(swipe(0, 0, 1, 0), nil, "zero-delta begin waits for direction")
+t.assertEqual(swipe(-15, -1, 2, 0), outer, "vertical motion chooses the parent")
+t.assertEqual(swipe(-1, -6, 2, 0), outer, "direction drift does not steal the gesture")
+t.assertEqual(swipe(0, 0, 4, 0), outer, "finger-up reaches the parent")
+t.assertEqual(swipe(-1, -6, 0, 1), outer, "vertical owner keeps momentum")
+t.assertEqual(swipe(0, 0, 0, 3), outer, "momentum end reaches the parent")
+t.assertEqual(swipe(-1, -15, 1, 0), inner, "a new horizontal gesture belongs to the shelf")
+t.assertEqual(swipe(-9, -1, 2, 0), inner, "horizontal swipe retains its owner despite diagonal noise")
+t.assertEqual(swipe(0, 0, 4, 0), inner, "horizontal finger-up goes to the shelf")
+t.assertEqual(swipe(-12, -1, 0, 1), inner, "horizontal momentum still belongs to the shelf")
+t.assertEqual(swipe(0, 0, 0, 3), inner, "horizontal momentum end reaches the shelf")
 
 local standalone = ns.ScrollView { content = ns.Text { "Short" } }
 standalone.frameSize = ns.Size(400, 200)

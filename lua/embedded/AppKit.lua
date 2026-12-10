@@ -468,6 +468,7 @@ end
 --- @prop imagePath string optional. Image file shown on the menu button.
 --- @prop style string optional. `plain` or `glass` button appearance.
 --- @prop symbolSize number optional. SF Symbol point size.
+--- @prop symbolRotation number optional. Rotation of the menu label image, in degrees.
 --- @platform AppKit NSPopUpButton and NSMenu.
 function AppKit.Menu(props)
 	props = props or {}
@@ -476,7 +477,7 @@ function AppKit.Menu(props)
 	local button = bridge._menu(props.items or props.children or {},
 		-- SwiftUI labels a symbol-only menu with its image alone.
 		props.title or (props.systemImage and "" or "Menu"), props.systemImage or "", props.symbolSize,
-		props.imagePath or "")
+		props.imagePath or "", props.symbolRotation)
 	if props.accessibilityLabel then button.accessibilityLabel = props.accessibilityLabel end
 	if props.style == "glass" then
 		-- macOS 26 draws native button bezels in glass. The circular bezel

@@ -1,7 +1,15 @@
+typedef NS_ENUM(NSInteger, LuaScrollGestureTarget) {
+	LuaScrollGestureUndecided,
+	LuaScrollGestureSelf,
+	LuaScrollGestureParent,
+};
+
 @interface LuaScrollView : NSScrollView
 /* SwiftUI scrollTargetBehavior; recorded for parity, since Mac wheel and
  * trackpad scrolling stays continuous as it does in SwiftUI on macOS. */
 @property(nonatomic, copy) NSString *scrollTargetBehavior;
+@property(nonatomic) LuaScrollGestureTarget gestureTarget;
+@property(nonatomic, strong) NSEvent *pendingScrollBegin;
 @end
 @implementation LuaScrollView
 - (void)layout {
@@ -19,23 +27,54 @@
 }
 - (void)scrollWheel:(NSEvent *)event {
 	NSScrollView *parent = self.enclosingScrollView;
-	NSSize document = self.documentView.frame.size;
-	NSSize viewport = self.contentView.bounds.size;
-	BOOL vertical = event.scrollingDeltaY != 0;
-	BOOL horizontal = event.scrollingDeltaX != 0;
-	BOOL verticalRange = document.height > viewport.height;
-	BOOL horizontalRange = document.width > viewport.width;
-	BOOL canScroll = (vertical && verticalRange) || (horizontal && horizontalRange);
-	// Phase-only events must also reach the parent for a fully fitted child.
-	if (!vertical && !horizontal) canScroll = verticalRange || horizontalRange;
-	// A content-sized list still owns an NSScrollView, which otherwise swallows
-	// wheel input. Forward only when the requested axes have no scroll range;
-	// a scrollable child keeps AppKit's normal edge and momentum behavior.
-	if (parent && !canScroll) {
-		[parent scrollWheel:event];
+	if (!parent) {
+		[super scrollWheel:event];
 		return;
 	}
-	[super scrollWheel:event];
+
+	NSSize document = self.documentView.frame.size;
+	NSSize viewport = self.contentView.bounds.size;
+	CGFloat vertical = fabs(event.scrollingDeltaY);
+	CGFloat horizontal = fabs(event.scrollingDeltaX);
+	BOOL verticalRange = document.height > viewport.height + 0.5;
+	BOOL horizontalRange = document.width > viewport.width + 0.5;
+	NSEventPhase phase = event.phase;
+	NSEventPhase momentum = event.momentumPhase;
+	BOOL phased = (phase | momentum) != NSEventPhaseNone;
+	BOOL beginning = (phase & (NSEventPhaseMayBegin | NSEventPhaseBegan)) != 0;
+	if (!phased || beginning) {
+		self.gestureTarget = LuaScrollGestureUndecided;
+		self.pendingScrollBegin = nil;
+	}
+	// Trackpads sometimes send a zero-delta begin. Deliver it to the
+	// same scroller as the first meaningful delta, not the hovered shelf.
+	if (beginning && vertical == 0 && horizontal == 0) {
+		self.pendingScrollBegin = event;
+		return;
+	}
+
+	LuaScrollGestureTarget target = self.gestureTarget;
+	if (target == LuaScrollGestureUndecided) {
+		// Trackpads report small cross-axis deltas even for straight swipes.
+		// Use the dominant axis; exact diagonals prefer an available local axis.
+		BOOL canScroll = vertical > horizontal ? verticalRange
+			: horizontal > vertical ? horizontalRange : verticalRange || horizontalRange;
+		target = canScroll ? LuaScrollGestureSelf : LuaScrollGestureParent;
+		if (phased && (vertical != 0 || horizontal != 0)) self.gestureTarget = target;
+	}
+	NSEvent *pending = self.pendingScrollBegin;
+	self.pendingScrollBegin = nil;
+	// Preserve the target through finger-up, which can be followed by momentum.
+	if ((phase & NSEventPhaseCancelled) || (momentum & (NSEventPhaseEnded | NSEventPhaseCancelled)))
+		self.gestureTarget = LuaScrollGestureUndecided;
+
+	if (target == LuaScrollGestureParent) {
+		if (pending) [parent scrollWheel:pending];
+		[parent scrollWheel:event];
+	} else {
+		if (pending) [super scrollWheel:pending];
+		[super scrollWheel:event];
+	}
 }
 - (void)setFrameSize:(NSSize)size {
 	// Unflipped stack documents read from the top. Preserve that reading position
@@ -65,6 +104,8 @@ static int bridge_test_scroll_wheel(lua_State *L) {
 	CGScrollEventUnit unit = lua_toboolean(L, 4) ? kCGScrollEventUnitLine : kCGScrollEventUnitPixel;
 	CGEventRef cgEvent = CGEventCreateScrollWheelEvent(NULL, unit,
 		2, vertical, horizontal);
+	CGEventSetIntegerValueField(cgEvent, kCGScrollWheelEventScrollPhase, luaL_optinteger(L, 5, 0));
+	CGEventSetIntegerValueField(cgEvent, kCGScrollWheelEventMomentumPhase, luaL_optinteger(L, 6, 0));
 	NSEvent *event = [NSEvent eventWithCGEvent:cgEvent];
 	CFRelease(cgEvent);
 	__block NSScrollView *receiver = nil;

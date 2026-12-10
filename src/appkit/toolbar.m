@@ -4,6 +4,7 @@ static const char kToolbarFieldDelegateKey;
 static const char kToolbarContentKey;
 static const char kToolbarValidateKey;
 static void toolbar_size_content(NSView *view);
+static void lua_menu_fill_from_stack(lua_State *L, NSMenu *menu);
 static NSURLSessionDataTask *load_async_image(NSURL *url, void (^completion)(NSImage *));
 
 @interface LuaShareToolbarItem : NSSharingServicePickerToolbarItem <NSSharingServicePickerToolbarItemDelegate>
@@ -173,13 +174,33 @@ static void toolbar_button_apply(NSToolbarItem *ti, NSDictionary *item) {
 	}
 }
 
+static void toolbar_menu_apply(NSMenuToolbarItem *toolbarItem, NSDictionary *item) {
+	toolbarItem.label = item[@"label"] ?: toolbarItem.itemIdentifier;
+	toolbarItem.paletteLabel = toolbarItem.label;
+	toolbarItem.toolTip = item[@"tooltip"];
+	NSString *symbol = item[@"icon"];
+	if (symbol.length) toolbarItem.image = [NSImage imageWithSystemSymbolName:symbol accessibilityDescription:toolbarItem.label];
+	toolbarItem.menu = item[@"menu"];
+	toolbarItem.showsIndicator = NO;
+	toolbarItem.autovalidates = NO;
+}
+
 static void toolbar_group_apply(LuaToolbarItemGroup *group, NSDictionary *description) {
-	NSMutableDictionary<NSString *, LuaToolbarItem *> *previous = [NSMutableDictionary dictionary];
-	for (LuaToolbarItem *item in group.subitems) previous[item.itemIdentifier] = item;
+	NSMutableDictionary<NSString *, NSToolbarItem *> *previous = [NSMutableDictionary dictionary];
+	for (NSToolbarItem *item in group.subitems) previous[item.itemIdentifier] = item;
 	NSMutableArray<NSToolbarItem *> *items = [NSMutableArray array];
 	for (NSDictionary *item in description[@"subitems"]) {
 		NSString *identifier = item[@"id"];
-		LuaToolbarItem *child = previous[identifier] ?: [[LuaToolbarItem alloc] initWithItemIdentifier:identifier];
+		NSToolbarItem *existing = previous[identifier];
+		if (item[@"menu"]) {
+			NSMenuToolbarItem *child = [existing isKindOfClass:NSMenuToolbarItem.class]
+				? (NSMenuToolbarItem *)existing : [[NSMenuToolbarItem alloc] initWithItemIdentifier:identifier];
+			toolbar_menu_apply(child, item);
+			[items addObject:child];
+			continue;
+		}
+		LuaToolbarItem *child = [existing isKindOfClass:LuaToolbarItem.class]
+			? (LuaToolbarItem *)existing : [[LuaToolbarItem alloc] initWithItemIdentifier:identifier];
 		child.target = item[@"actionReg"] ? [LuaButtonTarget shared] : nil;
 		child.action = item[@"actionReg"] ? @selector(onAction:) : NULL;
 		toolbar_button_apply(child, item);
@@ -301,6 +322,11 @@ static BOOL page_item_is_leading(NSDictionary *item) {
 				share.autovalidates = NO;
 				toolbar_share_apply(share, item);
 				return share;
+			}
+			if (item[@"menu"]) {
+				NSMenuToolbarItem *menuItem = [[NSMenuToolbarItem alloc] initWithItemIdentifier:identifier];
+				toolbar_menu_apply(menuItem, item);
+				return menuItem;
 			}
 			NSView *content = item[@"view"];
 			NSToolbarItem *ti = item[@"subitems"]
@@ -479,6 +505,13 @@ static NSMutableArray<NSDictionary *> *toolbar_items_from_lua(lua_State *L, int 
 		lua_getfield(L, item, "view");
 		if (!lua_isnil(L, -1)) dict[@"view"] = check_view(L, -1);
 		lua_pop(L, 1);
+		lua_getfield(L, item, "menuItems");
+		if (lua_istable(L, -1)) {
+			NSMenu *menu = [[NSMenu alloc] initWithTitle:dict[@"label"] ?: @""];
+			menu.autoenablesItems = NO;
+			lua_menu_fill_from_stack(L, menu);
+			dict[@"menu"] = menu;
+		} else lua_pop(L, 1);
 		lua_getfield(L, item, "subitems");
 		if (lua_istable(L, -1)) dict[@"subitems"] = toolbar_items_from_lua(L, -1);
 		lua_pop(L, 1);
@@ -585,6 +618,7 @@ static int bridge_NSWindow_updateToolbar(lua_State *L) {
 		for (NSToolbarItem *installed in window.toolbar.items) {
 			if (![installed.itemIdentifier isEqualToString:identifier]) continue;
 			if ([installed isKindOfClass:LuaToolbarItemGroup.class]) toolbar_group_apply((LuaToolbarItemGroup *)installed, item);
+			else if ([installed isKindOfClass:NSMenuToolbarItem.class]) toolbar_menu_apply((NSMenuToolbarItem *)installed, item);
 			else if ([installed isKindOfClass:LuaShareToolbarItem.class]) toolbar_share_apply((LuaShareToolbarItem *)installed, item);
 			else if ([installed isKindOfClass:LuaToolbarItem.class]) toolbar_button_apply(installed, item);
 		}

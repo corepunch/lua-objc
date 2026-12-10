@@ -491,6 +491,7 @@ static int bridge_AppKitControls_menu(lua_State *L) {
 	const char *systemImage = luaL_optstring(L, 3, "");
 	CGFloat symbolSize = (CGFloat)luaL_optnumber(L, 4, kDefaultSymbolPointSize);
 	const char *imagePath = luaL_optstring(L, 5, "");
+	CGFloat symbolRotation = luaL_optnumber(L, 6, 0);
 	if (symbolSize <= 0) return luaL_error(L, "menu symbolSize must be positive");
 	NSPopUpButton *button = [[NSPopUpButton alloc]
 		initWithFrame:NSZeroRect pullsDown:YES];
@@ -506,6 +507,25 @@ static int bridge_AppKitControls_menu(lua_State *L) {
 		buttonImage = [buttonImage imageWithSymbolConfiguration:
 			[NSImageSymbolConfiguration configurationWithPointSize:symbolSize
 				weight:NSFontWeightRegular]];
+	}
+	if (buttonImage && isfinite(symbolRotation) && symbolRotation != 0) {
+		NSImage *source = buttonImage;
+		CGFloat radians = symbolRotation * M_PI / 180;
+		NSSize bounds = NSMakeSize(
+			ceil(fabs(cos(radians)) * source.size.width + fabs(sin(radians)) * source.size.height),
+			ceil(fabs(sin(radians)) * source.size.width + fabs(cos(radians)) * source.size.height));
+		buttonImage = [NSImage imageWithSize:bounds flipped:NO drawingHandler:^BOOL(NSRect rect) {
+			[NSGraphicsContext saveGraphicsState];
+			NSAffineTransform *transform = [NSAffineTransform transform];
+			[transform translateXBy:NSMidX(rect) yBy:NSMidY(rect)];
+			[transform rotateByDegrees:symbolRotation];
+			[transform concat];
+			[source drawAtPoint:NSMakePoint(-source.size.width / 2, -source.size.height / 2)
+				fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1];
+			[NSGraphicsContext restoreGraphicsState];
+			return YES;
+		}];
+		buttonImage.template = source.isTemplate;
 	}
 	[button itemAtIndex:0].image = buttonImage;
 	if (buttonImage && !title[0]) {

@@ -22,9 +22,9 @@ function Tab:finish(rows, message)
 	self.state = message and "error" or (#self.rows > 0 and "results" or "empty")
 end
 
-function Tab:suggestions(currentID)
+function Tab:suggestions(currentID, source)
 	local rows = {}
-	for _, row in ipairs(self.rows) do
+	for _, row in ipairs(source or self.rows) do
 		if row.id ~= currentID then table.insert(rows, row) end
 		if #rows == SUGGESTION_LIMIT then break end
 	end

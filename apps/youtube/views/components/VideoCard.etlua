@@ -7,8 +7,11 @@
 	</VStack>
 </Button>
 <% if menuAction then %>
-<Menu id="videoMenu-<%= video.id %>" systemImage="ellipsis" style="plain" accessibilityLabel="More actions for <%= video.title %>">
+<VStack height="@cardFooterHeight" alignment="trailing" spacing="0">
+<Menu id="videoMenu-<%= video.id %>" systemImage="ellipsis" symbolRotation="90" style="plain" accessibilityLabel="More actions for <%= video.title %>">
 	<MenuItem title="<%= menuTitle %>" action="<%= menuAction %>-<%= video.id %>" disabled="<%= busy %>" />
 </Menu>
+<Spacer />
+</VStack>
 </ZStack>
 <% end %>

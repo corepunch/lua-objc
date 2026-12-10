@@ -2,5 +2,5 @@
 	help="Browse YouTube videos" width="@brandWidth" height="@brandHeight" flexShrink="0">
 	<Image path="apps/youtube/assets/developed-with-youtube-dark.png"
 		darkPath="apps/youtube/assets/developed-with-youtube-light.png"
-		contentMode="fill" width="@brandWidth" height="@brandHeight" />
+		contentMode="fit" width="@brandWidth" height="@brandHeight" />
 </Button>

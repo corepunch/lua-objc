@@ -29,29 +29,29 @@ function Discovery:recommendations(currentId)
 	local ranked = {}
 	for _, video in ipairs(videos) do
 		if video.videoId ~= currentId and not excluded[video.videoId] then
-			local score, reason = 0, "From the discovery catalog"
-			if subscribed[video.channelId] then score, reason = 4, "From a subscribed channel"
-			elseif likedChannels[video.channelId] then score, reason = 3, "More from a channel you liked"
-			elseif interests[video.category] then score, reason = 2, "Matches your interest: " .. video.category
-			elseif watchedChannels[video.channelId] then score, reason = 1, "From a channel you watched" end
-			local item = {}
-			for key, value in pairs(video) do item[key] = value end
-			item.id = video.videoId
-			item.score, item.reason = score, reason
-			table.insert(ranked, item)
+			local score = 0
+			if subscribed[video.channelId] then score = 4
+			elseif likedChannels[video.channelId] then score = 3
+			elseif interests[video.category] then score = 2
+			elseif watchedChannels[video.channelId] then score = 1 end
+			table.insert(ranked, {video = video, score = score})
 		end
 	end
 	table.sort(ranked, function(a, b)
 		if a.score ~= b.score then return a.score > b.score end
-		if a.publishedAt ~= b.publishedAt then return a.publishedAt > b.publishedAt end
-		return a.id < b.id
+		if a.video.publishedAt ~= b.video.publishedAt then return a.video.publishedAt > b.video.publishedAt end
+		return a.video.videoId < b.video.videoId
 	end)
 	local rows, counts = {}, {}
-	for _, video in ipairs(ranked) do
+	for _, candidate in ipairs(ranked) do
+		local video = candidate.video
 		local count = counts[video.channelId] or 0
 		if count < LIMIT.perChannel then
 			counts[video.channelId] = count + 1
-			table.insert(rows, video)
+			local item = {}
+			for key, value in pairs(video) do item[key] = value end
+			item.id = video.videoId
+			table.insert(rows, item)
 			if #rows == LIMIT.videos then break end
 		end
 	end

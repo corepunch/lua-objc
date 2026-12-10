@@ -1,0 +1,14 @@
+<VStack id="sourceFooter" spacing="0" maxWidth="infinity" background="@contentBackground">
+	<Divider />
+	<HStack spacing="@headingPadding" alignment="center" maxWidth="infinity">
+		<VStack spacing="@metadataSpacing" alignment="leading">
+			<Label text="App © 2026 Igor Chernakov" size="11" color="secondaryLabel" />
+			<HStack spacing="@headingPadding">
+				<Link id="youtubeTerms" title="Terms" accessibilityLabel="YouTube Terms of Service" url="https://www.youtube.com/t/terms" />
+				<Link id="googlePrivacy" title="Google Privacy" accessibilityLabel="Google Privacy Policy" url="https://policies.google.com/privacy" />
+			</HStack>
+		</VStack>
+		<Spacer />
+		<%- partial("YouTubeAttribution.etlua", {}) %>
+	</HStack>
+</VStack>

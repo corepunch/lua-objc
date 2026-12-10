@@ -20,13 +20,17 @@ local scroll = tab.results.refs.pageScroll
 scroll:layout(scroll.frame.size.width)
 t.assertEqual(tab.pages.frame.size.height, window.contentView.frame.size.height,
 	"the content pane extends behind the window toolbar")
+local footer = assert(tab.results.refs.sourceFooter)
 t.assertEqual(scroll.frame.size.height, tab.pages.frame.size.height,
-	"the native scroll view fills the content pane")
+	"the native scroll view fills the content pane instead of reserving a status bar")
+t.assertEqual(footer.superview, scroll.documentView, "the footer belongs to the scrolling document")
+local footerAtTop = footer.frameInWindow.origin.y
 t.expect(window.contentLayoutRect.size.height < scroll.frame.size.height,
 	"the scroll view reaches beyond the toolbar safe area")
 t.expect(scroll.documentView.frame.size.height > scroll.contentSize.height, "the fixture can scroll")
 scroll:scrollTo("bottom", false)
 local bottom = scroll.contentView.bounds.origin.y
+t.expect(math.abs(footer.frameInWindow.origin.y - footerAtTop) > 20, "the footer moves when the document scrolls")
 scroll:scrollTo("top", false)
 t.expect(scroll.contentView.bounds.origin.y > bottom, "the feed scrolls back to its beginning")
 scroll:layout(scroll.frame.size.width)
@@ -56,10 +60,10 @@ native._runLoopTick(0.001)
 t.assertEqual(topClearance(), toolbarHeight, "completion keeps the heading in the same position")
 local title, feed = window.title, tab.results.refs.pageScroll
 tab.actions.account()
-t.expect(tab.featureSheetRefs.accountHost ~= nil, "account controls open in a native sheet")
+t.expect(app.settings and app.settings.window.title == "Settings", "account opens the native Settings window")
 t.assertEqual(window.title, title, "opening account does not replace the media page title")
 t.assertEqual(tab.results.refs.pageScroll, feed, "opening account preserves the feed and its scroll position")
-tab.featureSheetActions.cancel()
-t.expect(not tab.accountPage, "closing account returns to the underlying feed")
+app.settings.window:close()
+t.assertEqual(tab.results.refs.pageScroll, feed, "closing Settings leaves the underlying feed in place")
 window:close()
 os.exit(t.summary() and 0 or 1)

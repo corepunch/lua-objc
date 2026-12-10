@@ -5,7 +5,12 @@
 	<Toolbar>
 		<%- partial("../components/ToolbarNavigation.etlua") %>
 		<% if watching then %>
-		<%- partial("../components/WatchToolbar.etlua", {liked = liked, disliked = disliked, shareURL = shareURL}) %>
+		<%- partial("../components/WatchToolbar.etlua", watchData) %>
+		<% elseif featureChrome then %>
+		<%- partial("../components/FeatureToolbar.etlua", featureChrome) %>
+		<% elseif history then %>
+		<ToolbarSpacer />
+		<ToolbarItem id="clearHistory" label="Clear History…" tooltip="Clear History…" icon="trash" action="clearHistory" />
 		<% elseif searching then %>
 		<ToolbarItem id="youtubeSearch" placement="principal" label="Search YouTube">
 			<SearchField id="query" placeholder="Search YouTube" accessibilityLabel="Search YouTube"

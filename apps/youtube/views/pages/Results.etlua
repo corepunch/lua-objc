@@ -2,24 +2,17 @@
 <%- partial("Features.etlua", featureData) %>
 <% elseif state == "results" then %>
 <ContentPage>
+	<% if sections[1] or refreshing then %>
 	<HStack spacing="@cardSpacing" alignment="center" maxWidth="infinity">
 		<% if sections[1] then %>
 		<%- partial("../components/CategoryHeading.etlua", {section = sections[1]}) %>
-		<Spacer />
-		<% elseif searching then %>
-		<Label id="resultsHeading" text="<%= heading %>" size="@headingSize" weight="semibold" truncation="tail"
-			maxWidth="infinity" flexShrink="1" />
-		<% else %>
-		<Spacer />
 		<% end %>
+		<Spacer />
 		<% if refreshing then %>
 		<ProgressView indeterminate="true" controlSize="small" accessibilityLabel="Updating subscriptions" />
 		<% end %>
-		<% if history then %>
-		<Button title="Clear History…" style="bordered" action="clearHistory" />
-		<% end %>
-		<%- partial("../components/YouTubeAttribution.etlua", {}) %>
 	</HStack>
+	<% end %>
 	<% if notice then %>
 	<Label text="<%= notice %>" color="secondaryLabel" lines="0" maxWidth="infinity" />
 	<% end %>
@@ -45,31 +38,24 @@
 	</LazyVGrid>
 	<% end %>
 </ContentPage>
-<% else %>
-<VStack padding="@contentPadding" alignment="center" maxWidth="infinity" maxHeight="infinity">
-	<Spacer />
-	<% if state == "loading" then %>
-	<ProgressView indeterminate="true" accessibilityLabel="Loading videos" />
-	<% elseif state == "empty" then %>
-	<% if history then %>
-	<ContentUnavailable title="No Watch History" systemImage="clock"
-		description="Videos opened in Video Browser appear here." />
-	<% elseif bookmarks then %>
-	<ContentUnavailable title="No Bookmarks" systemImage="bookmark"
-		description="Choose Bookmark in the Video menu while watching." />
-	<% elseif subscriptions then %>
-	<ContentUnavailable title="No Subscription Uploads" systemImage="play.rectangle.on.rectangle"
-		description="New videos from channels you subscribe to will appear here." />
-	<% elseif browse then %>
-	<ContentUnavailable title="<%= categoryPage and ('No videos in ' .. heading) or 'No Popular Videos' %>" systemImage="film" description="YouTube has no videos in these charts right now." />
-	<% else %>
-	<ContentUnavailable title="No Videos Found" systemImage="magnifyingglass"
-		description="Try a different search term." />
-	<% end %>
-	<% elseif state == "error" then %>
-	<ContentUnavailable title="<%= subscriptions and 'Subscriptions Unavailable' or browse and 'YouTube Unavailable' or 'Search Unavailable' %>" systemImage="exclamationmark.triangle"
-		description="<%= message %>" />
-	<% end %>
-	<Spacer />
-</VStack>
+<% elseif state == "loading" then %>
+<%- partial("../components/PageStatus.etlua", {loading = "Loading videos"}) %>
+<% elseif state == "empty" then %>
+<% local title, symbol, description = "No Videos Found", "magnifyingglass", "Try a different search term."
+if history then
+	title, symbol, description = "No Watch History", "clock", "Videos opened in Video Browser appear here."
+elseif bookmarks then
+	title, symbol, description = "No Bookmarks", "bookmark", "Choose Bookmark in the Video menu while watching."
+elseif subscriptions then
+	title, symbol, description = "No Subscription Uploads", "play.rectangle.on.rectangle",
+		"New videos from channels you subscribe to will appear here."
+elseif browse or categoryPage then
+	title, symbol, description = categoryPage and ("No videos in " .. heading) or "No Popular Videos",
+		"film", "YouTube has no videos in these charts right now."
+end %>
+<%- partial("../components/PageStatus.etlua", {title = title, symbol = symbol, description = description}) %>
+<% elseif state == "error" then %>
+<%- partial("../components/PageStatus.etlua", {title = subscriptions and "Subscriptions Unavailable"
+	or (browse or categoryPage) and "YouTube Unavailable" or "Search Unavailable",
+	symbol = "exclamationmark.triangle", description = message}) %>
 <% end %>

@@ -1177,6 +1177,7 @@ local TAG_SCHEMA = {
 			cornerRadius = "num",
 			style = "str",
 			symbolSize = "num",
+			symbolRotation = "num",
 			accessibilityLabel = "str",
 		},
         collect = function(props, children)
@@ -1669,6 +1670,12 @@ local TAG_SCHEMA = {
                 error("xml: <ToolbarItem> accepts at most one view child")
             end
         end,
+    },
+    ToolbarMenu = {
+        kind = "record",
+        flag = "__toolbarItem",
+        props = {id = "str", label = "str", icon = "str", tooltip = "str", placement = "str"},
+        collect = function(props, children) props.menuItems = children end,
     },
     ToolbarItemGroup = {
         kind = "record",

@@ -1,4 +1,20 @@
 <ToolbarSpacer />
+<ToolbarItemGroup id="watchLibrary" label="Channel and Playlist">
+	<% if channelId then %>
+	<ToolbarItem id="watchChannel" label="Open Channel" tooltip="Open Channel" icon="person.crop.circle" action="channel" />
+	<ToolbarItem id="watchSubscribe" label="<%= subscribed and 'Unsubscribe' or 'Subscribe' %>"
+		tooltip="<%= subscribed and 'Unsubscribe' or 'Subscribe' %>" icon="<%= subscribed and 'bell.fill' or 'bell.badge' %>"
+		action="subscribe" validate="canSubscribe" />
+	<% end %>
+	<ToolbarMenu id="watchSave" label="Add to Playlist" tooltip="Add to Playlist" icon="text.badge.plus">
+		<MenuItem title="Watch Later" checked="<%= watchLaterSaved %>" action="watchLater" disabled="<%= libraryBusy %>" />
+		<% for _, playlist in ipairs(savePlaylists) do %>
+		<MenuItem title="<%= playlist.name %>" checked="<%= playlist.saved %>" action="save-to-<%= playlist.id %>" disabled="<%= libraryBusy %>" />
+		<% end %>
+		<Separator />
+		<MenuItem title="New Playlist…" systemImage="plus" action="newVideoPlaylist" disabled="<%= libraryBusy %>" />
+	</ToolbarMenu>
+</ToolbarItemGroup>
 <ToolbarItemGroup id="rating" label="Video Rating">
 	<ToolbarItem id="like" label="<%= liked and 'Remove Like' or 'Like' %>"
 		icon="<%= liked and 'hand.thumbsup.fill' or 'hand.thumbsup' %>" action="like" validate="canRate" />

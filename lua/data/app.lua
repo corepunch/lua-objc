@@ -143,11 +143,14 @@ function App.backend(spec)
 	end
 	local client = Client.new({endpoint = endpoint, project = project, http = ns.http, decode = ns.json_parse})
 	local entry = "appwrite." .. project
-	local account = Account.new(client, {
+	-- The host can provide its own protected session store instead of
+	-- using the default Keychain-backed storage.
+	local secrets = spec.secrets or {
 		read = function() return ns.Credentials.get(entry) end,
 		write = function(secret) return ns.Credentials.set(entry, secret) end,
 		remove = function() return ns.Credentials.remove(entry) end,
-	})
+	}
+	local account = Account.new(client, secrets)
 	return Backend.new({client = client, account = account, database = spec.database, provision = provision})
 end
 

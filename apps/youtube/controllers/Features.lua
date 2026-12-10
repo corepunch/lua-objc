@@ -182,13 +182,13 @@ end
 
 function Features:show(tab, page, id, channel)
 	Model.bind(self.options.store)
-	self.options.back(tab)
+	self.options.hideVideo(tab)
 	tab.page:cancel()
 	self:cancel(tab)
+	if page == "channel" and (channel or id ~= tab.featureId) then tab.featureChannel = channel end
 	tab.featurePage, tab.featureId = page, id
 	tab.featureError, tab.featureNotice, tab.featureRows = nil, nil, {}
 	tab.featureRename = nil
-	if channel then tab.featureChannel = channel end
 	tab.featureState = self.error and "error" or self.ready and "results" or "loading"
 	if not self.ready then tab.featureError = self.error; return self:render(tab) end
 	local pending = {}
@@ -304,15 +304,15 @@ function Features:render(tab)
 	local playlists = page == "playlists" and Playlists:select({kind = "playlist"}, {order = "name asc"}) or {}
 	local groups = page == "channels" and Groups:select(nil, {order = "name asc"}) or {}
 	for _, item in ipairs(playlists) do
-		actions["playlist-" .. item.id] = function() self:show(tab, "playlist", item.id) end
+		actions["playlist-" .. item.id] = function() self.options.navigateFeature(tab, "playlist", item.id) end
 	end
 	for _, item in ipairs(groups) do
-		actions["group-" .. item.id] = function() self:show(tab, "groupFeed", item.id) end
+		actions["group-" .. item.id] = function() self.options.navigateFeature(tab, "groupFeed", item.id) end
 		actions["edit-" .. item.id] = function() self:openGroup(tab, item) end
 	end
 	for _, row in ipairs(rows) do
 		if page == "channels" then
-			actions["channel-" .. row.id] = function() self:show(tab, "channel", row.id, row) end
+			actions["channel-" .. row.id] = function() self.options.navigateFeature(tab, "channel", row.id, row) end
 		else
 			actions["play-" .. row.id] = function() self.options.play(row, tab) end
 			actions["dismiss-" .. row.id] = function() self:write(tab, "dismissal", row.id, true) end
@@ -340,16 +340,15 @@ function Features:render(tab)
 		end
 	end
 	local data = {featurePage = page, heading = title, rows = rows,
-		playlist = playlist, playlists = playlists, groups = groups, channel = tab.featureChannel,
+		playlist = page == "playlist" and playlist or nil, playlists = playlists, groups = groups,
+		hasGroup = group ~= nil, channel = page == "channel" and tab.featureChannel or nil,
 		subscribed = tab.featureChannel and self.options.channels()[tab.featureChannel.id] == true,
 		state = tab.featureState, message = tab.featureError or self.error, notice = tab.featureNotice,
 		canUndoRemoval = undo ~= nil, videoAction = videoAction, videoActionTitle = videoActionTitle,
 		busy = tab.featureBusy == true, actions = actions}
 	tab.results:update({featurePage = page, featureData = data, actions = actions})
 	tab.searching = false
-	tab.window:updateToolbar(tab.browseItems)
-	tab.window.titleVisibility = 1
-	tab.window.title, tab.window.subtitle = title, ""
+	self.options.showChrome(tab, title, data)
 	tab.navigation:select(page == "playlist" and "playlists"
 		or (page == "groupFeed" or page == "channel") and "channels" or page)
 end

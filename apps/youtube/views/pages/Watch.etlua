@@ -5,9 +5,10 @@
 				scrollDisabled="true" allowsBackForwardNavigation="false" suspendsMediaWhenHidden="true" maxWidth="infinity" maxHeight="infinity" />
 		</VStack>
 		<VStack padding="@pagePadding" spacing="@headingPadding" alignment="leading" maxWidth="infinity">
-			<VStack id="footer" spacing="0" maxWidth="infinity" />
+			<VStack id="footer" hidden="true" spacing="0" maxWidth="infinity" />
 			<VStack id="suggestions" maxWidth="infinity" />
 			<VStack id="watchDetails" maxWidth="infinity" />
+			<%- partial("../components/SourceFooter.etlua", {}) %>
 		</VStack>
 	</VStack>
 </ScrollView>

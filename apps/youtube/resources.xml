@@ -1,7 +1,7 @@
 <Resources>
 	<Color id="contentBackground" value="windowBackground|#121212" />
-	<Number id="brandWidth" value="200" />
-	<Number id="brandHeight" value="40" />
+	<Number id="brandWidth" value="195" />
+	<Number id="brandHeight" value="39" />
 	<Number id="windowWidth" value="1000" />
 	<Number id="windowHeight" value="660" />
 	<Number id="minimumWindowWidth" value="620" />
@@ -20,7 +20,6 @@
 	<Number id="thumbnailCornerRadius" value="5" />
 	<Number id="cardFooterHeight" value="57" />
 	<Number id="gridFooterHeight" value="63" />
-	<Number id="featureFooterHeight" value="82" />
 	<Number id="cardSpacing" value="6" />
 	<Number id="videoMenuSpace" value="30" />
 	<Number id="metadataSpacing" value="2" />

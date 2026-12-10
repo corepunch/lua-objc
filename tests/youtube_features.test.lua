@@ -17,6 +17,7 @@ store["catalog-videos"] = {
 	video("M7lc1UVf-VE", "subscribed", "News"), video("jNQXAC9IVRw", "interested", "Education"),
 	video("aqz-KE-bpKQ", "watched", "Gaming"), video("aaaaaaaaaaa", "dismissed", "Education"),
 	video("bbbbbbbbbbb", "disliked", "Education"), video("ccccccccccc", "liked", "Music"),
+	video("ddddddddddd", "neutral", "News", "2026-12-02T00:00:00Z"),
 }
 store.subscriptions = {{channelId = "subscribed"}}
 store["video-ratings"] = {{videoId = "bbbbbbbbbbb", rating = "dislike"}, {videoId = "ccccccccccc", rating = "like"}}
@@ -24,15 +25,16 @@ store["video-dismissals"] = {{videoId = "aaaaaaaaaaa"}}
 store.preferences = {{historyEnabled = false, interests = {"Education"}}}
 store["watch-events"] = {{videoId = "aqz-KE-bpKQ", channelId = "watched"}}
 local recommended = Discovery:recommendations()
-t.assertEqual(#recommended, 4, "dismissed and disliked videos are excluded")
-t.assertEqual(recommended[1].id, "M7lc1UVf-VE")
-t.assertEqual(recommended[2].reason, "More from a channel you liked")
+t.assertEqual(#recommended, 5, "dismissed and disliked videos are excluded")
+t.assertEqual(recommended[1].id, "M7lc1UVf-VE", "subscribed channels rank first")
+t.assertEqual(recommended[2].id, "ccccccccccc", "liked channels rank before interests")
 t.assertEqual(recommended[3].id, "jNQXAC9IVRw", "a short video is not filtered")
-t.assertEqual(recommended[4].reason, "From the discovery catalog", "history is ignored without consent")
+t.assertEqual(recommended[4].id, "ddddddddddd", "recent uploads outrank watch history without consent")
 store.preferences[1].historyEnabled = true
-t.assertEqual(Discovery:recommendations()[4].reason, "From a channel you watched")
-t.assertEqual(#Discovery:recommendations("M7lc1UVf-VE"), 3, "the playing video is excluded")
-t.expect(store["catalog-videos"][1].reason == nil, "recommendations do not mutate catalog records")
+t.assertEqual(Discovery:recommendations()[4].id, "aqz-KE-bpKQ", "watch history affects ranking only after opt-in")
+t.assertEqual(#Discovery:recommendations("M7lc1UVf-VE"), 4, "the playing video is excluded")
+t.expect(recommended[1].reason == nil and recommended[1].score == nil, "ranking metadata is not exposed to the UI")
+t.expect(store["catalog-videos"][1].id == "video-M7lc1UVf-VE", "recommendations do not mutate catalog records")
 store["catalog-videos"] = {}
 for index = 1, 10 do table.insert(store["catalog-videos"], video(string.format("%011d", index), "one", "News")) end
 t.assertEqual(#Discovery:recommendations(), 3, "one channel cannot fill discovery")
@@ -99,14 +101,20 @@ t.expect(app.features.ready, "the private feature tables load with the account")
 t.assertEqual(#commands, 0, "launch does not fetch a discovery catalog or upload history")
 tab.actions.forYou()
 t.assertEqual(tab.featureState, "results")
-t.assertEqual(tab.featureRows[1].reason, "From a subscribed channel")
-t.expect(tab.results.refs.featureHeading ~= nil and tab.results.refs.featureVideos ~= nil, "discovery renders its heading and grid")
+t.assertEqual(tab.featureRows[1].id, sample.id)
+t.expect(tab.results.refs.featureHeading == nil and tab.results.refs.featureVideos ~= nil, "discovery only renders the grid")
+t.expect(tab.results.refs.youtubeAttribution ~= nil, "discovery keeps YouTube attribution as before")
+local function toolbarItem(id)
+	for _, item in ipairs(tab.window.toolbar.items) do
+		if item.itemIdentifier == id then return item end
+	end
+end
 local function imageIn(view)
 	if view.className == "LuaAsyncImageView" then return view end
 	for _, child in ipairs(view.subviews) do local found = imageIn(child); if found then return found end end
 end
 local function overlayIn(view)
-	if view.className == "LuaPushButton" then return view end
+	if view.className == "NSPopUpButton" then return view end
 	for _, child in ipairs(view.subviews) do local found = overlayIn(child); if found then return found end end
 end
 for _, width in ipairs({620, 1000, 1500}) do
@@ -117,10 +125,12 @@ for _, width in ipairs({620, 1000, 1500}) do
 		"feature actions reserve footer space without collapsing or distorting thumbnails")
 	t.expect(image.frame.size.height > 0)
 	local overlay = assert(overlayIn(tab.results.refs.featureVideos))
+	local icon = assert(overlay.image)
+	t.expect(icon.size.height > icon.size.width, "More has a vertical ellipsis")
 	local buttonFrame, imageFrame = overlay.frameInWindow, image.frameInWindow
 	t.expect(buttonFrame.origin.x >= imageFrame.origin.x and buttonFrame.origin.x + buttonFrame.size.width <= imageFrame.origin.x + imageFrame.size.width
-		and buttonFrame.origin.y >= imageFrame.origin.y and buttonFrame.origin.y + buttonFrame.size.height <= imageFrame.origin.y + imageFrame.size.height,
-		"dismiss action stays inside the thumbnail")
+		and buttonFrame.origin.y + buttonFrame.size.height <= imageFrame.origin.y,
+		"More sits in the metadata row, below the thumbnail")
 end
 t.assertEqual(tab.navigation.selected, "forYou")
 tab.actions.watchLater()
@@ -128,26 +138,24 @@ t.assertEqual(tab.featureRows[1].id, sample.id)
 t.assertEqual(videoRequests[1][1], sample.id, "saved IDs are hydrated with current YouTube data")
 app:play(sample, tab)
 t.expect(tab.watching)
-t.expect(tab.player.footer.refs.channelLink ~= nil, "the channel opens a native page")
+t.expect(toolbarItem("watchLibrary").subitems[1].itemIdentifier == "watchChannel", "the channel opens from the native toolbar")
 t.assertEqual(commands[#commands].kind, "catalog", "opening a video does not upload history without consent")
-tab.player.actions.openPlaylistPicker()
-t.expect(tab.featureSheetRefs.playlistPicker ~= nil, "the playlist selector lives in a native sheet")
-t.expect(tab.featureSheet.size.height < 180, "the playlist picker does not reserve unused vertical space")
-tab.featureSheetActions.confirm()
+t.expect(toolbarItem("watchLibrary").subitems[3].menu ~= nil, "playlist actions share the native toolbar group")
+app:watchToolbarData(tab.player).actions["save-to-lessons"]()
 t.assertEqual(commands[#commands].kind, "playlist-item")
-t.assertEqual(commands[#commands].value.playlistId, "lessons", "the sheet saves into the chosen playlist")
+t.assertEqual(commands[#commands].value.playlistId, "lessons", "the Save menu sends the chosen playlist")
 tab.player.actions.watchLater()
 t.assertEqual(commands[#commands].kind, "watch-later")
 t.assertEqual(commands[#commands].value, false, "removing an existing Watch Later item sends false, not an object")
 app:backFromVideo(tab)
 t.assertEqual(tab.featurePage, "watchLater", "Back returns to the originating library page")
 t.assertEqual(#tab.featureRows, 0, "the removed saved video disappears")
-app.features:openPreferences(tab)
-t.expect(tab.featureSheetRefs.historyOptIn ~= nil, "discovery preferences are presented as a sheet")
+app:openSettings()
+t.expect(app.settings.template.refs.historyOptIn ~= nil, "discovery preferences live in Settings")
 local beforeCancel = #commands
-tab.featureSheetActions.historyPersonalization(true)
-tab.featureSheetActions.cancel()
-t.assertEqual(#commands, beforeCancel, "canceling preferences does not save the draft")
+app.settings.actions.historyPersonalization(true)
+app.settings.window:close()
+t.assertEqual(#commands, beforeCancel, "closing Settings does not save an unconfirmed draft")
 t.assertEqual(tab.featurePage, "watchLater", "preferences do not replace the media page")
 app.features:write(tab, "preferences", nil, {historyEnabled = true, interests = {"Education"}})
 app.features:saveHistory(sample, tab.window)
@@ -162,7 +170,7 @@ t.expect(tab.featureSheetRefs.nameField ~= nil, "playlist creation uses a native
 t.expect(tab.featureSheet.size.height < 180, "a one-field playlist popup does not reserve unused vertical space")
 tab.featureSheetActions.cancel()
 app.features:show(tab, "playlist", "lessons")
-t.expect(tab.results.refs.renamePlaylist ~= nil, "rename is an icon on the playlist page")
+t.expect(toolbarItem("editLibraryItem") ~= nil, "rename is a native toolbar action")
 tab.results.actions.renamePlaylist()
 t.expect(tab.featureSheetRefs.nameField ~= nil, "rename opens a native sheet")
 t.expect(tab.featureSheet.size.height < 180, "rename remains a compact one-field popup")
@@ -175,14 +183,7 @@ for _, width in ipairs({620, 1000, 1500}) do
 	tab.window.size = ns.Size(width, 800)
 	tab.actions.playlists()
 	native._appkitLayout(tab.window)
-	local content, pane = tab.results.refs.featureStatus.frameInWindow, tab.results.refs.featureStatusPane.frameInWindow
-	t.expect(math.abs((content.origin.x + content.size.width / 2) - (pane.origin.x + pane.size.width / 2)) <= 1,
-		"the management prompt is horizontally centered in the visible pane")
-	t.expect(math.abs((content.origin.y + content.size.height / 2) - (pane.origin.y + pane.size.height / 2)) <= 1,
-		"the management prompt is vertically centered in the visible pane")
-	tab.results.actions.manageLibrary()
-	t.expect(tab.featureSheet ~= nil, "the centered button opens library management")
-	tab.featureSheetActions.cancel()
+	t.expect(tab.results.refs.libraryRows ~= nil and tab.featureSheet == nil, "library management stays inline")
 	app.features:show(tab, "forYou")
 	tab.featureState, tab.featureRows = "loading", {}
 	app.features:render(tab)
@@ -196,9 +197,8 @@ end
 app.features:write(tab, "playlist", nil, {name = "Tutorials"})
 t.assertEqual(remote.playlists[#remote.playlists].name, "Tutorials")
 tab.actions.channels()
-tab.results.actions.manageLibrary()
-local content = tab.featureSheetRefs.managementContent
-content:layout(tonumber(app.resources.managementSheetWidth) - 2 * tonumber(app.resources.pagePadding))
+local content = assert(tab.results.refs.libraryRows)
+native._appkitLayout(tab.window)
 local navigationRows = {}
 local function collectRows(view)
 	if view.className == "LuaContentButton" then table.insert(navigationRows, view) end
@@ -209,7 +209,6 @@ local first, second = navigationRows[1].subviews[1].subviews, navigationRows[2].
 t.assertEqual(first[1].frameInWindow.origin.x + first[1].frame.size.width / 2,
 	second[1].frameInWindow.origin.x + second[1].frame.size.width / 2, "different channel and group symbols share one center line")
 t.assertEqual(first[2].frameInWindow.origin.x, second[2].frameInWindow.origin.x, "channel and group labels share one leading edge")
-tab.featureSheetActions.cancel()
 app.features:show(tab, "groupFeed", "learning")
 tab.results.actions.editGroup()
 t.expect(tab.featureSheetRefs.nameField ~= nil, "group editing is presented as a sheet above its video grid")

@@ -1,57 +1,31 @@
 <% local management = featurePage == "playlists" or featurePage == "channels" %>
-<% local emptyVideos = state == "results" and not management and #rows == 0 %>
-<% if state == "loading" or state == "error" or emptyVideos then %>
-<VStack safeAreaPadding="top" maxWidth="infinity" maxHeight="infinity">
-<VStack id="featureStatusPane" padding="@contentPadding" alignment="center" maxWidth="infinity" maxHeight="infinity">
-	<% if emptyVideos and (featurePage == "playlist" or featurePage == "channel") then %>
-	<HStack spacing="@cardSpacing" alignment="center" maxWidth="infinity">
-		<Label text="<%= heading %>" size="@headingSize" weight="semibold" maxWidth="infinity" flexShrink="1" truncation="tail" />
-		<% if featurePage == "playlist" then %>
-		<Button id="renamePlaylist" systemImage="pencil" title="" action="renamePlaylist" help="Rename Playlist" accessibilityLabel="Rename Playlist" disabled="<%= busy %>" />
-		<Button systemImage="trash" title="" action="deletePlaylist" help="Delete Playlist" accessibilityLabel="Delete Playlist" disabled="<%= busy %>" />
-		<% else %>
-		<Button title="<%= subscribed and 'Unsubscribe' or 'Subscribe' %>" action="subscribeChannel" disabled="<%= busy %>" />
-		<% end %>
-	</HStack>
-	<% end %>
-	<% if canUndoRemoval and state == "results" then %>
-	<%- partial("../components/RemovalNotice.etlua", {busy = busy}) %>
-	<% end %>
-	<Spacer />
-	<% if state == "loading" then %>
-	<ProgressView id="featureStatus" indeterminate="true" accessibilityLabel="Loading <%= heading %>" />
-	<% elseif state == "error" then %>
-	<ContentUnavailable id="featureStatus" title="<%= heading %> Unavailable" systemImage="exclamationmark.triangle" description="<%= message %>">
-		<Button title="Retry" action="retryFeature" disabled="<%= busy %>" />
-	</ContentUnavailable>
-	<% else %>
-	<ContentUnavailable id="featureStatus" title="No Videos" systemImage="play.rectangle" description="<%= featurePage == 'forYou' and 'Choose your interests to discover videos.' or featurePage == 'channel' and 'This channel has no recent public uploads.' or 'Saved videos will appear here.' %>">
-		<% if featurePage == "forYou" then %><Button title="Discovery Preferences…" action="openPreferences" /><% end %>
-		<% if featurePage == "groupFeed" then %><Button title="Edit Group…" action="editGroup" /><% end %>
-	</ContentUnavailable>
-	<% end %>
-	<% if message and state ~= "error" then %><Label text="<%= message %>" color="systemRed" lines="0" maxWidth="infinity" /><% end %>
-	<Spacer />
-</VStack>
-</VStack>
+<% local empty = state == "results" and ((featurePage == "playlists" and #playlists == 0)
+	or (featurePage == "channels" and #rows == 0 and #groups == 0)
+	or (not management and #rows == 0)) %>
+<% if state == "loading" then %>
+<%- partial("../components/PageStatus.etlua", {loading = "Loading " .. heading}) %>
+<% elseif state == "error" then %>
+<%- partial("../components/PageStatus.etlua", {title = heading .. " Unavailable", symbol = "exclamationmark.triangle",
+	description = message, retry = true, busy = busy}) %>
+<% elseif empty then %>
+<% local title, symbol, description = "No Videos", "play.rectangle", "Saved videos will appear here."
+if featurePage == "playlists" then
+	title, symbol, description = "No Playlists", "list.bullet", "Create a playlist to collect videos."
+elseif featurePage == "channels" then
+	title, symbol, description = "No Subscribed Channels", "person.2", "Subscribe to a channel while watching a video to see it here."
+elseif featurePage == "watchLater" then
+	title, symbol, description = "No Watch Later Videos", "clock.badge.checkmark", "Save a video to Watch Later to find it here."
+elseif featurePage == "channel" then
+	description = "This channel has no recent public uploads."
+elseif featurePage == "groupFeed" then
+	title, symbol, description = "No Group Uploads", "play.rectangle.on.rectangle", "New videos from channels in this group will appear here."
+elseif featurePage == "forYou" then
+	description = "Choose your interests to discover videos."
+end %>
+<%- partial("../components/PageStatus.etlua", {title = title, symbol = symbol, description = description,
+	canUndoRemoval = canUndoRemoval, busy = busy, message = message, notice = notice, retry = message ~= nil}) %>
 <% else %>
 <ContentPage>
-	<HStack spacing="@cardSpacing" alignment="center" maxWidth="infinity">
-		<Label id="featureHeading" text="<%= heading %>" size="@headingSize" weight="semibold" maxWidth="infinity" flexShrink="1" lines="2" truncation="tail" />
-		<% if management then %>
-		<Button id="createLibraryItem" title="<%= featurePage == 'playlists' and 'New Playlist…' or 'New Group…' %>"
-			systemImage="plus" action="<%= featurePage == 'playlists' and 'createPlaylist' or 'createGroup' %>" disabled="<%= busy %>" />
-		<% end %>
-		<% if featurePage == "forYou" then %><Button systemImage="slider.horizontal.3" title="" action="openPreferences" help="Discovery Preferences" accessibilityLabel="Discovery Preferences" /><% end %>
-		<% if featurePage == "playlist" then %>
-		<Button id="renamePlaylist" systemImage="pencil" title="" action="renamePlaylist" help="Rename Playlist" accessibilityLabel="Rename Playlist" disabled="<%= busy %>" />
-		<Button systemImage="trash" title="" action="deletePlaylist" help="Delete Playlist" accessibilityLabel="Delete Playlist" disabled="<%= busy %>" />
-		<% elseif featurePage == "groupFeed" then %>
-		<Button title="" systemImage="pencil" action="editGroup" help="Edit Group" accessibilityLabel="Edit Group" disabled="<%= busy %>" />
-		<Button title="" systemImage="trash" action="deleteGroup" help="Delete Group" accessibilityLabel="Delete Group" disabled="<%= busy %>" />
-		<% end %>
-		<%- partial("../components/YouTubeAttribution.etlua", {}) %>
-	</HStack>
 	<% if message then %>
 	<Label text="<%= message %>" color="systemRed" lines="0" maxWidth="infinity" />
 	<Button title="Retry" action="retryFeature" disabled="<%= busy %>" />
@@ -61,25 +35,15 @@
 	<% end %>
 	<% if notice then %><Label text="<%= notice %>" color="secondaryLabel" lines="0" maxWidth="infinity" /><% end %>
 	<% if featurePage == "channel" and channel then %>
-	<HStack spacing="@cardSpacing" alignment="center">
-		<Button title="<%= subscribed and 'Unsubscribe' or 'Subscribe' %>" action="subscribeChannel" disabled="<%= busy %>" />
-		<Link title="Open on YouTube" url="https://www.youtube.com/channel/<%= channel.id %>" />
-	</HStack>
 	<% if channel.description and channel.description ~= "" then %><Paragraph text="<%= channel.description %>" color="secondaryLabel" maxWidth="infinity" /><% end %>
 	<% end %>
 	<% if management then %>
 	<%- partial("../components/LibraryRows.etlua", {page = featurePage, rows = rows, playlists = playlists, groups = groups, busy = busy}) %>
 	<% else %>
 	<LazyVGrid id="featureVideos" columns="@gridMinimumColumns" minimumColumnWidth="@gridMinimumColumnWidth" itemAspectRatio="@videoRatio"
-		<% if featurePage == "forYou" then %>itemFooterHeight="@featureFooterHeight"<% else %>itemFooterHeight="@gridFooterHeight"<% end %>
-		spacing="@gridSpacing" drawsBackground="false" scrollDisabled="true" maxWidth="infinity">
+		itemFooterHeight="@gridFooterHeight" spacing="@gridSpacing" drawsBackground="false" scrollDisabled="true" maxWidth="infinity">
 		<% for _, video in ipairs(rows) do %>
-		<VStack spacing="@cardSpacing" alignment="leading" maxWidth="infinity" maxHeight="infinity">
-			<%- partial("../components/VideoCard.etlua", {video = video, menuAction = videoAction, menuTitle = videoActionTitle, busy = busy}) %>
-			<% if featurePage == "forYou" then %>
-			<Label text="<%= video.reason %>" size="@suggestionCaptionSize" color="secondaryLabel" truncation="tail" maxWidth="infinity" flexShrink="1" help="<%= video.reason %>" />
-			<% end %>
-		</VStack>
+		<%- partial("../components/VideoCard.etlua", {video = video, menuAction = videoAction, menuTitle = videoActionTitle, busy = busy}) %>
 		<% end %>
 	</LazyVGrid>
 	<% end %>

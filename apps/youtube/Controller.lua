@@ -5,6 +5,7 @@ local WebPage = require("ui.webpage")
 local Model = require("data.model")
 local Store = require("apps.youtube.Store")
 local Tabs = require("apps.youtube.models.SearchTabs")
+local NavigationHistory = require("apps.youtube.models.NavigationHistory")
 local Marks = require("apps.youtube.models.VideoMarks")
 local History = require("apps.youtube.models.WatchHistory")
 local Search = require("apps.youtube.pages.Search")
@@ -26,6 +27,17 @@ local SEARCH_LAYOUT = VIEWS .. "layouts/SearchWindow.etlua"
 local Controller = {}
 Controller.__index = Controller
 
+-- Keep the signed-in session in the app's persistent cookie store, never
+-- the Keychain. Re-signing a local build must not change its session access.
+local function sessionStore(project)
+	local name = "video-browser.appwrite." .. project
+	return {
+		read = function() return ns.SessionCookies.get(name) end,
+		write = function(value) return ns.SessionCookies.set(name, value) end,
+		remove = function() return ns.SessionCookies.remove(name) end,
+	}
+end
+
 function Controller.new(api, backend, library)
 	library = library or Library.new(ns)
 	local self = setmetatable({
@@ -35,7 +47,11 @@ function Controller.new(api, backend, library)
 		resources = xml.loadResources(APP .. "resources.xml"),
 		tabs = {},
 	}, Controller)
-	backend = backend or App.backend({endpoint = "https://fra.cloud.appwrite.io/v1", project = "6b1aac3600236f2fda21", database = "video-browser"})
+	if not backend then
+		local project = "6b1aac3600236f2fda21"
+		backend = App.backend({endpoint = "https://fra.cloud.appwrite.io/v1", project = project,
+			database = "video-browser", secrets = sessionStore(project)})
+	end
 	self.online = Online.new(backend, ns.json_parse)
 	self.account = backend.account
 	self.subscriptions = Subscriptions.new(self.api, self.online)
@@ -46,7 +62,9 @@ function Controller.new(api, backend, library)
 	self.features = Features.new({ns = ns, online = self.online, api = self.api, store = self.store, tabs = self.tabs, resources = self.resources,
 		channels = function() return self.channels end,
 		openSettings = function() self:openSettings() end,
-		back = function(tab) self:backFromVideo(tab) end,
+		showChrome = function(tab, title, data) self:showFeatureChrome(tab, title, data) end,
+		hideVideo = function(tab) self:hideVideo(tab) end,
+		navigateFeature = function(tab, page, id, channel) self:navigateFeature(tab, page, id, channel) end,
 		play = function(row, tab) self:play(row, tab) end,
 		subscribe = function(tab, channel)
 			if not self.channelsReady or tab.featureBusy then return end
@@ -148,7 +166,9 @@ function Controller:accountChanged()
 		for _, tab in ipairs(self.tabs) do if tab.player and tab.watching then self:updateWatchToolbar(tab.player) end end
 	end)
 	for _, tab in ipairs(self.tabs) do
-		if tab.page.destination == "subscriptions" then tab.page:cancel(); tab.page:browse("subscriptions") end
+		if tab.page.destination == "subscriptions" and not tab.featurePage and not tab.watching then
+			tab.page:cancel(); tab.page:browse("subscriptions")
+		end
 	end
 end
 
@@ -289,25 +309,79 @@ function Controller:toggleMark(player, flag)
 	Marks:apply(mark)
 	local bookmarks = Marks:bookmarks()
 	for _, tab in ipairs(self.tabs) do
-		if tab.page.destination == "bookmarks" then tab.page:showLibrary(bookmarks, "bookmarks") end
+		if tab.page.destination == "bookmarks" and not tab.featurePage then
+			tab.page:showLibrary(bookmarks, "bookmarks")
+		end
 	end
 end
 
 function Controller:watchToolbarData(player)
 	Model.bind(self.store)
 	local video = player.video
-	return {resources = self.resources, actions = player.actions, watching = true,
+	local later = Playlists:find({kind = "watchLater"})
+	local saved = later and PlaylistItems:find({playlistId = later.id, videoId = video.id}) ~= nil
+	local actions, savePlaylists = {}, {}
+	for name, callback in pairs(player.actions) do actions[name] = callback end
+	for _, playlist in ipairs(Playlists:select({kind = "playlist"}, {order = "name asc"})) do
+		local itemSaved = PlaylistItems:find({playlistId = playlist.id, videoId = video.id}) ~= nil
+		table.insert(savePlaylists, {id = playlist.id, name = playlist.name, saved = itemSaved})
+		actions["save-to-" .. playlist.id] = function() self:saveVideo(player, playlist, video.id) end
+	end
+	return {resources = self.resources, actions = actions, watching = true, watchData = {
 		liked = self.ratings[video.id] == "like", disliked = self.ratings[video.id] == "dislike",
-		shareURL = video and YouTube.watchURL(video.id) or ""}
+		shareURL = YouTube.watchURL(video.id), channelId = video.channelId,
+		subscribed = video.channelId and self.channels[video.channelId] == true,
+		watchLaterSaved = saved, savePlaylists = savePlaylists,
+		libraryBusy = player.libraryBusy == true or not self.features.ready,
+	}}
 end
 
 function Controller:updateWatchToolbar(player)
+	if not player.origin.watching or not player.video then return end
 	player.window.title, player.window.subtitle = player.video.title, player.video.channel or ""
+	player.window.titleVisibility = 0
 	if player.toolbarScope then player.toolbarScope:dispose() end
 	player.toolbarScope = ns.Scope.new()
 	ns.Scope.withScope(player.toolbarScope, function()
 		player.window:updateToolbar(xml.toolbarFile(SEARCH_LAYOUT, self:watchToolbarData(player), ns))
 	end)
+end
+
+function Controller:showFeatureChrome(tab, title, data)
+	if tab.featureToolbarScope then tab.featureToolbarScope:dispose() end
+	tab.featureToolbarScope = ns.Scope.new()
+	local actions = setmetatable({
+		canSubscribeChannel = function() return self.channelsReady and not tab.featureBusy end,
+		canEditLibrary = function() return self.features.ready and not tab.featureBusy end,
+	}, {__index = function(_, key) return data.actions[key] or tab.actions[key] end})
+	ns.Scope.withScope(tab.featureToolbarScope, function()
+		tab.window:updateToolbar(xml.toolbarFile(SEARCH_LAYOUT, {
+			resources = self.resources, actions = actions, featureChrome = {
+				featurePage = data.featurePage, subscribed = data.subscribed,
+				channelURL = data.channel and YouTube.channelURL(data.channel.id) or nil,
+				hasPlaylist = data.playlist ~= nil, hasGroup = data.hasGroup,
+			},
+		}, ns))
+	end)
+	tab.browseChromeKey = nil
+	tab.window.title, tab.window.subtitle, tab.window.titleVisibility = title, "", 0
+end
+
+function Controller:showBrowseChrome(tab, data, force)
+	if tab.featureToolbarScope then tab.featureToolbarScope:dispose(); tab.featureToolbarScope = nil end
+	local key = data.searching and "search" or data.history and "history" or data.categoryPage and "category" or "browse"
+	if key == "history" and not tab.historyItems then
+		tab.historyItems = ns.Scope.withScope(tab.scope, xml.toolbarFile, SEARCH_LAYOUT,
+			{resources = self.resources, actions = tab.actions, history = true}, ns)
+	end
+	if force or tab.browseChromeKey ~= key then
+		local items = data.searching and tab.searchItems or data.history and tab.historyItems or tab.browseItems
+		tab.window:updateToolbar(items)
+	end
+	tab.browseChromeKey, tab.searching = key, data.searching
+	tab.window.title, tab.window.subtitle, tab.window.titleVisibility = data.title, "", 0
+	tab.navigation:select(data.categoryPage and "home" or tab.page.destination)
+	tab.window:validateToolbar()
 end
 
 function Controller:sidebar(tab, navigate)
@@ -326,8 +400,69 @@ function Controller:activeTab()
 	return self.tabs[1]
 end
 
+local function browseHistoryKey(page)
+	if not page.destination then return nil end
+	local suffix = page.destination == "category" and (":" .. page.route)
+		or page.destination == "search" and (":" .. page.tab.query) or ""
+	return "browse:" .. page.destination .. suffix
+end
+
+local function featureHistoryKey(page, id)
+	return "feature:" .. page .. ":" .. (id or "")
+end
+
+function Controller:historyEntry(tab)
+	if tab.watching and tab.player and tab.player.video then
+		local player = tab.player
+		return {kind = "video", key = "video:" .. player.video.id,
+			video = player.video, queue = player.queueRows or tab.page.tab.rows}
+	elseif tab.featurePage then
+		return {kind = "feature", key = featureHistoryKey(tab.featurePage, tab.featureId),
+			page = tab.featurePage, id = tab.featureId, channel = tab.featurePage == "channel" and tab.featureChannel or nil}
+	elseif tab.page and tab.page.destination then
+		return {kind = "browse", key = browseHistoryKey(tab.page), snapshot = tab.page:snapshot()}
+	end
+end
+
+function Controller:beginNavigation(tab, key)
+	local current = self:historyEntry(tab)
+	if current and current.key ~= key then tab.historyStack:record(current) end
+	self:hideVideo(tab)
+end
+
+function Controller:navigateFeature(tab, page, id, channel)
+	self:beginNavigation(tab, featureHistoryKey(page, id))
+	self.features:show(tab, page, id, channel)
+end
+
+function Controller:moveHistory(tab, direction)
+	if not tab.historyStack:canMove(direction) then return end
+	local entry = tab.historyStack:move(direction, self:historyEntry(tab))
+	if not entry then return end
+	if entry.kind == "video" then
+		self.features:cancel(tab)
+		tab.page:cancel()
+		self:displayVideo(entry.video, tab, entry.queue, true)
+	elseif entry.kind == "feature" then
+		self:hideVideo(tab)
+		self.features:show(tab, entry.page, entry.id, entry.channel)
+	else
+		self:hideVideo(tab)
+		local destination = entry.snapshot.destination
+		Model.bind(self.store)
+		if destination == "history" or destination == "bookmarks" then
+			tab.page:showLibrary(destination == "history" and History:recent() or Marks:bookmarks(), destination)
+		else
+			tab.page:restore(entry.snapshot)
+		end
+	end
+	tab.window:validateToolbar()
+end
+
 function Controller:closeTab(tab)
+	tab.historyStack = NavigationHistory.new()
 	self.features:cancel(tab)
+	if tab.featureToolbarScope then tab.featureToolbarScope:dispose() end
 	if tab.player then
 		tab.player.details:close()
 		if tab.player.toolbarScope then tab.player.toolbarScope:dispose() end
@@ -348,22 +483,19 @@ function Controller:newTab(source, query)
 	query = query or ""
 	Model.bind(self.store)
 	local record = Tabs:open()
-	local tab = {scope = ns.Scope.new()}
+	local tab = {scope = ns.Scope.new(), historyStack = NavigationHistory.new()}
 	tab.actions = {
 		close = Model.bound(self.store, function() self:closeTab(tab) end),
-		back = function()
-			if tab.watching then self:backFromVideo(tab)
-			elseif not tab.featurePage then tab.page:backFromCategory() end
-		end,
-		canGoBack = function() return tab.watching == true or (not tab.featurePage and tab.page and tab.page.category ~= nil) end,
-		forward = function() self:forwardToVideo(tab) end,
-		canGoForward = function() return tab.player ~= nil and not tab.watching end,
+		back = function() self:moveHistory(tab, "back") end,
+		canGoBack = function() return tab.historyStack:canMove("back") end,
+		forward = function() self:moveHistory(tab, "forward") end,
+		canGoForward = function() return tab.historyStack:canMove("forward") end,
 		account = function() self:openSettings() end,
 		subscriptions = function()
-
+			self:beginNavigation(tab, "browse:subscriptions")
 			self.subscriptions:invalidate()
 			for _, other in ipairs(self.tabs) do
-				if other ~= tab and other.page.feed == "subscriptions" then
+				if other ~= tab and other.page.feed == "subscriptions" and not other.featurePage and not other.watching then
 					other.page:cancel()
 					other.page:browse("subscriptions")
 				end
@@ -372,9 +504,11 @@ function Controller:newTab(source, query)
 			tab.page:browse("subscriptions")
 		end,
 		bookmarks = Model.bound(self.store, function()
+			self:beginNavigation(tab, "browse:bookmarks")
 			tab.page:showLibrary(Marks:bookmarks(), "bookmarks")
 		end),
 		history = Model.bound(self.store, function()
+			self:beginNavigation(tab, "browse:history")
 			tab.page:showLibrary(History:recent(), "history")
 		end),
 		clearHistory = Model.bound(self.store, function()
@@ -386,6 +520,7 @@ function Controller:newTab(source, query)
 			end
 		end),
 		browse = function()
+			self:beginNavigation(tab, "browse:home")
 			tab.page:browse("home")
 		end,
 		search = function(command, field)
@@ -396,19 +531,21 @@ function Controller:newTab(source, query)
 	}
 	tab.actions.home = tab.actions.browse
 	for _, destination in ipairs({"forYou", "watchLater", "playlists", "channels"}) do
-		tab.actions[destination] = function() self.features:show(tab, destination) end
+		tab.actions[destination] = function() self:navigateFeature(tab, destination) end
 	end
 	tab.actions.searchPage = function()
-		self:backFromVideo(tab)
-		if tab.featurePage then tab.featurePage = nil; tab.page.render() end
-		tab.page:openSearch()
+		if tab.featurePage or tab.page.destination ~= "search" then
+			tab.page:submit("")
+		else
+			self:beginNavigation(tab, browseHistoryKey(tab.page))
+			tab.page.render()
+		end
 		tab.window:focus(tab.searchField)
 	end
 	ns.Scope.withScope(tab.scope, function()
 		local config, refs = xml.renderFile(SEARCH_LAYOUT, {resources = self.resources, actions = tab.actions}, ns)
 		tab.pages, tab.watchHost = refs.pages, refs.watch
 		config.sidebar = self:sidebar(tab, function(destination)
-			self:backFromVideo(tab)
 			tab.actions[destination == "search" and "searchPage" or destination]()
 		end)
 		tab.browseItems = config.toolbar
@@ -440,16 +577,10 @@ function Controller:newTab(source, query)
 			end
 			tab.searchQuery = data.searching and data.query or nil
 			if tab.watching then return end
-			if tab.searching ~= data.searching or tab.categoryPage ~= data.categoryPage then
-				tab.searching, tab.categoryPage = data.searching, data.categoryPage
-				tab.window:updateToolbar(tab.searching and tab.searchItems or tab.browseItems)
-			end
-			tab.navigation:select(data.categoryPage and "home" or tab.page.destination)
-			tab.window.title = data.title
-			tab.window.titleVisibility = data.categoryPage and 0 or 1
+			self:showBrowseChrome(tab, data)
 		end, function(row) self:play(row, tab) end, function(category, done)
 			return self.api:popularCategory(category, Model.bound(self.store, done))
-		end)
+		end, function(key) self:beginNavigation(tab, key) end)
 		tab.window = ns.Window(config)
 		if query ~= "" then tab.page:submit(query) else tab.actions.browse() end
 	end)
@@ -471,28 +602,21 @@ function Controller:createWindow()
 	return tab.window
 end
 
-function Controller:backFromVideo(tab)
+function Controller:hideVideo(tab)
 	if not tab.watching then return end
 	tab.watching = false
 	tab.pages:selectTab(0)
-	if tab.featurePage then
-		tab.window.titleVisibility = 1
-		return self.features:render(tab)
-	end
-	local data = tab.page:data()
-	tab.searching = data.searching
-	tab.window:updateToolbar(tab.searching and tab.searchItems or tab.browseItems)
-	tab.window.titleVisibility = data.categoryPage and 0 or 1
-	tab.window.title, tab.window.subtitle = data.title, ""
-	tab.navigation:select(data.categoryPage and "home" or tab.page.destination)
 end
 
-function Controller:forwardToVideo(tab)
-	if not tab.player or tab.watching then return end
+function Controller:backFromVideo(tab)
+	if tab.watching then self:moveHistory(tab, "back") end
+end
+
+function Controller:showVideoPage(tab)
 	tab.watching = true
+	tab.browseChromeKey = nil
 	tab.pages:selectTab(1)
 	tab.navigation:select("watch")
-	tab.window.titleVisibility = 0
 	self:updateWatchToolbar(tab.player)
 end
 
@@ -507,7 +631,7 @@ function Controller:setSubscription(tab, channelId, desired, done)
 			self.store.subscriptions = rows
 			self.subscriptions:invalidate()
 			for _, open in ipairs(self.tabs) do
-				if open.page.destination == "subscriptions" and not open.featurePage then
+				if open.page.destination == "subscriptions" and not open.featurePage and not open.watching then
 					open.page:cancel()
 					open.page:browse("subscriptions")
 				end
@@ -554,8 +678,9 @@ function Controller:showPlayer(tab)
 		bookmark = function() self:toggleMark(player, "bookmarked") end,
 		watchLater = function() self:saveVideo(player) end,
 		newVideoPlaylist = function() self:newVideoPlaylist(player) end,
+		canSubscribe = function() return self.channelsReady and not player.subscriptionBusy end,
 		channel = function()
-			self.features:show(tab, "channel", player.video.channelId, {id = player.video.channelId, title = player.video.channel})
+			self:navigateFeature(tab, "channel", player.video.channelId, {id = player.video.channelId, title = player.video.channel})
 		end,
 		subscribe = function()
 			local channelId, user = player.video.channelId, self.account.user
@@ -572,10 +697,7 @@ function Controller:showPlayer(tab)
 			end)
 		end,
 		copyLink = function() ns.copyToClipboard(YouTube.watchURL(player.video.id)) end,
-		browse = function()
-			self:backFromVideo(tab)
-			tab.actions.browse()
-		end,
+		browse = tab.actions.browse,
 	}
 	ns.Scope.withScope(tab.scope, function()
 		player.content = Template.new(tab.watchHost, VIEWS .. "pages/Watch.etlua", ns)
@@ -617,34 +739,22 @@ function Controller:newVideoPlaylist(player)
 end
 
 function Controller:renderVideoDetails(player, message)
-	Model.bind(self.store)
-	local video = player.video
-	if not video then return end
-	local later = Playlists:find({kind = "watchLater"})
-	local saved = later and PlaylistItems:find({playlistId = later.id, videoId = video.id}) ~= nil
-	local playlists = Playlists:select({kind = "playlist"}, {order = "name asc"})
-	local actions, savePlaylists = {}, {}
-	for name, callback in pairs(player.actions) do actions[name] = callback end
-	for _, playlist in ipairs(playlists) do
-		local itemSaved = PlaylistItems:find({playlistId = playlist.id, videoId = video.id}) ~= nil
-		table.insert(savePlaylists, {id = playlist.id, name = playlist.name, saved = itemSaved})
-		actions["save-to-" .. playlist.id] = function() self:saveVideo(player, playlist, video.id) end
+	if not player.video then return end
+	if message then
+		player.refs.footer.hidden = false
+		player.footer:update({message = message})
+		return
 	end
-	player.footer:update({title = video.title, channel = video.channel or "", channelId = video.channelId,
-		channelURL = video.channelId and YouTube.channelURL(video.channelId) or nil,
-		subscribed = video.channelId and self.channels[video.channelId] == true,
-		subscriptionBusy = player.subscriptionBusy == true or not self.channelsReady, message = message, actions = actions,
-		watchLaterSaved = saved, savePlaylists = savePlaylists,
-		libraryBusy = player.libraryBusy == true or not self.features.ready})
+	self:updateWatchToolbar(player)
 end
 
-function Controller:updateSuggestions(player)
+function Controller:updateSuggestions(player, source)
 	local tab = player.origin.page.tab
-	local source = tab.rows
+	source = source or tab.rows
 	if player.queueRows == source and player.queueVideo == player.video.id then return end
 	player.queueRows, player.queueVideo = source, player.video.id
-	local rows = tab:suggestions(player.video.id)
-	local actions = {browse = player.actions.browse}
+	local rows = tab:suggestions(player.video.id, source)
+	local actions = {}
 	for _, row in ipairs(rows) do
 		actions["play-" .. row.id] = function() self:play(row, player.origin) end
 	end
@@ -655,32 +765,44 @@ function Controller:updateHistory(rows)
 	if not self.library:saveHistory(rows) then return false end
 	History:replace(rows)
 	for _, tab in ipairs(self.tabs) do
-		if tab.page.destination == "history" then tab.page:showLibrary(rows, "history") end
+		if tab.page.destination == "history" and not tab.featurePage then
+			tab.page:showLibrary(rows, "history")
+		end
 	end
 	return true
 end
 
 function Controller:play(row, origin)
 	local tab = origin or self:activeTab()
+	local current = self:historyEntry(tab)
+	if current and current.key ~= "video:" .. row.id then
+		tab.historyStack:record(current)
+		tab.page:cancel()
+		self.features:cancel(tab)
+	end
+	self:displayVideo(row, tab)
+end
+
+function Controller:displayVideo(row, tab, queue, restoring)
 	local player = tab.player or self:showPlayer(tab)
 	local changed = not player.video or player.video.id ~= row.id
 	player.video = row
-	if not tab.watching then
-		self:forwardToVideo(tab)
-	elseif changed then
-		self:updateWatchToolbar(player)
-	end
-	self:updateSuggestions(player)
+	if not tab.watching then self:showVideoPage(tab)
+	elseif changed then self:updateWatchToolbar(player) end
+	self:updateSuggestions(player, queue)
 	if not changed then return end
-	self:renderVideoDetails(player)
+	player.refs.footer.hidden = true
+	player.footer:update({})
 	local refs = player.refs
 	refs.watchScroll:scrollTo("top")
 	local autoplay = refs.watchScroll.contentSize.height > refs.web.frame.size.height / 2
 	player.page:loadURL(YouTube.embed(row.id, autoplay))
 	player.details:open(row.id)
-	Model.bind(self.store)
-	self:updateHistory(History:visited(row))
-	self.features:saveHistory(row)
+	if not restoring then
+		Model.bind(self.store)
+		self:updateHistory(History:visited(row))
+		self.features:saveHistory(row)
+	end
 end
 
 return Controller

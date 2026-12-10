@@ -1,8 +1,7 @@
 <VStack id="suggestionGrid" alignment="leading" spacing="@suggestionSpacing" maxWidth="infinity">
-	<HStack alignment="center" spacing="@cardSpacing" maxWidth="infinity">
-		<Label text="Suggested Videos" weight="semibold" size="@sectionSize" maxWidth="infinity" flexShrink="1" />
-		<%- partial("../components/YouTubeAttribution.etlua", {}) %>
-	</HStack>
+	<% if #rows > 0 then %>
+	<Label text="Suggested Videos" weight="semibold" size="@sectionSize" maxWidth="infinity" />
+	<% end %>
 	<% local columns = tonumber(resources.suggestionColumns) %>
 	<% for first = 1, #rows, columns do %>
 	<HStack alignment="top" spacing="@suggestionSpacing" maxWidth="infinity">
