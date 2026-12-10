@@ -3,7 +3,7 @@
     "app": "youtube",
     "product": "VideoBrowser",
     "platform": "macos",
-    "channels": ["local"],
+    "channels": ["github"],
     "plist": "apps/youtube/Info.plist",
     "assets": "apps/youtube/assets/AppIcon.icon"
   },

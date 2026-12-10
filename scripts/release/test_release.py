@@ -126,6 +126,9 @@ class ReleaseTests(unittest.TestCase):
             output = Path(directory)
             with patch.dict(os.environ, {'YOUTUBE_API_KEY': ''}), self.assertRaisesRegex(ValueError, 'YOUTUBE_API_KEY'):
                 build(record, '1.0.0', '1', output)
+            with patch.dict(os.environ, {'YOUTUBE_API_KEY': 'fixture-api-key', 'YOUTUBE_OAUTH_CLIENT_FILE': ''}), \
+                    self.assertRaisesRegex(ValueError, 'YOUTUBE_OAUTH_CLIENT_FILE'):
+                build(record, '1.0.0', '1', output)
             def assemble(_, bundle):
                 (bundle / 'Contents/Resources').mkdir(parents=True)
                 (bundle / 'Contents/Info.plist').write_bytes(plistlib.dumps({}))

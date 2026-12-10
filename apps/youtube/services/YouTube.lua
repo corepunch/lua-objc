@@ -54,11 +54,8 @@ end
 -- The standalone launcher runs in Contents/Resources. A source checkout
 -- takes its key from the shell and never needs a Keychain entry for browsing.
 function YouTube.configured(http, parseJSON)
-	local key = os.getenv("YOUTUBE_API_KEY")
-	if not key or key == "" then
-		local file <close> = io.open("youtube-api-key", "r")
-		key = file and file:read("*l")
-	end
+	local file <close> = io.open("youtube-api-key", "r")
+	local key = file and file:read("*l") or os.getenv("YOUTUBE_API_KEY")
 	return YouTube.new(http, parseJSON, key)
 end
 
@@ -68,7 +65,7 @@ end
 
 function YouTube:_request(endpoint, parameters, fields, done, accessToken)
 	if not accessToken and (not self.apiKey or self.apiKey == "") then
-		done(nil, "Configure a YouTube Data API key or set YOUTUBE_API_KEY, then reopen Video Browser.")
+		done(nil, "This copy of Video Browser is missing its YouTube configuration.")
 		return
 	end
 	local url = API .. endpoint .. "?" .. parameters .. "&fields=" .. encode(fields)

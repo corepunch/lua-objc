@@ -25,10 +25,10 @@ function GoogleAccount.new(platform, clientFile, channel)
 end
 
 function GoogleAccount:_client()
-	local path = self.clientFile or "youtube-oauth-client.json"
-	local file <close> = io.open(path, "r")
+	local bundled = io.open("youtube-oauth-client.json", "r")
+	local file <close> = bundled or (self.clientFile and io.open(self.clientFile, "r"))
 	if not file then
-		return nil, "Set YOUTUBE_OAUTH_CLIENT_FILE to a Google Desktop app client JSON before launching or building Video Browser."
+		return nil, "Google sign-in is unavailable in this copy of Video Browser."
 	end
 	local source = file:read("*a")
 	local ok, config = pcall(self.platform.json_parse, source)

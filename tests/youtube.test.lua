@@ -254,7 +254,7 @@ local google = GoogleAccount.new({
 })
 local function complete(profile, message) receivedProfile, accountError = profile, message end
 google:signIn(complete)
-t.expect(accountError:find("YOUTUBE_OAUTH_CLIENT_FILE", 1, true), "identify missing OAuth configuration")
+t.expect(accountError:find("Google sign-in is unavailable", 1, true), "identify missing OAuth configuration")
 local cookies = {}
 google.clientFile = "tests/fixtures/youtube/desktop-client.json"
 google.platform.SessionCookies = {
@@ -423,7 +423,7 @@ t.assertEqual(#unconfiguredTab.page:data().rows, 0, "missing credentials never s
 unconfiguredTab.window:close()
 noKey:search("query", function(rows, message)
 	t.assertEqual(rows, nil)
-	t.expect(message:find("YOUTUBE_API_KEY", 1, true) ~= nil)
+	t.expect(message:find("missing its YouTube configuration", 1, true) ~= nil)
 end)
 t.assertEqual(#queued, 7, "missing key does not spend quota")
 YouTube.new(http, ns.json_parse, "test"):popular(function(rows)

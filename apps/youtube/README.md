@@ -7,11 +7,10 @@ make lua-objc build/AppKit.dylib
 ./lua-objc apps/youtube
 ```
 
-Export `YOUTUBE_API_KEY` in your shell for live search, popular videos and
-watch details. Use a key restricted to YouTube Data API v3. To build the
-standalone macOS app with that key, run `make youtube-app`. The output is
-`build/local/youtube/unsigned/VideoBrowser.app`. Finder launches read the
-bundled key. Anyone with a copy of the app can extract it. A configured build also includes the Desktop OAuth client described below.
+For development builds, export `YOUTUBE_API_KEY` in your shell for live search, popular videos and
+watch details. Use a key restricted to YouTube Data API v3. Configure the Desktop OAuth client below. To build the
+standalone macOS app, run `make youtube-app`. The output is
+`build/local/youtube/unsigned/VideoBrowser.app`. The app reads the bundled configuration, including when launched from Finder. Anyone with a copy of the app can extract it. Both values are required at build time.
 
 Choose **Search** in the sidebar, enter a query in the top bar, and press Return.
 Use Command-T to open a new tab.
