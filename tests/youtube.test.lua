@@ -83,7 +83,16 @@ local api = YouTube.new(http, ns.json_parse, "test")
 api.popular = function(_, done) done({}) end
 api.videoDetails = function(_, _, done) done({description = "The first line.\nMore about the clip."}) end
 api.comments = function(_, _, _, _, done)
-	done({{id = "test-comment", author = "@GoogleDevelopers", text = "@sectionSize", likes = 1, replyCount = 0}})
+	done({{id = "test-comment", author = "@GoogleDevelopers", text = "@sectionSize", likes = 1, replyCount = 6}})
+end
+local replyRequests = 0
+api.replies = function(_, _, _, done)
+	replyRequests = replyRequests + 1
+	local rows = {}
+	for index = 1, 6 do
+		table.insert(rows, {id = "test-reply-" .. index, author = "Viewer " .. index, text = "Reply " .. index, likes = 0})
+	end
+	done(rows)
 end
 local channelFixture = {id = "UC-test-channel", title = "AB", uploads = "UU-test-channel"}
 local channelRows = {{id = "M7lc1UVf-VE", title = "Currently playing", channel = "AB"}}
@@ -354,6 +363,26 @@ t.assertEqual(savedHistory[1].id, "aqz-KE-bpKQ", "the most recently opened video
 t.assertEqual(player.details.view.refs.description.text, "The first line.\nMore about the clip.",
 	"the About card displays the complete multiline description immediately")
 t.expect(player.details.view.refs["comment-test-comment"] ~= nil, "the native watch page renders @handles")
+local watch = player.details.view
+local replyToggle = assert(watch.refs["replyToggle-test-comment"])
+t.expect(findLabel(replyToggle, "6 replies") ~= nil, "the native button shows the actual reply count")
+t.expect(watch.refs["replyThread-test-comment"] == nil and replyRequests == 0, "collapsed threads don't fetch replies")
+native._invokeAction(replyToggle)
+t.assertEqual(replyRequests, 1)
+player.window:layout(player.window.size.width)
+local thread = assert(watch.refs["replyThread-test-comment"])
+local rule = assert(watch.refs["replyLine-test-comment"])
+local author = assert(findLabel(thread, "Viewer 6"))
+t.expect(rule.frame.size.width == 1 and math.abs(thread.frame.size.height - rule.frame.size.height) <= 1,
+	"the native vertical rule runs along the entire reply thread")
+t.expect(rule.frameInWindow.origin.x < author.frameInWindow.origin.x, "reply text sits to the right of the rule")
+t.expect(watch.refs["replyToggle-test-comment"].accessibilityLabel == "Hide 6 replies")
+native._invokeAction(watch.refs["replyToggle-test-comment"])
+t.expect(watch.refs["replyThread-test-comment"] == nil, "the thread collapses on a second click")
+native._invokeAction(watch.refs["replyToggle-test-comment"])
+t.assertEqual(replyRequests, 1, "reopening the thread reuses loaded replies")
+native._invokeAction(watch.refs["replyToggle-test-comment"])
+
 for _, lines in ipairs({true, false}) do
 	t.assertEqual(native._testScrollWheel(web, -2, 0, lines), player.refs.watchScroll,
 		"scrolling over the video reaches the watch page")

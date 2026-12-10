@@ -36,27 +36,40 @@
 		<% for _, row in ipairs(comments.rows) do %>
 		<VStack id="comment-<%= row.id %>" alignment="leading" spacing="@cardSpacing" maxWidth="infinity">
 			<%- partial("../components/Comment.etlua", {row = row}) %>
-			<% local replies = comments.replies[row.id] %>
+			<% local replies = comments.replies[row.id]
+			local expanded = replies and replies.expanded
+			local replyLabel = row.replyCount == 1 and '1 reply' or (row.replyCount .. ' replies') %>
 			<% if row.replyCount > 0 then %>
-			<Button title="<%= replies and replies.expanded and 'Hide Replies'
-				or (row.replyCount == 1 and '1 Reply' or (row.replyCount .. ' Replies')) %>"
-				action="replies-<%= row.id %>" style="plain" foregroundStyle="accent" />
+			<Button id="replyToggle-<%= row.id %>" action="replies-<%= row.id %>" style="plain" pointerStyle="link"
+				accessibilityLabel="<%= (expanded and 'Hide ' or 'Show ') .. replyLabel %>">
+				<HStack alignment="center" spacing="@cardSpacing">
+					<Label text="<%= replyLabel %>" color="accent" />
+					<SystemImage name="<%= expanded and 'chevron.down' or 'chevron.right' %>"
+						size="@categoryChevronSize" color="accent" accessibilityLabel="" />
+				</HStack>
+			</Button>
 			<% end %>
-			<% if replies and replies.expanded then %>
-			<VStack alignment="leading" paddingLeading="@replyIndent" spacing="@headingPadding" maxWidth="infinity">
-				<% for _, reply in ipairs(replies.rows) do %>
-				<%- partial("../components/Comment.etlua", {row = reply}) %>
-				<% end %>
-				<% if replies.request then %>
-				<Label text="Loading replies…" color="secondary" />
-				<% elseif replies.message or replies.nextPage then %>
-				<% if replies.message then %>
-				<Label text="<%= replies.message %>" color="secondary" lines="0" maxWidth="infinity" />
-				<% end %>
-				<Button title="<%= replies.message and 'Retry Replies' or 'More Replies' %>"
-					action="more-replies-<%= row.id %>" style="plain" foregroundStyle="accent" />
-				<% end %>
-			</VStack>
+			<% if expanded then %>
+			<HStack id="replyThread-<%= row.id %>" alignment="top" paddingLeading="@replyRuleInset"
+				spacing="@replyIndent" maxWidth="infinity">
+				<Divider id="replyLine-<%= row.id %>" orientation="vertical" />
+				<VStack alignment="leading" spacing="@headingPadding" maxWidth="infinity">
+					<% for _, reply in ipairs(replies.rows) do %>
+					<%- partial("../components/Comment.etlua", {row = reply}) %>
+					<% end %>
+					<% if replies.request then %>
+					<Label text="Loading replies…" color="secondary" />
+					<% elseif replies.message or replies.nextPage then %>
+					<% if replies.message then %>
+					<Label text="<%= replies.message %>" color="secondary" lines="0" maxWidth="infinity" />
+					<% end %>
+					<Button title="<%= replies.message and 'Retry Replies' or 'More Replies' %>"
+						action="more-replies-<%= row.id %>" style="plain" foregroundStyle="accent" />
+					<% elseif #replies.rows == 0 then %>
+					<Label text="No replies available" color="secondary" lines="0" maxWidth="infinity" />
+					<% end %>
+				</VStack>
+			</HStack>
 			<% end %>
 		</VStack>
 		<% end %>
