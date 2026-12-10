@@ -43,6 +43,7 @@
 	<Number id="durationPaddingY" value="2" />
 	<Number id="durationRadius" value="4" />
 	<Number id="sectionSize" value="17" />
+	<Number id="commentAuthorSize" value="13" />
 	<Number id="commentMetaSize" value="11" />
 	<Number id="commentSpacing" value="10" />
 	<Number id="replyRuleInset" value="6" />

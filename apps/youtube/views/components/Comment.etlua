@@ -4,11 +4,11 @@
 		<Button id="commentAuthor-<%= row.id %>" action="author-<%= row.id %>" style="plain" pointerStyle="link"
 			help="<%= row.author %>" accessibilityLabel="Open channel: <%= row.author %>"
 			maxWidth="infinity" flexGrow="1" flexBasis="0">
-			<Label text="<%= row.author %>" weight="semibold" color="accent"
+			<Label text="<%= row.author %>" size="@commentAuthorSize" weight="bold"
 				lines="1" truncation="tail" maxWidth="infinity" />
 		</Button>
 		<% else %>
-		<Label id="commentAuthor-<%= row.id %>" text="<%= row.author %>" weight="semibold"
+		<Label id="commentAuthor-<%= row.id %>" text="<%= row.author %>" size="@commentAuthorSize" weight="bold"
 			lines="1" truncation="tail" maxWidth="infinity" flexGrow="1" flexBasis="0" />
 		<% end %>
 		<% if row.ageLabel then %>
