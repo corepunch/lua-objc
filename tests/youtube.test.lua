@@ -297,9 +297,9 @@ t.expect(player.footer.refs.watchLink == nil, "the embedded player provides its 
 t.assertEqual(accountButton(first).accessibilityLabel, "Account")
 local previousSearchText = first.searchField.stringValue
 native._invokeAction(accountButton(first))
-t.expect(app.settings and app.settings.window.title == "Settings", "the sidebar opens native Settings")
+t.expect(app.accountDialog.current and app.accountDialog.current.mode == "login" and not app.settings, "the sidebar opens a dedicated sign-in sheet")
 t.assertEqual(first.searchField.stringValue, previousSearchText, "account keeps the existing search field")
-app.settings.window:close()
+app.accountDialog.current.actions.cancel()
 first.actions.forward()
 for _, size in ipairs({ns.Size(620, 330), ns.Size(1000, 660), ns.Size(1200, 420), ns.Size(850, 850)}) do
 	player.window.size = size

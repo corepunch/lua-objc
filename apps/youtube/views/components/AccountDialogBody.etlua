@@ -1,0 +1,34 @@
+<VStack padding="@pagePadding" spacing="@headingPadding" alignment="leading" maxWidth="infinity">
+	<Label text="<%= title %>" size="@headingSize" weight="semibold" />
+	<% if mode == "profile" then %>
+	<Label text="Signed in as <%= profileEmail %>" lines="0" maxWidth="infinity" />
+	<% elseif mode == "register" and not canRegister then %>
+	<Label text="Connect to Video Browser before creating an account." color="secondaryLabel" lines="0" maxWidth="infinity" />
+	<% else %>
+	<Label text="Email" weight="semibold" />
+	<TextField id="accountEmail" text="<%= email %>" placeholder="name@example.com" onChange="setEmail"
+		accessibilityLabel="Email" defaultFocus="true" size="@accountFieldFont"
+		disabled="<%= busy %>" maxWidth="infinity" />
+	<Label text="Password" weight="semibold" />
+	<TextField id="accountPassword" secure="true"
+		placeholder="<%= mode == 'register' and 'At least 8 characters' or 'Password' %>" onChange="setPassword"
+		accessibilityLabel="Password" size="@accountFieldFont"
+		disabled="<%= busy %>" maxWidth="infinity" />
+	<% end %>
+	<% if message then %><Label id="accountMessage" text="<%= message %>" color="systemRed" lines="0" maxWidth="infinity" /><% end %>
+	<HStack spacing="@cardSpacing" alignment="center" maxWidth="infinity">
+		<% if mode == "login" then %>
+		<Button id="openRegistration" title="Create Account…" style="plain" foregroundStyle="accent" action="createAccount" disabled="<%= busy %>" />
+		<% elseif mode == "register" then %>
+		<Button id="backToLogin" title="Back to Sign In" style="plain" foregroundStyle="accent" action="backToLogin" disabled="<%= busy %>" />
+		<% end %>
+		<Spacer />
+		<Button id="cancelAccount" title="<%= mode == 'profile' and 'Done' or 'Cancel' %>" action="cancel" keyboardShortcut="cancelAction" disabled="<%= busy %>" />
+		<% if mode == "register" and not canRegister then %>
+		<Button id="retryAccount" title="Retry" action="retry" style="borderedProminent" keyboardShortcut="defaultAction" disabled="<%= busy %>" />
+		<% else %>
+		<Button id="submitAccount" title="<%= mode == 'profile' and 'Sign Out' or title %>" action="submit"
+			style="borderedProminent" keyboardShortcut="defaultAction" disabled="<%= busy %>" />
+		<% end %>
+	</HStack>
+</VStack>

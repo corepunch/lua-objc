@@ -1,7 +1,4 @@
 <VStack spacing="@headingPadding" alignment="leading" maxWidth="infinity">
-	<Label text="Account" size="@sectionSize" weight="semibold" />
-	<%- partial("../components/AccountForm.etlua", {user = user, emailDraft = emailDraft, busy = busy, accountError = accountError}) %>
-	<Divider />
 	<Label text="Discovery" size="@sectionSize" weight="semibold" />
 	<Label text="Interests" weight="semibold" />
 	<% for _, topic in ipairs(topics) do %>

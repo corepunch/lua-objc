@@ -17,6 +17,7 @@ local YouTube = require("apps.youtube.services.YouTube")
 local Subscriptions = require("apps.youtube.services.Subscriptions")
 local Library = require("apps.youtube.services.Library")
 local Features = require("apps.youtube.controllers.Features")
+local AccountDialog = require("apps.youtube.controllers.AccountDialog")
 local Playlists = require("apps.youtube.models.Playlists")
 local PlaylistItems = require("apps.youtube.models.PlaylistItems")
 
@@ -58,7 +59,9 @@ function Controller.new(api, backend, library)
 	self.feedScope = ns.Scope.new()
 	self.channels, self.ratings = {}, {}
 	self.channelsReady, self.ratingsReady = false, false
-	self.accountDraft = {email = "", password = ""}
+	self.accountDialog = AccountDialog.new(self.account, self.online, self.resources, function()
+		self:accountChanged()
+	end)
 	self.features = Features.new({ns = ns, online = self.online, api = self.api, store = self.store, tabs = self.tabs, resources = self.resources,
 		channels = function() return self.channels end,
 		openSettings = function() self:openSettings() end,
@@ -147,20 +150,18 @@ function Controller:accountChanged()
 	self:updateAccountRows()
 	if not self.account.user then return end
 	local user = self.account.user
-	self.online:list("subscriptions", function(rows, err)
+	self.online:list("subscriptions", function(rows)
 		if self.account.user ~= user then return end
 		self.channelsReady = rows ~= nil
 		if rows then self.store.subscriptions = rows end
-		if err then self.accountError = err; self:updateAccountRows() end
 		if rows then for _, row in ipairs(rows) do self.channels[row.channelId] = true end end
 		self.features:refreshTabs()
 		for _, tab in ipairs(self.tabs) do if tab.player then self:renderVideoDetails(tab.player) end end
 	end)
-	self.online:list("video-ratings", function(rows, err)
+	self.online:list("video-ratings", function(rows)
 		if self.account.user ~= user then return end
 		self.ratingsReady = rows ~= nil
 		if rows then self.store["video-ratings"] = rows end
-		if err then self.accountError = err; self:updateAccountRows() end
 		if rows then for _, row in ipairs(rows) do self.ratings[row.videoId] = row.rating end end
 		self.features:refreshTabs()
 		for _, tab in ipairs(self.tabs) do if tab.player and tab.watching then self:updateWatchToolbar(tab.player) end end
@@ -183,12 +184,6 @@ function Controller:openSettings()
 			if self.settings == settings then self.settings = nil end
 			settings.scope:dispose()
 		end,
-		setEmail = function(value) self.accountDraft.email = value end,
-		setPassword = function(value) self.accountDraft.password = value end,
-		register = function() self:accountAction("register") end,
-		signIn = function() self:accountAction("signIn") end,
-		signOut = function() self:accountAction("signOut") end,
-		retryAccount = function() self:retryAccount() end,
 		historyPersonalization = function(value) settings.historyEnabled = value end,
 		saveDiscovery = function()
 			local selected = {}
@@ -220,15 +215,6 @@ function Controller:openSettings()
 	return settings.window
 end
 
-function Controller:retryAccount()
-	self.accountBusy, self.accountError = true, nil
-	self:updateAccountRows()
-	self.online:start(function(user, err)
-		self.accountBusy, self.accountError = false, err and err.message or nil
-		self:accountChanged()
-	end)
-end
-
 function Controller:renderSettings(refresh)
 	local settings = self.settings
 	if not settings or not settings.template then return end
@@ -237,8 +223,7 @@ function Controller:renderSettings(refresh)
 		settings.owner, settings.historyEnabled, settings.interests = self.account.user, pref.historyEnabled, {}
 		for _, topic in ipairs(pref.interests) do settings.interests[topic] = true end
 	end
-	settings.template:update({user = self.account.user, emailDraft = self.accountDraft.email,
-		busy = self.accountBusy == true, accountError = self.accountError, actions = settings.actions,
+	settings.template:update({actions = settings.actions,
 		topics = self.features.options.topics, historyEnabled = settings.historyEnabled, interests = settings.interests,
 		discoveryEnabled = self.features.ready and not settings.busy, discoveryError = settings.error})
 end
@@ -258,29 +243,6 @@ function Controller:saveDiscovery(settings, kind, value)
 		self.features:load(function() self:renderSettings(true) end)
 		self:renderSettings()
 	end)
-end
-
-function Controller:accountAction(method)
-	if self.accountBusy then return end
-	local email, password = self.accountDraft.email, self.accountDraft.password
-	if method ~= "signOut" and (not email:match("^[^@%s]+@[^@%s]+%.[^@%s]+$") or #password < 8) then
-		self.accountError = "Enter an email and a password of at least eight characters."
-		return self:updateAccountRows()
-	end
-	self.accountBusy, self.accountError = true, nil
-	self.accountDraft.password = ""
-	self:updateAccountRows()
-	local function finished(user, err)
-		self.accountBusy = false
-		self.accountError = err and err.message or nil
-		if user then self:accountChanged() else self:updateAccountRows() end
-	end
-	if method == "signOut" then
-		self.account:signOut(function(ok, err)
-			if not ok then return finished(nil, err) end
-			self.account:anonymous(finished)
-		end)
-	else self.account[method](self.account, email, password, finished) end
 end
 
 function Controller:toggleMark(player, flag)
@@ -460,6 +422,8 @@ function Controller:moveHistory(tab, direction)
 end
 
 function Controller:closeTab(tab)
+	local dialog = self.accountDialog.current
+	if dialog and dialog.tab == tab then self.accountDialog:close(dialog) end
 	tab.historyStack = NavigationHistory.new()
 	self.features:cancel(tab)
 	if tab.featureToolbarScope then tab.featureToolbarScope:dispose() end
@@ -490,7 +454,7 @@ function Controller:newTab(source, query)
 		canGoBack = function() return tab.historyStack:canMove("back") end,
 		forward = function() self:moveHistory(tab, "forward") end,
 		canGoForward = function() return tab.historyStack:canMove("forward") end,
-		account = function() self:openSettings() end,
+		account = function() self.accountDialog:open(tab) end,
 		subscriptions = function()
 			self:beginNavigation(tab, "browse:subscriptions")
 			self.subscriptions:invalidate()
@@ -595,8 +559,7 @@ function Controller:createWindow()
 	Model.bind(self.store)
 	if History:needsPruning() then self:updateHistory(History:recent()) end
 	local tab = self:newTab()
-	self.online:start(function(user, err)
-		self.accountError = err and err.message or nil
+	self.online:start(function()
 		self:accountChanged()
 	end)
 	return tab.window
