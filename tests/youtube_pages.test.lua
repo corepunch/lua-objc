@@ -8,6 +8,13 @@ local Fake = require("tests.support.youtube")
 
 local function shown(tab) return tab.page.request:data({}) end
 local function location(tab) return tab.history[tab.position] end
+local function hasText(view, text)
+	if view.className == "LuaLabel" and view.stringValue == text then return true end
+	for _, child in ipairs(view.subviews) do
+		if hasText(child, text) then return true end
+	end
+	return false
+end
 
 local searches, pending = {}, {}
 local api = {
@@ -98,6 +105,13 @@ t.expect(shown(other).state == "loading" and shown(tab).rows[1].id == "rust-one"
 	"a search in one window leaves the other's alone")
 t.expect(tab:request("search") ~= other:request("search"), "the windows build their pages apart")
 app:closeTab(other)
+
+-- A search that fails is named Search, not after the words searched for.
+tab:show("search", {query = "broken"})
+pending[#pending].done(nil, "YouTube is unreachable.")
+t.expect(shown(tab).state == "error" and hasText(tab.page.refs.pageStatus, "Search Unavailable"),
+	"a failed search says Search is unavailable")
+t.expect(not hasText(tab.page.refs.pageStatus, "broken Unavailable"))
 
 -- A playlist's page: the saved items are the model's, YouTube names them.
 tab:show("playlist", {playlist = "p1"})

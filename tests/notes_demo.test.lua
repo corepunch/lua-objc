@@ -41,12 +41,21 @@ t.assertEqual(#controller.model:visible(), 1, "the search field filters the list
 controller:select(4)
 t.assertEqual(controller.detail.refs.noteTitle.stringValue, "Miso glazed aubergine", "selecting a row shows its note")
 
--- A fixed detail pane no longer moves the sidebar divider.
+-- A fixed detail pane no longer moves the sidebar divider. `sidebarWidth` is
+-- the width of the split pane: on macOS 26 AppKit floats the sidebar's
+-- content inside its glass, inset from the pane's edge, so the pane is
+-- measured, not the view inside it.
+local function paneWidth(view)
+	while view.superview and view.superview.className ~= "NSSplitView" do view = view.superview end
+	return width(view)
+end
 local sidebar = ns.VStack {}
 local detail = ns.VStack {}
 local window = ns.Window { title = "Split", width = 1000, height = 600, sidebar = sidebar, content = ns.VStack {},
 	detail = detail, sidebarWidth = 200, detailWidth = 300 }
-t.expect(math.abs(width(sidebar) - 200) <= 2, "sidebarWidth holds beside a fixed detail pane")
+t.expect(math.abs(paneWidth(sidebar) - 200) <= 2,
+	"sidebarWidth holds beside a fixed detail pane (got " .. paneWidth(sidebar) .. ")")
+t.expect(width(sidebar) <= paneWidth(sidebar), "the sidebar's content stays inside its pane")
 t.expect(math.abs(width(detail) - 300) <= 2, "detailWidth sizes the detail pane")
 window:close()
 

@@ -16,8 +16,11 @@ t.expect(dump:match('<Layout scale="%d+">') ~= nil,
 	"layout dump records the backing scale that --capture images use")
 t.expect(dump:find('<View class="NSSearchField"', 1, true) ~= nil,
 	"layout dump identifies native control classes")
-t.expect(dump:find('<View class="NSSearchField" frame="8 0 326 36"',
-	1, true) ~= nil,
+-- The sidebar's width is AppKit's (its content floats inside the system's
+-- glass), so the field is checked against the wrapper it sits in: 8 points
+-- in from both edges, at the wrapper's top, and as tall as the wrapper.
+local searchWidth = tonumber(dump:match('<View class="NSSearchField" frame="8 0 (%d+) 36"'))
+t.expect(searchWidth ~= nil and dump:find(('<View class="LuaStackView" frame="0 %%d+ %d 36"'):format(searchWidth + 16)) ~= nil,
 	"layout dump proves the extra-large search field is pinned high in its inset wrapper")
 t.expect(dump:find('<Column id="price"', 1, true) ~= nil,
 	"layout dump includes computed quote columns")

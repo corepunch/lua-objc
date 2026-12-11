@@ -10,7 +10,7 @@
 		emptyTitle="No Videos" emptySymbol="play.rectangle" emptyDescription="Choose your interests to discover videos." />
 	<Page id="search" arg="query" title="Search" icon="magnifyingglass"
 		emptyTitle="No Videos Found" emptySymbol="magnifyingglass" emptyDescription="Try a different search term."
-		loading="Loading videos" />
+		errorTitle="Search Unavailable" loading="Loading videos" />
 	<Page id="subscriptions" title="Subscriptions" icon="play.rectangle.on.rectangle"
 		emptyTitle="No Subscription Uploads" emptySymbol="play.rectangle.on.rectangle"
 		emptyDescription="New videos from channels you subscribe to will appear here." />

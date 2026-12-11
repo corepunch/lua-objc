@@ -78,8 +78,13 @@ expect(fastfile.include?("submit_for_review: false"), "Preparation must not subm
 expect(!fastfile.match?(/\basc\b/), "Fastlane must not wrap another store CLI")
 
 Shot = Struct.new(:source_file_checksum, :ready, :deleted) do
-  def complete? = ready
-  def delete! = self.deleted = true
+  def complete?
+    ready
+  end
+
+  def delete!
+    self.deleted = true
+  end
 end
 shots = [Shot.new("same", true), Shot.new("same", true), Shot.new("other", true),
          Shot.new(nil, true), Shot.new("same", false)]

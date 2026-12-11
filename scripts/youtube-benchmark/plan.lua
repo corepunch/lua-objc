@@ -24,9 +24,12 @@ end
 
 local function playbackTime(capture, page)
 	local ready, result
+	-- A function, so that asking again does not declare `video` twice.
 	page:evaluateJavaScript([[
-		const video = document.querySelector("video");
-		video && !video.paused && !video.ended ? video.currentTime : -1
+		(() => {
+			const video = document.querySelector("video");
+			return video && !video.paused && !video.ended ? video.currentTime : -1;
+		})()
 	]], function(value)
 		result, ready = tonumber(value), true
 	end)
@@ -153,13 +156,13 @@ return function(capture, app)
 	shot("player", player.window, true)
 	if verified then
 		assert(not player.content.refs.web.mediaSuspended)
-		app:backFromVideo(tab)
+		tab:back()
 		capture.wait(1)
 		assert(player.content.refs.web.mediaSuspended, "WebKit has not suspended the background tab")
 		assert(playbackTime(capture, player.page) < 0, "hidden video tab is still playing")
 	end
 	if output then
-		app:forwardToVideo(tab)
+		tab:forward()
 		player.window.appearanceStyle = "dark"
 		player.window.size = ns.Size(440, 320)
 		shot("player-dark-small", player.window, true)

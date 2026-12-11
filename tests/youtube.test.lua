@@ -334,6 +334,7 @@ for _, size in ipairs({ns.Size(620, 330), ns.Size(1000, 660), ns.Size(1200, 420)
 end
 
 t.assertEqual(player.video.id, "M7lc1UVf-VE")
+t.assertEqual(first.navigation.list.documentView.selectedRow, -1, "a playing video selects no sidebar row, not a section header")
 t.expect(#(player.window.tabbedWindows or {}) <= 1, "the native tab group gains no playback window")
 t.expect(web.suspendsMediaWhenHidden, "playback suspends when the tab is hidden")
 t.assertEqual(navigations[1].url, "https://www.youtube.com/embed/M7lc1UVf-VE?autoplay=1")

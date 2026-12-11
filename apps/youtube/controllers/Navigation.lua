@@ -45,7 +45,8 @@ function Navigation:select(id)
 	self.selected = id
 	local selected
 	for index, row in ipairs(self.rows) do
-		if row.id == id then selected = index - 1 end
+		-- A section header has no id either: no page is no row, not that one.
+		if id and row.id == id then selected = index - 1 end
 	end
 	if self.list.documentView.selectedRow ~= (selected or -1) then self.list:selectRow(selected, false) end
 end
