@@ -147,7 +147,7 @@ alone, removes nothing, and still answers from the stored catalog when
 YouTube is unreachable or out of quota. One channel that fails is reported
 and tried again next time; the others are saved.
 Daily maintenance (`video-browser-catalog`) does the rest: it removes
-metadata older than 29 days, rotates through the 64 least recently refreshed
+channels not refreshed for 29 days together with their videos, rotates through the 64 least recently refreshed
 catalog channels, discovers their latest ten uploads, revalidates existing
 videos instead of discarding the imported seed, and trims the catalog to its
 limit. The categories both functions and the importer file a video under are
@@ -157,11 +157,16 @@ New uploads from a followed or consented-history channel can therefore appear
 in For You without following a Google account.
 It is not a whole-YouTube crawler.
 `VIDEOBROWSER_CURATED_CHANNELS` can supply a comma-separated server-side
-channel list. YouTube IDs are preserved in `videoId`; public catalog storage IDs
-are prefixed because Appwrite disallows IDs starting with `-` or `_`.
-Video rows store IDs rather than thumbnail URLs; recommendation responses
-construct thumbnail URLs from those IDs. Channel avatar URLs are stored
-separately because they cannot be derived from video IDs.
+channel list.
+
+Catalog rows store only what cannot be derived. A video's row ID is `v` plus
+its YouTube ID (Appwrite disallows IDs starting with `-` or `_`), so there is no
+`videoId` column; a video row holds `title`, `channelId`, `category` and
+`publishedAt`. Thumbnail URLs are built from the ID, the channel title is joined
+from `catalog-channels` when recommending, and a channel's uploads playlist is
+`UU` plus its ID after `UC`. Rows carry no permissions of their own: the tables'
+`read("any")` makes them public. Channel avatar URLs are stored because they
+cannot be derived.
 
 ### Import the 1,000-video trial
 
