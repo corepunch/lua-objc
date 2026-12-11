@@ -330,8 +330,9 @@ for _, size in ipairs({ns.Size(620, 330), ns.Size(1000, 660), ns.Size(1200, 420)
 	t.expect(view.height >= 200, "the embedded player keeps its minimum viewport")
 	local pane, videoFrame = player.refs.watchScroll.frameInWindow, web.frameInWindow
 	local toolbarInset = player.window.contentView.frame.size.height - player.window.contentLayoutRect.size.height
-	t.expect(math.abs(pane.origin.y + pane.size.height - videoFrame.origin.y - videoFrame.size.height - toolbarInset) <= 1,
-		"the video starts below the native toolbar")
+	t.expect(math.abs(pane.origin.y + pane.size.height - videoFrame.origin.y - videoFrame.size.height
+		- toolbarInset - tonumber(app.resources.pagePadding)) <= 1,
+		"the normal video has the page inset below the native toolbar")
 end
 
 t.assertEqual(player.video.id, "M7lc1UVf-VE")
@@ -904,20 +905,70 @@ publicTab.results.actions["play-" .. shortsFeed[1].id]()
 publicTab.window.size = ns.Size(1000, 660)
 publicTab.window:layout(1000)
 local portrait = currentPlayer.refs.web.frame.size
+local activeWebView = currentPlayer.refs.web
+local leftSlot, rightSlot = currentPlayer.refs.previousShort, currentPlayer.refs.nextShort
+local viewport = currentPlayer.refs.playerViewport
 t.expect(portrait.width >= 200 and math.abs(portrait.width * 16 - portrait.height * 9) < 1,
 	"Shorts use a portrait embed viewport with a playable width")
+local shortPane, shortFrame = currentPlayer.refs.watchScroll.frameInWindow, viewport.frameInWindow
+local shortToolbarInset = publicTab.window.contentView.frame.size.height - publicTab.window.contentLayoutRect.size.height
+t.expect(math.abs(shortPane.origin.y + shortPane.size.height - shortFrame.origin.y - shortFrame.size.height
+	- shortToolbarInset - tonumber(app.resources.pagePadding)) <= 1,
+	"the Short uses the same top inset as a normal video")
 t.expect(currentPlayer.refs.suggestions.hidden and currentPlayer.refs.moreFromChannel.hidden,
 	"Shorts do not show normal watch shelves")
-t.expect(not currentPlayer.refs.shortNavigation.hidden, "Shorts in a queue expose next and previous")
-currentPlayer.shortNavigation.actions.next()
+t.expect(not currentPlayer.refs.previousShortButton, "the pager does not wrap at the start")
+t.expect(math.abs(leftSlot.frame.size.width - rightSlot.frame.size.width) <= 0.01,
+	"the vacant left slot keeps the player centered")
+t.expect(leftSlot.frame.origin.x < viewport.frame.origin.x and rightSlot.frame.origin.x > viewport.frame.origin.x,
+	"thumbnail slots flank the player")
+t.expect(not currentPlayer.refs.shortPosition, "the pager has no page count")
+local nextShort = assert(currentPlayer.refs.nextShortButton)
+t.assertEqual(nextShort.accessibilityLabel, "Play Short: Short 2, Short channel")
+native._invokeAction(nextShort)
 t.assertEqual(currentPlayer.video.id, shortsFeed[2].id)
+t.assertEqual(currentPlayer.refs.web, activeWebView, "changing pages reuses the only player")
+t.assertEqual(currentPlayer.refs.previousShortButton.accessibilityLabel, "Play Short: Short 1, Short channel")
+t.assertEqual(currentPlayer.refs.nextShortButton.accessibilityLabel, "Play Short: Short 3, Short channel")
+t.assertEqual(currentPlayer.refs.nextShortButton, nextShort, "the Next control keeps its identity as the queue advances")
+local function checkShortCardSizes()
+	local center = currentPlayer.refs.playerViewport.frame.size
+	for _, side in ipairs({currentPlayer.refs.previousShort, currentPlayer.refs.nextShort}) do
+		local thumbnail = side.frame.size
+		t.expect(math.abs(thumbnail.width - center.width) <= 0.01 and math.abs(thumbnail.height - center.height) <= 0.01,
+			("neighbor thumbnail %.1f×%.1f matches the portrait player %.1f×%.1f")
+				:format(thumbnail.width, thumbnail.height, center.width, center.height))
+	end
+end
+checkShortCardSizes()
+publicTab.window.size = ns.Size(620, 420)
+publicTab.window:layout(620)
+local compact = currentPlayer.refs.playerViewport.frame.size
+local rowFrame = currentPlayer.refs.playerRow.frame
+t.expect(compact.width >= 200 and rowFrame.origin.x < 0 and currentPlayer.refs.playerArea.clipsToBounds,
+	"the player stays usable while the neighbors peek in at compact widths")
+checkShortCardSizes()
+native._invokeAction(currentPlayer.refs.previousShortButton)
+t.assertEqual(currentPlayer.video.id, shortsFeed[1].id, "the previous thumbnail also selects a page")
+app:play(shortsFeed[#shortsFeed], publicTab, shortsFeed)
+t.expect(currentPlayer.refs.previousShortButton and not currentPlayer.refs.nextShortButton,
+	"the pager does not wrap at the end")
+publicTab.window.size = ns.Size(1220, 760)
+publicTab.window:layout(1220)
+t.assertEqual(currentPlayer.refs.playerViewport.frame.origin.y, 0,
+	"the player row does not add vertical padding when the window grows")
+app:play(shortsFeed[3], publicTab, {shortsFeed[3], channelRows[2]})
+t.expect(not currentPlayer.refs.previousShort and not currentPlayer.refs.nextShort,
+	"a single Short has no pager")
+publicTab.window.size = ns.Size(1000, 660)
 local mixed = {shortsFeed[3], channelRows[2], channelRows[3]}
 app:play({id = channelRows[1].id, title = "Normal video", channelId = channelFixture.id}, publicTab, mixed)
 publicTab.window:layout(1000)
 t.expect(findLabel(currentPlayer.suggestions.view, "Short 3") == nil, "the normal watch shelf never shows detected Shorts")
 t.assertEqual(#currentPlayer.suggestions.refs.shelf1.documentView.subviews, 2)
-t.expect(currentPlayer.refs.shortNavigation.hidden and not currentPlayer.refs.suggestions.hidden,
+t.expect(not currentPlayer.refs.nextShort and not currentPlayer.refs.suggestions.hidden,
 	"switching back restores the regular watch layout")
+t.assertEqual(currentPlayer.refs.web, activeWebView, "switching formats reuses the player")
 t.expect(math.abs(currentPlayer.refs.web.frame.size.width * 9 - currentPlayer.refs.web.frame.size.height * 16) < 1)
 publicTab.actions.shorts()
 t.assertEqual(shortsRequests, 1, "reopening the Shorts feed reuses a short-lived result")

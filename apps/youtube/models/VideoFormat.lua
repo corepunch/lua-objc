@@ -16,4 +16,15 @@ function VideoFormat.regular(rows)
 	return result
 end
 
+function VideoFormat.shortPager(rows, id)
+	local previous, found
+	for _, row in ipairs(rows) do
+		if row.isShort then
+			if found then return {previous = previous, next = row} end
+			if row.id == id then found = true else previous = row end
+		end
+	end
+	if found and previous then return {previous = previous} end
+end
+
 return VideoFormat

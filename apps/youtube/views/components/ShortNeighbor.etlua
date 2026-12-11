@@ -1,0 +1,6 @@
+<VStack id="<%= side %>Short" maxWidth="@shortPlayerWidth" maxHeight="infinity" aspectRatio="@shortRatio"
+	cornerRadius="@shortPlayerRadius" clipsToBounds="true" flexGrow="1" flexBasis="0">
+	<% if video then %>
+	<%- partial("ShortCard.etlua", {video = video, slot = side}) %>
+	<% end %>
+</VStack>

@@ -688,7 +688,13 @@ function Controller:saveVideo(player, playlist, videoID)
 		end)
 end
 
-function Controller:showPlayer(tab, short)
+local function updatePlayerContent(player, short, pager, actions)
+	actions.browse = player.actions.browse
+	local _, refs = player.content:update({page = player.page, short = short, pager = pager, actions = actions})
+	player.refs, player.short = refs, short
+end
+
+function Controller:showPlayer(tab, short, pager, actions)
 	local player = {scope = tab.scope, page = WebPage.new(), origin = tab, window = tab.window}
 	player.actions = {
 		back = tab.actions.back, canGoBack = tab.actions.canGoBack,
@@ -722,14 +728,13 @@ function Controller:showPlayer(tab, short)
 		browse = tab.actions.browse,
 	}
 	ns.Scope.withScope(tab.scope, function()
-		player.content = Template.new(tab.watchHost, VIEWS .. "pages/Watch.etlua", ns)
-		local _, refs = player.content:update({resources = self.resources, page = player.page, short = short, actions = player.actions})
-		player.refs, player.short = refs, short
 		local resources = function() return self.resources end
+		player.content = Template.new(tab.watchHost, VIEWS .. "pages/Watch.etlua", ns, resources)
+		updatePlayerContent(player, short, pager, actions)
+		local refs = player.refs
 		player.footer = Template.new(refs.footer, VIEWS .. "pages/PlayerFooter.etlua", ns, resources)
 		player.suggestions = Template.new(refs.suggestions, VIEWS .. "sections/WatchShelf.etlua", ns, resources)
 		player.channelShelf = Template.new(refs.moreFromChannel, VIEWS .. "sections/WatchShelf.etlua", ns, resources)
-		player.shortNavigation = Template.new(refs.shortNavigation, VIEWS .. "sections/ShortNavigation.etlua", ns, resources)
 		local details = Template.new(refs.watchDetails, VIEWS .. "pages/WatchDetails.etlua", ns, resources)
 		player.details = WatchDetails.new(self.api, details, player.scope, ns.Scope.withScope, function(id, title)
 			self:navigateFeature(tab, "channel", id, {id = id, title = title})
@@ -799,25 +804,6 @@ function Controller:updateSuggestions(player, source)
 	end, function(row) self:play(row, origin, source) end)
 end
 
-function Controller:updateShortNavigation(player, source)
-	local rows, index = {}, nil
-	for _, row in ipairs(source) do
-		if row.isShort then
-			table.insert(rows, row)
-			if row.id == player.video.id then index = #rows end
-		end
-	end
-	player.refs.shortNavigation.hidden = not index or #rows < 2
-	if player.refs.shortNavigation.hidden then return end
-	local function neighbor(offset)
-		local row = rows[index + offset]
-		if row then self:play(row, player.origin, source) end
-	end
-	player.shortNavigation:update({index = index, count = #rows,
-		hasPrevious = index > 1, hasNext = index < #rows,
-		actions = {previous = function() neighbor(-1) end, next = function() neighbor(1) end}})
-end
-
 function Controller:updateChannelShelf(player)
 	if player.cancelChannelUploads then player.cancelChannelUploads() end
 	player.refs.moreFromChannel.hidden = true
@@ -866,23 +852,25 @@ end
 
 function Controller:displayVideo(row, tab, queue, restoring)
 	local short = row.isShort == true
-	local player = tab.player or self:showPlayer(tab, short)
-	if player.short ~= short then
-		local _, refs = player.content:update({
-			resources = self.resources, page = player.page, short = short, actions = player.actions})
-		player.refs, player.short = refs, short
+	local source = queue or tab.page.tab.rows
+	local pager = short and VideoFormat.shortPager(source, row.id) or nil
+	local actions = {}
+	if pager then
+		for side, video in pairs({previous = pager.previous, next = pager.next}) do
+			actions[side] = function() self:play(video, tab, source) end
+		end
 	end
+	local player = tab.player
+	if not player then player = self:showPlayer(tab, short, pager, actions)
+	elseif short or player.short then updatePlayerContent(player, short, pager, actions) end
 	local changed = not player.video or player.video.id ~= row.id
 	player.video = row
 	if not tab.watching then self:showVideoPage(tab)
 	elseif changed then self:updateWatchToolbar(player) end
-	local source = queue or tab.page.tab.rows
 	if short then
 		player.queueRows, player.queueVideo = source, nil
 		player.refs.suggestions.hidden = true
-		self:updateShortNavigation(player, source)
 	else
-		player.refs.shortNavigation.hidden = true
 		self:updateSuggestions(player, source)
 	end
 	if not changed then return end

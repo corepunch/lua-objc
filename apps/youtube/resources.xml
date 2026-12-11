@@ -21,6 +21,10 @@
 	<Number id="videoRatio" value="1.7777777777777777" />
 	<Number id="shortRatio" value="0.5625" />
 	<Number id="shortPlayerWidth" value="288" />
+	<!-- Three portrait cards and two heading gaps. The compact frame keeps the 200-point player usable. -->
+	<Number id="shortPagerWidth" value="892" />
+	<Number id="shortPagerMinimumWidth" value="628" />
+	<Number id="shortPagerMinimumHeight" value="355.55555555555554" />
 	<Number id="shortPlayerRadius" value="10" />
 	<Number id="shortsMinimumColumns" value="3" />
 	<Number id="shortsMinimumColumnWidth" value="144" />
