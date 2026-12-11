@@ -1,0 +1,11 @@
+<% local name = title or page.title %>
+<% if state == "loading" then %>
+<%- partial("PageStatus.etlua", {loading = page.attrs.loading or ("Loading " .. name)}) %>
+<% elseif state == "error" then %>
+<%- partial("PageStatus.etlua", {title = page.attrs.errorTitle or (name .. " Unavailable"),
+	symbol = "exclamationmark.triangle", description = message, retry = true}) %>
+<% elseif state == "empty" then %>
+<%- partial("PageStatus.etlua", {title = page.attrs.emptyTitle, symbol = page.attrs.emptySymbol,
+	description = page.attrs.emptyDescription, canUndoRemoval = canUndoRemoval, notice = notice,
+	failure = failure or (errors and errors[1])}) %>
+<% end %>

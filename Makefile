@@ -378,7 +378,7 @@ diskmap-app:
 # Releases use the Apple toolchain directly, without Xcode projects.
 VERSION ?=
 BUILD_NUMBER ?= 1
-.PHONY: release release-build store-package publish
+.PHONY: release release-build store-package publish analytics
 RELEASE_FLAGS = --version "$(VERSION)" --build-number "$(BUILD_NUMBER)" $(if $(APP),--app "$(APP)")
 release-build:
 	python3 scripts/release/release.py build $(RELEASE_FLAGS)
@@ -391,6 +391,9 @@ store-package:
 
 publish:
 	python3 scripts/release/release.py publish $(RELEASE_FLAGS)
+
+analytics:
+	@python3 scripts/release/store_analytics.py
 
 # The lua-objc promo (reels/promo): `make promo-reel` renders
 # build/videos/lua-objc-Promo.mov, first capturing the apps when

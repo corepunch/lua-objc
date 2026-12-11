@@ -10,6 +10,12 @@
 -- before sending), and names the actions `setEmail`, `setPassword`,
 -- `register`, `signIn` and `signOut`. The password lives in the page while
 -- it is typed and is dropped once sent; it never reaches the store.
+--
+-- An app that asks for more at sign-up extends the route (`Routes.extend`)
+-- and defines `profile(page)`: the `{name = …, prefs = {…}}` it answers is
+-- saved on the account before it is registered (a display name, a recorded
+-- consent). A sign-up of more than one step checks what was typed before the
+-- last one with `Account.check(page)`.
 local Model = require("data.model")
 local Routes = require("data.routes")
 
@@ -22,12 +28,19 @@ local function backend()
 	return Model.backend or error("the account page needs an app with a <Backend>", 0)
 end
 
-local function credentials(page)
+-- The email and password typed on `page`, or the refusal that says what is
+-- wrong with them. The password stays on the page.
+function Account.check(page)
 	local email = (page.email or ""):match("^%s*(.-)%s*$")
 	Routes.assert(email:match("^[^@%s]+@[^@%s]+%.[^@%s]+$"), "Enter an email address.")
 	Routes.assert(#(page.password or "") >= Account.minimumPassword,
 		"A password has at least " .. Account.minimumPassword .. " characters.")
-	local password = page.password
+	return email, page.password
+end
+
+-- The same, to send: the password leaves the page.
+local function credentials(page)
+	local email, password = Account.check(page)
 	page.password = nil
 	return email, password
 end
@@ -54,7 +67,7 @@ function Account.route(spec)
 		setPassword = function(page, password) page.password = password end,
 		register = function(page)
 			local email, password = credentials(page)
-			backend():register(email, password)
+			backend():register(email, password, page.profile and page:profile() or nil)
 		end,
 		signIn = function(page)
 			local email, password = credentials(page)

@@ -12,12 +12,16 @@
 -- Reading: `load(query, done)` lists the rows of `query` (Model:query) and
 -- REPLACES the store rows matching its `where` with them, so a row deleted on
 -- the server or another device goes; rows outside `where` stay. A query with
--- `after` appends the next window instead.
+-- `after` appends the next window instead. `done(err, records)` gets the rows
+-- of that window, so a caller that wants every row asks for the next one
+-- while a window comes back full.
 --
 -- Writing: a remote model changes the store at once, then calls `create`,
 -- `update` or `delete` here; a refused write is undone in the store it was made
 -- in and `changed(message)` reports it. Loads wait until every write sent has
 -- answered: a load that overtook a create would replace its new row away.
+-- `afterWrites(run)` holds any other request that reads what the models
+-- wrote (an app's own Appwrite function) the same way.
 --
 -- Nothing polls, nothing listens: the backend sends a request only when a
 -- page asks or a model writes.
@@ -105,12 +109,18 @@ local function matches(record, where)
 	return true
 end
 
+-- Runs `run` once the account is known and every write sent has answered.
+function Backend:afterWrites(run)
+	table.insert(self.waiting, run)
+	self:flush()
+end
+
 -- Lists the rows of `query` into `db` (the store bound when the load was
--- asked), then `done(err)`. Held until the account is known and no write is
--- in flight.
+-- asked), then `done(err, records)`. Held until the account is known and no
+-- write is in flight.
 function Backend:load(query, db, done)
 	self.stores[db] = true
-	local run = function()
+	self:afterWrites(function()
 		self.rows:list(query.model.tableName, Backend.queries(query), function(records, err)
 			if err then done(err); return end
 			local name = query.model.tableName
@@ -122,11 +132,9 @@ function Backend:load(query, db, done)
 				end
 			end
 			for _, record in ipairs(records) do table.insert(stored, record) end
-			done(nil)
+			done(nil, records)
 		end)
-	end
-	table.insert(self.waiting, run)
-	self:flush()
+	end)
 end
 
 -- A write was answered: the next loads may run, and the page is asked again.
@@ -222,9 +230,9 @@ function Backend:accountStep(step, moves)
 	end)
 end
 
--- Gives the anonymous account an email and password; its rows stay.
-function Backend:register(email, password)
-	self:accountStep(function(done) self.account:register(email, password, done) end, false)
+-- Gives the anonymous account an email and password; saves its profile first.
+function Backend:register(email, password, profile)
+	self:accountStep(function(done) self.account:register(email, password, profile, done) end, false)
 end
 
 function Backend:signIn(email, password)

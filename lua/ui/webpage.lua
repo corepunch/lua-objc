@@ -89,6 +89,7 @@ function WebPage:loadURL(url, headers)
 		self.title = "Loading..."
 		self.progress = 0
 		self.isLoading = true
+		self.failure = nil
 
 		-- Add to history if different from current
 		if self._history[self._historyIndex] ~= url then
@@ -128,12 +129,15 @@ function WebPage:_didFinishLoad()
 	notifyObservers(self, "progress")
 end
 
--- Called by native layer when page fails to load
+-- Called by native layer when page fails to load. `failure` is why, until
+-- the next load: an observer reads it instead of parsing the title.
 function WebPage:_didFailLoad(error)
 	self.isLoading = false
-	self.title = "Error: " .. (error or "Page failed to load")
+	self.failure = error or "Page failed to load"
+	self.title = "Error: " .. self.failure
 	notifyObservers(self, "isLoading")
 	notifyObservers(self, "title")
+	notifyObservers(self, "failure")
 end
 
 -- Navigate back in history

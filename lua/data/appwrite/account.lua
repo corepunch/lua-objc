@@ -2,7 +2,7 @@
 --
 --   local account = Account.new(client, {read = …, write = …, remove = …})
 --   account:start(function(user, err) end)        -- at launch
---   account:register(email, password, done)       -- keeps an anonymous account's rows
+--   account:register(email, password, profile, done) -- keeps an anonymous account's rows
 --   account:signIn(email, password, done)
 --   account:signOut(done)
 --
@@ -127,58 +127,88 @@ function Account:start(done)
 end
 
 -- Gives the anonymous account an email and password: the same user, so its
--- rows stay its own.
-function Account:register(email, password, done)
-	if not (self.user and self.user.anonymous) then
+-- rows stay its own. `profile` (or nil) is saved on that account first:
+-- `{name = "…", prefs = {key = value}}`. `name` is the display name;
+-- `prefs` are merged into the account's preferences, which Appwrite
+-- replaces as one document, so the keys already there are read and kept.
+function Account:register(email, password, profile, done)
+	local guest = self.user
+	if not (guest and guest.anonymous) then
 		done(nil, {type = "account_not_anonymous", message = "Only an anonymous account can be registered."})
 		return
 	end
-	return self.client:call({method = "PATCH", path = "/account/email", body = {email = email, password = password}},
-		function(value, err)
-			if err then done(nil, err); return end
-			local user = userOf(value)
-			if not user then done(nil, invalid("Appwrite sent an account without an ID.")); return end
-			self.user = user
-			done(user)
-		end)
-end
-
--- Name the existing guest before converting it, so no second account is
--- created and the user's library stays attached to the same ID.
-function Account:registerProfile(name, email, password, agreementVersion, done)
-	local guest = self.user
-	if not (guest and guest.anonymous) then
-		return done(nil, {type = "account_not_anonymous", message = "Only an anonymous account can be registered."})
+	if profile == nil then profile = {} end
+	if type(profile) ~= "table" then
+		done(nil, invalid("Invalid account profile."))
+		return
 	end
-	local length = utf8.len(name)
-	if not length or length < 1 or length > 128 then
-		return done(nil, {type = "invalid_name", message = "Use a display name between 1 and 128 characters."})
+	local name = profile.name
+	if name ~= nil then
+		local length = type(name) == "string" and utf8.len(name)
+		if not length or length < 1 or length > 128 then
+			done(nil, {type = "invalid_name", message = "Use a display name between 1 and 128 characters."})
+			return
+		end
 	end
-	if type(agreementVersion) ~= "string" or not agreementVersion:match("^%d%d%d%d%-%d%d%-%d%d$") then
-		return done(nil, {type = "missing_agreement", message = "Review and accept the Terms and Privacy Notice."})
-	end
+	local prefs = profile.prefs
+	local hasPrefs = type(prefs) == "table" and next(prefs) ~= nil
+	local hasProfile = name ~= nil or hasPrefs
 	local function sameGuest(err)
 		if err then done(nil, err); return false end
 		if self.user == guest then return true end
 		done(nil, invalid("Could not confirm the guest account. Try again."))
 		return false
 	end
-	return self.client:call({method = "PATCH", path = "/account/name", body = {name = name}}, function(value, err)
-		if not sameGuest(err) then return end
-		if type(value) ~= "table" or value["$id"] ~= guest.id then
-			return done(nil, invalid("Could not confirm the guest account. Try again."))
-		end
-		-- Appwrite replaces the preferences document. Keep unrelated keys and
-		-- record the exact revision the user agreed to before conversion.
-		self.client:call({path = "/account/prefs"}, function(prefs, prefsError)
-			if not sameGuest(prefsError) then return end
-			if type(prefs) ~= "table" then return done(nil, invalid("Could not read account preferences.")) end
-			prefs.videoBrowserAgreement = {version = agreementVersion, acceptedAt = os.date("!%Y-%m-%dT%H:%M:%SZ")}
-			self.client:call({method = "PATCH", path = "/account/prefs", body = {prefs = prefs}}, function(_, saveError)
-				if sameGuest(saveError) then self:register(email, password, done) end
-			end)
+	local steps = {}
+	if name ~= nil then
+		table.insert(steps, {
+			request = {method = "PATCH", path = "/account/name", body = {name = name}},
+			after = function(value)
+				if type(value) ~= "table" or value["$id"] ~= guest.id then
+					return nil, invalid("Could not confirm the guest account. Try again.")
+				end
+			end,
+		})
+	end
+	if hasPrefs then
+		table.insert(steps, {
+			request = {path = "/account/prefs"},
+			after = function(value)
+				if type(value) ~= "table" then return nil, invalid("Could not read account preferences.") end
+				for key, item in pairs(prefs) do value[key] = item end
+				return {request = {method = "PATCH", path = "/account/prefs", body = {prefs = value}}}
+			end,
+		})
+	end
+	table.insert(steps, {
+		request = {method = "PATCH", path = "/account/email", body = {email = email, password = password}},
+		complete = function(value)
+			local user = userOf(value)
+			if not user then done(nil, invalid("Appwrite sent an account without an ID.")); return end
+			self.user = user
+			done(user)
+		end,
+	})
+	local function runNext()
+		local step = table.remove(steps, 1)
+		if not step then return end
+		return self.client:call(step.request, function(value, err)
+			if hasProfile then
+				if not sameGuest(err) then return end
+			elseif err then
+				done(nil, err)
+				return
+			end
+			if step.after then
+				local following, stepError = step.after(value)
+				if stepError then done(nil, stepError); return end
+				if following then table.insert(steps, 1, following) end
+			end
+			if step.complete then step.complete(value); return end
+			runNext()
 		end)
-	end)
+	end
+	return runNext()
 end
 
 -- Opens a session of an existing email account. The request carries no

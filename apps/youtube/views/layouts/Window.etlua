@@ -1,22 +1,19 @@
 <Window title="Video Browser" width="@windowWidth" height="@windowHeight"
 	minWidth="@minimumWindowWidth" minHeight="@minimumWindowHeight" sidebarWidth="@sidebarWidth"
-	transparentTitlebar="false" hideTitle="true" visible="false" tabbingMode="preferred" onBack="back" onForward="forward"
+	transparentTitlebar="false" visible="false" tabbingMode="preferred" onBack="back" onForward="forward"
 	tabbingIdentifier="YouTubeSearch" tabBarVisible="false" onClose="close">
 	<Toolbar>
 		<ToolbarItem id="toggleSidebar" />
 		<%- partial("../components/ToolbarNavigation.etlua") %>
-		<% if watching then %>
+		<% if watchData then %>
 		<%- partial("../components/WatchToolbar.etlua", watchData) %>
-		<% elseif featureChrome then %>
-		<%- partial("../components/FeatureToolbar.etlua", featureChrome) %>
-		<% elseif history then %>
-		<ToolbarSpacer />
-		<ToolbarItem id="clearHistory" label="Clear History…" tooltip="Clear History…" icon="trash" action="clearHistory" />
-		<% elseif searching then %>
+		<% elseif toolbar.search then %>
 		<ToolbarItem id="youtubeSearch" placement="principal" label="Search YouTube">
 			<SearchField id="query" placeholder="Search YouTube" accessibilityLabel="Search YouTube"
 				width="@searchWidth" onCommand="search" />
 		</ToolbarItem>
+		<% else %>
+		<%- partial("../components/PageToolbar.etlua", {toolbar = toolbar}) %>
 		<% end %>
 	</Toolbar>
 	<TabView id="pages" style="notabs" maxWidth="infinity" maxHeight="infinity" ignoresSafeArea="top">

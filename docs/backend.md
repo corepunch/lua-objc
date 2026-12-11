@@ -99,7 +99,10 @@ Every app opens an **anonymous session** at first launch
 (`POST /account/sessions/anonymous`): data saves at once, with no sign-up
 screen. Registering later (an email and a password) turns that same account
 into a permanent one (`PATCH /account/email` on the anonymous account), so the
-rows stay with the person. Signing in to an account that already exists is a
+rows stay with the person. An app that asks for more at sign-up (a display name,
+an accepted agreement) hands `register` a profile, `{name, prefs}`, which is
+saved on the anonymous account before it is converted. Signing in to an account
+that already exists is a
 move to that account: the anonymous one's rows stay behind with it. Signing
 out ends the session; the next launch opens a new anonymous account. Magic
 links and OAuth come later; they end in the same kind of session.
@@ -215,6 +218,10 @@ return {
 - A load waits until every write sent has answered: one that overtook a
   create would replace the new row away. Loads also wait for the account at
   launch; offline they run anyway and report it.
+- A load answers `done(err, records)` with the rows of its window. Appwrite
+  answers 25 rows unless the query sets `limit`, so an app that needs a whole
+  table asks for the next window (`opts.after`) while one comes back full
+  (`apps/youtube/services/AccountRows.lua`).
 - Name the message something other than `error` in template data: a view
   that tests `<% if error %>` finds Lua's `error` function when the page has
   none, and is always true.
@@ -241,6 +248,19 @@ they do not know a row came from the network.
 There is no offline queue and no conflict resolution: the server is the truth,
 the last write wins, a write made offline fails and is undone. Adding a queue
 is a separate decision with its own cost.
+
+A person's rows are written this way and no other. A server function is not
+a place for writes: validation is a model's `constraints`, a cascade is a
+model method that deletes or updates the other rows, and whose a row is, is
+its permissions. Video Browser first sent every write to an Appwrite
+function and kept a `userId` column for it; both are gone.
+
+An app that does need server code (Video Browser's For You ranks a shared
+catalog no client may write) sends that one request itself, through
+`backend:afterWrites(run)`: `run` is held, as a load is, until the account
+is known and every write sent has answered, so the function reads what the
+models just wrote. The function reads the caller's rows with the caller's
+JWT, not with a key and a user ID.
 
 ## Provisioning: the models are the schema
 
@@ -282,7 +302,7 @@ column is gone.
 | Account (done) | `lua/data/appwrite/account.lua` | anonymous start, stored session, register, sign in/out; the secret store is injected |
 | Rows (done) | `lua/data/appwrite/rows.lua` | TablesDB list/create/update/delete, `$` field mapping, row IDs, permissions |
 | Schema (done) | `lua/data/appwrite/schema.lua` | remote models → `appwrite.json`: one TablesDB database, a table per model, `create("users")`, row security |
-| Backend service (done) | `lua/data/backend.lua` | runs a route's `load`, replaces rows, sends writes, undoes refused ones; built by the launcher (`App.backend`) and connected with `Model.connect` |
+| Backend service (done) | `lua/data/backend.lua` | runs a route's `load`, replaces rows, sends writes, undoes refused ones, holds `afterWrites` requests; built by the launcher (`App.backend`) and connected with `Model.connect` |
 | Page controller (done) | `lua/data/pagecontroller.lua` | runs `load()` on mount and after actions; `state.loading`, `state.error` |
 | Model (done) | `lua/data/model.lua` | `remote`, `fields`, `indexes` parsed into `columns` and `indexes`; `query()`; remote writes through the backend |
 | Manifest (done) | `lua/data/manifest.lua` | `<Backend>` → `manifest.backend` `{provider, endpoint, project, database, connected}` |
@@ -348,7 +368,9 @@ them on by default).
   connection kept open while the page is visible and a page request per remote
   change. Worth it for chat-like apps; ask "are you sure?" when one needs it.
 - **Offline writes** and conflict resolution.
-- **Storage buckets** (files and images) and **Functions**.
+- **Storage buckets** (files and images).
+- **Functions** as part of the framework. An app may call its own (see
+  "Writing"); the framework neither deploys nor wraps them.
 - Teams, labels and role-based permissions.
 
 ## Decisions

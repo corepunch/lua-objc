@@ -81,8 +81,10 @@ mock.answer(list(row("c", "New", {done = false})))
 backend:load(Items:query({done = false}), db, function() end)
 t.assertEqual(titles(db), "Kept,New", "rows outside the query's where stay")
 mock.answer(list(row("d", "Next", {done = false})))
-backend:load(Items:query({done = false}, {after = "c"}), db, function() end)
+local window
+backend:load(Items:query({done = false}, {after = "c"}), db, function(_, records) window = records end)
 t.assertEqual(titles(db), "Kept,New,Next", "the next window is appended")
+t.expect(#window == 1 and window[1].id == "d", "a load answers the rows of its window, so a caller knows to ask for the next")
 mock.answer({status = 500, body = {type = "general_unknown", message = "Server error"}})
 backend:load(Items:query({}), db, function(e) loaded = e end)
 t.expect(loaded.message == "Server error" and titles(db) == "Kept,New,Next", "a failed load leaves the rows as they were")
@@ -97,14 +99,16 @@ t.expect(#item.id == 20 and db.fixture_items[1] == item, "a created row is store
 local body = ns.json_parse(mock.last().body)
 t.expect(body.rowId == item.id and body.data.title == "Eggs" and body.data.id == nil, "the row is sent with the same ID")
 t.assertEqual(body.permissions[1], 'read("user:u1")', "a private row is the signed-in user's")
-local waited
+local waited, after
 backend:load(Items:query({}), db, function() waited = true end)
-t.expect(waited == nil and #mock.held == 1, "a load waits while a write is out")
+backend:afterWrites(function() after = item.createdAt ~= nil end)
+t.expect(waited == nil and after == nil and #mock.held == 1, "a load, or any request asked afterWrites, waits while a write is out")
 mock.answer({status = 201, body = row(item.id, "Eggs")})
 mock.answer(list(row(item.id, "Eggs")))
 mock.drain()
 t.expect(item.createdAt ~= nil and changed[1] == "ok", "the saved row's server fields are merged in, and the page hears it")
 t.expect(waited and titles(db) == "Eggs", "then the load runs and keeps the new row")
+t.assertEqual(after, true, "and what waited for the writes runs once they are answered")
 
 -- A refused create leaves the store.
 changed = {}

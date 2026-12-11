@@ -82,51 +82,53 @@ account = Account.new(mock.client, secrets)
 mock.answer({status = 200, body = anonymousUser})
 account:start(function() end)
 mock.answer({status = 200, body = {["$id"] = "anon1", email = "igor@example.com", name = ""}})
-account:register("igor@example.com", "correct horse", function(u, e) user, err = u, e end)
+local requestCount = #mock.sent
+account:register("igor@example.com", "correct horse", nil, function(u, e) user, err = u, e end)
 local sent = mock.last()
+t.expect(#mock.sent == requestCount + 1, "registration without a profile sends one request")
 t.expect(sent.method == "PATCH" and sent.url:find("/account/email$"), "register patches the account's email")
 t.expect(sent.headers.Cookie == COOKIE .. "=abc123", "with the anonymous session")
 local body = ns.json_parse(sent.body)
 t.expect(body.email == "igor@example.com" and body.password == "correct horse", "and the new email and password")
 t.expect(user.id == "anon1" and not user.anonymous, "the same user is no longer anonymous")
-account:register("again@example.com", "x", function(u, e) user, err = u, e end)
+account:register("again@example.com", "x", nil, function(u, e) user, err = u, e end)
 t.expect(user == nil and err.type == "account_not_anonymous", "only an anonymous account registers")
 
 -- A refused register changes nothing.
 mock.answer({status = 409, body = {type = "user_already_exists", message = "taken"}})
 account.user.anonymous = true
-account:register("taken@example.com", "pw123456", function(u, e) user, err = u, e end)
+account:register("taken@example.com", "pw123456", nil, function(u, e) user, err = u, e end)
 t.expect(user == nil and err.type == "user_already_exists" and account.user.id == "anon1", "a taken email is reported")
 
--- Named registration reuses the authenticated guest; it never creates another account.
+-- A profile is saved on the existing guest before its email is added.
 local guestId = account.user.id
 local requests = #mock.sent
-account:registerProfile("", "named@example.com", "pw123456", "2026-12-10", function(u, e) user, err = u, e end)
+account:register("named@example.com", "pw123456", {name = ""}, function(u, e) user, err = u, e end)
 t.expect(err.type == "invalid_name" and #mock.sent == requests, "an empty display name sends nothing")
-account:registerProfile("Visitor", "named@example.com", "pw123456", nil, function(u, e) user, err = u, e end)
-t.expect(err.type == "missing_agreement" and #mock.sent == requests, "sign-up cannot write without an accepted agreement revision")
+account:register("named@example.com", "pw123456", {name = string.rep("a", 129)}, function(u, e) user, err = u, e end)
+t.expect(err.type == "invalid_name" and #mock.sent == requests, "an over-long display name sends nothing")
 mock.answer({status = 400, body = {type = "invalid_name", message = "bad name"}})
-account:registerProfile("Visitor", "named@example.com", "pw123456", "2026-12-10", function(u, e) user, err = u, e end)
-t.expect(not user and err.type == "invalid_name" and #mock.sent == requests + 1 and account.user.anonymous,
-	"if updating the display name fails, the guest is not converted")
-mock.answer({status = 200, body = {["$id"] = guestId, email = "", name = "Visitor"}})
-mock.answer({status = 200, body = {theme = "dark"}})
-mock.answer({status = 503, body = {type = "service_unavailable", message = "try again"}})
-account:registerProfile("Visitor", "named@example.com", "pw123456", "2026-12-10", function(u, e) user, err = u, e end)
-t.expect(not user and err.status == 503 and mock.last().url:find("/account/prefs$") and account.user.anonymous,
-	"the account is not converted when acceptance could not be saved")
-mock.answer({status = 200, body = {["$id"] = guestId, email = "", name = "Visitor"}})
-mock.answer({status = 200, body = {theme = "dark"}})
-mock.answer({status = 200, body = {theme = "dark"}})
-mock.answer({status = 200, body = {["$id"] = guestId, email = "named@example.com", name = "Visitor"}})
-account:registerProfile("Visitor", "named@example.com", "pw123456", "2026-12-10", function(u, e) user, err = u, e end)
-local named = mock.sent[#mock.sent - 3]
-t.expect(named.method == "PATCH" and named.url:find("/account/name$"), "the name is sent before conversion")
-t.assertEqual(ns.json_parse(named.body).name, "Visitor")
-local prefs = ns.json_parse(mock.sent[#mock.sent - 1].body).prefs
-t.assertEqual(prefs.theme, "dark", "the agreement keeps unrelated preferences")
-t.assertEqual(prefs.videoBrowserAgreement.version, "2026-12-10")
-t.expect(type(prefs.videoBrowserAgreement.acceptedAt) == "string", "the acceptance includes a time")
+account:register("named@example.com", "pw123456", {name = "Visitor", prefs = {onboarding = true}}, function(u, e) user, err = u, e end)
+t.expect(not user and err.type == "invalid_name" and #mock.sent == requests + 1
+	and mock.last().method == "PATCH" and mock.last().url:find("/account/name$") and account.user.anonymous,
+	"a name request error stops before email conversion")
+mock.answer({status = 200, body = { ["$id"] = guestId, email = "", name = "Visitor" }})
+mock.answer({status = 200, body = {theme = "dark", layout = "compact"}})
+mock.answer({status = 200, body = {theme = "dark", layout = "compact", onboarding = true}})
+mock.answer({status = 200, body = { ["$id"] = guestId, email = "named@example.com", name = "Visitor" }})
+account:register("named@example.com", "pw123456", {name = "Visitor", prefs = {onboarding = true}}, function(u, e) user, err = u, e end)
+local nameRequest = mock.sent[#mock.sent - 3]
+local prefsRead = mock.sent[#mock.sent - 2]
+local prefsWrite = mock.sent[#mock.sent - 1]
+local emailRequest = mock.sent[#mock.sent]
+t.expect(nameRequest.method == "PATCH" and nameRequest.url:find("/account/name$"), "the name is sent first")
+t.assertEqual(ns.json_parse(nameRequest.body).name, "Visitor")
+t.expect(prefsRead.method == "GET" and prefsRead.url:find("/account/prefs$"), "preferences are fetched second")
+t.expect(prefsWrite.method == "PATCH" and prefsWrite.url:find("/account/prefs$"), "merged preferences are saved third")
+local prefs = ns.json_parse(prefsWrite.body).prefs
+t.assertEqual(prefs.theme, "dark", "the existing preference is kept")
+t.assertEqual(prefs.onboarding, true, "the new preference is added")
+t.expect(emailRequest.method == "PATCH" and emailRequest.url:find("/account/email$"), "email conversion is last")
 t.expect(user.id == guestId and user.name == "Visitor" and not user.anonymous, "the guest library keeps the same owner")
 
 -- Sign in: a new session without sending the current one.

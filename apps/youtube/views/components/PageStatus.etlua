@@ -1,16 +1,16 @@
-<VStack id="featureStatusPane" padding="@contentPadding" alignment="center" maxWidth="infinity" maxHeight="infinity">
+<VStack id="pageStatusPane" padding="@contentPadding" alignment="center" maxWidth="infinity" maxHeight="infinity">
 	<% if canUndoRemoval then %>
-	<%- partial("RemovalNotice.etlua", {busy = busy}) %>
+	<%- partial("RemovalNotice.etlua", {}) %>
 	<% end %>
 	<Spacer />
 	<% if loading then %>
-	<ProgressView id="featureStatus" indeterminate="true" accessibilityLabel="<%= loading %>" />
+	<ProgressView id="pageStatus" indeterminate="true" accessibilityLabel="<%= loading %>" />
 	<% elseif title then %>
-	<ContentUnavailable id="featureStatus" title="<%= title %>" systemImage="<%= symbol %>" description="<%= description %>">
-		<% if retry then %><Button title="Retry" action="retryFeature" disabled="<%= busy == true %>" /><% end %>
+	<ContentUnavailable id="pageStatus" title="<%= title %>" systemImage="<%= symbol %>" description="<%= description %>">
+		<% if retry then %><Button title="Retry" action="retry" /><% end %>
 	</ContentUnavailable>
 	<% end %>
-	<% if message then %><Label text="<%= message %>" color="systemRed" lines="0" maxWidth="infinity" /><% end %>
+	<% if failure then %><Label id="pageFailure" text="<%= failure %>" color="systemRed" lines="0" maxWidth="infinity" /><% end %>
 	<% if notice then %><Label text="<%= notice %>" color="secondaryLabel" lines="0" maxWidth="infinity" /><% end %>
 	<Spacer />
 </VStack>

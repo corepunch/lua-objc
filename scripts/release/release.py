@@ -118,16 +118,23 @@ def compile_assets(record, bundle, sdk):
     return plistlib.loads(partial.read_bytes())
 
 
-def youtube_resources():
-    key = os.environ.get('YOUTUBE_API_KEY', '').strip()
-    if not key:
-        raise ValueError('Export YOUTUBE_API_KEY before building Video Browser')
-    return {'youtube-api-key': key}
+def bundle_resources(record):
+    """Files written into the bundle's Resources from the build environment.
+
+    apps.json names each file and the environment variable that holds its
+    content: "resources": {"youtube-api-key": {"env": "YOUTUBE_API_KEY"}}."""
+    resources = {}
+    for name, source in record.get('resources', {}).items():
+        value = os.environ.get(source['env'], '').strip()
+        if not value:
+            raise ValueError(f"Export {source['env']} before building {record['product']}")
+        resources[name] = value
+    return resources
 
 
 def build(record, version, number, output_root):
     check_backend(Path('apps') / record['app'])
-    resources = youtube_resources() if record['app'] == 'youtube' else {}
+    resources = bundle_resources(record)
     out = output_root / record['app']
     if out.exists():
         shutil.rmtree(out)

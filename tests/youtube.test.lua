@@ -6,6 +6,13 @@ local native = require("AppKitNative")
 local Controller = require("apps.youtube.Controller")
 local YouTube = require("apps.youtube.services.YouTube")
 local WebPage = require("ui.webpage")
+local Fake = require("tests.support.youtube")
+local VideoFormat = require("apps.youtube.helpers.VideoFormat")
+
+-- What the page a window shows answers now, and where the window is.
+local function shown(tab) return tab.page.request:data({}) end
+local function location(tab) return tab.history[tab.position] end
+local function search(tab, query) tab:show("search", {query = query}) end
 
 local originalGetenv, originalCredentialGet = os.getenv, ns.Credentials.get
 local keyOverride
@@ -101,23 +108,14 @@ for index = 1, 6 do
 end
 api.channels = function(_, ids, done) done(ids[1] == channelFixture.id and {channelFixture} or {}) end
 api.uploads = function(_, _, done) done(channelRows) end
-local remoteRatings = {}
-local fakeAccount = {
-	account = {user = {id = "fixture-user", anonymous = true}},
-	rows = {list = function(_, name, _, done)
-		local rows = {}
-		if name == "video-ratings" then
-			for id, rating in pairs(remoteRatings) do table.insert(rows, {id = id, videoId = id, rating = rating}) end
-		end
-		done(rows)
-	end},
-	client = {call = function(_, request, done)
-		local data = ns.json_parse(request.body.body)
-		if data.kind == "rating" then remoteRatings[data.id] = data.value end
-		done({status = "completed", responseBody = '{"ok":true}'})
-	end},
-}
-function fakeAccount:start(done) done(self.account.user) end
+-- One Appwrite in memory; each controller reaches it through a backend of
+-- its own, as each launch of the app does.
+local remote = {}
+local function newBackend() return Fake.new({tables = remote}).backend end
+local function rated(videoId)
+	local row = Fake.rows({tables = remote}, "video-ratings", {videoId = videoId})[1]
+	return row and row.rating
+end
 
 -- Appwrite login survives a new controller without using any Keychain entries.
 do
@@ -151,7 +149,7 @@ local fakeLibrary = {
 	loadHistory = function() return savedHistory end,
 	saveHistory = function(_, rows) savedHistory = rows; return true end,
 }
-local app = Controller.new(api, fakeAccount, fakeLibrary)
+local app = Controller.new(api, newBackend(), fakeLibrary)
 local setMainMenu = native._setMainMenu
 local appIconPath
 native._setMainMenu = function(name, menus, helpTopics, iconPath)
@@ -183,12 +181,12 @@ sidebarTable.rowSizeStyle = -1
 local function accountButton(tab) return tab.navigation.footer.refs.accountButton end
 t.assertEqual(first.navigation.selected, "home", "the source list starts on Home")
 t.assertEqual(accountButton(first).accessibilityLabel, "Account")
-t.expect(first.results.refs.youtubeAttribution == nil, "empty results show no attribution badge")
+t.expect(first.page.refs.youtubeAttribution == nil, "empty results show no attribution badge")
 t.assertEqual(first.player, nil, "launch has no WebView")
-t.assertEqual(first.page:data().state, "empty", "launch opens the browse page")
+t.assertEqual(shown(first).state, "empty", "launch opens the browse page")
 t.expect(not first.window.tabGroup.tabBarVisible, "the native tab bar is hidden in a single-tab window")
 selectSidebar(first, "search")
-t.assertEqual(first.page:data().state, "idle", "the sidebar opens a dedicated Search page")
+t.assertEqual(shown(first).state, "idle", "the sidebar opens a dedicated Search page")
 t.assertEqual(#queued, 0, "opening Search alone does not spend quota")
 local queryField = first.searchField
 t.expect(first.window:workspaceState().hasSidebarToggle, "the native sidebar toggle survives Search toolbar changes")
@@ -197,20 +195,20 @@ t.expect(not native._textFieldTestCommand(queryField, "moveDown"), "native searc
 native._textFieldTestInput(queryField, "  café & sound  ")
 t.expect(native._textFieldTestCommand(queryField, "submit"), "Return submits the sidebar's Search page")
 t.assertEqual(toolbarItem(first, "youtubeSearch").searchField, queryField, "submitting keeps the native Search field mounted")
-t.assertEqual(first.page:data().state, "loading")
+t.assertEqual(shown(first).state, "loading")
 t.assertEqual(first.window.titleVisibility, 0, "search keeps its page title in the title bar")
 t.assertEqual(first.window.title, "café & sound", "the search tab keeps its title")
-t.expect(first.results.refs.videos == nil, "loading has no cards")
+t.expect(first.page.refs.videos == nil, "loading has no cards")
 t.expect(queued[1].request.url:find("q=caf%C3%A9%20%26%20sound", 1, true))
 t.expect(not queued[1].request.url:find("test", 1, true), "key stays out of the URL")
 t.assertEqual(queued[1].request.headers["X-Goog-Api-Key"], "test")
 
-first.page:submit("café & sound")
+search(first, "café & sound")
 t.assertEqual(#queued, 1, "duplicate pending submissions share the request")
-first.page:submit("new query")
+search(first, "new query")
 t.expect(queued[1].cancelled, "new search cancels the old request")
 queued[1].done({status = 200, body = '{"items":[]}'})
-t.assertEqual(first.page:data().state, "loading", "stale reply ignored")
+t.assertEqual(shown(first).state, "loading", "stale reply ignored")
 queued[2].done({status = 200, body = [[
 	{"items":[
 		{"id":{"videoId":"M7lc1UVf-VE"},"snippet":{"title":"Cats &amp; dogs &#x1F431;","channelTitle":"AB","channelId":"UC-test-channel","thumbnails":{"medium":{"url":"https://i.ytimg.com/vi/M7lc1UVf-VE/mqdefault.jpg"}}}},
@@ -220,21 +218,21 @@ queued[2].done({status = 200, body = [[
 		{"id":{"videoId":"invalid/URL"},"snippet":{"title":"Bad ID"}}
 	]}
 ]]})
-t.assertEqual(first.page:data().state, "results")
-t.assertEqual(#first.page:data().rows, 3, "YouTube results keep short and portrait videos")
-t.assertEqual(first.page:data().rows[2].id, "jNQXAC9IVRw", "Me at the zoo is not hidden")
-t.assertEqual(first.page:data().rows[2].duration, "0:19", "short videos retain duration metadata")
-t.assertEqual(first.page:data().rows[1].title, "Cats & dogs 🐱")
-t.assertEqual(first.page:data().rows[1].thumbnail, "https://i.ytimg.com/vi/M7lc1UVf-VE/mqdefault.jpg")
-t.assertEqual(first.page:data().rows[1].channelId, "UC-test-channel")
-local count, created = native._lazyCollectionStats(first.results.refs.videos)
+t.assertEqual(shown(first).state, "results")
+t.assertEqual(#shown(first).rows, 3, "YouTube results keep short and portrait videos")
+t.assertEqual(shown(first).rows[2].id, "jNQXAC9IVRw", "Me at the zoo is not hidden")
+t.assertEqual(shown(first).rows[2].duration, "0:19", "short videos retain duration metadata")
+t.assertEqual(shown(first).rows[1].title, "Cats & dogs 🐱")
+t.assertEqual(shown(first).rows[1].thumbnail, "https://i.ytimg.com/vi/M7lc1UVf-VE/mqdefault.jpg")
+t.assertEqual(shown(first).rows[1].channelId, "UC-test-channel")
+local count, created = native._lazyCollectionStats(first.page.refs.videos)
 t.assertEqual(count, 3, "all returned videos are in the native collection")
-t.expect(not first.results.refs.videos.drawsBackground, "the grid inherits the window background")
-t.assertEqual(first.results.refs.youtubeAttribution.accessibilityLabel, "Developed with YouTube, browse videos",
+t.expect(not first.page.refs.videos.drawsBackground, "the grid inherits the window background")
+t.assertEqual(first.page.refs.youtubeAttribution.accessibilityLabel, "Developed with YouTube, browse videos",
 	"the visible grid has a clickable attribution badge")
 t.assertEqual(created, 0, "offscreen cards are lazy")
 first.window:layout(first.window.size.width)
-t.assertSize(first.results.refs.youtubeAttribution, 125, 25, "the results badge preserves its artwork aspect ratio")
+t.assertSize(first.page.refs.youtubeAttribution, 125, 25, "the results badge preserves its artwork aspect ratio")
 local function isInside(view, container)
 	while view do
 		if view == container then return true end
@@ -242,15 +240,15 @@ local function isInside(view, container)
 	end
 	return false
 end
-local resultsFooter = first.results.refs.sourceFooter
-t.expect(isInside(resultsFooter, first.results.refs.pageScroll.documentView), "browse attribution scrolls with the page")
-t.expect(first.results.refs.youtubeTerms ~= nil and first.results.refs.googlePrivacy ~= nil,
+local resultsFooter = first.page.refs.sourceFooter
+t.expect(isInside(resultsFooter, first.page.refs.pageScroll.documentView), "browse attribution scrolls with the page")
+t.expect(first.page.refs.youtubeTerms ~= nil and first.page.refs.googlePrivacy ~= nil,
 	"the attributed footer has both service policy links")
 t.expect(findLabel(resultsFooter, "© 2026 Igor Chernakov") ~= nil, "copyright applies to the app only")
-t.assertEqual(rightEdge(first.results.refs.pageScroll), rightEdge(first.window.contentView),
+t.assertEqual(rightEdge(first.page.refs.pageScroll), rightEdge(first.window.contentView),
 	"the page scroll view reaches the window's trailing edge")
-t.expect(first.results.refs.videos.scrollDisabled, "the grid leaves scrolling to the whole page")
-t.assertEqual(native._testScrollWheel(first.results.refs.videos, -2, 0, true), first.results.refs.pageScroll,
+t.expect(first.page.refs.videos.scrollDisabled, "the grid leaves scrolling to the whole page")
+t.assertEqual(native._testScrollWheel(first.page.refs.videos, -2, 0, true), first.page.refs.pageScroll,
 	"scrolling the grid scrolls the heading on the same page")
 t.assertEqual(tonumber(app.resources.gridMinimumColumnWidth), 300,
 	"desktop browse uses a larger thumbnail width")
@@ -258,19 +256,19 @@ t.assertEqual(first.player, nil, "search results use no WebView")
 
 native._performMainMenuItem("File", "New Search Tab")
 local second = assert(app.tabs[2], "New Search Tab opens a search tab")
-t.assertEqual(second.page:data().state, "empty")
-second.page:submit("nothing")
+t.assertEqual(shown(second).state, "empty")
+search(second, "nothing")
 queued[3].done({status = 200, body = '{"items":[]}'})
-t.assertEqual(second.page:data().state, "empty")
-t.assertEqual(first.page:data().state, "results", "second tab preserves the first tab")
-second.page:submit("quota")
+t.assertEqual(shown(second).state, "empty")
+t.assertEqual(shown(first).state, "results", "second tab preserves the first tab")
+search(second, "quota")
 queued[4].done({status = 403, body = '{"error":{"errors":[{"reason":"quotaExceeded"}]}}'})
-t.assertEqual(second.page:data().state, "error")
-t.expect(second.page:data().message:find("quota", 1, true) ~= nil)
-second.page:submit("offline")
+t.assertEqual(shown(second).state, "error")
+t.expect(shown(second).message:find("quota", 1, true) ~= nil)
+search(second, "offline")
 queued[5].done(nil, "private transport details")
-t.expect(second.page:data().message:find("connection", 1, true) ~= nil)
-second.page:submit("pending")
+t.expect(shown(second).message:find("connection", 1, true) ~= nil)
+search(second, "pending")
 second.window:close()
 t.expect(queued[6].cancelled, "closing a tab cancels its request")
 queued[6].done(nil)
@@ -281,7 +279,7 @@ local navigations = {}
 WebPage.loadURL = function(_, url, headers)
 	table.insert(navigations, {url = url, headers = headers})
 end
-first.page:data().actions["play-M7lc1UVf-VE"]()
+first.page.actions["play-M7lc1UVf-VE"]()
 local player = assert(first.player)
 t.assertEqual(player.window, first.window, "clicking a result plays it in the current window")
 t.assertEqual(#app.tabs, 1, "watching keeps one document open")
@@ -314,7 +312,7 @@ t.expect(player.footer.refs.watchLink == nil, "the embedded player provides its 
 t.assertEqual(accountButton(first).accessibilityLabel, "Account")
 local previousSearchText = first.searchField.stringValue
 native._invokeAction(accountButton(first))
-t.expect(first.page.destination == "account" and first.results.refs.accountPage and not app.settings,
+t.expect(first.destination == "account" and first.page.refs.accountPage and not app.settings,
 	"the sidebar opens the dedicated account page")
 t.assertEqual(first.searchField.stringValue, previousSearchText, "account keeps the existing search field")
 first.actions.back()
@@ -350,9 +348,12 @@ first.actions.forward()
 t.expect(first.watching, "Forward returns to the same watch page")
 share = toolbarItem(first, "share")
 t.assertEqual(#navigations, 1, "Back and Forward reuse playback without loading the video again")
-app:play(first.page:data().rows[1])
+app:play(shown(first).rows[1])
 t.assertEqual(#navigations, 1, "the current video keeps its position")
+player.page:_didFailLoad("The video could not be loaded.")
+t.expect(not player.refs.footer.hidden, "a video that did not load says why under the player")
 app:play({id = "aqz-KE-bpKQ", title = "Another video"})
+t.expect(player.refs.footer.hidden, "the next video starts without the last one's failure")
 t.assertEqual(player.window.title, "Another video", "switching videos updates the tab title")
 t.assertEqual(player.window.subtitle, "", "a video without a channel clears the previous subtitle")
 t.assertEqual(toolbarItem(player, "share"), share, "switching videos reuses the native share item")
@@ -388,12 +389,11 @@ for _, lines in ipairs({true, false}) do
 	t.assertEqual(native._testScrollWheel(web, -2, 0, lines), player.refs.watchScroll,
 		"scrolling over the video reaches the watch page")
 end
-first.page.tab:finish({first.page.tab.rows[1],
+first:play(player.video, {shown(first).rows[1],
 	{id = "G-YNNJIe2Vk", title = "Third result"},
 	{id = "dQw4w9WgXcQ", title = "Fourth result"},
 	{id = "YQHsXMglC9A", title = "Fifth result"},
 })
-app:updateSuggestions(player)
 player.window:layout(player.window.size.width)
 local sourceRows = {}
 local previousVideo = player.video
@@ -401,8 +401,7 @@ for index = 1, 15 do
 	table.insert(sourceRows, {id = string.format("fixture%04d", index), title = "Video " .. index,
 		channel = "Channel " .. index, duration = "10:00"})
 end
-first.page.tab:finish(sourceRows)
-app:updateSuggestions(player)
+first:play(player.video, sourceRows)
 player.window:layout(player.window.size.width)
 local suggestedShelf = assert(player.suggestions.refs.shelf1)
 local shelfCards = suggestedShelf.documentView.subviews
@@ -444,13 +443,13 @@ end
 player.window.size = previousSize
 player.suggestions.actions["play-fixture0001"]()
 t.assertEqual(player.video.id, "fixture0001", "suggestion actions replace the current video")
-local watched = player.origin.page.tab:suggestions("fixture0001")
+local watched = first:suggestions("fixture0001")
 t.assertEqual(#watched, 12, "suggestions stop at twelve")
 t.assertEqual(watched[1].id, "fixture0002", "the currently playing video is excluded")
 app:play(previousVideo, first)
 
 selectSidebar(first, "search")
-t.expect(first.searching, "the video sidebar routes Search to the browsing tab")
+t.expect(first.destination == "search" and not first.watching, "the video sidebar routes Search to the browsing tab")
 local fromVideo = app:newTab(first, "sound design")
 t.expect(not fromVideo.actions.canGoForward(), "unrelated results do not forward to the video")
 t.assertEqual(#queued, 7, "video search goes straight to the query")
@@ -458,8 +457,8 @@ t.expect(queued[7].request.url:find("q=sound%20design", 1, true) ~= nil)
 t.assertEqual(fromVideo.searchField.stringValue, "sound design", "the search page displays the submitted query")
 t.assertEqual(#fromVideo.window.tabbedWindows, 2, "the search opens in the same window group")
 queued[7].done({status = 200, body = '{"items":[]}'})
-t.assertEqual(fromVideo.page:data().state, "empty")
-t.assertEqual(first.page:data().state, "results", "the source results stay open")
+t.assertEqual(shown(fromVideo).state, "empty")
+t.assertEqual(shown(first).state, "results", "the source results stay open")
 t.assertEqual(first.player, player, "video search keeps the player")
 app:play({id = "G-YNNJIe2Vk", title = "Independent video"}, fromVideo)
 t.expect(fromVideo.watching and not first.watching, "playback navigation belongs to the clicked tab")
@@ -472,24 +471,24 @@ like, dislike = table.unpack(toolbarItem(first, "rating").subitems)
 app.activeVideo = function() if first.watching then return first.player end end
 local playedID = player.video.id
 native._invokeAction(like)
-t.assertEqual(remoteRatings[playedID], "like", "Like saves an app rating")
+t.assertEqual(rated(playedID), "like", "Like saves an app rating")
 t.assertEqual(like.label, "Remove Like")
 t.assertEqual(toolbarItem(fromVideo, "rating").subitems[1].label, "Remove Like",
 	"open windows watching the same video reflect its saved rating")
 fromVideo.window:close()
 native._invokeAction(dislike)
-t.assertEqual(remoteRatings[playedID], "dislike", "Dislike replaces Like")
+t.assertEqual(rated(playedID), "dislike", "Dislike replaces Like")
 t.expect(dislike.label == "Remove Dislike" and like.label == "Like", "the toolbar shows the selected rating")
 t.expect(menuItem("Video", "Dislike in Video Browser").checked, "the menu reflects the toolbar rating")
 native._invokeAction(dislike)
-t.expect(not remoteRatings[playedID], "clicking an active rating clears it")
+t.expect(not rated(playedID), "clicking an active rating clears it")
 native._performMainMenuItem("Video", "Like in Video Browser")
 native._performMainMenuItem("Video", "Bookmark")
-t.expect(remoteRatings[playedID] == "like" and savedMarks[1].bookmarked, "bookmarking preserves the rating")
+t.expect(rated(playedID) == "like" and savedMarks[1].bookmarked, "bookmarking preserves the rating")
 t.expect(menuItem("Video", "Bookmark").checked, "the menu shows the current bookmark state")
 selectSidebar(first, "bookmarks")
-t.assertEqual(first.page:data().heading, "Bookmarks")
-t.assertEqual(first.page:data().rows[1].id, playedID)
+t.assertEqual(first.window.title, "Bookmarks")
+t.assertEqual(shown(first).rows[1].id, playedID)
 t.expect(first.actions.canGoBack() and not first.actions.canGoForward(), "sidebar navigation appends a stack entry")
 first.actions.back()
 local oldClipboard, copied = ns.copyToClipboard
@@ -497,29 +496,29 @@ ns.copyToClipboard = function(url) copied = url end
 native._performMainMenuItem("Video", "Copy Video Link")
 ns.copyToClipboard = oldClipboard
 t.assertEqual(copied, YouTube.watchURL(playedID))
-local reopenedLibrary = Controller.new(api, fakeAccount, fakeLibrary)
+local reopenedLibrary = Controller.new(api, newBackend(), fakeLibrary)
 reopenedLibrary:createWindow()
 local reopenedTab = reopenedLibrary.tabs[1]
 reopenedTab.actions.history()
-t.assertEqual(reopenedTab.page:data().heading, "History")
-t.assertEqual(reopenedTab.page:data().rows[1].id, playedID, "watch history survives reopening")
+t.assertEqual(reopenedTab.window.title, "History")
+t.assertEqual(shown(reopenedTab).rows[1].id, playedID, "watch history survives reopening")
 reopenedTab.actions.clearHistory()
-t.assertEqual(reopenedTab.page:data().rows[1].id, playedID, "Cancel keeps local history")
+t.assertEqual(shown(reopenedTab).rows[1].id, playedID, "Cancel keeps local history")
 selectSidebar(reopenedTab, "bookmarks")
-t.assertEqual(reopenedTab.page:data().rows[1].id, playedID, "bookmarks survive a fresh app instance")
-native._invokeAction(reopenedTab.results.refs.youtubeAttribution)
-t.expect(not reopenedTab.page:data().bookmarks, "the grid attribution opens YouTube browsing")
+t.assertEqual(shown(reopenedTab).rows[1].id, playedID, "bookmarks survive a fresh app instance")
+native._invokeAction(reopenedTab.page.refs.youtubeAttribution)
+t.assertEqual(reopenedTab.destination, "home", "the grid attribution opens YouTube browsing")
 reopenedTab.window:close()
 app:installCommands()
 native._performMainMenuItem("Video", "Bookmark")
-t.assertEqual(first.page:data().state, "empty", "removing a bookmark updates the open bookmarks grid")
-t.expect(remoteRatings[playedID] == "like" and #savedMarks == 0, "removing a bookmark keeps the rating")
+t.assertEqual(shown(first).state, "empty", "removing a bookmark updates the open bookmarks grid")
+t.expect(rated(playedID) == "like" and #savedMarks == 0, "removing a bookmark keeps the rating")
 native._invokeAction(player.refs.youtubeAttribution)
-t.expect(not first.page:data().bookmarks, "the playback attribution returns to YouTube browsing")
+t.expect(first.destination == "home" and not first.watching, "the playback attribution returns to YouTube browsing")
 t.assertEqual(first.player, player, "following attribution preserves the window’s player")
 selectSidebar(first, "bookmarks")
 selectSidebar(first, "home")
-t.expect(first.page:data().browse, "Home opens Popular on YouTube from playback when signed out")
+t.expect(first.destination == "home" and not first.watching, "Home opens Popular on YouTube from playback when signed out")
 t.assertEqual(first.player, player, "Home keeps the watch page available")
 
 player.window:close()
@@ -531,11 +530,11 @@ t.expect(player.content:isDisposed(), "closing playback unmounts the WebView")
 WebPage.loadURL = originalLoad
 
 local noKey = YouTube.new(http, ns.json_parse, nil)
-local unconfigured = Controller.new(noKey, fakeAccount, fakeLibrary)
+local unconfigured = Controller.new(noKey, newBackend(), fakeLibrary)
 unconfigured:createWindow()
 local unconfiguredTab = unconfigured.tabs[1]
-t.assertEqual(unconfiguredTab.page:data().state, "error", "missing credentials show an error on the home page")
-t.assertEqual(#unconfiguredTab.page:data().rows, 0, "missing credentials never show sample videos")
+t.assertEqual(shown(unconfiguredTab).state, "error", "missing credentials show an error on the home page")
+t.assertEqual(#shown(unconfiguredTab).rows, 0, "missing credentials never show sample videos")
 unconfiguredTab.window:close()
 noKey:search("query", function(rows, message)
 	t.assertEqual(rows, nil)
@@ -565,14 +564,10 @@ queued[8].done({status = 200, body = [[{"items":[
 	{"id":"hT_nvWreIhg","snippet":{"categoryId":"25","title":"Live"},"contentDetails":{"duration":"P0D"}},
 	{"id":"kXYiU_JCYtU","snippet":{"categoryId":"24","title":"Off-category result"},"contentDetails":{"duration":"PT59S"}}
 ]}]]})
-local Tabs = require("apps.youtube.models.SearchTabs")
-local resultTab = Tabs:open()
-resultTab:finish({{id = "jNQXAC9IVRw", duration = "1:02:03"}, {id = "M7lc1UVf-VE", duration = "7:09"}})
-local suggestions = resultTab:suggestions("M7lc1UVf-VE")
+local suggestions = VideoFormat.suggestions({{id = "jNQXAC9IVRw", duration = "1:02:03"}, {id = "M7lc1UVf-VE", duration = "7:09"}}, "M7lc1UVf-VE")
 t.assertEqual(#suggestions, 1)
 t.assertEqual(suggestions[1].id, "jNQXAC9IVRw", "a video's ID alone never hides it")
 t.assertEqual(suggestions[1].duration, "1:02:03", "suggestions reuse the result's playback metadata")
-resultTab:delete()
 
 -- The test transport can still deliver a response after cancelling a request.
 local pendingDetails, detailsCancelled
@@ -683,7 +678,7 @@ do
 		end
 		done({status = 200, body = '{"items":[' .. table.concat(items, ",") .. ']}'})
 	end, ns.json_parse, "fixture")
-	chartAPI:popularCategory(assert(require("apps.youtube.models.Categories").route("/filter/gaming")), function(rows)
+	chartAPI:popularCategory(assert(require("apps.youtube.helpers.Categories").find("gaming")), function(rows)
 		t.assertEqual(#rows, 15, "category pages do not inherit Home's ten-card limit")
 	end)
 end
@@ -707,7 +702,7 @@ api.popularCategory = function(_, category, done)
 end
 local browser = app:newTab()
 native._appkitLayout(browser.window)
-local homePage, homeShelf = browser.results.refs.pageScroll, browser.results.refs.shelf1
+local homePage, homeShelf = browser.page.refs.pageScroll, browser.page.refs.shelf1
 t.expect(homeShelf.documentView.frame.size.width > homeShelf.contentView.bounds.size.width,
 	"Home fixture contains a horizontally scrollable shelf")
 t.expect(homePage.documentView.frame.size.height > homePage.contentView.bounds.size.height,
@@ -716,22 +711,24 @@ t.assertEqual(native._testScrollWheel(homeShelf.documentView, -15, -1), homePage
 	"vertical trackpad motion over a real Home shelf reaches the page")
 t.assertEqual(native._testScrollWheel(homeShelf.documentView, -1, -15), homeShelf,
 	"horizontal trackpad motion over a real Home shelf reaches the shelf")
-local gamingHeading = assert(browser.results.refs["category-gaming"])
+local gamingHeading = assert(browser.page.refs["category-gaming"])
 t.assertEqual(gamingHeading.accessibilityLabel, "See all Gaming videos")
 t.assertEqual(assert(findLabel(gamingHeading, "Gaming")).font.pointSize, 18)
 ns._invokeAction(gamingHeading)
-t.assertEqual(browser.page.route, "/filter/gaming")
+t.assertEqual(location(browser), "/category/gaming")
 t.assertEqual(browser.window.title, "Gaming")
 t.assertEqual(browser.window.titleVisibility, 0)
 t.assertEqual(browser.navigation.selected, "home")
-t.expect(browser.results.refs.videos ~= nil, "category uses the full content grid")
-t.expect(not browser.page:openRoute("/filter/unknown"), "unknown category routes are rejected")
+t.expect(browser.page.refs.videos ~= nil, "category uses the full content grid")
+browser:show("category", {slug = "unknown"})
+t.assertEqual(shown(browser).state, "error", "a chart YouTube does not have is refused, not requested")
+browser.actions.back()
 t.expect(browser.actions.canGoBack(), "category enables native Back")
 browser.actions.back()
-t.assertEqual(browser.page.route, "/")
+t.assertEqual(location(browser), "/home")
 t.assertEqual(browser.window.titleVisibility, 0)
 t.assertEqual(browser.window.title, "Home")
-t.expect(browser.results.refs["category-gaming"] ~= nil, "Back restores the Home shelves")
+t.expect(browser.page.refs["category-gaming"] ~= nil, "Back restores the Home shelves")
 t.assertEqual(homeLoads, 1, "Back does not reload charts")
 t.assertEqual(categoryLoads, 1)
 
@@ -751,10 +748,10 @@ do
 	t.assertEqual(plays, 1, "Back reuses the same player without restarting it")
 	t.expect(browser.actions.canGoForward(), "the new Home entry is now ahead")
 	browser.actions.forward()
-	t.expect(not browser.watching and browser.page.destination == "home", "Forward returns to the newer Home")
+	t.expect(not browser.watching and browser.destination == "home", "Forward returns to the newer Home")
 	browser.actions.back()
 	selectSidebar(browser, "search")
-	t.expect(browser.searching and not browser.actions.canGoForward(), "new sidebar navigation clears the old forward branch")
+	t.expect(browser.destination == "search" and not browser.actions.canGoForward(), "new sidebar navigation clears the old forward branch")
 	WebPage.loadURL = loadURL
 end
 
@@ -762,10 +759,10 @@ end
 do
 	local function emptyPane()
 		native._appkitLayout(browser.window)
-		local refs = browser.results.refs
-		t.expect(refs.featureStatus ~= nil and refs.libraryRows == nil and browser.featureSheet == nil,
+		local refs = browser.page.refs
+		t.expect(refs.pageStatus ~= nil and refs.libraryRows == nil and browser.sheets.sheet == nil,
 			"an empty library uses the page status rather than empty management rows")
-		local frame, pane = refs.featureStatus.frameInWindow, refs.featureStatusPane.frameInWindow
+		local frame, pane = refs.pageStatus.frameInWindow, refs.pageStatusPane.frameInWindow
 		local x, y = frame.origin.x + frame.size.width / 2, frame.origin.y + frame.size.height / 2
 		t.expect(math.abs(x - pane.origin.x - pane.size.width / 2) <= 1, "empty state is horizontally centered")
 		t.expect(math.abs(y - pane.origin.y - pane.size.height / 2) <= 1, "empty state is vertically centered")
@@ -791,10 +788,10 @@ do
 	api.channels = function(_, _, done) done({channel}) end
 	api.uploads = function(_, _, done) done({gaming}) end
 	api.withPlaybackDetails = function(_, rows, done) done(rows) end
-	app.features:show(browser, "channel", channel.id, channel)
+	browser:show("channel", {channel = channel.id, title = channel.title})
 	t.assertEqual(browser.window.title, "ABC News")
 	t.assertEqual(browser.window.titleVisibility, 0)
-	t.expect(findLabel(browser.results.view, "ABC News") == nil, "no duplicate channel heading")
+	t.expect(findLabel(browser.page.template.view, "ABC News") == nil, "no duplicate channel heading")
 	t.assertEqual(toolbarItem(browser, "channelSubscribe").label, "Subscribe")
 	t.assertEqual(toolbarItem(browser, "channelYouTube").view.accessibilityLabel, "Open on YouTube")
 	api.channels, api.uploads, api.withPlaybackDetails = originalChannels, originalUploads, originalDetails
@@ -803,34 +800,20 @@ browser.actions.history()
 t.assertEqual(browser.window.title, "History")
 t.assertEqual(browser.window.titleVisibility, 0)
 t.assertEqual(toolbarItem(browser, "clearHistory").label, "Clear History…")
-local savedLater = true
-local baseList, baseCall = fakeAccount.rows.list, fakeAccount.client.call
-fakeAccount.rows.list = function(self, name, query, done)
-	if name == "playlists" then return done({{id = "test-later", kind = "watchLater", name = "Watch Later"}}) end
-	if name == "playlist-items" then
-		return done(savedLater and {{id = "test-item", playlistId = "test-later", videoId = gaming.id, createdAt = "2026-01-01"}} or {})
-	end
-	return baseList(self, name, query, done)
-end
-fakeAccount.client.call = function(self, request, done)
-	local data = ns.json_parse(request.body.body)
-	if data.kind == "watch-later" then
-		t.assertEqual(data.id, gaming.id)
-		savedLater = data.value
-		return done({status = "completed", responseBody = '{"ok":true}'})
-	end
-	return baseCall(self, request, done)
-end
+remote["playlist-items"] = {{id = "test-item", playlistId = "watch-later", videoId = gaming.id, createdAt = "2026-01-01"}}
 api.videos = function(_, ids, done) done(#ids == 1 and {gaming} or {}) end
-app.features:load()
+app:loadAccount()
 browser.actions.watchLater()
-local contextItems = assert(browser.results.actions["context-" .. gaming.id])()
+local contextItems = assert(browser.page.actions["context-" .. gaming.id])()
 t.assertEqual(contextItems[1].title, "Remove from Watch Later")
 contextItems[1].action()
-t.expect(not savedLater, "the menu removes only the saved entry")
-local undoButton = assert(browser.results.refs.undoVideoRemoval, "Undo stays visible when the last video was removed")
+t.assertEqual(#remote["playlist-items"], 0, "the menu removes only the saved entry")
+t.assertEqual(#shown(browser).rows, 0, "the removed video leaves the page without asking YouTube again")
+local undoButton = assert(browser.page.refs.undoVideoRemoval, "Undo stays visible when the last video was removed")
 ns._invokeAction(undoButton)
-t.expect(savedLater and browser.results.refs.undoVideoRemoval == nil, "Undo restores the video and clears the notice")
+t.expect(remote["playlist-items"][1].videoId == gaming.id and browser.page.refs.undoVideoRemoval == nil,
+	"Undo restores the video and clears the notice")
+t.assertEqual(shown(browser).rows[1].id, gaming.id, "the restored video returns to its place")
 browser.window:close()
 
 local _, cardRefs = xml.renderFile("apps/youtube/views/components/VideoCard.etlua", {
@@ -847,24 +830,24 @@ app:play({id = channelRows[1].id, title = "Currently playing", channel = "AB", c
 local currentPlayer = publicTab.player
 t.expect(publicTab.window:workspaceState().hasSidebarToggle, "the watch toolbar still lets users show or hide the sidebar")
 native._invokeAction(currentPlayer.suggestions.refs["category-suggested"])
-t.expect(not publicTab.watching and publicTab.results.refs.videos ~= nil, "Suggested opens the full video grid")
+t.expect(not publicTab.watching and publicTab.page.refs.videos ~= nil, "Suggested opens the full video grid")
 t.assertEqual(publicTab.window.title, "Suggested")
-t.assertEqual(publicTab.page.route, "/suggested/" .. channelRows[1].id)
-t.assertEqual(#publicTab.page.tab.rows, 6, "opening all Suggested shows the same videos")
+t.assertEqual(location(publicTab), "/suggested/" .. channelRows[1].id)
+t.assertEqual(#shown(publicTab).rows, 6, "opening all Suggested shows the same videos")
 publicTab.actions.back()
 t.expect(publicTab.watching and currentPlayer.video.id == channelRows[1].id, "Back from Suggested returns to the same player")
 local channelShelf = assert(currentPlayer.channelShelf.refs.shelf1)
 t.expect(findLabel(currentPlayer.channelShelf.view, "More From AB") ~= nil)
 t.assertEqual(#channelShelf.documentView.subviews, 6, "More From excludes the playing video and shows other uploads")
-local ready = app.features.ready
-app.features.ready = false
+local ready = app.sync.ready
+app.sync.ready = false
 native._invokeAction(currentPlayer.channelShelf.refs["category-channel"])
-t.expect(not publicTab.watching and publicTab.featurePage == "channel", "More From opens the public channel page")
-t.assertEqual(publicTab.featureState, "results", "public channel browsing does not require the Appwrite library")
+t.expect(not publicTab.watching and publicTab.destination == "channel", "More From opens the public channel page")
+t.assertEqual(publicTab.page.request.state, "results", "public channel browsing does not require the Appwrite library")
 t.assertEqual(publicTab.window.title, "AB")
 publicTab.actions.back()
 t.expect(publicTab.watching and publicTab.player == currentPlayer, "Back from the channel reuses the player")
-app.features.ready = ready
+app.sync.ready = ready
 app:play({id = "aqz-KE-bpKQ", title = "Video without a channel"}, publicTab)
 t.expect(currentPlayer.refs.moreFromChannel.hidden, "switching to a video without a channel hides the old shelf")
 local shortsFeed, shortsRequests = {}, 0
@@ -873,35 +856,35 @@ for i = 1, 16 do
 end
 api.shorts = function(_, done) shortsRequests = shortsRequests + 1; done(shortsFeed) end
 selectSidebar(publicTab, "shorts")
-t.assertEqual(publicTab.page.route, "/shorts")
+t.assertEqual(location(publicTab), "/shorts")
 t.assertEqual(publicTab.window.title, "Shorts")
 t.assertEqual(publicTab.navigation.selected, "shorts")
 publicTab.window.size = ns.Size(1000, 660)
 publicTab.window:layout(1000)
-local portraitShelf, moreShorts = publicTab.results.refs.shelf1, publicTab.results.refs.shelf2
-local firstCard = assert(publicTab.results.refs["short-" .. shortsFeed[1].id])
-t.expect(portraitShelf and moreShorts and not publicTab.results.refs.shortsGrid, "Shorts starts on the shelf view")
+local portraitShelf, moreShorts = publicTab.page.refs.shelf1, publicTab.page.refs.shelf2
+local firstCard = assert(publicTab.page.refs["short-" .. shortsFeed[1].id])
+t.expect(portraitShelf and moreShorts and not publicTab.page.refs.shortsGrid, "Shorts starts on the shelf view")
 t.assertSize(firstCard, 144, 256, "Shorts shelf cards are 9:16")
-t.expect(findLabel(publicTab.results.view, "Short 1") == nil, "the portrait shelves have no visible video labels")
+t.expect(findLabel(publicTab.page.template.view, "Short 1") == nil, "the portrait shelves have no visible video labels")
 t.assertEqual(#portraitShelf.documentView.subviews, 10)
 t.assertEqual(#moreShorts.documentView.subviews, 6, "each result appears in one shelf")
-t.assertEqual(native._testScrollWheel(firstCard, -15, -1), publicTab.results.refs.pageScroll,
+t.assertEqual(native._testScrollWheel(firstCard, -15, -1), publicTab.page.refs.pageScroll,
 	"vertical motion over Shorts shelves scrolls the page")
 t.assertEqual(native._testScrollWheel(firstCard, -1, -15), portraitShelf, "horizontal motion scrolls just the shelf")
-native._invokeAction(publicTab.results.refs["category-popular"])
-t.expect(publicTab.results.refs.shortsGrid ~= nil and publicTab.results.refs.videos == nil, "a shelf opens a portrait grid")
-t.assertEqual(publicTab.page.route, "/shorts/popular")
+native._invokeAction(publicTab.page.refs["category-popular"])
+t.expect(publicTab.page.refs.shortsGrid ~= nil and publicTab.page.refs.videos == nil, "a shelf opens a portrait grid")
+t.assertEqual(location(publicTab), "/shortsShelf/popular")
 t.assertEqual(publicTab.window.title, "Popular Shorts")
 t.assertEqual(publicTab.navigation.selected, "shorts")
-t.assertEqual(#publicTab.page.tab.rows, 10)
-t.expect(findLabel(publicTab.results.view, "Short 1") == nil, "the portrait grid has no visible video labels")
+t.assertEqual(#shown(publicTab).rows, 10)
+t.expect(findLabel(publicTab.page.template.view, "Short 1") == nil, "the portrait grid has no visible video labels")
 publicTab.actions.back()
-t.expect(publicTab.results.refs.shelf2 ~= nil and publicTab.window.title == "Shorts", "Back returns to the Shorts shelves")
-native._invokeAction(publicTab.results.refs["category-more"])
-t.assertEqual(publicTab.page.route, "/shorts/more")
-t.assertEqual(#publicTab.page.tab.rows, 6)
+t.expect(publicTab.page.refs.shelf2 ~= nil and publicTab.window.title == "Shorts", "Back returns to the Shorts shelves")
+native._invokeAction(publicTab.page.refs["category-more"])
+t.assertEqual(location(publicTab), "/shortsShelf/more")
+t.assertEqual(#shown(publicTab).rows, 6)
 publicTab.actions.back()
-publicTab.results.actions["play-" .. shortsFeed[1].id]()
+publicTab.page.actions["play-" .. shortsFeed[1].id]()
 publicTab.window.size = ns.Size(1000, 660)
 publicTab.window:layout(1000)
 local portrait = currentPlayer.refs.web.frame.size
@@ -973,11 +956,11 @@ t.expect(math.abs(currentPlayer.refs.web.frame.size.width * 9 - currentPlayer.re
 publicTab.actions.shorts()
 t.assertEqual(shortsRequests, 1, "reopening the Shorts feed reuses a short-lived result")
 local firstShort = shortsFeed[1]
-publicTab.results.actions["play-" .. firstShort.id]()
+publicTab.page.actions["play-" .. firstShort.id]()
 local detailsView = publicTab.player.details.view
 native._invokeAction(detailsView.refs["commentAuthor-test-comment"])
-t.expect(not publicTab.watching and publicTab.featurePage == "channel", "the comment author's link opens the channel")
-t.assertEqual(publicTab.featureId, "UC-test-channel")
+t.expect(not publicTab.watching and publicTab.destination == "channel", "the comment author's link opens the channel")
+t.assertEqual(publicTab.page.request.args.channel, "UC-test-channel")
 publicTab.actions.back()
 t.expect(publicTab.watching and publicTab.player.details.view == detailsView, "Back returns to the same comments")
 native._invokeAction(detailsView.refs["replyToggle-test-comment"])
@@ -985,7 +968,7 @@ local replyAuthor = assert(detailsView.refs["commentAuthor-test-reply-1"])
 t.assertEqual(replyAuthor.accessibilityLabel, "Open channel: Viewer 1")
 t.expect(not detailsView.actions["author-test-reply-2"], "a reply with no channel ID is not a link")
 native._invokeAction(replyAuthor)
-t.assertEqual(publicTab.featureId, "UC-test-channel", "reply authors open the same native channel route")
+t.assertEqual(publicTab.page.request.args.channel, "UC-test-channel", "reply authors open the same native channel route")
 publicTab.actions.back()
 t.expect(detailsView.refs["replyThread-test-comment"] ~= nil, "Back preserves the expanded reply thread")
 app:closeTab(publicTab)

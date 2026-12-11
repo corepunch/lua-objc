@@ -5,10 +5,11 @@ local API = "https://www.googleapis.com/youtube/v3/"
 local SNIPPET_FIELDS = "title,channelTitle,channelId,publishedAt,thumbnails(medium(url),default(url))"
 local PLAYBACK_FIELDS = "contentDetails(duration),player(embedWidth,embedHeight)"
 local PLAYER_BOUNDS = "&maxWidth=640&maxHeight=640"
-local VideoFormat = require("apps.youtube.models.VideoFormat")
-local HOME_CHARTS = require("apps.youtube.models.Categories")
+local VideoFormat = require("apps.youtube.helpers.VideoFormat")
+local HOME_CHARTS = require("apps.youtube.helpers.Categories")
 local SHELF_LIMIT = 10
 local PAGE_SIZE = 25
+local CHANNEL_PAGE_SIZE = 50
 local COMMENT_PAGE_SIZE = 20
 local TIMEOUT = 15
 local REFERER = "https://org.luaobjc.youtube-browser"
@@ -152,22 +153,30 @@ function YouTube:_videos(endpoint, parameters, idField, done, chart, chartLimit)
 	end)
 end
 
+-- The channels of `ids`, asked fifty at a time as the API allows.
 function YouTube:channels(ids, done)
-	return self:_request("channels", "part=snippet,contentDetails&id=" .. encode(table.concat(ids, ",")),
-		"items(id,snippet(title,description,thumbnails(medium(url),default(url))),contentDetails/relatedPlaylists/uploads)",
-		function(items, message)
-			if not items then return done(nil, message) end
-			local rows = {}
-			for _, item in ipairs(items) do
-				local snippet, details = item.snippet, item.contentDetails
-				if type(snippet) == "table" and type(snippet.title) == "string" then
-					table.insert(rows, {id = item.id, title = decodeTitle(snippet.title),
-						description = snippet.description or "", thumbnail = thumbnailURL(snippet),
-						uploads = details and details.relatedPlaylists and details.relatedPlaylists.uploads})
+	if #ids == 0 then return done({}) end
+	local cancelled, cancel, rows = false, nil, {}
+	local function batch(offset)
+		local current = table.move(ids, offset, math.min(offset + CHANNEL_PAGE_SIZE - 1, #ids), 1, {})
+		cancel = self:_request("channels", "part=snippet,contentDetails&id=" .. encode(table.concat(current, ",")),
+			"items(id,snippet(title,description,thumbnails(medium(url),default(url))),contentDetails/relatedPlaylists/uploads)",
+			function(items, message)
+				if cancelled then return end
+				if not items then return done(nil, message) end
+				for _, item in ipairs(items) do
+					local snippet, details = item.snippet, item.contentDetails
+					if type(snippet) == "table" and type(snippet.title) == "string" then
+						table.insert(rows, {id = item.id, title = decodeTitle(snippet.title),
+							description = snippet.description or "", thumbnail = thumbnailURL(snippet),
+							uploads = details and details.relatedPlaylists and details.relatedPlaylists.uploads})
+					end
 				end
-			end
-			done(rows)
-		end)
+				if offset + CHANNEL_PAGE_SIZE <= #ids then batch(offset + CHANNEL_PAGE_SIZE) else done(rows) end
+			end)
+	end
+	batch(1)
+	return function() cancelled = true; if cancel then cancel() end end
 end
 
 function YouTube:videos(ids, done)
@@ -377,11 +386,10 @@ function YouTube:replies(commentID, pageToken, done)
 		end)
 end
 
-function YouTube.embed(id, autoplay)
+-- Opening a video plays it, as on YouTube.
+function YouTube.embed(id)
 	assert(isVideoID(id), "Invalid YouTube video ID")
-	local url = "https://www.youtube.com/embed/" .. id
-	if autoplay then url = url .. "?autoplay=1" end
-	return url, {Referer = REFERER}
+	return "https://www.youtube.com/embed/" .. id .. "?autoplay=1", {Referer = REFERER}
 end
 
 function YouTube.watchURL(id)

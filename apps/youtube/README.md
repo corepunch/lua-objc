@@ -24,6 +24,37 @@ Regular watch shelves, Home charts, channel grids, For You and Subscriptions ski
 short landscape clips and videos with unknown dimensions. Search, History and saved
 lists still let users open a specific Short.
 
+## How it is built
+
+Video Browser is a manifest app with a root controller
+([application architecture](../../docs/agents/application-architecture.md)):
+
+```text
+apps/youtube/
+  app.xml        the pages, the sidebar's order and the Appwrite project
+  routes.lua     pages/Browse, pages/Library, pages/Collections, pages/Account
+  Controller.lua the app: services, account, menu bar, Settings, the windows
+  controllers/   Tab (one window: page host, history, toolbar), Player
+                 (the watch page), Navigation (sidebar), Sheets, WatchDetails
+  pages/         routes: what a page asks for, its data and its actions
+  flows/         Groups (editing a group), LocalLibrary (history, bookmarks)
+  models/        what an account keeps online, and what stays on this Mac
+  helpers/       Categories, Shelves, VideoFormat, CommentAge
+  services/      YouTube, the Subscriptions feed, Shorts, ChannelUploads,
+                 AccountRows, Recommendations, Library (local documents)
+  views/         layouts/ pages/ sections/ sheets/ components/
+```
+
+Every page is a route: the window asks it for `data(state)` and draws its
+view; an action is a method of the route, followed by the same request. A
+page of videos says which rows it wants (`pages/VideoRoute.lua`); when that
+differs from what it last asked YouTube for, it asks again. Each window
+builds its own pages and keeps where it has been as locations
+(`/search/lua`, `/channel/UC…`, `/watch/<id>`), so Back and Forward return
+to the answer the page had there without asking YouTube twice. The watch
+page is a controller: it keeps one web view playing while the pages beside
+it come and go.
+
 ## Account and subscriptions
 
 The sidebar Account button opens a centered Sign In page. Create Account switches
@@ -47,13 +78,22 @@ covers the app, not the videos, and the footer links to YouTube's terms and the 
 
 The Appwrite project uses eight private tables in `video-browser` for subscriptions,
 ratings, playlists, playlist items, subscription groups, discovery preferences,
-dismissals and opted-in watch events. Unique indexes prevent duplicate
-subscriptions, ratings and saved items. These tables deny client writes and
-grant row reads only to their owner. The `video-browser-data`
-function in `backend/` verifies the user's Appwrite JWT and owns writes; it
-needs `rows.read` and `rows.write` scopes and execution permission for users.
-Deploy that function before using subscriptions or ratings. The app does not
-include an Appwrite server API key.
+dismissals and opted-in watch events. The app writes them itself through its
+remote models (`models/`, [online data](../../docs/backend.md)): a signed-in
+person creates rows, and each row can be read and changed by its owner alone.
+A change shows at once and is undone, with a message, if Appwrite refuses it.
+The rules live in the models: one row per subscription, rating and saved
+item; unsubscribing takes a channel out of its groups; deleting a playlist
+takes its items; turning history personalization off deletes the synced
+watch events. Watch Later is a list of items under a fixed ID, with no
+playlist row. The app does not include an Appwrite server API key.
+
+The only server code is For You (`backend/`). YouTube's API has no
+recommendations, so the `video-browser-data` function ranks a shared catalog.
+It reads the caller's rows with the caller's own Appwrite JWT, so row
+security answers only that person's rows, and it writes nothing but the
+catalog, with its own key. It needs `rows.read` and `rows.write` scopes and
+execution permission for users.
 
 Generate the Appwrite CLI configuration for a project (the generated file
 contains only public configuration, never an API key):
@@ -90,21 +130,65 @@ The feature set serves four simple user stories:
 - **Curious explorer:** discover videos with an explanation of why each was suggested.
 - **Privacy-conscious viewer:** choose interests without enabling synced watch history.
 
-**For You** ranks a bounded catalog using subscriptions, liked channels, selected
-interests and, only with consent, watched channels. It excludes dismissed,
-disliked and currently playing videos. Results are limited to 24, with at most
+**For You** requests recommendations from the authenticated `video-browser-data`
+Appwrite function. The server ranks the shared catalog using subscriptions,
+liked channels, selected interests and, only with consent, watched channels.
+It excludes dismissed and disliked videos; with history
+enabled, already watched videos are excluded too. Results are limited to 24, with at most
 three per channel; newer videos lead within each recommendation priority.
 Liked-channel inference requires the rated video's metadata to be in the catalog.
 This is explainable discovery, not YouTube's recommendation algorithm.
 
-The catalog starts with eight curated education, science, music, gaming and news
-channels and refreshes up to eight subscribed channels per request. It keeps ten
-recent public uploads per channel, refreshes metadata after 24 hours and removes
-metadata older than 29 days during daily maintenance. A global limit of 64
-channels bounds storage to approximately 640 videos. It is not a whole-YouTube
-crawler. `VIDEOBROWSER_CURATED_CHANNELS` can supply a comma-separated server-side
+The trial catalog has a rolling limit of **1,000 videos and 1,000 channels**.
+A For You request only brings its own channels up to date: eight curated
+channels and up to sixteen subscribed or consented-history channels, each
+when its metadata is older than 24 hours. It asks Appwrite for those channels
+alone, removes nothing, and still answers from the stored catalog when
+YouTube is unreachable or out of quota. One channel that fails is reported
+and tried again next time; the others are saved.
+Daily maintenance (`video-browser-catalog`) does the rest: it removes
+metadata older than 29 days, rotates through the 64 least recently refreshed
+catalog channels, discovers their latest ten uploads, revalidates existing
+videos instead of discarding the imported seed, and trims the catalog to its
+limit. The categories both functions and the importer file a video under are
+one list, `backend/categories.json`; the app's interests use the same names
+(`tests/youtube_layers.test.lua` checks it).
+New uploads from a followed or consented-history channel can therefore appear
+in For You without following a Google account.
+It is not a whole-YouTube crawler.
+`VIDEOBROWSER_CURATED_CHANNELS` can supply a comma-separated server-side
 channel list. YouTube IDs are preserved in `videoId`; public catalog storage IDs
 are prefixed because Appwrite disallows IDs starting with `-` or `_`.
+Video rows store IDs rather than thumbnail URLs; recommendation responses
+construct thumbnail URLs from those IDs. Channel avatar URLs are stored
+separately because they cannot be derived from video IDs.
+
+### Import the 1,000-video trial
+
+The seed uses the publisher's pinned GitHub snapshot of
+[YouTube Trending Video Dataset](https://www.kaggle.com/datasets/rsrishav/youtube-trending-video-dataset)
+by Rishav Sharma, declared **CC0-1.0** in its
+[dataset metadata](https://github.com/rsrishav/youtube_trending_data/blob/a8605a6db90fa0dc1842aa71eaa1762f2be7483e/dataset-metadata.json).
+The snapshot is historical and US-trending-biased, not a representative sample
+of YouTube. Only candidate IDs come from it: titles, channels, artwork and
+duration are refreshed through YouTube's official API before import.
+This compilation license does not grant rights to the underlying videos.
+
+Deploy both updated functions before importing, so the old 64-channel limit
+cannot remove the seed. With the Appwrite CLI installed and
+`VIDEOBROWSER_APPWRITE_API_KEY` in the repository's ignored `.env`:
+
+```sh
+python3 scripts/youtube/import_catalog.py --dry-run
+python3 scripts/youtube/import_catalog.py
+```
+
+The importer requires exactly 1,000 unique available videos, caps the initial
+seed at ten videos per channel, uploads public metadata in batches, and verifies
+every uploaded ID in Appwrite. It uses isolated CLI credentials and never
+writes keys to the seed file (`build/youtube-catalog-seed.json`).
+YouTube API credentials come from the environment, `.env`, or the existing
+standalone app's bundled public key.
 
 **Watch Later**, playlists and subscription groups sync through the app's
 Appwrite account. They do not modify the user's YouTube account. Removing a

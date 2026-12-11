@@ -89,6 +89,13 @@ local function testWebPage()
     page:_didFailLoad("Network error")
     assert(page.isLoading == false, "Should stop loading on error")
     assert(page:getTitle():find("Error"), "Title should indicate error")
+    assert(page.failure == "Network error", "The failure should be readable without parsing the title")
+    local failing, observed = WebPage.new("https://example.com"), nil
+    failing:observe(function(property, value) if property == "failure" then observed = value end end)
+    failing:_didFailLoad()
+    assert(observed == "Page failed to load", "Observers should hear why the page failed")
+    failing:loadURL("https://example.com/again")
+    assert(failing.failure == nil, "The next load should clear the failure")
     print("✓ Error handling")
 
     -- Test 14: Multiple navigations don't create duplicate history

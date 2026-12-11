@@ -12,7 +12,7 @@ t.assertEqual(#config.tables, 10)
 for _, tableConfig in ipairs(config.tables) do
 	if tableConfig["$id"]:match("^catalog%-") then
 		t.assertEqual(tableConfig["$permissions"][1], 'read("any")', "catalog metadata is public and server-written")
-	else t.assertEqual(#tableConfig["$permissions"], 0, "private tables deny client writes") end
+	else t.assertEqual(tableConfig["$permissions"][1], 'create("users")', "a person's own rows are written by the app") end
 end
 t.assertEqual(config.functions[2]["$id"], "video-browser-catalog")
 t.assertEqual(#config.functions[2].execute, 0, "only the server can run catalog maintenance")

@@ -1,0 +1,26 @@
+<% if toolbar.clearHistory then %>
+<ToolbarSpacer />
+<ToolbarItem id="clearHistory" label="Clear History…" tooltip="Clear History…" icon="trash" action="clearHistory" />
+<% elseif toolbar.channel then %>
+<ToolbarSpacer />
+<ToolbarItem id="channelSubscribe" label="<%= toolbar.channel.subscribed and 'Unsubscribe' or 'Subscribe' %>"
+	tooltip="<%= toolbar.channel.subscribed and 'Unsubscribe' or 'Subscribe' %>"
+	icon="<%= toolbar.channel.subscribed and 'bell.fill' or 'bell.badge' %>"
+	action="subscribeChannel" validate="canSubscribeChannel" />
+<ToolbarItem id="channelYouTube" label="Open on YouTube" tooltip="Open on YouTube">
+	<Link title="" systemImage="arrow.up.right.square" url="<%= toolbar.channel.url %>" accessibilityLabel="Open on YouTube" />
+</ToolbarItem>
+<% elseif toolbar.create then %>
+<ToolbarSpacer />
+<ToolbarItem id="createLibraryItem" label="<%= toolbar.create == 'playlist' and 'New Playlist…' or 'New Group…' %>"
+	icon="plus" action="<%= toolbar.create == 'playlist' and 'newPlaylist' or 'newGroup' %>" validate="canEditLibrary" />
+<% elseif toolbar.discovery then %>
+<ToolbarSpacer />
+<ToolbarItem id="discoveryPreferences" label="Discovery Preferences…" icon="slider.horizontal.3" action="openPreferences" />
+<% elseif toolbar.edit then %>
+<ToolbarSpacer />
+<ToolbarItem id="editLibraryItem" label="<%= toolbar.edit == 'playlist' and 'Rename Playlist…' or 'Edit Group…' %>" icon="pencil"
+	action="<%= toolbar.edit == 'playlist' and 'renamePlaylist' or 'editGroup' %>" validate="canEditLibrary" />
+<ToolbarItem id="deleteLibraryItem" label="<%= toolbar.edit == 'playlist' and 'Delete Playlist…' or 'Delete Group…' %>" icon="trash"
+	action="<%= toolbar.edit == 'playlist' and 'deletePlaylist' or 'deleteGroup' %>" validate="canEditLibrary" />
+<% end %>

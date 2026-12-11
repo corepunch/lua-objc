@@ -1,0 +1,11 @@
+<% if state == "results" then %>
+<ContentPage>
+	<% if failure or errors then %>
+	<Label id="pageFailure" text="<%= failure or errors[1] %>" color="systemRed" lines="0" maxWidth="infinity" />
+	<% end %>
+	<%- partial("../components/LibraryRows.etlua", {playlists = playlists, groups = groups, channels = rows}) %>
+</ContentPage>
+<% else %>
+<%- partial("../components/PageState.etlua", {state = state, page = page, title = title, message = message,
+	failure = failure, errors = errors}) %>
+<% end %>

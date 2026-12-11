@@ -6,6 +6,8 @@ local native = require("AppKitNative")
 local YouTube = require("apps.youtube.services.YouTube")
 local Subscriptions = require("apps.youtube.services.Subscriptions")
 local Controller = require("apps.youtube.Controller")
+local Fake = require("tests.support.youtube")
+local function shown(tab) return tab.page.request:data({}) end
 
 local httpCalls = {}
 local function http(request, done)
@@ -29,17 +31,16 @@ httpCalls[2].done({status = 200, body = [[
 t.assertEqual(table.concat(playlists, ","), "first-uploads,second-uploads",
 	"upload requests preserve the order of the subscriptions")
 
-local connections = 0
-local auth = {list = function(_, _, done)
-	connections = connections + 1
-	local rows = {}
-	for _, id in ipairs({"one", "two", "three", "four", "five", "six", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "seven"}) do table.insert(rows, {channelId = id}) end
-	done(rows)
-end}
+local channels = {"one", "two", "three", "four", "five", "six", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "seven"}
+local function subscribed() return channels end
+local lookups = 0
 local uploadRequests, pages = {}, {}
 local feedAPI = {
 
-	uploadPlaylists = function(_, channels, done) done(channels) end,
+	uploadPlaylists = function(_, ids, done)
+		lookups = lookups + 1
+		done(ids)
+	end,
 	withPlaybackDetails = function(_, rows, done)
 		done(rows)
 	end,
@@ -49,7 +50,7 @@ local feedAPI = {
 		return function() request.cancelled = true end
 	end,
 }
-local feed = Subscriptions.new(feedAPI, auth)
+local feed = Subscriptions.new(feedAPI, subscribed)
 local rows, notice, preview, second
 feed:load(function(result, _, message) rows, notice = result, message end,
 	function(current) preview = current end)
@@ -75,7 +76,7 @@ t.assertEqual(#rows, 13, "the feed includes subscribed channels")
 t.assertEqual(rows[1].id, "00000000013")
 t.expect(notice ~= nil and not second, "partial failures are reported and cancelled listeners stay cancelled")
 feed:load(function(cached) t.assertEqual(cached, rows, "tabs share a single cached feed") end)
-t.assertEqual(connections, 1)
+t.assertEqual(lookups, 1, "the channels' playlists are looked up once for every listener")
 feed.cache.time = feed.cache.time - 301
 local refreshed = false
 local stopRefresh = feed:load(function() refreshed = true end,
@@ -83,17 +84,14 @@ local stopRefresh = feed:load(function() refreshed = true end,
 t.expect(not refreshed, "a stale cache still starts the refresh")
 stopRefresh()
 t.assertEqual(feed.cache.rows, rows, "cancelling the refresh preserves the recent feed")
-feed:invalidate()
-local old = #uploadRequests
+channels = {"one", "two"}
+local old, lookedUp = #uploadRequests, lookups
 local abandon = feed:load(function() error("cancelled request published results") end)
 abandon()
 t.expect(uploadRequests[old + 1].cancelled, "closing the last listener cancels the HTTP requests")
+t.assertEqual(lookups, lookedUp + 1, "a feed asked for other channels drops what it kept and asks again")
 
-local account = {user = {id = "fixture", anonymous = true}}
-local backend = {account = account, rows = {list = function(_, name, _, done)
-	done(name == "subscriptions" and {{id = "one", channelId = "subscribed-channel"}} or {})
-end}, client = {call = function() end}}
-function backend:start(done) done(self.account.user) end
+local backend = Fake.new({tables = {subscriptions = {{id = "one", channelId = "subscribed-channel"}}}}).backend
 local browseAPI = {
 	popular = function(_, done) done({
 		{id = "aqz-KE-bpKQ", title = "News clip", category = "News"},
@@ -108,29 +106,33 @@ local library = {load = function() return {} end, loadHistory = function() retur
 local app = Controller.new(browseAPI, backend, library)
 local window = app:createWindow()
 local tab = app.tabs[1]
-t.assertEqual(tab.page:data().heading, "Popular on YouTube")
-t.assertEqual(#tab.page:data().sections, 2)
-t.assertEqual(tab.results.refs["category-news"].accessibilityLabel, "See all News videos")
-t.expect(tab.results.refs.shelf1 and tab.results.refs.shelf2, "multiple categories get individual shelves")
+t.assertEqual(window.title, "Home")
+t.assertEqual(#shown(tab).sections, 2)
+t.assertEqual(tab.page.refs["category-news"].accessibilityLabel, "See all News videos")
+t.expect(tab.page.refs.shelf1 and tab.page.refs.shelf2, "multiple categories get individual shelves")
 native._invokeAction(tab.navigation.footer.refs.accountButton)
-t.assertEqual(tab.page.destination, "account", "the sidebar opens Account in the content pane")
+t.assertEqual(tab.destination, "account", "the sidebar opens Account in the content pane")
+local charts = 0
+local popular = browseAPI.popular
+browseAPI.popular = function(...) charts = charts + 1; return popular(...) end
 tab.actions.back()
-t.assertEqual(tab.page.feed, "popular", "Back returns to the cached public Home feed")
+t.expect(tab.destination == "home" and charts == 0, "Back returns to the Home feed it already had")
 tab.actions.subscriptions()
-t.assertEqual(tab.page:data().heading, "Subscriptions")
-t.assertEqual(tab.page:data().rows[1].title, upload.title)
+t.assertEqual(window.title, "Subscriptions")
+t.assertEqual(shown(tab).rows[1].title, upload.title)
 tab.actions.search("submit", {stringValue = "lua"})
-t.assertEqual(tab.page:data().heading, "Results for “lua”")
+t.assertEqual(window.title, "lua", "a search is titled by what was searched for")
+t.assertEqual(shown(tab).rows[1].title, "Search result")
 tab.navigation.list:selectRow(0, false)
-t.assertEqual(tab.page.feed, "popular", "sidebar Home opens the public charts")
+t.expect(tab.destination == "home" and charts == 1, "sidebar Home asks for the public charts again")
 t.expect(window:workspaceState().hasSidebarToggle, "Home keeps the native sidebar toggle")
 t.assertEqual(window.toolbar.items[#window.toolbar.items].itemIdentifier, "back")
 browseAPI.popular = function(_, done) done({{id = "kXYiU_JCYtU", title = "Music clip", category = "Music"}}) end
 tab.actions.home()
-t.expect(tab.results.refs.shelf1 and tab.results.refs["category-music"] and not tab.results.refs.shelf2,
+t.expect(tab.page.refs.shelf1 and tab.page.refs["category-music"] and not tab.page.refs.shelf2,
 	"a lone chart keeps one navigable category shelf")
 t.assertEqual(window.title, "Home", "Home keeps its native title with a single category")
 tab.actions.subscriptions()
 t.assertEqual(tab.navigation.selected, "subscriptions", "Subscriptions opens that destination")
-t.expect(not tab.results.refs.resultsHeading, "the uploads grid does not repeat the sidebar title")
+t.expect(not tab.page.refs.resultsHeading, "the uploads grid does not repeat the sidebar title")
 os.exit(t.summary() and 0 or 1)

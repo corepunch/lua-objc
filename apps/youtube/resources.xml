@@ -14,6 +14,9 @@
 	<Number id="pagePadding" value="20" />
 	<Number id="footerItemSpacing" value="6" />
 	<Number id="footerTopMargin" value="30" />
+	<Number id="footerFontSize" value="11" />
+	<Number id="footerRuleHeight" value="12" />
+	<Number id="footerRuleSpacing" value="3" />
 	<Number id="headingPadding" value="14" />
 	<Number id="headingSize" value="18" />
 	<Number id="categoryChevronSize" value="12" />
@@ -40,12 +43,12 @@
 	<Number id="sidebarWidth" value="188" />
 	<Number id="sidebarSymbolScale" value="1.18" />
 	<Number id="sidebarAvatarSize" value="28" />
-	<Number id="sidebarAvatarRadius" value="14" />
 	<Number id="durationFontSize" value="12" />
 	<Number id="durationInset" value="5" />
 	<Number id="durationPaddingX" value="5" />
 	<Number id="durationPaddingY" value="2" />
 	<Number id="durationRadius" value="4" />
+	<Color id="durationBackground" value="#171717" />
 	<Number id="sectionSize" value="17" />
 	<Number id="commentAuthorSize" value="13" />
 	<Number id="commentMetaSize" value="11" />
@@ -54,6 +57,11 @@
 	<Number id="replyIndent" value="12" />
 	<Number id="contentPadding" value="12" />
 	<Number id="accountWidth" value="440" />
+	<Number id="noticeIconSize" value="18" />
+	<Number id="policyWidth" value="600" />
+	<Number id="policyHeight" value="520" />
+	<Number id="policyMinimumWidth" value="380" />
+	<Number id="policyMinimumHeight" value="300" />
 	<Number id="accountFieldFont" value="15" />
 	<Number id="accountFormWidth" value="320" />
 	<Number id="accountFieldsWidth" value="260" />

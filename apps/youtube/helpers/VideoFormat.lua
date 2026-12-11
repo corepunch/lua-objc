@@ -1,5 +1,7 @@
 local VideoFormat = {}
 
+local SUGGESTION_LIMIT = 12
+
 -- The public API has no Shorts flag. Use YouTube's published duration and
 -- aspect-ratio rules; missing dimensions must not hide a normal video.
 function VideoFormat.isShort(seconds, width, height, publishedAt)
@@ -16,6 +18,7 @@ function VideoFormat.regular(rows)
 	return result
 end
 
+-- The Shorts on either side of `id` in `rows`; nil when it has neither.
 function VideoFormat.shortPager(rows, id)
 	local previous, found
 	for _, row in ipairs(rows) do
@@ -25,6 +28,17 @@ function VideoFormat.shortPager(rows, id)
 		end
 	end
 	if found and previous then return {previous = previous} end
+end
+
+-- What to watch after `id`: the other regular videos of the list it was
+-- opened from.
+function VideoFormat.suggestions(rows, id)
+	local result = {}
+	for _, row in ipairs(rows) do
+		if row.id ~= id and not row.isShort then table.insert(result, row) end
+		if #result == SUGGESTION_LIMIT then break end
+	end
+	return result
 end
 
 return VideoFormat

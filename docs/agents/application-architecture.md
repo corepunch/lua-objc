@@ -289,6 +289,11 @@ error and long-text states.
   components and sheets.
 - [Adventure Arena](https://github.com/corepunch/lua-objc/tree/main/apps/adventure-arena):
   the reference for the tab-bar shape on iOS, with a ZIL interpreter as a service.
+- [Video Browser](https://github.com/corepunch/lua-objc/tree/main/apps/youtube):
+  several windows, each with its own pages and browser-like history
+  (`controllers/Tab.lua`); pages whose rows a service answers later
+  (`pages/VideoRoute.lua`); remote models; and a watch page that stays a
+  controller.
 - [`demo/storage`](https://github.com/corepunch/lua-objc/tree/main/demo/storage):
   the smallest manifest app: two pages, two models, no controller.
 - [Coin Quest](https://github.com/corepunch/lua-objc/tree/main/apps/coin-quest):

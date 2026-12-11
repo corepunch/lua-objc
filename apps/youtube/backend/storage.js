@@ -1,6 +1,14 @@
-export class BackendError extends Error {}
+export class BackendError extends Error {
+	constructor(message, status) {
+		super(message);
+		this.status = status;
+	}
+}
 
-export function storage(key) {
+// The tables of the app's database as `credential` may see them: the
+// function's own key for the shared catalog, or the caller's JWT, to which
+// Appwrite's row security answers only the caller's rows.
+export function storage(credential) {
 	const endpoint = process.env.APPWRITE_FUNCTION_API_ENDPOINT;
 	const project = process.env.APPWRITE_FUNCTION_PROJECT_ID;
 	const base = '/tablesdb/video-browser/tables/';
@@ -8,7 +16,7 @@ export function storage(key) {
 		let response;
 		try {
 			response = await fetch(endpoint + path, {method,
-				headers: {'X-Appwrite-Project': project, 'X-Appwrite-Key': key, 'Content-Type': 'application/json'},
+				headers: {'X-Appwrite-Project': project, ...credential, 'Content-Type': 'application/json'},
 				body: body && JSON.stringify(body)});
 		} catch (error) {
 			if (!(error instanceof TypeError)) throw error;
@@ -34,29 +42,23 @@ export function storage(key) {
 			queries.forEach((query, index) => params.append(`queries[${index}]`, JSON.stringify(query)));
 			const result = await request('GET', base + table + '/rows?' + params);
 			if (result.status !== 200 || !Array.isArray(result.data?.rows))
-				throw new BackendError('Could not load the records.');
+				throw new BackendError('Could not load the records.', result.status);
 			rows.push(...result.data.rows);
 			cursor = result.data.rows.length === 100 ? result.data.rows.at(-1).$id : null;
 		} while (cursor);
 		return rows;
 	}
-	async function save(table, id, data, permissions) {
-		let result = await request('POST', base + table + '/rows', {rowId: id, data, permissions});
+	async function save(table, id, data) {
+		let result = await request('POST', base + table + '/rows', {rowId: id, data});
 		if (result.status === 409)
 			result = await request('PATCH', base + table + '/rows/' + id, {data});
-		if (result.status >= 300) throw new BackendError(table.startsWith('catalog-')
-			? 'Could not save catalog metadata: ' + (result.data?.message || 'HTTP ' + result.status)
-			: 'Could not save the record.');
-		return result.data;
-	}
-	async function update(table, id, data) {
-		const result = await request('PATCH', base + table + '/rows/' + id, {data});
-		if (result.status >= 300) throw new BackendError('Could not update the record.');
+		if (result.status >= 300)
+			throw new BackendError('Could not save catalog metadata: ' + (result.data?.message || 'HTTP ' + result.status));
 		return result.data;
 	}
 	async function remove(table, id) {
 		const result = await request('DELETE', base + table + '/rows/' + id);
 		if (result.status >= 300 && result.status !== 404) throw new BackendError('Could not remove the record.');
 	}
-	return {request, equal, list, save, update, remove};
+	return {equal, list, save, remove};
 }

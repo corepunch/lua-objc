@@ -5,7 +5,8 @@
     "platform": "macos",
     "channels": ["github"],
     "plist": "apps/youtube/Info.plist",
-    "assets": "apps/youtube/assets/AppIcon.icon"
+    "assets": "apps/youtube/assets/AppIcon.icon",
+    "resources": {"youtube-api-key": {"env": "YOUTUBE_API_KEY"}}
   },
   {
     "app": "studio",

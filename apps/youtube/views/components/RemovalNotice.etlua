@@ -1,4 +1,4 @@
 <HStack spacing="@cardSpacing" alignment="center">
 	<Label text="Video removed from this list." color="secondaryLabel" />
-	<Button id="undoVideoRemoval" title="Undo" action="undoVideoRemoval" disabled="<%= busy %>" />
+	<Button id="undoVideoRemoval" title="Undo" action="undoVideoRemoval" />
 </HStack>

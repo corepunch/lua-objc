@@ -1,3 +1,4 @@
+<% if state == "results" then %>
 <ContentPage>
 	<LazyVGrid id="shortsGrid" columns="@shortsMinimumColumns" minimumColumnWidth="@shortsMinimumColumnWidth"
 		itemAspectRatio="@shortRatio" itemFooterHeight="0" spacing="@shortsGridSpacing"
@@ -7,3 +8,6 @@
 		<% end -%>
 	</LazyVGrid>
 </ContentPage>
+<% else %>
+<%- partial("../components/PageState.etlua", {state = state, page = page, title = title, message = message}) %>
+<% end %>

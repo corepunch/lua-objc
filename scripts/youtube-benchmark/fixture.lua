@@ -1,4 +1,6 @@
 local Controller = require("apps.youtube.Controller")
+local Backend = require("data.backend")
+local Client = require("data.appwrite.client")
 
 local catalog = {
 	{"aqz-KE-bpKQ", "Big Buck Bunny", "Blender"},
@@ -41,10 +43,21 @@ function Fixture.videos()
 	return rows
 end
 
+-- The benchmark measures browsing and playback: its account never connects,
+-- and nothing is sent to Appwrite.
+local function offline()
+	local client = Client.new({endpoint = "https://offline.invalid/v1", project = "benchmark",
+		http = function() end, decode = function() return {} end})
+	return Backend.new({client = client, database = "video-browser",
+		account = {start = function(_, done) done(nil) end}})
+end
+
 function Fixture.new()
+	local videos = Fixture.videos()
+	for _, video in ipairs(videos) do video.category = "News" end
 	return Controller.new({
-		popular = function(_, done) done(Fixture.videos()) end,
-	}, {}, {
+		popular = function(_, done) done(videos) end,
+	}, offline(), {
 		load = function() return {} end,
 		loadHistory = function() return {} end,
 		saveHistory = function() return true end,

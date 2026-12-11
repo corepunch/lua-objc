@@ -1036,7 +1036,8 @@ page:setPageZoom(1.25)
 ```
 
 The page reports URL, title, progress, loading, and native back/forward state
-through `page:observe(callback)`. It exposes `loadURL`, `goBack`, `goForward`,
+through `page:observe(callback)`. A load that fails sets `page.failure` to the
+reason and reports it as the property `failure`; the next load clears it. It exposes `loadURL`, `goBack`, `goForward`,
 `reload`, `stop`, `evaluateJavaScript`, `find`, and `setPageZoom`. On AppKit,
 `setMagnification` controls viewport scale and `<WebView
 allowsMagnification="true" />` enables native magnify gestures. `find` uses

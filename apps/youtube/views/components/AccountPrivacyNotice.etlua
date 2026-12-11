@@ -1,5 +1,5 @@
 <VStack alignment="center" spacing="@cardSpacing" maxWidth="infinity">
-	<SystemImage name="person.2.fill" size="18" color="accent" accessibilityLabel="" />
+	<SystemImage name="person.2.fill" size="@noticeIconSize" color="accent" accessibilityLabel="" />
 	<Label text="Your account syncs your subscriptions and playlists. It doesn’t sign you in to YouTube."
 		alignment="center" color="secondaryLabel" lines="0" maxWidth="infinity" />
 	<Button id="reviewAccountPolicy" title="See how your data is managed…" style="plain" foregroundStyle="accent" action="reviewPolicy" />

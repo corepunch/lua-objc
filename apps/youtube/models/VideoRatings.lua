@@ -2,9 +2,7 @@ local Model = require("data.model")
 
 local Ratings = Model:extend("video-ratings", {
 	remote = "private",
-	tablePermissions = {},
-	fields = {userId = "string(36)", videoId = "string(11)", rating = "enum(like|dislike)"},
-	indexes = {{"videoId", key = "byVideo"}, {"userId", "videoId", key = "uniqueUserItem", unique = true}},
+	fields = {videoId = "string(11)", rating = "enum(like|dislike)"},
 	constraints = {
 		videoId = function(_, id)
 			if type(id) ~= "string" or #id ~= 11 or not id:match("^[%w_%-]+$") then
@@ -16,5 +14,18 @@ local Ratings = Model:extend("video-ratings", {
 		end,
 	},
 })
+
+function Ratings:of(videoId)
+	local row = self:find({videoId = videoId})
+	return row and row.rating
+end
+
+-- `rating` nil clears the video's rating.
+function Ratings:rate(videoId, rating)
+	local row = self:find({videoId = videoId})
+	if not rating then return not row or row:delete() end
+	if row then return row:update({rating = rating}) end
+	return self:create({videoId = videoId, rating = rating})
+end
 
 return Ratings

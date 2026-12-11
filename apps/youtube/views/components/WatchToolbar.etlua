@@ -7,12 +7,12 @@
 		action="subscribe" validate="canSubscribe" />
 	<% end %>
 	<ToolbarMenu id="watchSave" label="Add to Playlist" tooltip="Add to Playlist" icon="text.badge.plus">
-		<MenuItem title="Watch Later" checked="<%= watchLaterSaved %>" action="watchLater" disabled="<%= libraryBusy %>" />
+		<MenuItem title="Watch Later" checked="<%= watchLaterSaved %>" action="watchLater" disabled="<%= libraryDisabled %>" />
 		<% for _, playlist in ipairs(savePlaylists) do %>
-		<MenuItem title="<%= playlist.name %>" checked="<%= playlist.saved %>" action="save-to-<%= playlist.id %>" disabled="<%= libraryBusy %>" />
+		<MenuItem title="<%= playlist.name %>" checked="<%= playlist.saved %>" action="save-to-<%= playlist.id %>" disabled="<%= libraryDisabled %>" />
 		<% end %>
 		<Separator />
-		<MenuItem title="New Playlist…" systemImage="plus" action="newVideoPlaylist" disabled="<%= libraryBusy %>" />
+		<MenuItem title="New Playlist…" systemImage="plus" action="newVideoPlaylist" disabled="<%= libraryDisabled %>" />
 	</ToolbarMenu>
 </ToolbarItemGroup>
 <ToolbarItemGroup id="rating" label="Video Rating">

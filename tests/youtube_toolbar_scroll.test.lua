@@ -9,30 +9,32 @@ local rows = {}
 for index = 1, 30 do
 	table.insert(rows, {id = string.format("%011d", index), title = "Video " .. index, channel = "Channel"})
 end
-local backend = {account = {}, rows = {list = function(_, _, _, done) done({}) end}, client = {}}
-function backend:start(done) done(nil) end
-local app = Controller.new({popular = function(_, done) done(rows) end}, backend, {
+local backend = require("tests.support.youtube").new().backend
+local app = Controller.new({popular = function(_, done) done({}) end,
+	popularCategory = function(_, _, done) done(rows) end}, backend, {
 	load = function() return {} end,
 	loadHistory = function() return {} end,
 })
 local window = app:createWindow()
 local tab = app.tabs[1]
-local scroll = tab.results.refs.pageScroll
+-- A chart's page is a grid long enough to scroll.
+tab:show("category", {slug = "news"})
+local scroll = tab.page.refs.pageScroll
 scroll:layout(scroll.frame.size.width)
 t.assertEqual(tab.pages.frame.size.height, window.contentView.frame.size.height,
 	"the content pane extends behind the window toolbar")
-local footer = assert(tab.results.refs.sourceFooter)
+local footer = assert(tab.page.refs.sourceFooter)
 t.assertEqual(scroll.frame.size.height, tab.pages.frame.size.height,
 	"the native scroll view fills the content pane instead of reserving a status bar")
 t.assertEqual(footer.superview, scroll.documentView, "the footer belongs to the scrolling document")
-local divider = assert(tab.results.refs.sourceDivider)
+local divider = assert(tab.page.refs.sourceDivider)
 t.assertEqual(divider.frame.size.width, scroll.contentSize.width, "the footer divider is edge to edge")
-t.expect(tab.results.refs.youtubeTerms.frameInWindow.origin.x > divider.frameInWindow.origin.x,
+t.expect(tab.page.refs.youtubeTerms.frameInWindow.origin.x > divider.frameInWindow.origin.x,
 	"the policy links keep their content inset")
 t.expect(footer.frameInWindow.origin.y + footer.frame.size.height
 	- divider.frameInWindow.origin.y - divider.frame.size.height >= 29,
 	"the divider has breathing room above it")
-local badgeFrame = tab.results.refs.youtubeAttribution.frameInWindow
+local badgeFrame = tab.page.refs.youtubeAttribution.frameInWindow
 local bottomInset = badgeFrame.origin.y - footer.frameInWindow.origin.y
 local topInset = divider.frameInWindow.origin.y - badgeFrame.origin.y - badgeFrame.size.height
 t.expect(math.abs(topInset - bottomInset) <= 1 and math.abs(bottomInset - tonumber(app.resources.pagePadding)) <= 1,
@@ -40,7 +42,7 @@ t.expect(math.abs(topInset - bottomInset) <= 1 and math.abs(bottomInset - tonumb
 for _, width in ipairs({620, 1000, 1500}) do
 	window.size = ns.Size(width, 660)
 	window:layout(width)
-	local refs = tab.results.refs
+	local refs = tab.page.refs
 	local rowFrame, footerFrame = refs.sourceFooterRow.frameInWindow, footer.frameInWindow
 	t.expect(math.abs((rowFrame.origin.x + rowFrame.size.width / 2)
 		- (footerFrame.origin.x + footerFrame.size.width / 2)) <= 1, "the legal row is centered in the content pane")
@@ -78,24 +80,24 @@ tab.actions.subscriptions()
 native._runLoopTick(0.001)
 preview(rows)
 local function topClearance()
-	local feed = tab.results.refs.pageScroll
+	local feed = tab.page.refs.pageScroll
 	local clip = feed.contentView.bounds
 	return clip.origin.y + clip.size.height - feed.documentView.frame.size.height
 end
 native._runLoopTick(0.001)
 local toolbarHeight = window.contentView.frame.size.height - window.contentLayoutRect.size.height
-t.expect(tab.page:data().refreshing, "the preview is visible with the request pending")
+t.expect(tab.page.request:data({}).refreshing, "the preview is visible with the request pending")
 t.assertEqual(topClearance(), toolbarHeight, "the preview clears the toolbar before completion")
 complete(rows)
 native._runLoopTick(0.001)
 t.assertEqual(topClearance(), toolbarHeight, "completion keeps the heading in the same position")
 local title = window.title
 tab.actions.account()
-t.expect(tab.results.refs.accountPage and not window.attachedSheet and not app.settings,
+t.expect(tab.page.refs.accountPage and not window.attachedSheet and not app.settings,
 	"Account opens as a page, not a popup")
 t.assertEqual(window.title, "Account")
 tab.actions.back()
 t.assertEqual(window.title, title, "Back returns to the previous feed")
-t.expect(tab.results.refs.pageScroll ~= nil, "the feed is restored after leaving Account")
+t.expect(tab.page.refs.pageScroll ~= nil, "the feed is restored after leaving Account")
 window:close()
 os.exit(t.summary() and 0 or 1)

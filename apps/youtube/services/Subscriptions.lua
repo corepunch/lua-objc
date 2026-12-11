@@ -12,8 +12,10 @@ local function newestFirst(a, b)
 	return a.publishedAt > b.publishedAt
 end
 
-function Subscriptions.new(api, online)
-	return setmetatable({api = api, online = online}, Subscriptions)
+-- `channels()` answers the channel IDs whose uploads make the feed: the
+-- account's subscriptions, or the members of one group.
+function Subscriptions.new(api, channels)
+	return setmetatable({api = api, channels = channels}, Subscriptions)
 end
 
 function Subscriptions:_cancel()
@@ -68,36 +70,26 @@ function Subscriptions:_preview(request)
 end
 
 function Subscriptions:_loadChannels(request)
-	self:_fetch(request, function(done) return self.online:list("subscriptions", done) end, function(records, message)
-		if not records then return self:_finish(request, nil, message) end
-		local channels, seen = {}, {}
-		for _, row in ipairs(records) do
-			if row.channelId and not seen[row.channelId] then
-				seen[row.channelId] = true
-				table.insert(channels, row.channelId)
-			end
+	local channels, index = request.channels, 1
+	local function nextBatch()
+		if index > #channels then
+			table.sort(request.rows, newestFirst)
+			for i = #request.rows, FEED_SIZE + 1, -1 do table.remove(request.rows, i) end
+			if request.failed and #request.rows == 0 then return self:_finish(request, nil, request.failed) end
+			local notice = request.failed and "Some subscribed channels could not be loaded."
+			return self:_fetch(request, function(done) return self.api:withPlaybackDetails(request.rows, done) end,
+				function(rows, detailsMessage) self:_finish(request, rows, detailsMessage, notice) end)
 		end
-		local index = 1
-		local function nextBatch()
-			if index > #channels then
-				table.sort(request.rows, newestFirst)
-				for i = #request.rows, FEED_SIZE + 1, -1 do table.remove(request.rows, i) end
-				if request.failed and #request.rows == 0 then return self:_finish(request, nil, request.failed) end
-				local notice = request.failed and "Some subscribed channels could not be loaded."
-				return self:_fetch(request, function(done) return self.api:withPlaybackDetails(request.rows, done) end,
-					function(rows, detailsMessage) self:_finish(request, rows, detailsMessage, notice) end)
-			end
-			local batch = {}
-			for i = index, math.min(index + 49, #channels) do table.insert(batch, channels[i]) end
-			index = index + #batch
-			self:_fetch(request, function(done) return self.api:uploadPlaylists(batch, done) end,
-				function(playlists, err)
-					if not playlists then return self:_finish(request, nil, err) end
-					self:_loadUploads(request, playlists, nextBatch)
-				end)
-		end
-		nextBatch()
-	end)
+		local batch = {}
+		for i = index, math.min(index + 49, #channels) do table.insert(batch, channels[i]) end
+		index = index + #batch
+		self:_fetch(request, function(done) return self.api:uploadPlaylists(batch, done) end,
+			function(playlists, err)
+				if not playlists then return self:_finish(request, nil, err) end
+				self:_loadUploads(request, playlists, nextBatch)
+			end)
+	end
+	nextBatch()
 end
 
 function Subscriptions:_loadUploads(request, playlists, done)
@@ -129,7 +121,16 @@ function Subscriptions:_loadUploads(request, playlists, done)
 	fill()
 end
 
+-- `done(rows, message, notice)`; `preview(rows, notice)` may come first with
+-- what is known so far. A feed is its channels' uploads: when the channels
+-- differ from those it was made for, what it kept is dropped.
 function Subscriptions:load(done, preview)
+	local channels = self.channels()
+	local key = table.concat(channels, ",")
+	if key ~= self.key then
+		self:invalidate()
+		self.key = key
+	end
 	local cache = self.cache
 	if cache and os.time() - cache.time < CACHE_SECONDS then return done(cache.rows, nil, cache.notice) end
 	local request = self.request
@@ -139,7 +140,7 @@ function Subscriptions:load(done, preview)
 		local available = request.preview or cache
 		if available and #available.rows > 0 and preview then preview(available.rows, available.notice) end
 	else
-		request = {active = {}, listeners = {[listener] = true}, rows = {}, videos = {}, checked = 0}
+		request = {active = {}, listeners = {[listener] = true}, rows = {}, videos = {}, checked = 0, channels = channels}
 		self.request = request
 		if cache and #cache.rows > 0 and preview then preview(cache.rows, cache.notice) end
 		self:_loadChannels(request)

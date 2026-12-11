@@ -15,7 +15,7 @@ from unittest.mock import patch
 
 from credentials import required_secrets
 from adventure_arena import ORIGINAL_BOOKS, prepare_workspace
-from release import apps, build, build_number, bundle_macos, compile_command, main, publish, release_version, store_package
+from release import apps, build, build_number, bundle_macos, bundle_resources, compile_command, main, publish, release_version, store_package
 from bundle import copy_tree, main as bundle_app
 from sign import distribution_identity, profile_entitlements, sign_bundle, sign_store
 from toolchain import select_xcode
@@ -136,6 +136,9 @@ class ReleaseTests(unittest.TestCase):
             resources = bundle / 'Contents/Resources'
             self.assertEqual(sorted(path.name for path in resources.iterdir()), ['youtube-api-key'])
             self.assertEqual((resources / 'youtube-api-key').read_text(), 'fixture-api-key')
+
+    def test_apps_without_resources_need_no_environment(self):
+        self.assertEqual(bundle_resources({'app': 'studio', 'product': 'LuaStudio'}), {})
 
     def test_diskmap_launcher_loads_coreservices_at_startup(self):
         record = next(record for record in apps() if record['app'] == 'diskmap')

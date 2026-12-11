@@ -72,10 +72,10 @@ t.assertEqual(#rendered.comments.rows, 0)
 details:close()
 t.expect(latest().cancelled)
 
-local url, headers = YouTube.embed(id, false)
-t.assertEqual(url, "https://www.youtube.com/embed/" .. id, "the embed uses YouTube’s default controls")
+local url, headers = YouTube.embed(id)
+t.assertEqual(url, "https://www.youtube.com/embed/" .. id .. "?autoplay=1",
+	"the embed uses YouTube’s default controls and plays when opened")
 t.assertEqual(headers.Referer, "https://org.luaobjc.youtube-browser")
-t.assertEqual((YouTube.embed(id, true)), url .. "?autoplay=1")
 t.assertThrows(function() YouTube.embed("../watch") end)
 
 local ChannelUploads = require("apps.youtube.services.ChannelUploads")
@@ -95,7 +95,7 @@ local cancelUploads = ChannelUploads.load(load, "test", function() error("a canc
 cancelUploads()
 t.expect(uploadCancelled, "cancelling the channel shelf cancels the active uploads stage")
 uploadReply({})
-local VideoFormat = require("apps.youtube.models.VideoFormat")
+local VideoFormat = require("apps.youtube.helpers.VideoFormat")
 t.assertEqual(VideoFormat.isShort(146, 360, 640, "2024-10-15T12:00:00Z"), true, "new portrait clips use the three-minute limit")
 t.assertEqual(VideoFormat.isShort(146, 360, 640, "2024-10-14T12:00:00Z"), false, "older uploads use the old limit")
 t.assertEqual(VideoFormat.isShort(60, 480, 480, "2024-10-14"), true, "square legacy Shorts use the same format group")

@@ -1,0 +1,27 @@
+<% if state == "results" then %>
+<ContentPage>
+	<% if refreshing then %>
+	<HStack spacing="@cardSpacing" alignment="center" maxWidth="infinity">
+		<Spacer />
+		<ProgressView indeterminate="true" controlSize="small" accessibilityLabel="Updating <%= page.title %>" />
+	</HStack>
+	<% end %>
+	<% if failure or errors then %>
+	<Label id="pageFailure" text="<%= failure or errors[1] %>" color="systemRed" lines="0" maxWidth="infinity" />
+	<% end %>
+	<% if canUndoRemoval then %>
+	<%- partial("../components/RemovalNotice.etlua", {}) %>
+	<% end %>
+	<% if notice then %><Label text="<%= notice %>" color="secondaryLabel" lines="0" maxWidth="infinity" /><% end %>
+	<% if description then %><Paragraph text="<%= description %>" color="secondaryLabel" maxWidth="infinity" /><% end %>
+	<LazyVGrid id="videos" columns="@gridMinimumColumns" minimumColumnWidth="@gridMinimumColumnWidth" itemAspectRatio="@videoRatio"
+		itemFooterHeight="@gridFooterHeight" spacing="@gridSpacing" drawsBackground="false" scrollDisabled="true" maxWidth="infinity">
+		<% for _, video in ipairs(rows) do -%>
+		<%- partial("../components/VideoCard.etlua", {video = video, menuAction = videoAction, menuTitle = videoActionTitle}) %>
+		<% end -%>
+	</LazyVGrid>
+</ContentPage>
+<% else %>
+<%- partial("../components/PageState.etlua", {state = state, page = page, title = title, message = message,
+	notice = notice, failure = failure, errors = errors, canUndoRemoval = canUndoRemoval}) %>
+<% end %>

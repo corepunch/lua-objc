@@ -54,8 +54,10 @@ local function findCard(view, name)
 end
 
 local function waitForThumbnails(capture, tab)
-	local grid = assert(tab.results.refs.videos)
-	assert(native._lazyCollectionStats(grid) == 25)
+	-- Search results are a grid; Home is its first shelf.
+	local refs = tab.page.refs
+	if refs.videos then assert(native._lazyCollectionStats(refs.videos) == 25) end
+	local grid = assert(refs.videos or refs.shelf1)
 	for _ = 1, 40 do
 		if countThumbnails(grid) >= 4 then return end
 		capture.wait(0.25)
@@ -130,9 +132,9 @@ return function(capture, app)
 	stage(capture, "ten-tabs")
 	shot("ten-tabs", tab.window, true)
 
-	local demo = tab.page:data().rows[5]
+	local demo = tab.page.request:data({}).rows[5]
 	assert(demo.id == "M7lc1UVf-VE")
-	local card = assert(findCard(tab.results.refs.videos, "Play " .. demo.title .. ", " .. demo.channel))
+	local card = assert(findCard(tab.page.refs.videos, "Play " .. demo.title .. ", " .. demo.channel))
 	native._invokeAction(card)
 	local player = assert(tab.player)
 	assert(#player.window.tabbedWindows == 10 and player.window == tab.window, "video opens in the current tab")

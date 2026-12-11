@@ -1,0 +1,46 @@
+<App name="Video Browser" startup="home" controller="Controller">
+	<Backend provider="appwrite" endpoint="https://fra.cloud.appwrite.io/v1" project="6b1aac3600236f2fda21"
+		database="video-browser" />
+	<Page id="home" title="Home" icon="house"
+		emptyTitle="No Popular Videos" emptySymbol="film" emptyDescription="YouTube has no videos in these charts right now."
+		errorTitle="YouTube Unavailable" loading="Loading videos" />
+	<Page id="shorts" title="Shorts" icon="play.rectangle"
+		emptyTitle="No Shorts Found" emptySymbol="play.rectangle" emptyDescription="Try opening Shorts again later." />
+	<Page id="forYou" title="For You" icon="sparkles"
+		emptyTitle="No Videos" emptySymbol="play.rectangle" emptyDescription="Choose your interests to discover videos." />
+	<Page id="search" arg="query" title="Search" icon="magnifyingglass"
+		emptyTitle="No Videos Found" emptySymbol="magnifyingglass" emptyDescription="Try a different search term."
+		loading="Loading videos" />
+	<Page id="subscriptions" title="Subscriptions" icon="play.rectangle.on.rectangle"
+		emptyTitle="No Subscription Uploads" emptySymbol="play.rectangle.on.rectangle"
+		emptyDescription="New videos from channels you subscribe to will appear here." />
+	<Page id="channels" title="Channels" icon="person.2"
+		emptyTitle="No Subscribed Channels" emptySymbol="person.2"
+		emptyDescription="Subscribe to a channel while watching a video to see it here." />
+	<Section title="Library">
+		<Page id="watchLater" route="playlist" playlist="watch-later" title="Watch Later" icon="clock.badge.checkmark"
+			emptyTitle="No Watch Later Videos" emptySymbol="clock.badge.checkmark"
+			emptyDescription="Save a video to Watch Later to find it here." />
+		<Page id="playlists" title="Playlists" icon="list.bullet"
+			emptyTitle="No Playlists" emptySymbol="list.bullet" emptyDescription="Create a playlist to collect videos." />
+		<Page id="history" route="collection" collection="history" title="History" icon="clock"
+			emptyTitle="No Watch History" emptySymbol="clock" emptyDescription="Videos opened in Video Browser appear here." />
+		<Page id="bookmarks" route="collection" collection="bookmarks" title="Bookmarks" icon="bookmark"
+			emptyTitle="No Bookmarks" emptySymbol="bookmark" emptyDescription="Choose Bookmark in the Video menu while watching." />
+	</Section>
+	<Page id="category" arg="slug" within="home" title="Chart" listed="false"
+		emptyTitle="No Videos" emptySymbol="film" emptyDescription="YouTube has no videos in this chart right now."
+		errorTitle="YouTube Unavailable" loading="Loading videos" />
+	<Page id="shortsShelf" arg="shelf" within="shorts" title="Shorts" listed="false"
+		emptyTitle="No Shorts Found" emptySymbol="play.rectangle" emptyDescription="Try opening Shorts again later." />
+	<Page id="suggested" arg="video" title="Suggested" listed="false"
+		emptyTitle="No Suggestions" emptySymbol="play.rectangle" emptyDescription="Videos to watch next appear here." />
+	<Page id="playlist" arg="playlist" within="playlists" title="Playlist" listed="false"
+		emptyTitle="No Videos" emptySymbol="play.rectangle" emptyDescription="Saved videos will appear here." />
+	<Page id="channel" arg="channel" within="channels" title="Channel" listed="false"
+		emptyTitle="No Videos" emptySymbol="play.rectangle" emptyDescription="This channel has no recent public uploads." />
+	<Page id="group" arg="group" within="channels" title="Subscription Group" listed="false"
+		emptyTitle="No Group Uploads" emptySymbol="play.rectangle.on.rectangle"
+		emptyDescription="New videos from channels in this group will appear here." />
+	<Page id="account" title="Account" listed="false" />
+</App>
