@@ -1,19 +1,29 @@
 {
   "fill": {
-    "solid": "srgb:0.08,0.10,0.11,1.0"
+    "solid": "srgb:0.91,0.90,0.86,1.0"
   },
   "groups": [
     {
       "layers": [
         {
           "glass": false,
-          "image-name": "VideoCards.png",
-          "name": "Video Cards"
+          "image-name": "PlayMark.png",
+          "name": "Play Mark"
         },
         {
           "glass": false,
-          "image-name": "CharcoalBackground.png",
-          "name": "Charcoal Background"
+          "image-name": "RedScreen.png",
+          "name": "Red Screen"
+        },
+        {
+          "glass": false,
+          "image-name": "TheaterFrame.png",
+          "name": "Theater Frame"
+        },
+        {
+          "glass": false,
+          "image-name": "SilverBackground.png",
+          "name": "Silver Background"
         }
       ]
     }
