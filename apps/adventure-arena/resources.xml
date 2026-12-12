@@ -89,6 +89,7 @@
 	<String id="dictationStarting" value="Waiting for microphone access…" />
 	<String id="dictationProcessing" value="Transcribing…" />
 	<String id="dictationUnavailable" value="Dictation is unavailable. Check microphone and speech access in Settings." />
+	<String id="storyInterrupted" value="The story stopped before this command finished. Go back and reopen the book to try a different command." />
 	<!-- Themes & Settings -->
 	<String id="themesAndSettings" value="Themes &amp; Settings" />
 	<String id="textSize" value="Text Size" />

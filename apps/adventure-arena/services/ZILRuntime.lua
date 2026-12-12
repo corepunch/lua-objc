@@ -137,7 +137,7 @@ function ZILRuntime.new(game, readFile, seed)
 								and not env.ZIL_TRUE(env.RPG_STARTED)
 						end,
 						resume = function(_, command)
-							return withContext(readFile, paths, function() return engine:resume(command) end)
+							return withContext(readFile, paths, function() return engine:resume({ command = command }) end)
 						end,
 						progress = function()
 							return {

@@ -121,4 +121,47 @@ local original = first.entries[#first.entries]
 t.assertEqual(table.concat(last.paragraphs or {}, "\n"), table.concat(original.paragraphs or {}, "\n"),
 	"the last page reads the same after resuming")
 
+-- A parser refusal, a turn and an inventory query must survive a cold
+-- JSON round trip in both editions of every App Store book. Use the same
+-- player setup and streamed file path as the reader, without user files.
+local Library = require("apps.adventure-arena.Library")
+local originals = require("apps.adventure-arena.OriginalCatalog")
+local function transcript(session)
+	local lines = {}
+	for _, entry in ipairs(session.entries) do
+		table.insert(lines, entry.title or entry.text or entry.kind)
+		for _, line in ipairs(entry.paragraphs or {}) do table.insert(lines, line) end
+	end
+	return table.concat(lines, "\n")
+end
+for _, language in ipairs({ "en", "de" }) do
+	local options = { language = language, documents = { saves = store } }
+	Store.new(options)
+	local commands = language == "de" and { "xyzzyxyzzy", "warte", "inventar" }
+		or { "xyzzyxyzzy", "wait", "inventory" }
+	for _, book in ipairs(originals) do
+		local id = Library.storyId(language, book.id:match("^books%.(.+)$"))
+		local game = assert(Adventures:find(id), id)
+		local session = play(97)
+		local prepared = assert(session:prepare(game))
+		local hero = prepared.profiles[1]
+		local setup = hero and { id = hero.id, name = hero.title }
+		assert(session:start(game, nil, setup, prepared))
+		for _, command in ipairs(commands) do assert(session:submit(command)) end
+		assert(SavedGames:record(session:snapshot()))
+		Store.new(options)
+		local saved = assert(SavedGames:find(id), id)
+		local restored = play(42)
+		assert(restored:start(saved:adventure(), saved))
+		t.assertEqual(restored.seed, session.seed, id .. " restores the original random seed")
+		t.assertEqual(restored.roomTitle, session.roomTitle, id .. " restores the room")
+		t.assertEqual(restored.moves, session.moves, id .. " restores the clock")
+		t.assertEqual(restored.score, session.score, id .. " restores the score")
+		t.assertEqual(transcript(restored), transcript(session), id .. " restores the transcript")
+		local ok1, reply1 = session:submit(commands[2])
+		local ok2, reply2 = restored:submit(commands[2])
+		t.expect(ok1 and ok2 and reply1 == reply2, id .. " continues identically after resume")
+	end
+end
+
 os.exit(t.summary() and 0 or 1)

@@ -73,7 +73,7 @@ local meridian = StorySizes.measure(root, "books/blackout-at-meridian",
 	"blackout-at-meridian.zil", "books.blackout-at-meridian")
 t.assertEqual(meridian.rooms, 27, "the compact city retains its playable room inventory")
 t.assertEqual(meridian.setup, 0)
-t.assertEqual(meridian.objects, 78, "the compact city retains its defined objects")
+t.assertEqual(meridian.objects, 77, "one canonical tram serves all the city viewpoints")
 t.assertEqual(meridian.takeable, 10, "portable rescue and district tools remain counted")
 
 local battleworld = StorySizes.measure(root, "books/last-door-of-battleworld",

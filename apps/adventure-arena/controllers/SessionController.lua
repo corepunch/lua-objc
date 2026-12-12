@@ -206,7 +206,11 @@ function Controller:readerData()
 	-- Commands are the story's own words: no autocorrection or capitals on
 	-- any keyboard. On iPad a correction committed late could also replace
 	-- a command with its first word.
-	data.composer = { verbatim = true, dictate = self.speech ~= nil and (phase ~= nil or not hasText), canSend = hasText }
+	local active = self.model.running ~= false
+	data.composer = {
+		verbatim = true, dictate = active and self.speech ~= nil and (phase ~= nil or not hasText),
+		canSend = active and hasText,
+	}
 	data.toast = self.toast
 	data.actions = self.actions
 	return data
@@ -437,13 +441,14 @@ function Controller:submitCommand(command)
 	-- answer types.
 	self:finishTyping()
 	local firstNew = self.model:entryCount() + 1
-	local ok, err = self.model:submit(command)
+	local ok, err = self.model:submit(command, self.resources().storyInterrupted)
 	self:beginTyping(firstNew)
 	self.dictationStatus = ""
 	self:updateComposer("")
 	self:render()
 	self:renderTranscript()
 	self:scrollToEntry(firstNew)
+	if not ok then return false, err end
 	self:announceScore(self.model:presentation().scoreChange)
 	local _, improved = SavedGames:record(self.model:snapshot())
 	if improved then self.onScore() end

@@ -43,6 +43,13 @@ if ok then
 		local resumed, response = pcall(function() return engine:resume("look") end)
 		t.expect(resumed and type(response) == "string", "typed commands reach the runtime")
 		t.expect(engine:progress().moves > 0, "runtime progress advances after a typed command")
+		for _, command in ipairs({ "choices", "choice-select:123", "room-name?:xyz",
+				"room-exits", "room-items", "inventory-items" }) do
+			local reply = engine:resume(command)
+			t.expect(type(reply) == "string" and reply:find("%S"),
+				"typed " .. command .. " is story input, not a private reader query")
+		end
+		t.expect(#engine:exits() > 0 and #engine:items() > 0, "private reader queries still return structured data")
 	end
 end
 

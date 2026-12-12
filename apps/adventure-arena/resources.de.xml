@@ -79,6 +79,7 @@
 	<String id="dictationStarting" value="Warten auf Mikrofonzugriff …" />
 	<String id="dictationProcessing" value="Wird transkribiert …" />
 	<String id="dictationUnavailable" value="Diktieren ist nicht verfügbar. Prüfe den Mikrofon- und Spracherkennungszugriff in den Einstellungen." />
+	<String id="storyInterrupted" value="Die Geschichte wurde bei diesem Befehl unterbrochen. Geh zurück und öffne das Buch erneut, um einen anderen Befehl zu versuchen." />
 	<String id="themesAndSettings" value="Designs und Einstellungen" />
 	<String id="textSize" value="Textgröße" />
 	<String id="smallerText" value="Kleinere Schrift" />

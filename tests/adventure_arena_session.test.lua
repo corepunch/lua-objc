@@ -36,7 +36,9 @@ t.assertEqual(session:presentation().entries[3].paragraphs[1], "A doorway appear
 t.expect(session:submit("wait"), "nil response is a successful command")
 t.assertEqual(kinds(session), "scene,command,narration,command", "a silent response adds no empty narration")
 t.expect(not session:submit("fail"), "engine failure is reported")
-t.assertEqual(session:presentation().progress, "Score 0 · 3 moves", "failed game commands still count as moves")
+t.assertEqual(session:presentation().progress, "Score 0 · 2 moves", "a VM exception cannot finish a turn")
+t.assertEqual(#session:snapshot().commands, 2, "the exception is not replayed on next launch")
+t.expect(not session:submit("look"), "a crashed coroutine accepts no more commands")
 local entries = session:presentation().entries
 t.assertEqual(entries[#entries - 1].text, "fail", "failed command stays in sequence")
 t.assertEqual(entries[#entries].paragraphs[1], "Engine failure", "error response follows failed command")
@@ -46,6 +48,16 @@ t.assertEqual(#session.entries, count, "rejected command leaves transcript uncha
 t.assertEqual(session.currentGame, game, "appending messages preserves game identity")
 t.assertEqual(#Session.new().entries, 0, "session histories remain independent")
 t.assertEqual(session.history[1], "look", "command history is kept for the player")
+local checkpoint = session:snapshot()
+t.expect(session:start(game, checkpoint), "the last completed command remains replayable")
+t.expect(session:submit("look"), "a reopened story accepts new commands")
+local replay = Session.new({ engineFactory = function()
+	return { start = function()
+		return { resume = function() error("Interrupted replay", 0) end }, "Welcome."
+	end }
+end })
+local restored, failure = replay:start(game, checkpoint)
+t.expect(not restored and failure == "Interrupted replay", "a replay exception is not a successful resume")
 
 -- Real Infocom output: banner paragraph, then a heading line naming the room.
 local room = "Deck Nine"
