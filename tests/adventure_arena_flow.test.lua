@@ -8,6 +8,7 @@ local Session = require("apps.adventure-arena.zilscript.zilscript.reader.Session
 local Store = require("apps.adventure-arena.Store")
 local SavedGames = require("apps.adventure-arena.models.SavedGames")
 local ReaderStatus = require("apps.adventure-arena.helpers.ReaderStatus")
+local AdventureSize = require("apps.adventure-arena.helpers.AdventureSize")
 local English = require("apps.adventure-arena.services.Words").load("en")
 local catalog = Adventures
 local Controller = require("apps.adventure-arena.Controller")
@@ -94,8 +95,11 @@ for index, expected in ipairs({
 	local game = featured[index]
 	t.assertEqual(game.id, expected, "flagships follow their editorial order")
 	local ref = "featured_" .. index
-	t.assertEqual(refs[ref].accessibilityLabel, game.title .. ", " .. game.genre,
-		"the featured card announces its story and genre")
+	t.assertEqual(refs[ref].accessibilityLabel, game.title .. ", " .. game.genre .. ", " ..
+		AdventureSize.detailLabel(game.roomCount, English),
+		"the featured card announces its story, genre, and room count")
+	t.assertEqual(refs[ref .. "_size"].text, AdventureSize.compactLabel(game.roomCount, English),
+		"the featured card shows its compact size label")
 	click(ref)
 	t.assertEqual(rendered.refs.title.text, game.title, "the featured card opens its story")
 	controller.navigation:pop()
@@ -112,11 +116,14 @@ click("shelfHeading_1")
 t.assertEqual(controller.navigation.depth, 2, "the heading opens the collection")
 t.assertEqual(rendered.data.title, "Read with Kids", "the collection uses the shelf's title")
 for index, game in ipairs(catalog:collection(firstShelf.title)) do
-	t.assertEqual(rendered.refs["collectionCover_" .. index].accessibilityLabel, game.title,
-		"the collection announces the matching book")
+	t.assertEqual(rendered.refs["collectionCover_" .. index].accessibilityLabel,
+		game.title .. ", " .. AdventureSize.detailLabel(game.roomCount, English),
+		"the collection announces the matching book and its room count")
 	local author = rendered.refs["collectionCover_" .. index .. "_author"]
 	t.assertEqual(author.text, game.author, "the card shows the author below the title")
 	t.assertEqual(author.superview.spacing, 1, "the title and author are closely grouped")
+	t.assertEqual(rendered.refs["collectionCover_" .. index .. "_size"].text,
+		AdventureSize.compactLabel(game.roomCount, English), "the collection shows its compact size label")
 end
 t.expect(rendered.refs["collectionCover_" .. (firstShelf.count + 1)] == nil, "unrelated books are excluded")
 controller.navigation:pop()
@@ -130,7 +137,8 @@ t.assertEqual(rendered.refs.cover.clipsToBounds, true, "detail cover clips aspec
 t.assertEqual(rendered.refs.play.title, "Start Reading", "an unplayed story offers Start Reading")
 t.expect(rendered.refs.play.image == nil, "Start Reading is text-only")
 local _, resumedRefs = renderFile("apps/adventure-arena/views/pages/Detail.etlua", {
-	game = firstBook, saved = { place = "Sanitarium Gate" },
+	game = firstBook, sizeLabel = AdventureSize.detailLabel(firstBook.roomCount, English),
+	saved = { place = "Sanitarium Gate" },
 	actions = { play = function() end, restart = function() end },
 }, ns)
 t.assertEqual(resumedRefs.play.title, "Continue", "Continue omits the saved room name")

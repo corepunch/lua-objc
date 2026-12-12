@@ -6,6 +6,7 @@ end
 
 table.insert(games, 1, {
 	id = "infocom.planetfall",
+	roomCount = 105,
 	collection = "Infocom Classics",
 	difficulty = "Standard",
 	statusLine = "time",
@@ -25,6 +26,7 @@ table.insert(games, 1, {
 
 table.insert(games, 3, {
 	id = "infocom.spellbreaker",
+	roomCount = 79,
 	collection = "Infocom Classics",
 	difficulty = "Expert",
 	title = "Spellbreaker",
@@ -42,6 +44,7 @@ table.insert(games, 3, {
 
 table.insert(games, 6, {
 	id = "infocom.lurkinghorror",
+	roomCount = 71,
 	collection = "Infocom Classics",
 	difficulty = "Standard",
 	title = "The Lurking Horror",
@@ -60,6 +63,7 @@ table.insert(games, 6, {
 
 table.insert(games, 7, {
 	id = "infocom.zork1",
+	roomCount = 110,
 	collection = "The Zork Trilogy",
 	difficulty = "Standard",
 	title = "Zork I: The Great Underground Empire",
@@ -77,6 +81,7 @@ table.insert(games, 7, {
 
 table.insert(games, 8, {
 	id = "infocom.zork2",
+	roomCount = 86,
 	collection = "The Zork Trilogy",
 	difficulty = "Advanced",
 	title = "Zork II: The Wizard of Frobozz",
@@ -94,6 +99,7 @@ table.insert(games, 8, {
 
 table.insert(games, 9, {
 	id = "infocom.zork3",
+	roomCount = 89,
 	collection = "The Zork Trilogy",
 	difficulty = "Advanced",
 	title = "Zork III: The Dungeon Master",
@@ -111,6 +117,7 @@ table.insert(games, 9, {
 
 table.insert(games, 20, {
 	id = "books.last-door-of-battleworld",
+	roomCount = 25,
 	title = "The Last Door of Battleworld",
 	shortDescription = "Stop Doom from sealing the way home.",
 	description = "Stranded on a planet made from pieces of other worlds, Spider-Man, Storm or Iron Man must find a way home. Face Kang at the ridge, meet the healer Zsaji and discover what Doom wants aboard Galactus’s ship.",

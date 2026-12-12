@@ -2,11 +2,12 @@
 
 Proposed App Store descriptions and search keywords for Elsewhere 1.0.2.
 
-Stage localized English and German screenshots and App Previews from the final
-build in the editable App Store Connect version. Verify the media for each
-supported device and locale, then share the direct version link, playable
-previews and screenshot contact sheets for approval. Submission to Apple
-requires explicit approval of the staged media.
+Only when asked to work on App Store promotional media, stage localized English
+and German screenshots and App Previews from the final build in the editable App
+Store Connect version. Verify the media for each supported device and locale,
+then share the direct version link, playable previews and screenshot contact
+sheets for approval. Submission to Apple requires explicit approval of the
+staged media.
 
 ## English (en-US)
 
@@ -26,7 +27,7 @@ Pick one of six featured adventures in Discover. All 13 are available in English
 
 **Keywords** · `family,game,night,kids,read aloud,story,book,puzzle,mystery,detective,fantasy,offline,horror,sci fi`
 
-**What’s New** · See how Elsewhere plays in the new English and German App Store previews and screenshots.
+**What’s New** · All 13 adventures now have smaller maps and fewer detours. Room-count labels help you choose. Older saves may play out differently after this update.
 
 ## German (de-DE)
 
@@ -46,4 +47,4 @@ Unter „Entdecken“ findest du sechs Empfehlungen für den Einstieg. Alle 13 A
 
 **Schlüsselwörter** · `spieleabend,familienspiel,vorlesen,kinder,lesespiel,spielbuch,rätsel,krimi,detektiv,fantasy,offline`
 
-**Neu in dieser Version** · Neue Vorschauvideos und Screenshots im App Store zeigen, wie sich Elsewhere auf Deutsch und Englisch spielt.
+**Neu in dieser Version** · Alle 13 Abenteuer haben jetzt kleinere Karten und weniger Umwege. Die Raumzahlen helfen dir bei der Auswahl. Mit älteren Spielständen können sich manche Ereignisse nach diesem Update anders entwickeln.

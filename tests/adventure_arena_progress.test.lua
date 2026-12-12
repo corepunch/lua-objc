@@ -6,6 +6,8 @@ local xml = require("ui.xml")
 local Adventures = require("apps.adventure-arena.models.Adventures")
 local Session = require("apps.adventure-arena.zilscript.zilscript.reader.Session")
 local Controller = require("apps.adventure-arena.Controller")
+local AdventureSize = require("apps.adventure-arena.helpers.AdventureSize")
+local English = require("apps.adventure-arena.services.Words").load("en")
 local button, callbacks = ns.Button, {}
 ns.Button = function(props)
 	local view = button(props)
@@ -83,7 +85,10 @@ controller.sessionController:close()
 catalogActions.openSettings()
 local settingsRefs = controller.pages:refs("settings")
 t.assertEqual(settingsRefs.shelfRow_1.accessibilityLabel,
-	"Continue " .. zork.title .. ", West of House", "Settings lists the saved game")
+	"Continue " .. zork.title .. ", West of House, " .. AdventureSize.detailLabel(zork.roomCount, English),
+	"Settings identifies the saved game and announces its room count")
+t.assertEqual(settingsRefs.shelfRow_1_size.text, AdventureSize.compactLabel(zork.roomCount, English),
+	"Settings shows the saved game's compact size label")
 local shelf = controller.pages:data("settings")
 t.assertEqual(shelf.entries[1].status, "Score 5 of 350 · 0 moves", "the saved row carries the status line")
 t.assertEqual(shelf.entries[1].progress, 5 / 350, "the saved row shows progress toward the maximum")

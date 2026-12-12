@@ -13,6 +13,7 @@
           <Label text="<%= (game.collection or game.genre):upper() %>" size="12" weight="semibold" color="white" />
           <%- partial("../components/GameTitle.etlua", { id = "title", title = game.title, color = "white", alignment = "leading", font = "serif" }) %>
           <Label text="<%= game.author %> · <%= game.year %>" size="15" color="white" />
+          <Label id="adventureSize" text="<%= sizeLabel %>" size="14" weight="medium" color="white" lines="1" truncation="tail" />
         </VStack>
       </ZStack>
 

@@ -8,8 +8,15 @@
   <ScrollView id="featuredCarousel" horizontal="true" vertical="false" scrollTargetBehavior="viewAligned">
     <HStack spacing="10" paddingHorizontal="<%= sideInset %>" alignment="top">
       <% for index, game in ipairs(games) do %>
-      <Button id="featured_<%= index %>" action="<%= game.id %>" style="plain" accessibilityLabel="<%= game.title %>, <%= game.genre %>">
-        <Image path="<%= game.cover %>" resizable="true" contentMode="fill" width="@featuredCoverWidth" height="@featuredCoverHeight" cornerRadius="@featuredCoverRadius" clipsToBounds="true" />
+      <% local compactKey = "adventureSize_" .. game.roomSizeBand .. "_compact"
+         local detailKey = "adventureSize_" .. game.roomSizeBand .. "_detail"
+         local sizeLabel = string.format(resources[compactKey], game.roomCount)
+         local fullSizeLabel = string.format(resources[detailKey], game.roomCount) %>
+      <Button id="featured_<%= index %>" action="<%= game.id %>" style="plain" accessibilityLabel="<%= game.title %>, <%= game.genre %>, <%= fullSizeLabel %>">
+        <VStack width="@featuredCoverWidth" spacing="4" alignment="leading">
+          <Image path="<%= game.cover %>" resizable="true" contentMode="fill" width="@featuredCoverWidth" height="@featuredCoverHeight" cornerRadius="@featuredCoverRadius" clipsToBounds="true" />
+          <Label id="featured_<%= index %>_size" text="<%= sizeLabel %>" size="11" color="secondary" lines="1" truncation="tail" />
+        </VStack>
       </Button>
       <% end %>
     </HStack>

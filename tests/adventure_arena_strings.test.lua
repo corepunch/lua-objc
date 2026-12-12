@@ -57,6 +57,12 @@ for _, path in ipairs(sources) do
 			if id:find("^" .. name .. "_") then used[id] = true end
 		end
 	end
+	-- The compact/detail size IDs are selected from a localized band at render time.
+	for prefix in text:gmatch('"([%a_]+)_"%s*%.%.') do
+		for id in pairs(resources) do
+			if id:find("^" .. prefix .. "_") then used[id] = true end
+		end
+	end
 	for name in text:gmatch('title = "([%a]+)"') do used[name] = true end
 	for name in text:gmatch('detail = "([%a]+)"') do used[name] = true end
 end

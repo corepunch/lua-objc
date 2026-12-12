@@ -41,6 +41,12 @@
 	<String id="aboutStory" value="Über diese Geschichte" />
 	<String id="ratingsAndReviews" value="Bewertungen und Rezensionen" />
 	<String id="moreIn" value="Mehr aus %s" />
+	<String id="adventureSize_quick_compact" value="Kurz · %d Räume" />
+	<String id="adventureSize_medium_compact" value="Mittel · %d Räume" />
+	<String id="adventureSize_large_compact" value="Groß · %d Räume" />
+	<String id="adventureSize_quick_detail" value="Kurzes Abenteuer · %d Räume" />
+	<String id="adventureSize_medium_detail" value="Mittleres Abenteuer · %d Räume" />
+	<String id="adventureSize_large_detail" value="Großes Abenteuer · %d Räume" />
 	<String id="create" value="Erstellen" />
 	<String id="createDetail" value="Bring deine eigene ZIL-Geschichte in die Arena. Werkzeuge zum Schreiben folgen." />
 	<String id="searchPlaceholder" value="Titel, Autoren, Genres" />

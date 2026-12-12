@@ -4,6 +4,7 @@ local Library = require("apps.adventure-arena.Library")
 local games = {
 	{
 		id = Library.storyId("en", "blackwood-horror"),
+		roomCount = 23,
 		collection = "Arena Originals",
 		difficulty = "Standard",
 		title = "Sanitarium",
@@ -21,6 +22,7 @@ local games = {
 	},
 	{
 		id = Library.storyId("en", "wondertown"),
+		roomCount = 20,
 		featuredOrder = 4,
 		collection = "Arena Originals",
 		difficulty = "Introductory",
@@ -39,6 +41,7 @@ local games = {
 	},
 	{
 		id = Library.storyId("en", "limehouse-killings"),
+		roomCount = 12,
 		featuredOrder = 5,
 		collection = "Arena Originals",
 		difficulty = "Standard",
@@ -57,13 +60,14 @@ local games = {
 	},
 	{
 		id = Library.storyId("en", "pocket-weather"),
+		roomCount = 20,
 		featuredOrder = 1,
 		statusLine = "moves",
 		collection = "Arena Originals",
 		difficulty = "Introductory",
 		title = "The Pocket Weather Bureau",
 		shortDescription = "A tiny weather post. A runaway cloud. A better kind of forecast.",
-		description = "Your first morning as weather-post apprentice begins with a missing raincloud. The Bureau wants its forecast delivered. Nimbus wants to hide. Explore twelve tactile little places, trade with a rook, coax old paper open with steam, and discover what yesterday's instructions left out.\n\nAn original adventure for ages 8 and up, especially for a child and grown-up playing together. Five connected puzzles and an interactive public resolution reward observation, kindness, and careful experiments. No countdown, death, or one-way mistakes. Choose a drizzle or a puddle-sized shower, and make a promise that leaves room to pause.",
+		description = "Your first morning as weather-post apprentice begins with a missing raincloud. The Bureau wants its forecast delivered. Nimbus wants to hide. Explore the Bureau's terrace, kitchen, garden, rooftops, and archive; trade with a rook, coax old paper open with steam, and discover what yesterday's instructions left out.\n\nAn original adventure for ages 8 and up, especially for a child and grown-up playing together. Connected puzzles and an interactive public resolution reward observation, kindness, and careful experiments. No countdown, death, or one-way mistakes. Choose a drizzle or a puddle-sized shower, and make a promise that leaves room to pause.",
 		author = "Studio Null",
 		year = 2026,
 		rating = 0,
@@ -76,6 +80,7 @@ local games = {
 	},
 	{
 		id = Library.storyId("en", "silent-vector"),
+		roomCount = 14,
 		featuredOrder = 3,
 		statusLine = "moves",
 		collection = "Arena Originals",
@@ -95,6 +100,7 @@ local games = {
 	},
 	{
 		id = Library.storyId("en", "last-broadcast"),
+		roomCount = 20,
 		featuredOrder = 2,
 		statusLine = "moves",
 		collection = "Arena Originals",
@@ -114,6 +120,7 @@ local games = {
 	},
 	{
 		id = Library.storyId("en", "bell-grew-leaves"),
+		roomCount = 17,
 		collection = "Arena Originals",
 		difficulty = "Introductory",
 		statusLine = "moves",
@@ -132,6 +139,7 @@ local games = {
 	},
 	{
 		id = Library.storyId("en", "borrowed-tomorrows"),
+		roomCount = 19,
 		collection = "Arena Originals",
 		difficulty = "Introductory",
 		statusLine = "moves",
@@ -150,6 +158,7 @@ local games = {
 	},
 	{
 		id = Library.storyId("en", "house-of-the-ebb"),
+		roomCount = 12,
 		featuredOrder = 6,
 		collection = "Arena Originals",
 		difficulty = "Standard",
@@ -168,6 +177,7 @@ local games = {
 	},
 	{
 		id = Library.storyId("en", "museum-unsent-signals"),
+		roomCount = 16,
 		collection = "Arena Originals",
 		difficulty = "Standard",
 		statusLine = "moves",
@@ -186,6 +196,7 @@ local games = {
 	},
 	{
 		id = Library.storyId("en", "station-minus-one"),
+		roomCount = 27,
 		collection = "Arena Originals",
 		difficulty = "Standard",
 		statusLine = "moves",
@@ -204,6 +215,7 @@ local games = {
 	},
 	{
 		id = Library.storyId("en", "the-midnight-ledger"),
+		roomCount = 7,
 		collection = "Arena Originals",
 		difficulty = "Standard",
 		statusLine = "moves",
@@ -222,6 +234,7 @@ local games = {
 	},
 	{
 		id = Library.storyId("en", "blackout-at-meridian"),
+		roomCount = 27,
 		collection = "Arena Originals",
 		difficulty = "Standard",
 		statusLine = "moves",

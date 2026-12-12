@@ -9,13 +9,18 @@
   <Label id="noGamesInProgress" text="@noGamesInProgress" color="secondary" />
   <% else %>
   <VStack spacing="0" maxWidth="infinity">
-    <% for index, entry in ipairs(entries) do %>
+    <% for index, entry in ipairs(entries) do
+       local compactKey = "adventureSize_" .. entry.game.roomSizeBand .. "_compact"
+       local detailKey = "adventureSize_" .. entry.game.roomSizeBand .. "_detail"
+       local sizeLabel = string.format(resources[compactKey], entry.game.roomCount)
+       local fullSizeLabel = string.format(resources[detailKey], entry.game.roomCount) %>
     <HStack spacing="8" alignment="center" maxWidth="infinity">
-      <Button id="shelfRow_<%= index %>" action="continue_<%= index %>" style="plain" flexGrow="1" accessibilityLabel="<%= string.format(resources.continueAt, entry.game.title, entry.place) %>">
+      <Button id="shelfRow_<%= index %>" action="continue_<%= index %>" style="plain" flexGrow="1" accessibilityLabel="<%= string.format(resources.continueAt, entry.game.title, entry.place) %>, <%= fullSizeLabel %>">
         <HStack paddingVertical="10" spacing="14" alignment="center" maxWidth="infinity">
           <Image path="<%= entry.game.cover %>" resizable="true" contentMode="fill" width="<%= ROW.cover.width %>" height="<%= ROW.cover.height %>" cornerRadius="<%= ROW.cover.radius %>" clipsToBounds="true" />
           <VStack spacing="4" alignment="leading" flexGrow="1">
             <Label text="<%= entry.game.title %>" size="17" weight="semibold" lines="2" />
+            <Label id="shelfRow_<%= index %>_size" text="<%= sizeLabel %>" size="12" color="secondary" lines="1" truncation="tail" />
             <Label text="<%= entry.place %>" size="14" color="secondary" lines="1" truncation="tail" />
             <ProgressView value="<%= entry.progress %>" tint="accent" paddingTop="4" maxWidth="infinity" />
             <Label text="<%= entry.status %>" size="12" color="secondary" lines="1" truncation="tail" />

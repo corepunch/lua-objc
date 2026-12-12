@@ -47,6 +47,12 @@
 	<String id="aboutStory" value="About this Story" />
 	<String id="ratingsAndReviews" value="Ratings &amp; Reviews" />
 	<String id="moreIn" value="More in %s" />
+	<String id="adventureSize_quick_compact" value="Quick · %d rooms" />
+	<String id="adventureSize_medium_compact" value="Medium · %d rooms" />
+	<String id="adventureSize_large_compact" value="Large · %d rooms" />
+	<String id="adventureSize_quick_detail" value="Quick adventure · %d rooms" />
+	<String id="adventureSize_medium_detail" value="Medium adventure · %d rooms" />
+	<String id="adventureSize_large_detail" value="Large adventure · %d rooms" />
 	<!-- Create -->
 	<String id="create" value="Create" />
 	<String id="createDetail" value="Bring your own ZIL story to the arena. Authoring tools are on the way." />

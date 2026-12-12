@@ -47,8 +47,7 @@ t.expect(ok and output:find("Ren", 1, true), "dispatch has the rescued passenger
 local dispatch = reader()
 assert(dispatch:start(game, resumed:snapshot()))
 t.assertEqual(dispatch.roomTitle, "Dispatch Yard")
-assert(dispatch:submit("north"))
-local _, water = dispatch:submit("turn waterwheel")
-t.expect(water:find("ferry rises from the mud", 1, true), "the restored reader can prepare the canal route")
+assert(dispatch:submit("south"))
+t.assertEqual(dispatch.roomTitle, "The Repair Shop", "the restored reader can return from the dispatch yard")
 
 os.exit(t.summary() and 0 or 1)

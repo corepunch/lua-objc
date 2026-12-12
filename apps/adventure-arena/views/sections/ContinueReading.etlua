@@ -12,12 +12,17 @@
     <HStack id="continueCards" spacing="12" paddingHorizontal="<%= sideInset %>" alignment="center">
       <% for _, entry in ipairs(entries) do
         local game = entry.game
-        local id = "continueStory_" .. game.id %>
-      <Button id="<%= id %>" action="<%= id %>" style="plain" accessibilityLabel="<%= string.format(resources.continueAtStatus, game.title, entry.place, entry.status) %>">
+        local id = "continueStory_" .. game.id
+        local compactKey = "adventureSize_" .. game.roomSizeBand .. "_compact"
+        local detailKey = "adventureSize_" .. game.roomSizeBand .. "_detail"
+        local sizeLabel = string.format(resources[compactKey], game.roomCount)
+        local fullSizeLabel = string.format(resources[detailKey], game.roomCount) %>
+      <Button id="<%= id %>" action="<%= id %>" style="plain" accessibilityLabel="<%= string.format(resources.continueAtStatus, game.title, entry.place, entry.status) %>, <%= fullSizeLabel %>">
         <HStack width="@cardWidth" padding="@cardInset" spacing="@cardInset" alignment="center" background="secondaryBackground" cornerRadius="@cardRadius">
           <Image path="<%= game.cover %>" resizable="true" contentMode="fill" width="@coverWidth" height="@coverHeight" cornerRadius="@coverRadius" clipsToBounds="true" />
           <VStack spacing="2" alignment="leading" flexGrow="1">
             <Label text="<%= game.title %>" size="15" weight="semibold" lines="2" truncation="tail" />
+            <Label id="<%= id %>_size" text="<%= sizeLabel %>" size="12" color="secondary" lines="1" truncation="tail" />
             <% if game.author and game.author ~= "" then %>
             <Label text="<%= game.author %>" size="13" color="secondary" lines="1" truncation="tail" />
             <% end %>
