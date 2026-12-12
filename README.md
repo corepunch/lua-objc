@@ -581,10 +581,10 @@ Apple documents [Mac Store package signing](https://developer.apple.com/document
 ### App Store analytics
 
 Run `make analytics` for one terminal table of every app and game in the
-`corepunch` App Store Connect account. By default it totals all available
-history through yesterday, across all storefronts. The table shows impressions,
+`corepunch` App Store Connect account. By default it totals dashboard data
+from January 1, 2024 through yesterday, across all storefronts. The table shows impressions,
 product page views, first-time downloads plus redownloads, and estimated
-developer proceeds in USD. Apple's Analytics Reports history starts in 2024.
+developer proceeds as reported by the dashboard.
 
 ```sh
 make analytics
@@ -593,17 +593,20 @@ python3 scripts/release/store_analytics.py --exports
 python3 scripts/release/store_analytics.py --enable
 ```
 
-The table reads live Analytics when `asc web auth status` shows an authenticated
-session for the default account. If the dashboard is unavailable, the table uses
-downloadable reports. An asterisk marks these values because their coverage can
-lag behind the dashboard. Use `--exports` to refresh the local report archive in
+The default command requires an authenticated Apple web session; check it with
+`asc web auth status` and sign in with `asc web auth login` if needed. If the
+session or an app's live query fails, the command reports the error and exits
+unsuccessfully; it never substitutes exports. Use `--exports` to explicitly read
+downloadable reports and refresh the local report archive in
 `build/app-store-analytics/`. Archived reports are included after Apple expires
-the original export.
+the original export. Export totals can have incomplete historical coverage and
+lag behind the dashboard; an asterisk marks nonzero export values.
 
 Use `--enable` with an App Store Connect Admin profile to request any missing
 ongoing exports and historical snapshots. Apple typically delivers first
 reports within 24–48 hours. A hyphen (`-`) marks zero, and an em dash (`—`)
-marks a metric without a usable value.
+marks a metric without a usable value. A `≥` download count means Apple supplied
+only one of first-time downloads and redownloads. Apple may revise estimates.
 
 ### Play Battleworld together
 

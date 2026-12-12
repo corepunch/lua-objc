@@ -73,8 +73,8 @@ class Analytics:
         downloads = [totals[key] for key in ('units', 'redownloads') if key in totals]
         cells = format_metrics((totals.get('impressionsTotal'), totals.get('pageViewCount'),
                                 sum(downloads) if downloads else None, totals.get('proceeds')))
-        if len(downloads) == 1 and downloads[0]:
-            cells[2] = '≥' + cells[2]
+        if len(downloads) == 1:
+            cells[2] = '≥' + ('0' if cells[2] == '-' else cells[2])
         return cells
 
     def segments(self, path, request_id, instance_id):
@@ -175,8 +175,8 @@ def summarize_app(client, app, start, end, enable, live=False):
     if live:
         try:
             return name, client.web_totals(app_id, start, end), notes, errors, False
-        except (AnalyticsError, KeyError, TypeError, ValueError, ArithmeticError):
-            notes.append(f'{name} — live Analytics unavailable. Using downloadable reports.')
+        except (AnalyticsError, KeyError, TypeError, ValueError, ArithmeticError) as error:
+            return name, cells, notes, [f'Live Analytics unavailable — {error}'], False
 
     try:
         requests = client.list('analytics', 'requests', '--app', app_id)
@@ -256,9 +256,19 @@ def main(argv=None):
         parser.error('--end must be before today')
     start = args.end - timedelta(days=args.days - 1) if args.days is not None else None
 
+    exports = args.exports or args.enable
+    if not exports and args.profile != 'corepunch':
+        parser.error('the live web session is not scoped by --profile; use corepunch or explicitly select --exports')
+    if not exports and (args.end < WEB_HISTORY_START or (start is not None and start < WEB_HISTORY_START)):
+        parser.error(f'this command supports live Analytics from {WEB_HISTORY_START}; choose a later date range')
+
     try:
         CACHE.mkdir(mode=0o700, parents=True, exist_ok=True)
         client = Analytics(args.profile, CACHE)
+        if not exports and not client.web_session_active():
+            raise AnalyticsError('Live Analytics requires an authenticated Apple web session. '
+                                 'Run `asc web auth status` and, if needed, `asc web auth login`; '
+                                 'use --exports only if incomplete downloadable reports are acceptable.')
         apps = client.list('apps', 'list')
     except (AnalyticsError, OSError, KeyError, ValueError) as error:
         print(error, file=sys.stderr)
@@ -267,8 +277,7 @@ def main(argv=None):
         print('No apps found in App Store Connect.')
         return 0
 
-    live = (args.profile == 'corepunch' and not args.exports and not args.enable
-            and args.end >= WEB_HISTORY_START and client.web_session_active())
+    live = not exports
     source = 'the live dashboard' if live else 'downloadable reports'
     print(f'Fetching analytics for {len(apps)} apps from {source}…', file=sys.stderr, flush=True)
     apps.sort(key=lambda app: app['attributes']['name'].casefold())
@@ -276,12 +285,14 @@ def main(argv=None):
         futures = [pool.submit(summarize_app, client, app, start, args.end, args.enable, live) for app in apps]
         summaries = [future.result() for future in futures]
 
-    period = start.isoformat() if start is not None else 'All available history'
+    period = (start or WEB_HISTORY_START).isoformat() if live else (start.isoformat() if start else 'Available report history')
     print(f'App Store Analytics | {period} through {args.end} | Worldwide')
     print(render_table((name, cells) for name, cells, *_ in summaries))
     print('Revenue is estimated App Store proceeds. Apple may revise recent figures.')
     if any('*' in cell for _, cells, *_ in summaries for cell in cells):
-        print('* From downloadable reports. These figures can lag behind the live dashboard.')
+        print('* Downloadable report totals may be incomplete and can lag behind the live dashboard.')
+    elif exports:
+        print('Downloadable reports may be incomplete and can lag behind the live dashboard.')
     if any(cell.startswith('≥') for _, cells, *_ in summaries for cell in cells):
         print('≥ Apple supplied only one of first-time downloads and redownloads.')
     if any('—' in cells for _, cells, *_ in summaries):

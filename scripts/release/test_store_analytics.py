@@ -94,7 +94,8 @@ class StoreAnalyticsTests(unittest.TestCase):
                 patch.object(client, 'list', side_effect=[[app], [ongoing], [report], [current]]), \
                 redirect_stdout(stdout), redirect_stderr(stderr):
             self.assertEqual(analytics.main(['--exports', '--end', '2025-12-05']), 0, stderr.getvalue())
-        self.assertIn('All available history through 2025-12-05', stdout.getvalue())
+        self.assertIn('Available report history through 2025-12-05', stdout.getvalue())
+        self.assertIn('may be incomplete', stdout.getvalue())
         game_row = next(line for line in stdout.getvalue().splitlines() if line.startswith('│ Game '))
         self.assertEqual(game_row.split('│')[4].strip(), '132*')
 
@@ -127,7 +128,41 @@ class StoreAnalyticsTests(unittest.TestCase):
         for metric in metrics[:3]:
             metric['total'] = 0
         with patch.object(client, 'run', return_value=json.dumps(result)):
-            self.assertEqual(client.web_totals('12', None, END), ['-', '-', '-', '—'])
+            self.assertEqual(client.web_totals('12', None, END), ['-', '-', '≥0', '—'])
+
+    def test_default_requires_web_session_without_accessing_exports(self):
+        client = Mock()
+        client.web_session_active.return_value = False
+        stderr = StringIO()
+        with patch.object(analytics, 'Analytics', return_value=client), \
+                patch.object(analytics, 'CACHE', self.directory), redirect_stderr(stderr):
+            self.assertEqual(analytics.main(['--end', '2025-12-05']), 1)
+        client.list.assert_not_called()
+        self.assertIn('asc web auth login', stderr.getvalue())
+        self.assertIn('--exports', stderr.getvalue())
+
+    def test_live_failure_does_not_read_exports(self):
+        client = Mock()
+        client.web_totals.side_effect = analytics.AnalyticsError('session expired')
+        app = {'id': '12', 'attributes': {'name': 'Game'}}
+        name, cells, notes, errors, needs_enable = analytics.summarize_app(client, app, None, END, False, live=True)
+        self.assertEqual((name, cells, notes, needs_enable), ('Game', ['—'] * 4, [], False))
+        self.assertIn('session expired', errors[0])
+        client.list.assert_not_called()
+
+    def test_live_output_names_actual_start_and_propagates_errors(self):
+        client = Mock()
+        client.web_session_active.return_value = True
+        client.list.return_value = [{'id': '12', 'attributes': {'name': 'Game'}}]
+        client.web_totals.side_effect = analytics.AnalyticsError('session expired')
+        stdout, stderr = StringIO(), StringIO()
+        with patch.object(analytics, 'Analytics', return_value=client), \
+                patch.object(analytics, 'CACHE', self.directory), \
+                redirect_stdout(stdout), redirect_stderr(stderr):
+            self.assertEqual(analytics.main(['--end', '2025-12-05']), 1)
+        self.assertIn('2024-01-01 through 2025-12-05', stdout.getvalue())
+        self.assertIn('session expired', stderr.getvalue())
+        client.list.assert_called_once_with('apps', 'list')
 
     def test_export_formatting_shows_zero_without_source_marker(self):
         self.assertEqual(analytics.format_metrics((0, None, 2, Decimal('-0.004')), suffix='*'),
