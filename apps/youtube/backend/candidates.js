@@ -2,7 +2,6 @@ import {recommendations} from './recommendations.js';
 
 const TABLE = 'catalog-videos';
 const PAGE = 48;
-const STREAMS = 4;
 const GROUP = 24;
 const PAGES_PER_BUCKET = 8;
 const LIKE_BATCHES = 4;
@@ -17,12 +16,12 @@ const fromRow = ({$id, title, channelId, category, publishedAt}) =>
 
 // Likes often point at old videos outside any candidate page. Resolve only
 // the caller's liked IDs, independently from the per-priority candidate search.
-async function likedChannels(db, ratings) {
+async function likedChannels(db, ratings, retention) {
 	const ids = unique(ratings.filter(({rating, videoId}) => rating === 'like' && typeof videoId === 'string'
 		&& /^[a-zA-Z0-9_-]{11}$/.test(videoId)).map(row => 'v' + row.videoId));
 	const batches = await Promise.all(split(ids, LIKE_BATCH, LIKE_BATCHES)
-		.map(batch => db.page(TABLE, [db.equal('$id', batch)], {limit: batch.length})));
-	return unique(batches.flat().map(row => row.channelId));
+		.map(batch => db.page(TABLE, [db.equal('$id', batch), ...(retention?.filters ?? [])], {limit: batch.length})));
+	return unique(batches.flat().filter(row => !retention || retention.accept(row)).map(row => row.channelId));
 }
 
 // High-to-low priority using indexed recency queries. Stop only once the
@@ -30,14 +29,16 @@ async function likedChannels(db, ratings) {
 // cutoff date; the entire boundary tie is read when it fits the budget.
 // DB tie order need not match localeCompare: the ranker orders collected ties.
 // When the hard budget wins, return the best available sample, never scan.
-export async function indexedRecommendations(db, profile) {
-	const likes = await likedChannels(db, profile.ratings);
+export async function indexedRecommendations(db, profile, retention) {
+	const likes = await likedChannels(db, profile.ratings, retention);
 	const preferences = profile.preferences[0];
 	const buckets = [
-		['channelId', unique(profile.subscriptions.map(row => row.channelId))],
+		['channelId', unique(profile.subscriptions.map(row => row.channelId)).sort()],
 		['channelId', likes],
 		['category', unique(preferences?.interests || [])],
-		['channelId', preferences?.historyEnabled ? unique(profile.history.map(row => row.channelId)) : []],
+		['channelId', preferences?.historyEnabled ? unique([...profile.history]
+			.sort((a, b) => (b.visitedAt || '').localeCompare(a.visitedAt || '')
+				|| a.channelId.localeCompare(b.channelId)).map(row => row.channelId)) : []],
 		[null, []],
 	];
 	const candidates = new Map();
@@ -48,15 +49,17 @@ export async function indexedRecommendations(db, profile) {
 		: interests.has(video.category) ? 2 : watched.has(video.channelId) ? 1 : 0;
 	for (const [index, [attribute, values]] of buckets.entries()) {
 		const priority = 4 - index;
-		const match = attribute ? split(values, GROUP, STREAMS).map(group => [db.equal(attribute, group)]) : [[]];
-		const streams = match.map(filters => ({filters: [...filters, ...ORDER]}));
+		const match = attribute ? split(values, GROUP, PAGES_PER_BUCKET).map(group => [db.equal(attribute, group)]) : [[]];
+		const streams = match.map(filters => ({filters: [...filters, ...(retention?.filters ?? []), ...ORDER]}));
 		let pages = 0;
 		while (streams.some(stream => !stream.done) && pages < PAGES_PER_BUCKET) {
 			for (const stream of streams) {
 				if (stream.done || pages >= PAGES_PER_BUCKET) continue;
 				const batch = await db.page(TABLE, stream.filters, {limit: PAGE, cursor: stream.cursor});
 				pages++;
-				for (const row of batch) candidates.set(row.$id, fromRow(row));
+				for (const row of batch) {
+					if (!retention || retention.accept(row)) candidates.set(row.$id, fromRow(row));
+				}
 				stream.cursor = batch.at(-1)?.$id;
 				stream.lastDate = batch.at(-1)?.publishedAt;
 				stream.done = batch.length < PAGE;

@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 
-from plan_official_catalog import TTL, collect, connect, export, manifest
+from plan_official_catalog import TTL, YouTubeAPIError, collect, connect, export, manifest, stamp
 
 CHANNEL = "UC" + "A" * 22
 OTHER = "UC" + "B" * 22
@@ -87,6 +87,49 @@ class CatalogPlanTests(unittest.TestCase):
             self.collect()
         self.assertEqual(self.db.execute("SELECT count(*) FROM progress").fetchone()[0], 0)
         self.assertEqual(self.collect()["daily_calls_remaining"], 0)
+
+    def _two_channels(self, reason, status):
+        old = stamp(NOW - timedelta(days=1))
+        with self.db:
+            self.db.execute("INSERT INTO progress VALUES (?,?,?,?)", (OTHER, "stale", old, False))
+            self.db.execute("INSERT INTO progress VALUES (?,?,?,?)", (CHANNEL, None, stamp(NOW), False))
+            self.db.execute("INSERT INTO videos VALUES (?,?,?,?)", (SECOND, OTHER, old, "{}"))
+        allowed = {**SOURCES, OTHER: SOURCES[CHANNEL]}
+
+        def api(resource, **params):
+            if resource == "channels" and params.get("id") == OTHER:
+                return {"items": [{"id": OTHER, "contentDetails":
+                                  {"relatedPlaylists": {"uploads": "bad"}}}]}
+            if resource == "playlistItems" and params.get("playlistId") == "bad":
+                raise YouTubeAPIError(status, [reason])
+            return self.api(resource, **params)
+
+        return allowed, api
+
+    def test_bad_cursor_or_playlist_does_not_starve_healthy_channel(self):
+        for reason, status, key in (
+            ("invalidPageToken", 400, "cursor_resets"),
+            ("playlistItemsNotAccessible", 403, "deferred_playlists"),
+            ("playlistNotFound", 404, "deferred_playlists"),
+        ):
+            with self.subTest(reason=reason):
+                with self.db:
+                    for table in ("progress", "videos", "quota"):
+                        self.db.execute("DELETE FROM " + table)
+                allowed, api = self._two_channels(reason, status)
+                result = collect(self.db, allowed, api, NOW, 6, 2, {"1": "Film"})
+                self.assertEqual((result[key], result["eligible_seen"], result["daily_calls_remaining"]), (1, 1, 1))
+                self.assertEqual(self.db.execute("SELECT token,done FROM progress WHERE channel=?", (OTHER,)).fetchone(),
+                                 (None, 1))
+                self.assertEqual(self.db.execute("SELECT id FROM videos ORDER BY id").fetchall(), [(FIRST,), (SECOND,)])
+
+    def test_project_quota_error_retains_cursor_and_stops(self):
+        allowed, api = self._two_channels("quotaExceeded", 403)
+        with self.assertRaises(YouTubeAPIError):
+            collect(self.db, allowed, api, NOW, 6, 2, {})
+        self.assertEqual(self.db.execute("SELECT token FROM progress WHERE channel=?", (OTHER,)).fetchone(), ("stale",))
+        self.assertEqual(self.db.execute("SELECT calls FROM quota").fetchone(), (2,))
+        self.assertFalse(self.api.calls)
 
     def test_expired_or_removed_provenance_never_exports(self):
         self.collect()

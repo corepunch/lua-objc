@@ -35,6 +35,7 @@ global.fetch = async (url, options) => {
 		for (const query of queries) {
 			if (query.method === 'equal') matches = matches.filter(row => query.values.includes(row[query.attribute]));
 			if (query.method === 'lessThan') matches = matches.filter(row => row[query.attribute] < query.values[0]);
+			if (query.method === 'greaterThan') matches = matches.filter(row => row[query.attribute] > query.values[0]);
 		}
 		const orders = queries.filter(query => query.method.startsWith('order'));
 		if (orders.length) matches = [...matches].sort((a, b) => {
@@ -184,3 +185,77 @@ const hardLimit = indexedFixture(allOne);
 assert.equal((await indexedRecommendations(hardLimit, privateProfile())).length, 3);
 assert.deepEqual(hardLimit.stats, {calls: 8, rows: 384}, 'a low-diversity catalog cannot exceed fallback budget');
 console.log('Indexed catalog regressions: parity, page-boundary ties, exclusions, read budgets and 100K rows passed.');
+
+const fanout = Array.from({length: 97}, (_, index) =>
+	item(id(index), 'subscription-' + String(index).padStart(3, '0'), utc(98 - index)));
+const fanoutProfile = privateProfile({subscriptions: fanout.map(({channelId}) => ({channelId}))});
+const fanoutDB = indexedFixture(fanout);
+assert.deepEqual(await indexedRecommendations(fanoutDB, fanoutProfile), oracle(fanout, fanoutProfile));
+assert.equal((await indexedRecommendations(indexedFixture(fanout), fanoutProfile))[0].id, id(96),
+	'the 97th subscription is no longer silently dropped by first-wave fan-out');
+assert.equal(fanoutDB.stats.calls, 5, '97 channels fit in five bounded candidate queries');
+assert.deepEqual(await indexedRecommendations(indexedFixture(fanout),
+	privateProfile({subscriptions: [...fanoutProfile.subscriptions].reverse()})),
+	oracle(fanout, fanoutProfile), 'account row order does not determine the sampled channels');
+
+const uncatalogued = privateProfile({subscriptions: [{channelId: 'not-in-catalog'}]});
+const notFoundDB = indexedFixture([preferred, recent]);
+assert.deepEqual(await indexedRecommendations(notFoundDB, uncatalogued),
+	oracle([preferred, recent], uncatalogued), 'uncatalogued subscriptions use stored generic fallback only');
+assert.equal(notFoundDB.stats.calls, 2, 'missing subscription data does not trigger an ingestion sweep');
+
+const {pilotRetention} = await import('./retention.js');
+const now = Date.parse('2026-12-18T07:00:00Z');
+const exp = days => new Date(now + days * 86400000).toISOString();
+const valid = {verifiedAt: exp(-1), expiresAt: exp(28)};
+const gate = pilotRetention(now);
+for (const invalid of [{}, {verifiedAt: 'garbage', expiresAt: exp(1)}, {verifiedAt: exp(1), expiresAt: exp(2)},
+	{verifiedAt: exp(-1), expiresAt: exp(0)}, {verifiedAt: exp(-1), expiresAt: exp(28.001)}])
+	assert.equal(gate.accept(invalid), false);
+assert.equal(gate.accept(valid), true);
+assert.equal(gate.accept({verifiedAt: exp(0), expiresAt: exp(29)}), true);
+const expiredLiked = {...item('expiredlike', 'no-expired-boost', utc(100)), verifiedAt: exp(-29), expiresAt: exp(0)};
+const onceLiked = {...item('updatedclip', 'no-expired-boost', utc(1)), ...valid};
+const current = {...item('currentclip', 'current', utc(2), 'Education'), ...valid};
+const expiredTop = {...item('expiredtop1', 'current', utc(0), 'Education'), verifiedAt: exp(-30), expiresAt: exp(-1)};
+const retentionProfile = privateProfile({ratings: [{videoId: expiredLiked.videoId, rating: 'like'}],
+	preferences: [{interests: ['Education'], historyEnabled: false}]});
+const retentionDB = indexedFixture([expiredLiked, onceLiked, current, expiredTop]);
+const gatedQueries = [];
+const originalPage = retentionDB.page;
+retentionDB.page = (table, queries, page) => {
+	gatedQueries.push(queries);
+	// The mock intentionally does not enforce this predicate; defense in depth
+	// at the caller must still exclude expired rows from serving and ranking.
+	return originalPage(table, queries, page);
+};
+assert.deepEqual((await indexedRecommendations(retentionDB, retentionProfile, gate)).map(video => video.id),
+	[current.videoId, onceLiked.videoId]);
+assert.ok(gatedQueries.every(queries => queries.some(query =>
+	query.method === 'greaterThan' && query.attribute === 'expiresAt')),
+	'every page, including liked-ID lookups, asks the database to exclude expired rows');
+
+const savedProject = process.env.APPWRITE_FUNCTION_PROJECT_ID;
+process.env.VIDEOBROWSER_CATALOG_MODE = 'pilot';
+delete process.env.VIDEOBROWSER_PILOT_PROJECT_ID;
+assert.equal((await invoke()).status, 502, 'pilot must explicitly target a staging project');
+process.env.APPWRITE_FUNCTION_PROJECT_ID = '6b1aac3600236f2fda21';
+process.env.VIDEOBROWSER_PILOT_PROJECT_ID = process.env.APPWRITE_FUNCTION_PROJECT_ID;
+assert.equal((await invoke()).status, 502, 'pilot refuses the production project even if configured');
+process.env.APPWRITE_FUNCTION_PROJECT_ID = savedProject;
+process.env.VIDEOBROWSER_PILOT_PROJECT_ID = savedProject;
+const fresh = {verifiedAt: new Date(Date.now() - 60000).toISOString(),
+	expiresAt: new Date(Date.now() + 86400000).toISOString()};
+rows('catalog-videos').push({$id: 'vpilotvideo1', title: 'Pilot title', channelId: 'pilot', category: 'Education',
+	publishedAt: utc(0), ...fresh});
+rows('catalog-channels').push({$id: 'pilot', title: 'Unverified channel title'});
+let gated = await invoke('bob');
+assert.equal(gated.status, 200);
+assert.deepEqual(gated.data.videos.map(row => row.id), ['pilotvideo1'], 'pilot never falls back to trial rows');
+assert.equal(gated.data.videos[0].channel, undefined, 'an unverified channel title is not served');
+Object.assign(rows('catalog-channels').find(row => row.$id === 'pilot'), fresh);
+gated = await invoke('bob');
+assert.equal(gated.data.videos[0].channel, 'Unverified channel title', 'fresh verified channel title can be joined');
+delete process.env.VIDEOBROWSER_CATALOG_MODE;
+delete process.env.VIDEOBROWSER_PILOT_PROJECT_ID;
+console.log('Pilot retention, 97-channel fan-out, and uncatalogued-channel fallback regressions passed.');

@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import sqlite3
+import urllib.error
 import urllib.parse
 import urllib.request
 from zoneinfo import ZoneInfo
@@ -75,6 +76,13 @@ class Budget:
                 raise RuntimeError("The configured daily API budget is exhausted.")
 
 
+class YouTubeAPIError(RuntimeError):
+    def __init__(self, status, reasons):
+        super().__init__(f"YouTube API request failed (HTTP {status}).")
+        self.status = status
+        self.reasons = frozenset(reasons)
+
+
 class OfficialAPI:
     def __init__(self, key):
         self.key = key
@@ -82,8 +90,20 @@ class OfficialAPI:
     def __call__(self, resource, **parameters):
         url = "https://www.googleapis.com/youtube/v3/" + resource + "?" + urllib.parse.urlencode(parameters)
         req = urllib.request.Request(url, headers={"X-Goog-Api-Key": self.key})
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            body = json.load(resp)
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                body = json.load(resp)
+        except urllib.error.HTTPError as error:
+            reasons = []
+            try:
+                payload = json.loads(error.read(65536))
+                reasons = [entry["reason"] for entry in payload["error"]["errors"]
+                           if isinstance(entry.get("reason"), str)]
+            except (ValueError, KeyError, TypeError, AttributeError):
+                pass
+            finally:
+                error.close()
+            raise YouTubeAPIError(error.code, reasons) from None
         if not isinstance(body.get("items"), list):
             raise ValueError("YouTube returned an invalid list response.")
         return body
@@ -100,6 +120,7 @@ def collect(db, allowed, api, now, budget_max, page_max, categories):
     state = {c: (t, touched, done) for c, t, touched, done in db.execute("SELECT * FROM progress")}
     order = sorted(allowed, key=lambda c: (state.get(c, (None, "", False))[1], c))
     attempts, pages, accepted, unavailable = 0, 0, 0, 0
+    cursor_resets = deferred_playlists = 0
 
     def request(resource, **params):
         budget.spend()
@@ -127,7 +148,19 @@ def collect(db, allowed, api, now, budget_max, page_max, categories):
                        fields="nextPageToken,items(contentDetails(videoId))")
         if token:
             options["pageToken"] = token
-        page = request("playlistItems", **options)
+        try:
+            page = request("playlistItems", **options)
+        except YouTubeAPIError as error:
+            invalid_token = token and error.status == 400 and error.reasons == {"invalidPageToken"}
+            inaccessible = (error.status == 403 and error.reasons == {"playlistItemsNotAccessible"}
+                            or error.status == 404 and error.reasons == {"playlistNotFound"})
+            if not (invalid_token or inaccessible):
+                raise
+            with db:
+                db.execute("REPLACE INTO progress VALUES (?,?,?,?)", (channel, None, checked, True))
+            cursor_resets += int(bool(invalid_token))
+            deferred_playlists += int(inaccessible)
+            continue
         ids = list(dict.fromkeys(i["contentDetails"]["videoId"] for i in page["items"]
                                  if VIDEO.fullmatch(i.get("contentDetails", {}).get("videoId", ""))))
         videos = request("videos", part="snippet,status", id=",".join(ids),
@@ -162,6 +195,7 @@ def collect(db, allowed, api, now, budget_max, page_max, categories):
         accepted += len(eligible)
         unavailable += len(ids) - len(eligible)
     return {"playlist_pages": pages, "eligible_seen": accepted, "unavailable_seen": unavailable,
+            "cursor_resets": cursor_resets, "deferred_playlists": deferred_playlists,
             "daily_calls_remaining": max(0, budget.available())}
 
 

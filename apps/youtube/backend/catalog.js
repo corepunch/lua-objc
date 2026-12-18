@@ -110,11 +110,12 @@ export async function refreshChannels(db, channelIds, now, report) {
 }
 
 // Channel titles for the few channels in a response.
-export async function titles(db, channelIds) {
+export async function titles(db, channelIds, retention) {
 	const ids = [...new Set(channelIds)], result = new Map();
 	for (let offset = 0; offset < ids.length; offset += 100)
-		for (const row of await db.list('catalog-channels', [db.equal('$id', ids.slice(offset, offset + 100))]))
-			result.set(row.$id, row.title);
+		for (const row of await db.list('catalog-channels',
+			[db.equal('$id', ids.slice(offset, offset + 100)), ...(retention?.filters ?? [])]))
+			if (!retention || retention.accept(row)) result.set(row.$id, row.title);
 	return result;
 }
 

@@ -168,6 +168,35 @@ required approval before importing. Published date is not a metadata
 refresh timestamp. Do not retry import with a bigger limit or deploy an
 unbounded task as a fallback.
 
+### Staging pilot: expiring metadata
+
+Set `VIDEOBROWSER_CATALOG_MODE=pilot` and
+`VIDEOBROWSER_PILOT_PROJECT_ID=<disposable Appwrite project ID>` on the
+staging recommendation function. An unset, mismatched, or production target
+is rejected in pilot mode. Deploy the additive columns and expiry indexes
+first. Keep both staging catalog tables non-public (remove `read("any")`
+on this disposable project's tables; the recommendation function reads
+with its own scoped key). This prevents stale metadata bypassing the
+recommendation gate through direct public table reads. Leave trial data
+and the production project untouched.
+
+For freshly checked metadata only, copy `verified_at` to `verifiedAt`
+and `metadata_expires_at` to `expiresAt`. Keep source references and
+license evidence separately. The pilot refuses absent, invalid,
+future-verified, expired, or over-29-day metadata in candidate, liked-ID
+and channel-title reads; it never falls back to unverified trial data.
+An unverified or missing channel title is omitted, not fabricated.
+Delete expired rows and keep queries/read budgets in check with a
+separate verified maintenance worker or destroy the disposable staging
+data at pilot completion. The runtime gate is not storage deletion.
+
+The first wave can query up to 192 subscribed channels in deterministic
+channel-ID order; opted-in history channels are ordered by latest visit.
+The eight-page per-tier budget still applies, so this is not unlimited
+fan-out or full-scan parity. Subscriptions missing from the catalog do
+not trigger background or cross-account ingestion; the remaining
+eligible catalog remains available to recommend.
+
 Catalog rows store only what cannot be derived. A video's row ID is `v` plus
 its YouTube ID (Appwrite disallows IDs starting with `-` or `_`), so there is no
 `videoId` column; a video row holds `title`, `channelId`, `category` and
