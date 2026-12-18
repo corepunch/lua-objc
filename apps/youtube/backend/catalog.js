@@ -6,7 +6,7 @@ const CURATED = ['UC_x5XG1OV2P6uZZ5FSM9Ttw', 'UCLA_DiR1FfKNvjuUpBHmylQ',
 	'UCDPM_n1atn2ijUwHd0NNRQw', 'UCKy1dAqELo0zrOtPkf0eTMw', 'UC16niRr50-MSBwiO3YDb3RA'];
 const CATEGORIES = JSON.parse(readFileSync(new URL('./categories.json', import.meta.url), 'utf8'));
 const DAY = 86400000;
-const LIMIT = {curated: 8, personal: 16, uploads: 10, channels: 1000, videos: 1000, maintenance: 64, concurrent: 8};
+const LIMIT = {curated: 8, uploads: 10, channels: 1000, videos: 1000, maintenance: 64, concurrent: 8};
 const image = snippet => snippet.thumbnails?.medium?.url || snippet.thumbnails?.default?.url || null;
 async function youtube(path, parameters) {
 	const key = process.env.YOUTUBE_API_KEY;
@@ -60,7 +60,7 @@ async function bound(db, requested) {
 	for (const video of videos.slice(LIMIT.videos)) await db.remove('catalog-videos', video.$id);
 }
 
-async function refresh(db, channelIds, now, report) {
+export async function refreshChannels(db, channelIds, now, report) {
 	const cached = [];
 	for (let offset = 0; offset < channelIds.length; offset += 100)
 		cached.push(...await db.list('catalog-channels', [db.equal('$id', channelIds.slice(offset, offset + 100))]));
@@ -109,24 +109,13 @@ async function refresh(db, channelIds, now, report) {
 	}
 }
 
-export async function videos(db, personal = [], now = Date.now(), report = () => {}) {
-	const curated = process.env.VIDEOBROWSER_CURATED_CHANNELS?.split(',').map(id => id.trim()).filter(Boolean) || CURATED;
-	const channelIds = [...new Set([...curated.slice(0, LIMIT.curated), ...personal.slice(0, LIMIT.personal)])];
-	try { await refresh(db, channelIds, now, report); }
-	catch (error) {
-		if (!(error instanceof BackendError)) throw error;
-		report(error.message);
-	}
-	return (await db.list('catalog-videos')).map(({$id, title, channelId, category, publishedAt}) =>
-		({videoId: $id.slice(1), title, channelId, category, publishedAt}));
-}
-
 // Channel titles for the few channels in a response.
-export async function titles(db, channelIds) {
+export async function titles(db, channelIds, retention) {
 	const ids = [...new Set(channelIds)], result = new Map();
 	for (let offset = 0; offset < ids.length; offset += 100)
-		for (const row of await db.list('catalog-channels', [db.equal('$id', ids.slice(offset, offset + 100))]))
-			result.set(row.$id, row.title);
+		for (const row of await db.list('catalog-channels',
+			[db.equal('$id', ids.slice(offset, offset + 100)), ...(retention?.filters ?? [])]))
+			if (!retention || retention.accept(row)) result.set(row.$id, row.title);
 	return result;
 }
 
@@ -137,7 +126,7 @@ export async function maintain(db, now = Date.now(), report = () => {}) {
 	cached.sort((a, b) => a.refreshedAt.localeCompare(b.refreshedAt) || a.$id.localeCompare(b.$id));
 	const channelIds = [...new Set([...curated.slice(0, LIMIT.curated),
 		...cached.slice(0, LIMIT.maintenance).map(row => row.$id)])];
-	await refresh(db, channelIds, now, report);
+	await refreshChannels(db, channelIds, now, report);
 	await bound(db, curated);
 	return {channels: (await db.list('catalog-channels')).length, videos: (await db.list('catalog-videos')).length};
 }

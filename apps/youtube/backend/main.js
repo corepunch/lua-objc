@@ -1,6 +1,7 @@
 import {BackendError, storage} from './storage.js';
-import {titles, videos} from './catalog.js';
-import {recommendations} from './recommendations.js';
+import {titles} from './catalog.js';
+import {indexedRecommendations} from './candidates.js';
+import {configuredRetention} from './retention.js';
 
 // For You: the one thing the app asks its server for. YouTube's API has no
 // recommendations, so this ranks the shared catalog for the caller.
@@ -14,17 +15,15 @@ export default async ({req, res, error: report = console.error}) => {
 	const jwt = req.headers['x-appwrite-user-jwt'], key = req.headers['x-appwrite-key'];
 	if (!jwt || !key) return res.json({error: 'Authentication required.'}, 401);
 	try {
+		const retention = configuredRetention();
 		const own = storage({'X-Appwrite-JWT': jwt});
 		const [subscriptions, ratings, dismissals, preferences] = await Promise.all(
 			['subscriptions', 'video-ratings', 'video-dismissals', 'preferences'].map(table => own.list(table)));
 		const history = preferences[0]?.historyEnabled ? await own.list('watch-events') : [];
-		history.sort((a, b) => b.visitedAt.localeCompare(a.visitedAt));
-		const watched = [...new Set(history.map(row => row.channelId))].slice(0, 8);
-		const personal = [...new Set([...subscriptions.slice(0, 16 - watched.length).map(row => row.channelId), ...watched])];
 		const catalog = storage({'X-Appwrite-Key': key});
-		const ranked = recommendations(await videos(catalog, personal, Date.now(), report),
-			{subscriptions, ratings, dismissals, preferences, history});
-		const names = await titles(catalog, ranked.map(video => video.channelId));
+		const ranked = await indexedRecommendations(catalog,
+			{subscriptions, ratings, dismissals, preferences, history}, retention);
+		const names = await titles(catalog, ranked.map(video => video.channelId), retention);
 		return res.json({ok: true, videos: ranked.map(video => ({...video, channel: names.get(video.channelId)}))});
 	} catch (error) {
 		if (!(error instanceof BackendError)) throw error;

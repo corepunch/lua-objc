@@ -1,11 +1,11 @@
-export function recommendations(videos, {subscriptions = [], ratings = [], dismissals = [], preferences = [], history = []}, currentId) {
+export function recommendations(videos, {subscriptions = [], ratings = [], dismissals = [], preferences = [], history = []}, currentId, verifiedLikedChannels) {
 	const subscribed = new Set(subscriptions.map(row => row.channelId));
 	const excluded = new Set(dismissals.map(row => row.videoId));
-	const byId = new Map(videos.map(video => [video.videoId, video]));
-	const likedChannels = new Set();
+	const byId = verifiedLikedChannels ? null : new Map(videos.map(video => [video.videoId, video]));
+	const likedChannels = new Set(verifiedLikedChannels);
 	for (const row of ratings) {
 		if (row.rating === 'dislike') excluded.add(row.videoId);
-		if (row.rating === 'like' && byId.has(row.videoId)) likedChannels.add(byId.get(row.videoId).channelId);
+		if (row.rating === 'like' && byId?.has(row.videoId)) likedChannels.add(byId.get(row.videoId).channelId);
 	}
 	const preference = preferences[0];
 	const interests = new Set(preference?.interests || []);

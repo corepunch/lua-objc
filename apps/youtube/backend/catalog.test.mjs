@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {maintain, prune, videos} from './catalog.js';
+import {maintain, prune, refreshChannels} from './catalog.js';
 import {BackendError, storage} from './storage.js';
 import {recommendations} from './recommendations.js';
 const candidates = Array.from({length: 1000}, (_, index) => ({
@@ -100,7 +100,8 @@ global.fetch = async (url, options) => {
 	}
 	return {ok: true, json: async () => ({items})};
 };
-let result = await videos(db, [], now);
+await refreshChannels(db, ['UC-curated'], now);
+const result = tables['catalog-videos'];
 assert.equal(result[0].title, 'Me at the zoo');
 assert.equal('duration' in result[0], false);
 assert.equal(result[0].category, 'Education');
@@ -110,33 +111,24 @@ assert.equal(tables['catalog-videos'][0].$id, 'vjNQXAC9IVRw', 'the row ID is v p
 assert.equal(tables['catalog-videos'][0].$permissions, undefined, 'rows rely on the table permission');
 assert.deepEqual(Object.keys(tables['catalog-channels'][0]).sort(), ['$id', '$permissions', 'refreshedAt', 'thumbnail', 'title'],
 	'a channel row does not store its derivable uploads playlist');
-assert.deepEqual(result.map(video => video.videoId), ['jNQXAC9IVRw', '_NQXAC9IVRw', '-NQXAC9IVRw'],
+assert.deepEqual(result.map(video => video.$id.slice(1)), ['jNQXAC9IVRw', '_NQXAC9IVRw', '-NQXAC9IVRw'],
 	'YouTube IDs, including leading special characters, are preserved separately from storage IDs');
 const count = calls.length;
-await videos(db, [], now + day / 2);
+await refreshChannels(db, ['UC-curated'], now + day / 2);
 assert.equal(calls.length, count, 'fresh metadata avoids repeated YouTube quota');
 for (let index = 0; index < 70; index++)
 	tables['catalog-channels'].push({$id: 'other-' + index, refreshedAt: new Date(now).toISOString()});
 tables['catalog-videos'] = Array.from({length: 1001}, (_, index) => ({
 	$id: 'v' + String(index).padStart(11, '0'), channelId: 'imported', publishedAt: '2026-12-01T00:00:00Z',
 }));
-listCalls.length = 0;
-removals.length = 0;
-result = await videos(db, [], now + day / 2);
-assert.equal(result.length, 1001, 'a request does not trim a full catalog');
-assert.equal(removals.length, 0, 'a request performs no catalog maintenance');
-assert.ok(listCalls.filter(call => call.table === 'catalog-channels').every(call =>
-	call.filters.some(filter => filter.method === 'equal' && filter.attribute === '$id')),
-	'a request never lists the whole channel table');
-
 const missingChannel = {$id: 'UC-missing', refreshedAt: new Date(now - 2 * day).toISOString()};
 tables['catalog-channels'].push(missingChannel, {$id: 'UC-other', refreshedAt: new Date(now).toISOString()});
 tables['catalog-videos'].push(
 	{$id: 'vmissing0000', channelId: 'UC-missing', publishedAt: '2026-01-01T00:00:00Z'},
 	{$id: 'vother000000', channelId: 'UC-other', publishedAt: '2026-01-01T00:00:00Z'});
 missing = new Set(['UC-missing']);
-result = await videos(db, ['UC-missing'], now + 2 * day);
-assert.ok(!result.some(row => row.channelId === 'UC-missing'), 'unavailable channels do not leave stale videos');
+await refreshChannels(db, ['UC-missing'], now + 2 * day);
+assert.ok(!tables['catalog-videos'].some(row => row.channelId === 'UC-missing'), 'unavailable channels do not leave stale videos');
 assert.ok(!tables['catalog-channels'].some(row => row.$id === 'UC-missing'));
 assert.ok(tables['catalog-channels'].some(row => row.$id === 'UC-other'),
 	'unavailable channels are removed without deleting other catalog channels');
@@ -146,17 +138,13 @@ missing.clear();
 const storedBeforeFailure = tables['catalog-videos'].length;
 const reports = [];
 declined = true;
-result = await videos(db, [], now + 4 * day, message => reports.push(message));
-assert.equal(result.length, storedBeforeFailure, 'YouTube outages still return the stored catalog');
-assert.equal(reports.length, 1, 'a declined request is reported');
-assert.match(reports[0], /YouTube declined/);
+await assert.rejects(refreshChannels(db, ['UC-curated'], now + 4 * day), /YouTube declined/);
+assert.equal(tables['catalog-videos'].length, storedBeforeFailure, 'YouTube outages preserve the stored catalog');
 declined = false;
 delete process.env.YOUTUBE_API_KEY;
 reports.length = 0;
-result = await videos(db, [], now + 4 * day, message => reports.push(message));
-assert.equal(result.length, storedBeforeFailure, 'missing YouTube configuration still returns stored videos');
-assert.equal(reports.length, 1);
-assert.match(reports[0], /missing its YouTube configuration/);
+await assert.rejects(refreshChannels(db, ['UC-curated'], now + 4 * day), /missing its YouTube configuration/);
+assert.equal(tables['catalog-videos'].length, storedBeforeFailure, 'missing YouTube configuration preserves stored rows');
 process.env.YOUTUBE_API_KEY = 'fixture-secret';
 
 process.env.VIDEOBROWSER_CURATED_CHANNELS = 'UC-broken,UC-good';
@@ -164,8 +152,8 @@ tables['catalog-channels'] = [];
 tables['catalog-videos'] = [];
 brokenUploads = new Set(['UC-broken']);
 reports.length = 0;
-result = await videos(db, [], now, message => reports.push(message));
-assert.ok(result.some(row => row.channelId === 'UC-good'), 'a healthy channel refresh proceeds after another fails');
+await refreshChannels(db, ['UC-broken','UC-good'], now, message => reports.push(message));
+assert.ok(tables['catalog-videos'].some(row => row.channelId === 'UC-good'), 'a healthy channel refresh proceeds after another fails');
 assert.equal(reports.length, 1, 'a failed channel refresh is reported once');
 assert.ok(!tables['catalog-channels'].some(row => row.$id === 'UC-broken'), 'failed channels are not marked refreshed');
 brokenUploads.clear();
