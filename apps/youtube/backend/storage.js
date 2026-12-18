@@ -32,19 +32,24 @@ export function storage(credential) {
 		return {status: response.status, data};
 	}
 	const equal = (attribute, value) => ({method: 'equal', attribute, values: Array.isArray(value) ? value : [value]});
+	// One cursor page; indexed readers choose their own total row/request budgets.
+	async function page(table, filters = [], {limit = 100, cursor} = {}) {
+		const queries = [...filters, {method: 'limit', values: [limit]}];
+		if (cursor) queries.push({method: 'cursorAfter', values: [cursor]});
+		const params = new URLSearchParams({total: 'false'});
+		queries.forEach((query, index) => params.append(`queries[${index}]`, JSON.stringify(query)));
+		const result = await request('GET', base + table + '/rows?' + params);
+		if (result.status !== 200 || !Array.isArray(result.data?.rows))
+			throw new BackendError('Could not load the records.', result.status);
+		return result.data.rows;
+	}
 	async function list(table, filters = []) {
 		const rows = [];
 		let cursor;
 		do {
-			const queries = [...filters, {method: 'limit', values: [100]}];
-			if (cursor) queries.push({method: 'cursorAfter', values: [cursor]});
-			const params = new URLSearchParams();
-			queries.forEach((query, index) => params.append(`queries[${index}]`, JSON.stringify(query)));
-			const result = await request('GET', base + table + '/rows?' + params);
-			if (result.status !== 200 || !Array.isArray(result.data?.rows))
-				throw new BackendError('Could not load the records.', result.status);
-			rows.push(...result.data.rows);
-			cursor = result.data.rows.length === 100 ? result.data.rows.at(-1).$id : null;
+			const batch = await page(table, filters, {cursor});
+			rows.push(...batch);
+			cursor = batch.length === 100 ? batch.at(-1).$id : null;
 		} while (cursor);
 		return rows;
 	}
@@ -60,5 +65,5 @@ export function storage(credential) {
 		const result = await request('DELETE', base + table + '/rows/' + id);
 		if (result.status >= 300 && result.status !== 404) throw new BackendError('Could not remove the record.');
 	}
-	return {equal, list, save, remove};
+	return {equal, page, list, save, remove};
 }

@@ -31,11 +31,19 @@ global.fetch = async (url, options) => {
 	const records = rows(table);
 	if (options.method === 'GET') {
 		let matches = jwt ? records.filter(row => row.$permissions?.includes(`read("user:${jwt}")`)) : records;
-		const queries = [...parsed.searchParams.values()].map(value => JSON.parse(value));
+		const queries = [...parsed.searchParams.entries()].filter(([name]) => name.startsWith('queries[')).map(([, value]) => JSON.parse(value));
 		for (const query of queries) {
 			if (query.method === 'equal') matches = matches.filter(row => query.values.includes(row[query.attribute]));
 			if (query.method === 'lessThan') matches = matches.filter(row => row[query.attribute] < query.values[0]);
 		}
+		const orders = queries.filter(query => query.method.startsWith('order'));
+		if (orders.length) matches = [...matches].sort((a, b) => {
+			for (const {method, attribute} of orders) {
+				const compared = a[attribute].localeCompare(b[attribute]);
+				if (compared) return method === 'orderDesc' ? -compared : compared;
+			}
+			return 0;
+		});
 		for (const query of queries) {
 			if (query.method === 'cursorAfter') matches = matches.slice(matches.findIndex(row => row.$id === query.values[0]) + 1);
 		}
@@ -94,11 +102,85 @@ for (let index = 0; index < 20; index++) {
 	rows('subscriptions').push(own('alice', {$id: 'alice-sub-' + index, channelId: 'followed-' + index}));
 	rows('catalog-channels').push({$id: 'followed-' + index, refreshedAt: new Date().toISOString()});
 }
+rows('catalog-videos').push({$id: 'vnewwatch001', title: 'New upload',
+	channelId: 'UC-watched', category: 'Education', publishedAt: '2026-12-11T00:00:00Z'});
+before = calls.length;
 assert.ok((await invoke()).data.videos.some(row => row.id === 'newwatch001'),
-	'a long subscription list does not prevent discovery of a watched channel’s new upload');
+	'a cached video from a consented-history channel is discovered');
+assert.ok(calls.slice(before).every(call => !call.url.includes('googleapis.com') && call.options.method === 'GET'),
+	'private preferences never trigger shared ingestion or a write');
 for (const call of calls.filter(call => call.url.includes('/rows') && !call.url.includes('/tables/catalog-'))) {
 	assert.equal(call.options.method, 'GET', 'private rows are only read');
 	assert.ok(call.options.headers['X-Appwrite-JWT'] && !call.options.headers['X-Appwrite-Key'],
 		'every private read is made as the caller, never with the function’s key');
 }
 console.log('Recommendation ownership, ranking and history-consent regressions passed.');
+
+const maintain = (await import('./refresh.js')).default;
+delete process.env.VIDEOBROWSER_CATALOG_MODE;
+before = calls.length;
+assert.ok((await maintain({req: {headers: {'x-appwrite-key': 'key'}}, res})).data.skipped);
+assert.equal(calls.length, before, 'a new deployment cannot prune a scaled catalog by default');
+
+const {indexedRecommendations} = await import('./candidates.js');
+const {recommendations: oracle} = await import('./recommendations.js');
+const privateProfile = (options = {}) =>
+	({subscriptions: [], ratings: [], dismissals: [], preferences: [], history: [], ...options});
+function indexedFixture(records) {
+	const stats = {calls: 0, rows: 0};
+	return {stats, equal: (attribute, values) => ({method: 'equal', attribute, values}),
+		page: async (table, queries, {limit, cursor}) => {
+			assert.equal(table, 'catalog-videos');
+			assert.ok(limit <= 48);
+			stats.calls++;
+			let sorted = records;
+			for (const {method, attribute, values} of queries) {
+				if (method === 'equal') sorted = sorted.filter(row => values.includes(row[attribute]));
+			}
+			// Binary order deliberately differs from the ranker's localeCompare.
+			if (queries.some(query => query.method === 'orderDesc'))
+				sorted = [...sorted].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)
+					|| (a.$id < b.$id ? -1 : a.$id === b.$id ? 0 : 1));
+			const start = cursor ? sorted.findIndex(row => row.$id === cursor) + 1 : 0;
+			const result = sorted.slice(start, start + limit);
+			stats.rows += result.length;
+			return result;
+		}};
+}
+const item = (id, ch, date, category = 'Music') =>
+	({$id: 'v' + id, videoId: id, title: 'Video', channelId: ch, publishedAt: date, category});
+const utc = day => new Date(Date.UTC(2026, 11, 1) - day * 86400000).toISOString();
+const id = number => String(number).padStart(11, '0');
+for (const length of [10000, 100000]) {
+	const videos = Array.from({length}, (_, index) => item(id(index), 'c' + index % 20, utc(index)));
+	const db = indexedFixture(videos), profile = privateProfile();
+	assert.deepEqual(await indexedRecommendations(db, profile), oracle(videos, profile));
+	assert.deepEqual(db.stats, {calls: 1, rows: 48}, 'future catalog size does not increase default reads');
+}
+const duplicate = Array.from({length: 24}, (_, ii) => item(id(ii), 'one', utc(0)));
+const other = Array.from({length: 32}, (_, ii) => item(id(ii + 24), 'c' + ii % 8, utc(1)));
+const excluded = privateProfile({dismissals: duplicate.slice(0, 22).map(({videoId}) => ({videoId}))});
+const diverse = indexedFixture([...duplicate, ...other]);
+assert.equal(oracle(duplicate, excluded).length, 2, 'prefetching top 24 alone fails');
+assert.deepEqual(await indexedRecommendations(diverse, excluded), oracle([...duplicate, ...other], excluded));
+assert.ok(diverse.stats.calls > 1, 'exclusions and diversity are applied before early stop');
+
+const mixedIds = ['ZZZZZZZZZZZ', 'AAAAAAAAAAA', 'aaaaaaaaaaa', '___________', '-----------'];
+const tiedRows = [...Array.from({length: 47}, (_, ii) => item(id(ii), 't' + ii, utc(0))),
+	...mixedIds.map((value, ii) => item(value, 'mixed' + ii, utc(0)))];
+assert.deepEqual(await indexedRecommendations(indexedFixture(tiedRows), privateProfile()), oracle(tiedRows, privateProfile()),
+	'date ties straddling a cursor page preserve existing ID collation');
+const historyOnly = item('historical1', 'liked', utc(500), 'News');
+const recent = item('recentvid11', 'liked', utc(10), 'News');
+const preferred = item('preferred01', 'interesting', utc(1), 'Education');
+const personal = privateProfile({ratings: [{videoId: historyOnly.videoId, rating: 'like'}],
+	preferences: [{interests: ['Education'], historyEnabled: false}]});
+const lookup = indexedFixture([historyOnly, recent, preferred]);
+assert.deepEqual(await indexedRecommendations(lookup, personal), oracle([historyOnly, recent, preferred], personal));
+assert.equal((await indexedRecommendations(lookup, personal))[0].id, recent.videoId,
+	'old liked-video lookups independently establish channel priority');
+const allOne = Array.from({length: 10000}, (_, ii) => item(id(ii), 'single-channel', utc(ii)));
+const hardLimit = indexedFixture(allOne);
+assert.equal((await indexedRecommendations(hardLimit, privateProfile())).length, 3);
+assert.deepEqual(hardLimit.stats, {calls: 8, rows: 384}, 'a low-diversity catalog cannot exceed fallback budget');
+console.log('Indexed catalog regressions: parity, page-boundary ties, exclusions, read budgets and 100K rows passed.');

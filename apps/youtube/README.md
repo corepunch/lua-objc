@@ -91,8 +91,8 @@ playlist row. The app does not include an Appwrite server API key.
 The only server code is For You (`backend/`). YouTube's API has no
 recommendations, so the `video-browser-data` function ranks a shared catalog.
 It reads the caller's rows with the caller's own Appwrite JWT, so row
-security answers only that person's rows, and it writes nothing but the
-catalog, with its own key. It needs `rows.read` and `rows.write` scopes and
+security answers only that person's rows, and reads only the shared catalog
+with its own key. It needs `rows.read` scope and
 execution permission for users.
 
 Generate the Appwrite CLI configuration for a project (the generated file
@@ -110,10 +110,13 @@ the app bundle. Verify the CLI is authenticated to the intended account before
 pushing: an existing CLI login can take precedence over a shell variable.
 
 The two public, server-written tables, `catalog-channels` and `catalog-videos`,
-hold official YouTube metadata. Deploy both functions and configure their secret
-`YOUTUBE_API_KEY` variables. The private `video-browser-catalog` function has no
-client execution permission. Set and verify its daily `interval=86400` after
-deployment; the free plan supports this interval without a cron upgrade.
+hold official YouTube metadata. The recommendation function only needs
+`rows.read`; it neither calls YouTube nor writes to either table. The private
+`video-browser-catalog` job accepts no client execution. Disable the old deployed
+trial schedule before any larger import; the new job explicitly skips
+maintenance unless `VIDEOBROWSER_CATALOG_MODE=trial` is set on that job.
+Only the trial job requires the secret `YOUTUBE_API_KEY`; check the schedule
+unit against the live Console before enabling it in a trial environment.
 
 With Appwrite CLI 22.6.1, formatted string columns can fail during bulk table
 push because the CLI uses legacy collection endpoints. Use the corresponding
@@ -139,25 +142,31 @@ three per channel; newer videos lead within each recommendation priority.
 Liked-channel inference requires the rated video's metadata to be in the catalog.
 This is explainable discovery, not YouTube's recommendation algorithm.
 
-The trial catalog has a rolling limit of **1,000 videos and 1,000 channels**.
-A For You request only brings its own channels up to date: eight curated
-channels and up to sixteen subscribed or consented-history channels, each
-when its metadata is older than 24 hours. It asks Appwrite for those channels
-alone, removes nothing, and still answers from the stored catalog when
-YouTube is unreachable or out of quota. One channel that fails is reported
-and tried again next time; the others are saved.
-Daily maintenance (`video-browser-catalog`) does the rest: it removes
-channels not refreshed for 29 days together with their videos, rotates through the 64 least recently refreshed
-catalog channels, discovers their latest ten uploads, revalidates existing
-videos instead of discarding the imported seed, and trims the catalog to its
-limit. The categories both functions and the importer file a video under are
-one list, `backend/categories.json`; the app's interests use the same names
-(`tests/youtube_layers.test.lua` checks it).
-New uploads from a followed or consented-history channel can therefore appear
-in For You without following a Google account.
-It is not a whole-YouTube crawler.
-`VIDEOBROWSER_CURATED_CHANNELS` can supply a comma-separated server-side
-channel list.
+For You pulls candidates by priority from channel/date, category/date and
+global date indexes. Liked IDs are resolved separately so an old like can
+still boost its channel. It paginates through dismissed, disliked and
+overrepresented clips rather than assuming the first 24 fetched are
+eligible; it preserves the existing rank order within equal timestamps
+when the tie fits the budget. It caps a priority bucket at eight 48-row
+pages and stops fetching from it if that budget is reached. This bounds
+candidate pages to 40 and liked-ID pages to four per request. A sparse or heavily
+excluded catalog can return fewer than 24 videos. The whole request is
+read-only: a user's subscriptions or opted-in history can affect their own
+ranking but cannot add channels or videos to the public catalog.
+
+The legacy trial maintenance job caps videos and channels at 1,000 each;
+when enabled deliberately on a trial environment it refreshes curated and
+least-recently refreshed channels and prunes 29-day stale rows. It is not a
+large-catalog retention strategy. Before any scaled import, verify source
+and YouTube API terms, install an independently budgeted source-specific
+refresh/expiry worker, verify that the trial job is off, and confirm the
+indexes and bounded results on staging. An official API response or an
+open dataset license does not by itself clear large-scale aggregation:
+review the [YouTube API Developer Policies](https://developers.google.com/youtube/terms/developer-policies)
+for the proposed storage, aggregation and cross-user use, and obtain any
+required approval before importing. Published date is not a metadata
+refresh timestamp. Do not retry import with a bigger limit or deploy an
+unbounded task as a fallback.
 
 Catalog rows store only what cannot be derived. A video's row ID is `v` plus
 its YouTube ID (Appwrite disallows IDs starting with `-` or `_`), so there is no

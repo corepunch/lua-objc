@@ -5,5 +5,9 @@ local Model = require("data.model")
 return Model:extend("catalog-videos", {
 	remote = "public", tablePermissions = {'read("any")'},
 	fields = {title = "string(255)", channelId = "string(24)", category = "string(32)", publishedAt = "datetime"},
-	indexes = {{"channelId", "publishedAt desc", key = "byChannel"}},
+	indexes = {
+		{"channelId", "publishedAt desc", key = "byChannel"},
+		{"category", "publishedAt desc", key = "byCategory"},
+		{"publishedAt desc", key = "byPublishedAt"},
+	},
 })
