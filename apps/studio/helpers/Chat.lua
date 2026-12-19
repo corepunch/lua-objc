@@ -49,7 +49,8 @@ function Model.presentation(conversation, code)
 	local messages = {}
 	for index, message in ipairs(source.messages or {}) do
 		local entry = { id = index, role = message.role, text = message.text, conclusion = message.conclusion,
-			previewState = message.previewState, previewError = message.previewError }
+			previewState = message.previewState, previewError = message.previewError, recoveryId = message.recoveryId,
+		restored = message.restored, testResult = message.testResult }
 		if message.changes and #message.changes > 0 then
 			entry.changes, entry.summary = Model.changes(message.changes)
 		end
@@ -63,6 +64,10 @@ function Model.presentation(conversation, code)
 		draft = source.draft or "",
 		listening = source.listening == true,
 		busy = source.busy == true,
+		pending = source.pending,
+		agentMode = source.agentMode or "build",
+		progress = source.progress,
+		planReady = source.planReady == true,
 		attachments = source.attachments or {},
 		projectTitle = source.projectTitle or "Project",
 		suggestions = SUGGESTIONS,

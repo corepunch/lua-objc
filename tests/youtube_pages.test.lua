@@ -50,7 +50,7 @@ local fake = Fake.new({tables = {
 	playlists = {{id = "p1", name = "Lessons"}},
 	["playlist-items"] = {{id = "i1", playlistId = "p1", videoId = "savedvideo1", createdAt = "2026-12-01"}},
 }})
-local library = {load = function() return {} end, loadHistory = function() return {} end,
+local library = {load = function() return {} end, accepted = function() return true end, loadHistory = function() return {} end,
 	save = function() return true end, saveHistory = function() return true end}
 local app = Controller.new(api, fake.backend, library)
 

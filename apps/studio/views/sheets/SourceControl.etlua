@@ -1,0 +1,5 @@
+<VStack maxWidth="infinity" maxHeight="infinity">
+	<%- partial("../layouts/SheetResources.etlua") %>
+	<%- partial("../panels/Git.etlua", data) %>
+	<Button title="Done" action="closeSheet" style="borderedProminent" padding="@sheetInset" />
+</VStack>

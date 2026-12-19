@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 1,
+  "dataUsages": [
+    {
+      "category": "NAME",
+      "purposes": [
+        "APP_FUNCTIONALITY"
+      ],
+      "dataProtections": [
+        "DATA_LINKED_TO_YOU"
+      ]
+    },
+    {
+      "category": "EMAIL_ADDRESS",
+      "purposes": [
+        "APP_FUNCTIONALITY"
+      ],
+      "dataProtections": [
+        "DATA_LINKED_TO_YOU"
+      ]
+    },
+    {
+      "category": "USER_ID",
+      "purposes": [
+        "APP_FUNCTIONALITY",
+        "PRODUCT_PERSONALIZATION"
+      ],
+      "dataProtections": [
+        "DATA_LINKED_TO_YOU"
+      ]
+    },
+    {
+      "category": "OTHER_USER_CONTENT",
+      "purposes": [
+        "APP_FUNCTIONALITY",
+        "PRODUCT_PERSONALIZATION"
+      ],
+      "dataProtections": [
+        "DATA_LINKED_TO_YOU"
+      ]
+    },
+    {
+      "category": "SEARCH_HISTORY",
+      "purposes": [
+        "APP_FUNCTIONALITY"
+      ],
+      "dataProtections": [
+        "DATA_LINKED_TO_YOU"
+      ]
+    },
+    {
+      "category": "BROWSING_HISTORY",
+      "purposes": [
+        "APP_FUNCTIONALITY",
+        "PRODUCT_PERSONALIZATION"
+      ],
+      "dataProtections": [
+        "DATA_LINKED_TO_YOU"
+      ]
+    },
+    {
+      "category": "PRODUCT_INTERACTION",
+      "purposes": [
+        "APP_FUNCTIONALITY",
+        "PRODUCT_PERSONALIZATION",
+        "THIRD_PARTY_ADVERTISING",
+        "ANALYTICS"
+      ],
+      "dataProtections": [
+        "DATA_LINKED_TO_YOU",
+        "DATA_USED_TO_TRACK_YOU"
+      ]
+    },
+    {
+      "category": "DEVICE_ID",
+      "purposes": [
+        "APP_FUNCTIONALITY",
+        "THIRD_PARTY_ADVERTISING",
+        "ANALYTICS"
+      ],
+      "dataProtections": [
+        "DATA_LINKED_TO_YOU",
+        "DATA_USED_TO_TRACK_YOU"
+      ]
+    },
+    {
+      "category": "ADVERTISING_DATA",
+      "purposes": [
+        "THIRD_PARTY_ADVERTISING",
+        "ANALYTICS"
+      ],
+      "dataProtections": [
+        "DATA_LINKED_TO_YOU",
+        "DATA_USED_TO_TRACK_YOU"
+      ]
+    },
+    {
+      "category": "COARSE_LOCATION",
+      "purposes": [
+        "APP_FUNCTIONALITY",
+        "THIRD_PARTY_ADVERTISING"
+      ],
+      "dataProtections": [
+        "DATA_LINKED_TO_YOU"
+      ]
+    },
+    {
+      "category": "OTHER_DIAGNOSTIC_DATA",
+      "purposes": [
+        "APP_FUNCTIONALITY"
+      ],
+      "dataProtections": [
+        "DATA_LINKED_TO_YOU"
+      ]
+    },
+    {
+      "category": "PERFORMANCE_DATA",
+      "purposes": [
+        "APP_FUNCTIONALITY",
+        "ANALYTICS"
+      ],
+      "dataProtections": [
+        "DATA_LINKED_TO_YOU"
+      ]
+    }
+  ]
+}

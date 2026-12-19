@@ -31,6 +31,20 @@ broken[path] = 'while true do end'
 view, err = preview:render(broken)
 t.expect(not view and err:find("execution budget", 1, true), "runaway initial render interrupted")
 t.expect(preview:render(model.files) ~= nil, "hook restored after budget error")
+-- Exercise the exact starter and file named in the review instructions.
+local starterFiles = {}
+local starterRoot = "apps/studio/Documents/StarterApp/"
+for _, file in ipairs(assert(loadfile(starterRoot .. "project.lua"))().files) do
+	starterFiles["demo/playground/" .. file] = read(starterRoot .. file)
+end
+local exercise = require("apps.studio.helpers.Code").exercise("StarterApp", starterFiles)
+t.assertEqual(exercise.file, "Model.lua", "the counter lesson opens the increment function")
+local counter = Preview.new(previewNS, read)
+starterFiles[path] = starterFiles[path]:gsub("self.value %+ 1", "self.value + 2")
+assert(counter:render(starterFiles))
+counter:interact("increment")
+t.assertEqual(counter:interact("increment").count, 4, "running the exercise counts by twos")
+counter:close()
 -- Inspect the two-pane workspace template without constructing native UI.
 local description = require("ui.xml").describeFile("apps/studio/views/sections/Workspace.etlua", {
 	rail = require("apps.studio.helpers.Rail").presentation(),

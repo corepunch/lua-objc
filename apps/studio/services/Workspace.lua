@@ -3,8 +3,9 @@ local Workspace = {}
 local Versions = require("apps.studio.services.Versions")
 local Projects = require("apps.studio.services.Projects")
 local PREFIX = "demo/playground/"
-local IGNORE = "/data/\n/settings.json\n.DS_Store\n"
+local IGNORE = "/data/\n/settings.json\n.DS_Store\n/.lua-objc/\n"
 local ICONS = "apps/studio/ProjectIcons/"
+local PERSISTENCE = { conversation = ".lua-objc/conversation.json", recovery = ".lua-objc/recovery.json" }
 
 local function writeBundledIcon(ns, readBundled, destination, choice)
 	local data = readBundled(ICONS .. choice.file)
@@ -44,6 +45,8 @@ local function initialize(ns, readBundled, git, project, definition)
 			or readBundled(bundledRoot .. relative)
 	end
 
+	local localManifest = ns._documentRead(project .. "/project.lua")
+	local materializeBundledAssets = definition ~= nil or localManifest == nil
 	local source = definition and manifestSource(definition.metadata) or read("project.lua")
 	assert(source, "Project metadata is missing: " .. project)
 	local metadata = assert(load(source, "@" .. project .. "/project.lua", "t", {}))()
@@ -51,12 +54,14 @@ local function initialize(ns, readBundled, git, project, definition)
 	metadata.files = metadata.files or {}
 	if not Projects.iconChoice(metadata.projectIcon) then metadata.projectIcon = Projects.defaultProjectIcon end
 	local selectedIcon = assert(Projects.iconChoice(metadata.projectIcon))
-	for _, choice in ipairs(Projects.iconChoices) do
-		local path = project .. "/ProjectIcons/" .. choice.file
-		if not ns._documentExists(path) then writeBundledIcon(ns, readBundled, path, choice) end
-	end
-	if not ns._documentExists(project .. "/AppIcon.png") then
-		writeBundledIcon(ns, readBundled, project .. "/AppIcon.png", selectedIcon)
+	if materializeBundledAssets then
+		for _, choice in ipairs(Projects.iconChoices) do
+			local path = project .. "/ProjectIcons/" .. choice.file
+			if not ns._documentExists(path) then writeBundledIcon(ns, readBundled, path, choice) end
+		end
+		if not ns._documentExists(project .. "/AppIcon.png") then
+			writeBundledIcon(ns, readBundled, project .. "/AppIcon.png", selectedIcon)
+		end
 	end
 	local listed = {}
 	for _, path in ipairs(metadata.files) do
@@ -133,9 +138,14 @@ local function initialize(ns, readBundled, git, project, definition)
 		assert(ok, err)
 	end
 	definition = nil
-	if not ns._documentRead(project .. "/.gitignore") then
+	local ignore = ns._documentRead(project .. "/.gitignore")
+	if not ignore then
 		local ok, err = ns._documentWrite(project .. "/.gitignore", IGNORE)
 		assert(ok, err)
+	elseif not ignore:match("/%.lua%-objc/%s*$") then
+		local separator = (ignore == "" or ignore:sub(-1) == "\n") and "" or "\n"
+		local ok, err = ns._documentWrite(project .. "/.gitignore", ignore .. separator .. "/.lua-objc/\n")
+		assert(ok, err or "Could not protect local Studio data from Git")
 	end
 	-- A project is usable only after its own repository and initial snapshot
 	-- exist. Reopening never commits edits made since the previous session.
@@ -160,12 +170,26 @@ local function initialize(ns, readBundled, git, project, definition)
 		encode = ns._jsonEncode,
 		decode = ns.json_parse,
 	}
+	local function loadJSON(path)
+		local source = ns._documentRead(project .. "/" .. path)
+		if not source or #source > 2 * 1024 * 1024 then return nil end
+		local ok, value = pcall(ns.json_parse, source)
+		return ok and type(value) == "table" and value or nil
+	end
+	local function saveJSON(path, value)
+		local ok, source = pcall(ns._jsonEncode, value)
+		if not ok or type(source) ~= "string" or #source > 2 * 1024 * 1024 then
+			return nil, "Local Studio data exceeds its storage limit"
+		end
+		return ns._documentWrite(project .. "/" .. path, source)
+	end
 	return {
 		root = ns._documentPath(project),
 		versions = versions,
 		seed = seed,
 		localStorage = localStorage,
 		storage = {
+			versions = versions,
 			load = function()
 				return { files = loadFiles(), modelId = settings and settings.modelId }
 			end,
@@ -174,6 +198,14 @@ local function initialize(ns, readBundled, git, project, definition)
 				if ok then settings = { modelId = value.modelId } end
 				return ok, err
 			end,
+			conversation = {
+				load = function() return loadJSON(PERSISTENCE.conversation) or {} end,
+				save = function(messages) return saveJSON(PERSISTENCE.conversation, messages) end,
+			},
+			recovery = {
+				load = function() return loadJSON(PERSISTENCE.recovery) or { nextId = 1, items = {} } end,
+				save = function(value) return saveJSON(PERSISTENCE.recovery, value) end,
+			},
 		},
 		selectIcon = function(iconID)
 			local choice = Projects.iconChoice(iconID)

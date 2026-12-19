@@ -1,9 +1,11 @@
-Make native apps and 3D games with AI, right on your iPhone or iPad. Describe what you want to make, see the files the AI changes, and run your project inside Luapp.
+Learn Lua by changing real apps and games. Start with a working project, open its source and run your edits right inside Luapp.
 
-Start with a blank app, a habit tracker, a 3D platformer, or a racing game. Ask the assistant to change a screen or move a coin, then try the result on your device. Open any project source file to see how it works and make your own edits.
+Make a counter count by twos or change the heading in a habit tracker. The built-in exercises take you straight to the file you need. When you’re ready, start a blank project, explore a 3D platformer or try a racing game.
 
-Your projects use native iOS controls, with Lua for logic and etlua templates for layouts. Save milestones with local Git commits, export a ZIP of your source, or push it to GitHub. Running projects happens inside Luapp. Creating a standalone signed app from the source requires a separate build on a Mac.
+Edit Lua for logic and etlua templates for layouts. You can read and change every project source file. Run your code in the editor, undo changes and save milestones with local Git commits. Export a ZIP of your source or push it to GitHub. Creating a standalone signed app from that source requires a separate build on a Mac.
 
-To turn on AI, connect your own OpenRouter API key. AI requests send your messages and relevant source to OpenRouter and the model provider you select. Provider charges may apply.
+For optional AI help, describe a change and review the proposed code. Choose Apply and Run to try it, or Discard to keep your project as it is.
 
-The editor and included projects work without an account. Requires iOS or iPadOS 26.5 or later.
+The editor and included projects work without an account. AI requires your own OpenRouter API key. Requests send your messages and relevant source to OpenRouter and your selected model provider. Provider charges may apply.
+
+Requires iOS or iPadOS 26.5 or later.

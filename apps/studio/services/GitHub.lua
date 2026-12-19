@@ -1,5 +1,7 @@
 local GitHub = {}
 GitHub.__index = GitHub
+local Versions = require("apps.studio.services.Versions")
+local VersionsValidBranch = Versions.validBranchName
 function GitHub.new(device)
 	return setmetatable({device=device},GitHub)
 end
@@ -72,11 +74,63 @@ function GitHub:link(versions, owner, name, repository, branch)
 	if repository.permissions and repository.permissions.push==false then return nil,"This account cannot push to that repository" end
 	return versions.repo:setRemote("origin","https://github.com/"..owner.."/"..name..".git",branch)
 end
-function GitHub:push(versions,author,done)
+
+local function githubOrigin(versions)
+	local remotes, err = versions.repo:remotes()
+	if not remotes then return nil, err end
+	for _, remote in ipairs(remotes) do
+		if remote.name == "origin" then
+			local owner, name
+			if type(remote.url) == "string" then owner, name = remote.url:match("^https://github%.com/([%w%-]+)/([%w_.%-]+)%.git$") end
+			if owner and name and not name:find("%.%.") then return remote end
+			return nil, "GitHub sync only supports an HTTPS github.com origin"
+		end
+	end
+	return nil, "Link a GitHub origin before syncing"
+end
+
+function GitHub:fetch(versions, branch, done)
+	if not VersionsValidBranch(branch) then done(nil, "Choose a valid GitHub branch"); return end
+	local remote, err = githubOrigin(versions)
+	if not remote then done(nil, err); return end
+	local token = self.device.credentials.read()
+	if not token or token == "" then done(nil, "Connect your GitHub account first"); return end
+	return versions.repo:fetch("origin", branch, { username = "x-access-token", token = token }, done)
+end
+
+function GitHub:applyRemote(versions, review)
+	return versions:applyRemoteReview(review)
+end
+
+function GitHub:push(versions,author,branch,done)
+	if type(branch) == "function" then done, branch = branch, nil end
+	if type(versions.repo.remotes) == "function" then
+		local remote, remoteError = githubOrigin(versions)
+		if not remote then done(nil, remoteError); return end
+	end
 	local token=self.device.credentials.read()
 	if not token or token=="" then done(nil,"Connect your GitHub account first"); return end
 	local commit,err=versions:record("Publish from Luapp",author)
 	if commit==nil then done(nil,err); return end
-	return versions.repo:push("origin",{username="x-access-token",token=token},done)
+	if type(versions.validateLocalTree) == "function" then
+		local safe, safetyError = versions:validateLocalTree("HEAD")
+		if not safe then done(nil, safetyError or "Project contains a path Studio will not publish"); return end
+	end
+	if type(versions.validateHistory) == "function" then
+		local safe, safetyError = versions:validateHistory()
+		if not safe then done(nil, safetyError or "Project history contains a path Studio will not publish"); return end
+	end
+	if type(versions.repo.head) ~= "function" then
+		return versions.repo:push("origin",{username="x-access-token",token=token},done)
+	end
+	local head, headError = versions.repo:head()
+	if not head or not head.branch or head.detached or head.unborn then
+		done(nil, headError or "Check out a committed branch before pushing")
+		return
+	end
+	branch = branch or head.branch
+	if not VersionsValidBranch(branch) then done(nil, "Choose a valid GitHub destination branch"); return end
+	return versions.repo:push("origin",{username="x-access-token",token=token},branch,done)
 end
+
 return GitHub

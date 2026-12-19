@@ -1,2 +1,9 @@
 <ToolbarItem id="back" label="Back" icon="chevron.left" tooltip="Go Back"
-	placement="navigation" action="back" validate="canGoBack" />
+	placement="sidebar" action="back" validate="canGoBack" />
+<ToolbarItem id="forward" label="Forward" icon="chevron.right" tooltip="Go Forward"
+	placement="sidebar" action="forward" validate="canGoForward" />
+<ToolbarItem id="homeShortcut" label="Home" icon="house" tooltip="Home" placement="sidebarCollapsed" action="home" />
+<ToolbarItem id="forYouShortcut" label="For You" icon="sparkles" tooltip="For You" placement="sidebarCollapsed" action="forYou" />
+<% if not toolbar.search then %>
+<ToolbarItem id="searchShortcut" label="Search" icon="magnifyingglass" tooltip="Search" placement="sidebarCollapsed" action="searchPage" />
+<% end %>

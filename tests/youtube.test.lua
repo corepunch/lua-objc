@@ -75,7 +75,7 @@ local function http(request, done)
 		done({status = 200, body = [[
 			{"items":[
 				{"id":"M7lc1UVf-VE","contentDetails":{"duration":"PT10M"}},
-				{"id":"jNQXAC9IVRw","contentDetails":{"duration":"PT19S"}},
+				{"id":"jNQXAC9IVRw","contentDetails":{"duration":"PT19S"},"player":{"embedWidth":"640","embedHeight":"480"}},
 				{"id":"aqz-KE-bpKQ","contentDetails":{"duration":"PT3M"},"player":{"embedWidth":"360","embedHeight":"640"}}
 			]}
 		]]})
@@ -144,6 +144,7 @@ end
 local savedMarks = {}
 local savedHistory = {}
 local fakeLibrary = {
+	accepted = function() return true end,
 	load = function() return savedMarks end,
 	save = function(_, rows) savedMarks = rows; return true end,
 	loadHistory = function() return savedHistory end,
@@ -163,7 +164,7 @@ t.expect(ns.Image{path = appIconPath}.image ~= nil, "AppKit can load the generat
 local first = app.tabs[1]
 t.expect(first.window:workspaceState().hasSidebarToggle, "Home shows the native sidebar toggle")
 local browseBack = assert(toolbarItem(first, "back"))
-t.expect(not browseBack.enabled and not toolbarItem(first, "forward", true), "only Back appears and starts disabled")
+t.expect(not browseBack.enabled and not toolbarItem(first, "forward").enabled, "both history actions start disabled")
 t.expect(not menuItem("Video", "Bookmark").enabled, "video commands are disabled on Home")
 t.assertEqual(menuItem("File", "New Search Tab").keyEquivalent, "t")
 local sidebar = first.navigation.list
@@ -196,7 +197,7 @@ native._textFieldTestInput(queryField, "  café & sound  ")
 t.expect(native._textFieldTestCommand(queryField, "submit"), "Return submits the sidebar's Search page")
 t.assertEqual(toolbarItem(first, "youtubeSearch").searchField, queryField, "submitting keeps the native Search field mounted")
 t.assertEqual(shown(first).state, "loading")
-t.assertEqual(first.window.titleVisibility, 0, "search keeps its page title in the title bar")
+t.assertEqual(first.window.titleVisibility, 1, "Search shows the field without a page title")
 t.assertEqual(first.window.title, "café & sound", "the search tab keeps its title")
 t.expect(first.page.refs.videos == nil, "loading has no cards")
 t.expect(queued[1].request.url:find("q=caf%C3%A9%20%26%20sound", 1, true))
@@ -286,28 +287,33 @@ t.assertEqual(#app.tabs, 1, "watching keeps one document open")
 t.expect(not first.window.tabGroup.tabBarVisible, "watching keeps the single document tab bar hidden")
 t.expect(isInside(player.refs.sourceFooter, player.refs.watchScroll.documentView), "the watch footer scrolls with the video page")
 local watchBack = assert(toolbarItem(player, "back"))
-t.expect(watchBack.enabled and not toolbarItem(player, "forward", true), "the watch toolbar shows only Back")
-local share = toolbarItem(player, "share")
-t.assertEqual(player.window.toolbar.items[#player.window.toolbar.items], share, "Share sits at the trailing edge")
-t.assertEqual(share.shareURL.absoluteString, YouTube.watchURL(player.video.id), "Share carries the playing video's URL")
-local like, dislike = table.unpack(toolbarItem(player, "rating").subitems)
-t.expect(like.enabled and dislike.enabled, "video ratings are available when watching")
-t.assertEqual(player.window.titleVisibility, 0, "the video window shows its native toolbar title")
-t.assertEqual(player.window.title, "Cats & dogs 🐱", "the toolbar shows the video title")
-t.assertEqual(player.window.subtitle, "AB", "the toolbar shows the video channel")
+t.expect(watchBack.enabled and not toolbarItem(player, "forward").enabled, "only Back is enabled at the end of history")
+local controls = player.bar.refs
+local share = controls.share
+t.assertEqual(player.window.toolbar.items[2], watchBack)
+t.assertEqual(player.window.toolbar.items[3], toolbarItem(player, "forward"))
+t.assertEqual(player.window.toolbar.items[4].itemIdentifier, "lua-objc.sidebarTrackingSeparator")
+t.assertEqual(share.shareURL, YouTube.watchURL(player.video.id), "Share carries the playing video's URL")
+t.expect(controls.like.enabled and controls.dislike.enabled, "video ratings are available when watching")
+t.expect(player.window.titleVisibility == 1 and player.window.titlebarAppearsTransparent,
+	"playback has no visible window title")
+t.assertEqual(player.window.title, "Cats & dogs 🐱", "the native tab keeps its title")
+t.assertEqual(controls.videoTitle.text, player.window.title)
+t.assertEqual(controls.videoChannel.accessibilityLabel, "AB")
+t.expect(findLabel(controls.videoChannel, "AB") ~= nil, "the channel button shows the channel name")
 local web = assert(player.content.refs.web)
+t.expect(web.opensLinksExternally and web.UIDelegate == web, "the embed hands off links and new-window requests")
+t.expect(not web.configuration.preferences.javaScriptCanOpenWindowsAutomatically, "the embed requires a gesture for popups")
+t.expect(not ns.WebView({}).opensLinksExternally, "other web views keep their normal link behavior")
 t.assertEqual(player.refs.youtubeAttribution.accessibilityLabel, "Developed with YouTube, browse videos",
 	"the watch footer has a clickable attribution badge")
 t.expect(player.refs.footer.hidden, "nothing is reserved under playback except when there is an error")
 t.expect(player.suggestions.refs.youtubeAttribution == nil, "the recommendations heading has no second badge")
-local libraryCapsule = toolbarItem(player, "watchLibrary").subitems
-t.assertEqual(libraryCapsule[3], toolbarItem(player, "watchSave"), "Add to Playlist lives in the Channel/Subscribe capsule")
-t.assertEqual(libraryCapsule[3].className, "NSMenuToolbarItem", "Add to Playlist is a native toolbar menu")
-t.assertEqual(libraryCapsule[3].menu.itemArray[1].title, "Watch Later")
-t.assertEqual(toolbarItem(player, "watchChannel").label, "Open Channel")
-t.assertEqual(toolbarItem(player, "watchSubscribe").label, "Subscribe")
-t.expect(findLabel(player.footer.view, player.video.title) == nil and findLabel(player.footer.view, player.video.channel) == nil,
-	"the watch page does not repeat the title or channel from the title bar")
+t.assertEqual(controls.watchSave.superview, controls.watchSubscribe.superview, "playlist and channel controls stay grouped")
+t.assertEqual(controls.watchSave.className, "NSPopUpButton", "Add to Playlist is a native menu")
+t.assertEqual(controls.watchSave.menu.itemArray[2].title, "Watch Later")
+t.assertEqual(controls.watchChannel.accessibilityLabel, "Open Channel")
+t.assertEqual(controls.watchSubscribe.accessibilityLabel, "Subscribe")
 t.expect(player.footer.refs.watchLink == nil, "the embedded player provides its own YouTube link")
 t.assertEqual(accountButton(first).accessibilityLabel, "Account")
 local previousSearchText = first.searchField.stringValue
@@ -316,6 +322,16 @@ t.expect(first.destination == "account" and first.page.refs.accountPage and not 
 	"the sidebar opens the dedicated account page")
 t.assertEqual(first.searchField.stringValue, previousSearchText, "account keeps the existing search field")
 first.actions.back()
+local function checkPlayerFit(refs, ratio)
+	local scroll, video = refs.watchScroll, refs.web.frameInWindow
+	local pane = scroll.frameInWindow
+	local height = math.min(scroll.contentSize.height, scroll.contentSize.width / ratio)
+	t.expect(math.abs(video.size.height - height) < 0.01 and math.abs(video.size.width - height * ratio) < 0.01,
+		"the player uses the largest frame that fits both axes")
+	t.expect(math.abs(video.origin.x + video.size.width / 2 - pane.origin.x - scroll.contentSize.width / 2) < 0.01,
+		"the player stays centered when height limits its width")
+	t.expect(video.origin.y >= pane.origin.y - 0.5, "the bottom controls are visible without scrolling")
+end
 for _, size in ipairs({ns.Size(620, 330), ns.Size(1000, 660), ns.Size(1200, 420), ns.Size(850, 850)}) do
 	player.window.size = size
 	player.window:layout(size.width)
@@ -323,14 +339,28 @@ for _, size in ipairs({ns.Size(620, 330), ns.Size(1000, 660), ns.Size(1200, 420)
 	local view = web.frame.size
 	t.expect(view.width > 0 and math.abs(view.width * 9 - view.height * 16) < 0.01,
 		("the player fits 16:9 at %dx%d"):format(size.width, size.height))
-	t.expect(math.abs(view.width - player.refs.watchScroll.contentSize.width) < 0.01,
-		"the player fills the watch pane without an inset")
+	checkPlayerFit(player.refs, 16 / 9)
 	t.expect(view.height >= 200, "the embedded player keeps its minimum viewport")
 	local pane, videoFrame = player.refs.watchScroll.frameInWindow, web.frameInWindow
-	local toolbarInset = player.window.contentView.frame.size.height - player.window.contentLayoutRect.size.height
-	t.expect(math.abs(pane.origin.y + pane.size.height - videoFrame.origin.y - videoFrame.size.height
-		- toolbarInset - tonumber(app.resources.pagePadding)) <= 1,
-		"the normal video has the page inset below the native toolbar")
+	t.assertEqual(pane.size.height, player.window.contentView.frame.size.height)
+	local document = player.refs.watchScroll.documentView.frameInWindow
+	local videoTop = videoFrame.origin.y + videoFrame.size.height
+	t.expect(math.abs(document.origin.y + document.size.height - videoTop) < 0.01,
+		"the player has no padding above it")
+	-- NSClipView rounds the scroll position to a backing pixel, while 16:9 heights can be fractional.
+	local gap = pane.origin.y + pane.size.height - videoTop
+	t.expect(math.abs(gap) * player.window.backingScaleFactor <= 0.5 + 0.001,
+		"the full-width video starts at the top edge of the window")
+	local bar = player.refs.watchBar.frameInWindow
+	t.expect(bar.origin.y + bar.size.height < videoFrame.origin.y, "video information sits below the player")
+	local refs = player.bar.refs
+	t.expect(rightEdge(refs.videoTitle) < refs.watchChannel.frameInWindow.origin.x, "title clears the controls")
+	t.assertEqual(rightEdge(refs.share), rightEdge(player.refs.watchBar), "Share sits at the trailing edge")
+	for _, id in ipairs({"watchChannel", "watchSubscribe", "watchSave", "like", "dislike", "share"}) do
+		local item = refs[id].frameInWindow
+		t.expect(math.abs(item.origin.y + item.size.height / 2 - bar.origin.y - bar.size.height / 2) < 0.01,
+			id .. " is centered on the information row")
+	end
 end
 
 t.assertEqual(player.video.id, "M7lc1UVf-VE")
@@ -344,25 +374,30 @@ native._invokeAction(watchBack)
 t.expect(not first.watching and first.actions.canGoForward(), "Back restores the source results")
 t.expect(web.mediaSuspended, "returning to results suspends the retained player")
 t.assertEqual(first.window.title, "new query")
+t.expect(first.window.titleVisibility == 1 and first.window.titlebarAppearsTransparent,
+	"Back from playback keeps the title bar hidden")
 t.assertEqual(toolbarItem(first, "youtubeSearch").searchField, queryField, "Back restores the search field")
-first.actions.forward()
+t.expect(first.page.refs.pageScroll.automaticallyAdjustsContentInsets,
+	"the restored results still clear Search after leaving playback")
+t.expect(toolbarItem(first, "forward").enabled, "Forward enables after going back")
+native._invokeAction(toolbarItem(first, "forward"))
 t.expect(first.watching, "Forward returns to the same watch page")
-share = toolbarItem(first, "share")
+share = player.bar.refs.share
 t.assertEqual(#navigations, 1, "Back and Forward reuse playback without loading the video again")
 app:play(shown(first).rows[1])
 t.assertEqual(#navigations, 1, "the current video keeps its position")
 player.page:_didFailLoad("The video could not be loaded.")
 t.expect(not player.refs.footer.hidden, "a video that did not load says why under the player")
-app:play({id = "aqz-KE-bpKQ", title = "Another video"})
+app:play(shown(first).rows[2])
 t.expect(player.refs.footer.hidden, "the next video starts without the last one's failure")
-t.assertEqual(player.window.title, "Another video", "switching videos updates the tab title")
-t.assertEqual(player.window.subtitle, "", "a video without a channel clears the previous subtitle")
-t.assertEqual(toolbarItem(player, "share"), share, "switching videos reuses the native share item")
-t.assertEqual(share.shareURL.absoluteString, YouTube.watchURL(player.video.id), "Share updates to the new video")
+t.assertEqual(player.window.title, "Me at the zoo", "switching videos updates the tab title")
+t.expect(not player.bar.refs.videoChannel and not player.bar.refs.watchChannel, "a missing channel clears its name and controls")
+t.assertEqual(player.bar.refs.share, share, "switching videos reuses the native share item")
+t.assertEqual(share.shareURL, YouTube.watchURL(player.video.id), "Share updates to the new video")
 t.assertEqual(first.player, player)
 t.assertEqual(first.player.content.refs.web, web, "other videos reuse the same native player")
 t.assertEqual(#navigations, 2)
-t.assertEqual(savedHistory[1].id, "aqz-KE-bpKQ", "the most recently opened video leads local history")
+t.assertEqual(savedHistory[1].id, "jNQXAC9IVRw", "the most recently opened video leads local history")
 t.assertEqual(player.details.view.refs.description.text, "The first line.\nMore about the clip.",
 	"the About card displays the complete multiline description immediately")
 t.expect(player.details.view.refs["comment-test-comment"] ~= nil, "the native watch page renders @handles")
@@ -418,6 +453,9 @@ local previousSize = player.window.size
 for _, width in ipairs({620, 1000, 1500}) do
 	player.window.size = ns.Size(width, 660)
 	player.window:layout(width)
+	checkPlayerFit(player.refs, 4 / 3)
+	t.assertEqual(player.refs.playerRow.frame.size.height, web.frame.size.height,
+		"the page reserves the taller player's full height")
 	local watchDetails = player.details.view.refs
 	local meta = watchDetails["commentMeta-test-comment"]
 	local likes = watchDetails["commentLikes-test-comment"]
@@ -444,6 +482,10 @@ end
 player.window.size = previousSize
 player.suggestions.actions["play-fixture0001"]()
 t.assertEqual(player.video.id, "fixture0001", "suggestion actions replace the current video")
+player.window:layout(previousSize.width)
+t.assertEqual(player.refs.web, web, "changing aspect ratio keeps the same web view")
+t.expect(math.abs(web.frame.size.width * 9 - web.frame.size.height * 16) < 0.01,
+	"an unknown video format restores the widescreen player")
 local watched = first:suggestions("fixture0001")
 t.assertEqual(#watched, 12, "suggestions stop at twelve")
 t.assertEqual(watched[1].id, "fixture0002", "the currently playing video is excluded")
@@ -464,24 +506,24 @@ t.assertEqual(first.player, player, "video search keeps the player")
 app:play({id = "G-YNNJIe2Vk", title = "Independent video"}, fromVideo)
 t.expect(fromVideo.watching and not first.watching, "playback navigation belongs to the clicked tab")
 t.assertEqual(fromVideo.window, fromVideo.player.window)
-t.assertEqual(first.player.video.id, "aqz-KE-bpKQ", "playing elsewhere preserves the first video")
+t.assertEqual(first.player.video.id, "jNQXAC9IVRw", "playing elsewhere preserves the first video")
 first.actions.back()
 app:play(first.player.video, fromVideo)
-like, dislike = table.unpack(toolbarItem(first, "rating").subitems)
 -- Menu validation uses the key window. Headless AppKit leaves the windows hidden.
 app.activeVideo = function() if first.watching then return first.player end end
 local playedID = player.video.id
-native._invokeAction(like)
+native._invokeAction(player.bar.refs.like)
 t.assertEqual(rated(playedID), "like", "Like saves an app rating")
-t.assertEqual(like.label, "Remove Like")
-t.assertEqual(toolbarItem(fromVideo, "rating").subitems[1].label, "Remove Like",
+t.assertEqual(player.bar.refs.like.accessibilityLabel, "Remove Like")
+t.assertEqual(fromVideo.player.bar.refs.like.accessibilityLabel, "Remove Like",
 	"open windows watching the same video reflect its saved rating")
 fromVideo.window:close()
-native._invokeAction(dislike)
+native._invokeAction(player.bar.refs.dislike)
 t.assertEqual(rated(playedID), "dislike", "Dislike replaces Like")
-t.expect(dislike.label == "Remove Dislike" and like.label == "Like", "the toolbar shows the selected rating")
-t.expect(menuItem("Video", "Dislike in Video Browser").checked, "the menu reflects the toolbar rating")
-native._invokeAction(dislike)
+t.expect(player.bar.refs.dislike.accessibilityLabel == "Remove Dislike" and player.bar.refs.like.accessibilityLabel == "Like",
+	"the watch controls show the selected rating")
+t.expect(menuItem("Video", "Dislike in Video Browser").checked, "the menu reflects the selected rating")
+native._invokeAction(player.bar.refs.dislike)
 t.expect(not rated(playedID), "clicking an active rating clears it")
 native._performMainMenuItem("Video", "Like in Video Browser")
 native._performMainMenuItem("Video", "Bookmark")
@@ -503,10 +545,12 @@ local reopenedTab = reopenedLibrary.tabs[1]
 reopenedTab.actions.history()
 t.assertEqual(reopenedTab.window.title, "History")
 t.assertEqual(shown(reopenedTab).rows[1].id, playedID, "watch history survives reopening")
+t.assertEqual(shown(reopenedTab).rows[1].playerRatio, 4 / 3, "history keeps the player ratio")
 reopenedTab.actions.clearHistory()
 t.assertEqual(shown(reopenedTab).rows[1].id, playedID, "Cancel keeps local history")
 selectSidebar(reopenedTab, "bookmarks")
 t.assertEqual(shown(reopenedTab).rows[1].id, playedID, "bookmarks survive a fresh app instance")
+t.assertEqual(shown(reopenedTab).rows[1].playerRatio, 4 / 3, "bookmarks keep the player ratio")
 native._invokeAction(reopenedTab.page.refs.youtubeAttribution)
 t.assertEqual(reopenedTab.destination, "home", "the grid attribution opens YouTube browsing")
 reopenedTab.window:close()
@@ -704,6 +748,9 @@ end
 local browser = app:newTab()
 native._appkitLayout(browser.window)
 local homePage, homeShelf = browser.page.refs.pageScroll, browser.page.refs.shelf1
+local news = browser.page.refs["category-news"].frameInWindow
+t.assertEqual(browser.window.size.height - news.origin.y - news.size.height, tonumber(app.resources.pagePadding),
+	"the first Home heading has only the page margin above it")
 t.expect(homeShelf.documentView.frame.size.width > homeShelf.contentView.bounds.size.width,
 	"Home fixture contains a horizontally scrollable shelf")
 t.expect(homePage.documentView.frame.size.height > homePage.contentView.bounds.size.height,
@@ -718,7 +765,7 @@ t.assertEqual(assert(findLabel(gamingHeading, "Gaming")).font.pointSize, 18)
 ns._invokeAction(gamingHeading)
 t.assertEqual(location(browser), "/category/gaming")
 t.assertEqual(browser.window.title, "Gaming")
-t.assertEqual(browser.window.titleVisibility, 0)
+t.assertEqual(browser.window.titleVisibility, 1)
 t.assertEqual(browser.navigation.selected, "home")
 t.expect(browser.page.refs.videos ~= nil, "category uses the full content grid")
 browser:show("category", {slug = "unknown"})
@@ -727,7 +774,7 @@ browser.actions.back()
 t.expect(browser.actions.canGoBack(), "category enables native Back")
 browser.actions.back()
 t.assertEqual(location(browser), "/home")
-t.assertEqual(browser.window.titleVisibility, 0)
+t.assertEqual(browser.window.titleVisibility, 1)
 t.assertEqual(browser.window.title, "Home")
 t.expect(browser.page.refs["category-gaming"] ~= nil, "Back restores the Home shelves")
 t.assertEqual(homeLoads, 1, "Back does not reload charts")
@@ -743,7 +790,7 @@ do
 	t.expect(not browser.watching and browser.actions.canGoBack() and not browser.actions.canGoForward(),
 		"Home from a video enables Back only")
 	local back = assert(toolbarItem(browser, "back"))
-	t.expect(back.enabled and not toolbarItem(browser, "forward", true), "only native Back is shown after navigating Home")
+	t.expect(back.enabled and not toolbarItem(browser, "forward").enabled, "navigating Home clears Forward")
 	native._invokeAction(back)
 	t.expect(browser.watching and browser.player.video.id == gaming.id, "Back restores the watched video")
 	t.assertEqual(plays, 1, "Back reuses the same player without restarting it")
@@ -791,7 +838,7 @@ do
 	api.withPlaybackDetails = function(_, rows, done) done(rows) end
 	browser:show("channel", {channel = channel.id, title = channel.title})
 	t.assertEqual(browser.window.title, "ABC News")
-	t.assertEqual(browser.window.titleVisibility, 0)
+	t.assertEqual(browser.window.titleVisibility, 1)
 	t.expect(findLabel(browser.page.template.view, "ABC News") == nil, "no duplicate channel heading")
 	t.assertEqual(toolbarItem(browser, "channelSubscribe").label, "Subscribe")
 	t.assertEqual(toolbarItem(browser, "channelYouTube").view.accessibilityLabel, "Open on YouTube")
@@ -799,7 +846,7 @@ do
 end
 browser.actions.history()
 t.assertEqual(browser.window.title, "History")
-t.assertEqual(browser.window.titleVisibility, 0)
+t.assertEqual(browser.window.titleVisibility, 1)
 t.assertEqual(toolbarItem(browser, "clearHistory").label, "Clear History…")
 remote["playlist-items"] = {{id = "test-item", playlistId = "watch-later", videoId = gaming.id, createdAt = "2026-01-01"}}
 api.videos = function(_, ids, done) done(#ids == 1 and {gaming} or {}) end
@@ -848,8 +895,15 @@ t.assertEqual(publicTab.page.request.state, "results", "public channel browsing 
 t.assertEqual(publicTab.window.title, "AB")
 publicTab.actions.back()
 t.expect(publicTab.watching and publicTab.player == currentPlayer, "Back from the channel reuses the player")
+do
+	local refs = currentPlayer.bar.refs
+	t.expect(not refs.watchSubscribe.enabled and not refs.watchSave.enabled and not refs.like.enabled and not refs.dislike.enabled,
+		"account actions are disabled while the library is unavailable")
+	t.expect(refs.watchChannel.enabled and refs.share.enabled, "public video actions remain available")
+end
 app.sync.ready = ready
 app:play({id = "aqz-KE-bpKQ", title = "Video without a channel"}, publicTab)
+t.expect(currentPlayer.bar.refs.watchSave.enabled and currentPlayer.bar.refs.like.enabled, "account actions return with the library")
 t.expect(currentPlayer.refs.moreFromChannel.hidden, "switching to a video without a channel hides the old shelf")
 local shortsFeed, shortsRequests = {}, 0
 for i = 1, 16 do
@@ -895,16 +949,15 @@ local viewport = currentPlayer.refs.playerViewport
 t.expect(portrait.width >= 200 and math.abs(portrait.width * 16 - portrait.height * 9) < 1,
 	"Shorts use a portrait embed viewport with a playable width")
 local shortPane, shortFrame = currentPlayer.refs.watchScroll.frameInWindow, viewport.frameInWindow
-local shortToolbarInset = publicTab.window.contentView.frame.size.height - publicTab.window.contentLayoutRect.size.height
 t.expect(math.abs(shortPane.origin.y + shortPane.size.height - shortFrame.origin.y - shortFrame.size.height
-	- shortToolbarInset - tonumber(app.resources.pagePadding)) <= 1,
-	"the Short uses the same top inset as a normal video")
+	- tonumber(app.resources.pagePadding)) <= 1,
+	"the rounded Short keeps its page padding without the toolbar gap")
 t.expect(currentPlayer.refs.suggestions.hidden and currentPlayer.refs.moreFromChannel.hidden,
 	"Shorts do not show normal watch shelves")
 t.expect(not currentPlayer.refs.previousShortButton, "the pager does not wrap at the start")
 t.expect(math.abs(leftSlot.frame.size.width - rightSlot.frame.size.width) <= 0.01,
 	"the vacant left slot keeps the player centered")
-t.expect(leftSlot.frame.origin.x < viewport.frame.origin.x and rightSlot.frame.origin.x > viewport.frame.origin.x,
+t.expect(leftSlot.frameInWindow.origin.x < viewport.frameInWindow.origin.x and rightSlot.frameInWindow.origin.x > viewport.frameInWindow.origin.x,
 	"thumbnail slots flank the player")
 t.expect(not currentPlayer.refs.shortPosition, "the pager has no page count")
 local nextShort = assert(currentPlayer.refs.nextShortButton)
@@ -925,6 +978,19 @@ local function checkShortCardSizes()
 	end
 end
 checkShortCardSizes()
+local function checkShortFit()
+	local frame = currentPlayer.refs.web.frameInWindow
+	local pane = currentPlayer.refs.watchScroll.frameInWindow
+	t.expect(currentPlayer.refs.web.frame.size.width >= 200 and math.abs(frame.size.height + tonumber(app.resources.pagePadding) - pane.size.height) < 0.01,
+		"a Short fits below its top padding and keeps its playable minimum width")
+	t.expect(math.abs(frame.origin.x + frame.size.width / 2 - pane.origin.x - pane.size.width / 2) < 0.01,
+		"the Short stays centered when height limits the portrait cards")
+	t.expect(math.abs(frame.origin.y - pane.origin.y) <= 0.5, "the entire Short stays visible")
+end
+publicTab.window.size = ns.Size(1000, 330)
+publicTab.window:layout(1000)
+checkShortFit()
+checkShortCardSizes()
 publicTab.window.size = ns.Size(620, 420)
 publicTab.window:layout(620)
 local compact = currentPlayer.refs.playerViewport.frame.size
@@ -944,6 +1010,9 @@ t.assertEqual(currentPlayer.refs.playerViewport.frame.origin.y, 0,
 app:play(shortsFeed[3], publicTab, {shortsFeed[3], channelRows[2]})
 t.expect(not currentPlayer.refs.previousShort and not currentPlayer.refs.nextShort,
 	"a single Short has no pager")
+publicTab.window.size = ns.Size(1000, 330)
+publicTab.window:layout(1000)
+checkShortFit()
 publicTab.window.size = ns.Size(1000, 660)
 local mixed = {shortsFeed[3], channelRows[2], channelRows[3]}
 app:play({id = channelRows[1].id, title = "Normal video", channelId = channelFixture.id}, publicTab, mixed)

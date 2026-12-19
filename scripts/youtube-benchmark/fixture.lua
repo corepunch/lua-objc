@@ -59,6 +59,7 @@ function Fixture.new()
 		popular = function(_, done) done(videos) end,
 	}, offline(), {
 		load = function() return {} end,
+		accepted = function() return true end,
 		loadHistory = function() return {} end,
 		saveHistory = function() return true end,
 	})

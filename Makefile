@@ -62,11 +62,13 @@ build/mac-lua/liblua.a: $(MAC_LUA_OBJECTS) Makefile
 
 build/appkit-runtime.o: $(APPKIT_RUNTIME_SRC) $(APPKIT_RUNTIME_FRAGMENTS) Makefile
 	mkdir -p build
-	$(CC) $(CFLAGS) -fPIC -c -o $@ $<
+	$(CC) $(CFLAGS) -MMD -MP -fPIC -c -o $@ $<
 
 build/appkit-module.o: src/embedded_lua_module.c Makefile
 	mkdir -p build
-	$(CC) $(CFLAGS) -fPIC -c -o $@ $<
+	$(CC) $(CFLAGS) -MMD -MP -fPIC -c -o $@ $<
+
+-include build/appkit-runtime.d build/appkit-module.d
 
 build/AppKit.dylib: build/appkit-runtime.o build/appkit-module.o build/mac-lua/liblua.a Makefile
 	$(CC) -dynamiclib -Wl,-install_name,@rpath/AppKit.dylib \
@@ -346,7 +348,7 @@ parity-report: parity-check
 .PHONY: all uikit run clean test docs docs-check parity-check parity-case parity-report parity-image-diff parity-visual run-hello run-list run-live run-weather run-welcome run-mail run-layout run-diskmap screenshot ios-host ios-packager ios-packager-run ios-run ios-internal-screenshot ios-screenshot ios ios-reset
 
 # Standalone iPad development app (no Mac packager required).
-.PHONY: ipad ipad-simulator ipad-run ipad-deploy list-devices
+.PHONY: ipad ipad-simulator ipad-run ipad-deploy list-devices luapp-build
 .PHONY: iphone iphone-deploy
 iphone iphone-deploy:
 	$(MAKE) -f scripts/ipad/build.mk SDK=iphoneos deploy DEVICE_TYPE=iPhone \
@@ -361,10 +363,21 @@ ipad-run:
 	$(MAKE) -f scripts/ipad/build.mk SDK=iphonesimulator run
 ipad-deploy:
 	$(MAKE) -f scripts/ipad/build.mk SDK=iphoneos deploy
+luapp-build:
+	python3 scripts/ipad/luapp_build.py --source "$$SOURCE" --output "$$OUT" \
+		--sdk "$${SDK:-iphoneos}" --arch "$${ARCH:-arm64}" \
+		--device-family "$${DEVICE_FAMILY:-1,2}" --minimum "$${IOS_MIN:-26.5}"
 list-devices:
 	xcrun devicectl list devices
 
-.PHONY: youtube-app
+.PHONY: youtube-app youtube-desktop
+build/desktop/Launcher: scripts/launcher/launcher.c scripts/launcher/development.m Makefile
+	@mkdir -p $(@D)
+	$(CC) -Wall -O2 -fobjc-arc -DLUA_OBJC_DEVELOPMENT $(filter %.c %.m,$^) -framework Cocoa -o $@
+
+youtube-desktop: build/desktop/Launcher build/AppKit.dylib
+	python3 scripts/release/desktop.py youtube
+
 youtube-app:
 	python3 scripts/release/release.py build --local --app youtube \
 		--version "$(or $(VERSION),1.0.0)" --build-number "$(BUILD_NUMBER)"

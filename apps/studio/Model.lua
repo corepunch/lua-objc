@@ -2,6 +2,7 @@ local Model = require("data.model")
 local PREFIX = "demo/playground/"
 local REQUIRED = { "init.lua", "Model.lua", "Controller.lua" }
 local LIMITS = { fileBytes = 128 * 1024, totalBytes = 1024 * 1024, history = 20 }
+local CHAT = { messages = 200, totalBytes = 256 * 1024, messageBytes = 8 * 1024 }
 
 local function copy(files)
 	local result = {}
@@ -71,7 +72,7 @@ function Workspaces:open(id, seed, saved)
 	if existing then return existing end
 	local row, err = self:create({ id = id, files = copy(saved and saved.files or seed),
 		modelId = saved and saved.modelId or "openrouter/free", revision = 0,
-		history = {}, messages = {}, drafts = {} })
+		history = {}, messages = saved and saved.messages or {}, drafts = {} })
 	assert(row, err)
 	return row
 end
@@ -134,14 +135,61 @@ function Workspace:undo()
 end
 
 function Workspace:message(role, text, details)
-	local message = { id = #self.messages + 1, role = role, text = text }
-	for key, value in pairs(details or {}) do message[key] = value end
+	if role ~= "user" and role ~= "agent" and role ~= "error" then return nil end
+	local function redact(value)
+		value = tostring(value or "")
+		value = value:gsub("sk%-or%-v1[%w_%-]+", "[redacted key]")
+		value = value:gsub("sk%-%w[%w_%-]+", "[redacted key]")
+		value = value:gsub("gh[pousr]_[%w_]+", "[redacted token]")
+		value = value:gsub("github_pat_[%w_]+", "[redacted token]")
+		value = value:gsub("[Bb]earer%s+[%w%._%-]+", "Bearer [redacted token]")
+		value = value:gsub("([Aa][Pp][Ii_%-]?key%s*[:=]%s*)[%w%._%-]+", "%1[redacted]")
+		return value:sub(1, CHAT.messageBytes)
+	end
+	local message = { id = #self.messages + 1, role = role, text = redact(text) }
+	local source = details and details.changes
+	if type(source) == "table" then
+		message.changes = {}
+		for index = 1, math.min(#source, 32) do
+			local change = source[index]
+			if type(change) == "table" and type(change.path) == "string" then
+				table.insert(message.changes, { path = change.path, added = math.max(0, tonumber(change.added) or 0),
+					removed = math.max(0, tonumber(change.removed) or 0) })
+			end
+		end
+	end
+	if details and type(details.recoveryId) == "string" then message.recoveryId = details.recoveryId end
+	if details and (details.previewState == "ready" or details.previewState == "error") then message.previewState = details.previewState end
+	if details and type(details.previewError) == "string" then message.previewError = redact(details.previewError) end
+	if details and type(details.testResult) == "table" then
+		local result = details.testResult
+		if type(result.action) == "string" then
+			message.testResult = { action = redact(result.action):sub(1, 120),
+				success = result.success == true,
+				summary = redact(result.summary):sub(1, 800) }
+		end
+	end
+	if details and details.restored == true then message.restored = true end
+	if details and type(details.conclusion) == "string" then message.conclusion = redact(details.conclusion) end
 	table.insert(self.messages, message)
+	local bytes, first = 0, 1
+	for index = #self.messages, 1, -1 do
+		local itemBytes = #self.messages[index].text
+		for _, change in ipairs(self.messages[index].changes or {}) do itemBytes = itemBytes + #change.path + 24 end
+		if bytes + itemBytes > CHAT.totalBytes or #self.messages - index + 1 > CHAT.messages then first = index + 1; break end
+		bytes = bytes + itemBytes
+	end
+	if first > 1 then
+		for _ = 1, first - 1 do table.remove(self.messages, 1) end
+		for index, item in ipairs(self.messages) do item.id = index end
+	end
+	if self.persistConversation then self.persistConversation(self.messages) end
 	return message
 end
 
 function Workspace:clearConversation()
 	self.messages = {}
+	if self.persistConversation then self.persistConversation(self.messages) end
 end
 
 function Workspace:transcript()

@@ -57,7 +57,7 @@ platform :ios do
     evidence_path = StudioRelease::ROOT.join("build/studio-submission/completion.json")
     evidence = evidence_path.file? ? JSON.parse(evidence_path.read) : {}
     evidence["reviewAccessConfigured"] = !ENV["STUDIO_REVIEW_OPENROUTER_KEY"].to_s.empty?
-    evidence["githubReviewAccessConfigured"] = !ENV["STUDIO_REVIEW_GITHUB_TOKEN"].to_s.empty?
+    evidence["githubReviewInstructionsVerified"] = review.notes.to_s.include?("Sign in with GitHub")
     evidence.delete("reviewAccessBlocker") if evidence["reviewAccessConfigured"]
     evidence["reviewNotesSHA256"] = Digest::SHA256.hexdigest(expected)
     evidence_path.dirname.mkpath

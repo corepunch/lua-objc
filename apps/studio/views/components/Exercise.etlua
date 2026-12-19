@@ -1,0 +1,6 @@
+<% local metrics = { heading = 19, gap = 8, target = 44 } %>
+<VStack spacing="<%= metrics.gap %>" alignment="leading" maxWidth="infinity">
+	<Label text="<%= exercise.title %>" size="<%= metrics.heading %>" weight="semibold" lines="0" />
+	<Label text="<%= exercise.instructions %>" lines="0" maxWidth="infinity" />
+	<Button title="Open <%= exercise.file %>" action="openExercise" systemImage="chevron.left.forwardslash.chevron.right" style="bordered" height="<%= metrics.target %>" />
+</VStack>

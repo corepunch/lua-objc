@@ -15,13 +15,14 @@ local registrationCount = 0
 function account:register(email, _, profile, done)
 	registrationCount = registrationCount + 1
 	local agreement = profile.prefs.videoBrowserAgreement
-	t.assertEqual(agreement.version, "2026-12-10", "registration records the revision displayed in the app")
+	t.assertEqual(agreement.version, "2026-12-17", "registration records the revision displayed in the app")
 	t.expect(agreement.acceptedAt:match("^%d%d%d%d%-%d%d%-%d%dT") ~= nil, "and when it was accepted")
 	self.user = {id = self.user.id, email = email, name = profile.name, anonymous = false}; done(self.user)
 end
 function account:signOut(done) self.user = nil; done(true) end
 function account:anonymous(done) self.user = {id = "guest", anonymous = true}; done(self.user) end
 local backend = require("tests.support.youtube").new({account = account, tables = rows}).backend
+function account:forget() self.user = nil end
 local api = {
 	popular = function(_, done) done({}) end,
 	channels = function(_, _, done) done({}) end,
@@ -30,13 +31,20 @@ local api = {
 	uploadPlaylists = function(_, _, done) done({}) end,
 	withPlaybackDetails = function(_, videos, done) done(videos) end,
 }
-local library = {load = function() return {} end, loadHistory = function() return {} end,
+local library = {accepted = function(self, version) return self.agreement == version end,
+	accept = function(self, version) self.agreement = version end,
+	load = function() return {} end, loadHistory = function() return {} end,
 	save = function() return true end, saveHistory = function() return true end}
 local function shown(tab) return tab.page.request:data({}) end
 local app = Controller.new(api, backend, library)
 app:createWindow()
 local tab = app.tabs[1]
+t.expect(not backend.started and not tab.page and tab.sheets.refs.agree, "first use waits for consent")
+native._invokeAction(tab.sheets.refs.agree)
+t.expect(backend.started and tab.page and not tab.sheets.sheet, "agreement opens the browser")
+t.assertEqual(library.agreement, app.resources.accountAgreementVersion)
 tab.actions.account()
+t.expect(tab.page.refs.deleteAccount ~= nil, "guests can delete their account")
 local content = assert(tab.page.refs.accountPage)
 t.expect(shown(tab).mode == "login" and not tab.window.attachedSheet and not app.settings,
 	"account starts with an inline login page, not Settings or a sheet")
@@ -76,18 +84,16 @@ t.assertEqual(shown(tab).mode, "profile", "successful sign-in displays the accou
 t.assertEqual(account.user.email, "alice@example.com")
 tab.actions.browse()
 app:play({id = "M7lc1UVf-VE", title = "Video", channelId = "UC-example"}, tab)
-local channelOpener
-for _, item in ipairs(tab.window.toolbar.items) do
-	if item.itemIdentifier == "watchLibrary" then channelOpener = item.subitems[1] end
-end
-t.expect(channelOpener and channelOpener.itemIdentifier == "watchChannel", "the channel has a native toolbar action")
-tab.player.actions.subscribe()
+local bar = tab.player.bar
+t.assertEqual(bar.refs.watchChannel.accessibilityLabel, "Open Channel")
+native._invokeAction(bar.refs.watchSubscribe)
+t.assertEqual(bar.refs.watchSubscribe.accessibilityLabel, "Unsubscribe")
 t.assertEqual(rows.subscriptions[1].channelId, "UC-example")
 tab.player.actions.like()
 t.assertEqual(rows["video-ratings"][1].rating, "like")
 tab.player.actions.dislike()
 t.assertEqual(rows["video-ratings"][1].rating, "dislike")
-tab.player.actions.subscribe()
+native._invokeAction(bar.refs.watchSubscribe)
 t.assertEqual(#rows.subscriptions, 0)
 tab.actions.account()
 t.assertEqual(shown(tab).mode, "profile")
@@ -114,5 +120,12 @@ t.assertEqual(account.user.email, "new@example.com", "register submits credentia
 t.expect(shown(tab).mode == "profile" and tab.page.refs.profileName.text == "Visitor",
 	"successful registration shows the display name")
 t.assertEqual(tab.navigation.footer.refs.accountButton.accessibilityLabel, "Visitor", "the sidebar does not show the email")
+tab.app.confirm = function() return false end
+native._invokeAction(tab.page.refs.deleteAccount)
+t.expect(account.user ~= nil, "cancelling keeps the account")
+tab.app.confirm = function() return true end
+native._invokeAction(tab.page.refs.deleteAccount)
+t.expect(not account.user and not backend.accountBusy, "confirmed deletion forgets the session")
+t.expect(not tab.page.refs.deleteAccount and tab.page.refs.retryAccount, "a deleted account leaves the browser disconnected")
 tab.window:close()
 os.exit(t.summary() and 0 or 1)

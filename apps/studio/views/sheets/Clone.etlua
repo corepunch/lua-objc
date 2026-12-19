@@ -1,0 +1,47 @@
+<%
+	local CLONE = { inset = 16, spacing = 12, pathHeight = 160, sourceHeight = 260 }
+%>
+<VStack padding="@sheetInset" spacing="@sheetSpacing" maxWidth="infinity" maxHeight="infinity" alignment="leading">
+	<%- partial("../layouts/SheetResources.etlua") %>
+	<Label text="Clone from GitHub" size="@sheetTitle" weight="bold" />
+	<ScrollView id="cloneScroll" flexGrow="1" maxWidth="infinity" maxHeight="infinity">
+		<VStack spacing="<%= CLONE.spacing %>" maxWidth="infinity" alignment="leading">
+			<Label text="Review a repository branch before creating a separate local project. Downloaded files are inspected as text and are not run during review." color="secondary" lines="0" maxWidth="infinity" />
+			<HStack spacing="<%= CLONE.spacing %>" maxWidth="infinity" alignment="center">
+				<% if githubLogin and githubLogin ~= "" then %><Label text="GitHub account · <%= githubLogin %>" color="secondary" flexGrow="1" /><% else %><Label text="Public repositories work without sign-in. Sign in to clone private repositories." color="secondary" lines="0" flexGrow="1" /><% end %>
+				<Button title="<%= githubLogin and githubLogin ~= '' and 'Switch Account' or 'Sign in' %>" action="signInCloneGitHub" style="plain" disabled="<%= tostring(busy) %>" />
+			</HStack>
+			<% if deviceCode then %><HStack spacing="<%= CLONE.spacing %>" alignment="center"><Label text="GitHub code: <%= deviceCode %>" weight="semibold" /><Link title="Enter code" url="https://github.com/login/device" /></HStack><% end %>
+			<HStack spacing="<%= CLONE.spacing %>" stackedWidth="440" maxWidth="infinity" alignment="center">
+				<TextField id="cloneOwner" text="<%= owner %>" placeholder="Owner or organization" accessibilityLabel="GitHub repository owner" onChange="editCloneOwner" flexGrow="1" />
+				<TextField id="cloneRepository" text="<%= repository %>" placeholder="Repository" accessibilityLabel="GitHub repository name" onChange="editCloneRepository" flexGrow="1" />
+			</HStack>
+			<HStack spacing="<%= CLONE.spacing %>" stackedWidth="440" maxWidth="infinity" alignment="center">
+				<TextField id="cloneBranch" text="<%= branch %>" placeholder="Branch" accessibilityLabel="GitHub branch" onChange="editCloneBranch" flexGrow="1" />
+				<TextField id="cloneProjectName" text="<%= projectName %>" placeholder="Local project name" accessibilityLabel="Local project name" onChange="editCloneProjectName" flexGrow="1" />
+			</HStack>
+			<Label id="cloneStatus" text="<%= message %>" color="secondary" lines="2" maxWidth="infinity" />
+			<% if review then %>
+				<Divider />
+				<Label text="Review · <%= review.branch or branch %> · <%= review.shortId or review.remoteId or "" %>" weight="semibold" lines="1" truncation="middle" />
+				<% if review.summary then %><Label text="<%= review.summary %>" color="secondary" lines="0" maxWidth="infinity" /><% end %>
+				<Label text="Choose each file to inspect its downloaded source. The final confirmation creates a local copy with Git history and runs this reviewed source in Luapp's local preview." color="secondary" lines="0" maxWidth="infinity" />
+				<List id="cloneReviewFiles" data="reviewFiles" onSelect="selectCloneReviewFile" style="plain" header="false" alternatingRows="false" rowHeight="48" height="<%= CLONE.pathHeight %>" maxWidth="infinity">
+					<Column id="path" title="Reviewed files" subtitleKey="detail" />
+				</List>
+				<% if selectedFile then %>
+					<Label text="<%= selectedFile.path %>" weight="semibold" lines="1" truncation="middle" />
+					<% if binary then %><Label text="Binary file. Studio will preserve its bytes without executing it during review." color="secondary" lines="0" maxWidth="infinity" />
+					<% elseif source ~= "" then %><CodeView id="cloneSource" text="<%= source %>" language="<%= language %>" editable="false" wrapMode="true" height="<%= CLONE.sourceHeight %>" maxWidth="infinity" />
+					<% else %><Label text="Empty text file." color="secondary" lines="0" maxWidth="infinity" /><% end %>
+				<% end %>
+			<% end %>
+		</VStack>
+	</ScrollView>
+	<HStack id="cloneActions" spacing="<%= CLONE.spacing %>" maxWidth="infinity" alignment="center">
+		<Button id="reviewClone" title="Review Source" systemImage="doc.text.magnifyingglass" action="reviewClone" style="borderedProminent" disabled="<%= tostring(busy) %>" />
+		<% if review then %><Button id="cloneAndRun" title="Clone and Run…" systemImage="arrow.down.doc" action="confirmClone" style="borderedProminent" disabled="<%= tostring(busy) %>" /><% end %>
+		<Spacer />
+		<% if busy then %><Button title="Cancel" action="cancelClone" /><% else %><Button title="Done" action="closeSheet" /><% end %>
+	</HStack>
+</VStack>

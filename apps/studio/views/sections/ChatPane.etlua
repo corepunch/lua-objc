@@ -18,7 +18,7 @@
 		<HStack paddingHorizontal="<%= CHAT.inset %>" paddingVertical="<%= CHAT.inset - 4 %>" spacing="<%= CHAT.headerSpacing %>" maxWidth="infinity" alignment="center">
 			<%- partial("../components/Avatar.etlua", { size = CHAT.avatar, colors = brand, icon = agent.icon, label = agent.name }) %>
 			<VStack spacing="1" alignment="leading" flexShrink="1">
-				<Label text="<%= agent.name %>" size="<%= CHAT.nameSize %>" weight="semibold" lines="1" />
+				<Label text="Luapp · Lua Editor" size="<%= CHAT.nameSize %>" weight="semibold" lines="1" />
 				<Label text="<%= agent.model %>" size="<%= CHAT.modelSize %>" color="secondary" lines="1" truncation="middle" />
 			</VStack>
 			<Spacer />
@@ -32,20 +32,35 @@
 			</Menu>
 		</HStack>
 		<Divider />
+		<VStack paddingHorizontal="<%= CHAT.inset %>" paddingVertical="10" spacing="4" maxWidth="infinity" alignment="leading">
+			<%- partial("../components/ModeSelector.etlua", {agentMode = agentMode, busy = busy, planReady = planReady}) %>
+		</VStack>
 		<ScrollView id="transcriptScroll" hidden="<%= tostring(mode == "code") %>" flexGrow="1" maxWidth="infinity" maxHeight="infinity">
 			<VStack spacing="0" maxWidth="infinity" alignment="center">
 			<VStack padding="<%= CHAT.inset %>" spacing="<%= CHAT.spacing %>" maxWidth="<%= CHAT.column %>" alignment="leading">
-				<% if #messages == 0 then %>
-				<Label text="Make an app or a game" size="20" weight="semibold" />
-				<Label text="Describe a change, edit the source, or start from a template. Add your OpenRouter key in Settings to use the agent." lines="0" color="secondary" maxWidth="infinity" />
+				<% if exercise then %>
+				<%- partial("../components/Exercise.etlua", {exercise = exercise}) %>
+				<% elseif #messages == 0 then %>
+				<Label text="Learn Lua by editing a project" size="20" weight="semibold" />
+				<Label text="Open Files to edit the source, or ask for a change and review the code before running it. Add your OpenRouter key in Settings to use the agent." lines="0" color="secondary" maxWidth="infinity" />
 				<% end %>
-				<%- partial("../components/Turns.etlua", { messages = messages, agent = agent, brand = brand, metrics = CHAT }) %>
+				<%- partial("../components/Turns.etlua", { messages = messages, agent = agent, brand = brand, metrics = CHAT, busy = busy }) %>
+				<% if pending then %>
+				<%- partial("../components/ProposedChanges.etlua", {changes = pending}) %>
+				<% end %>
 			</VStack>
 			</VStack>
 		</ScrollView>
 		<%- partial("CodePane.etlua", { code = code, shown = mode == "code", busy = busy }) %>
+		<% if progress then %>
+		<%- partial("../components/AgentProgress.etlua", {progress = progress}) %>
+		<% end %>
 		<VStack id="composerPane" hidden="<%= tostring(mode == "code") %>" spacing="0" maxWidth="infinity" alignment="center">
+			<% if pending then %>
+			<%- partial("../components/ReviewActions.etlua", {inset = CHAT.inset}) %>
+			<% else %>
 			<%- partial("../components/Composer.etlua", { suggestions = suggestions, draft = draft, listening = listening, inset = CHAT.inset, column = CHAT.column, busy = busy, attachments = attachments }) %>
+			<% end %>
 		</VStack>
 	</VStack>
 </VStack>

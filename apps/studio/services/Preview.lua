@@ -4,6 +4,10 @@ Preview.__index = Preview
 
 local FRAMEWORK_HOOKS = { _insertSubview = true, _removeSubview = true, _hasLayoutAxis = true }
 
+-- Only the editor may present over the workspace or access its accounts.
+local HOST_ONLY = { Credentials = true, SessionCookies = true, shareFiles = true,
+	presentSheet = true, dismiss = true, importTextFiles = true }
+
 local function evaluate(ns, scope, fn)
 	local oldHook, mask, count = debug.gethook()
 	local ticks = 0
@@ -51,7 +55,7 @@ function Preview:render(files, entry)
 	-- loads (ui.xml reconciling a retained template) also need the few
 	-- private hooks they call.
 	for key, value in pairs(self.ns) do
-		if (key:sub(1, 1) ~= "_" or FRAMEWORK_HOOKS[key]) and key ~= "Credentials" and key ~= "shareFiles" then ns[key] = value end
+		if (key:sub(1, 1) ~= "_" or FRAMEWORK_HOOKS[key]) and not HOST_ONLY[key] then ns[key] = value end
 	end
 	if self.localStorage then ns.LocalStorage = self.localStorage end
 	ns.Window = function(config)
@@ -71,9 +75,12 @@ function Preview:render(files, entry)
 	local reader = { _readFile = read }
 	env.io = { stderr = { write = function() end } }
 	env.os = { time = os.time, date = os.date, difftime = os.difftime, clock = os.clock }
-	env.load = function(source, name, mode, scope) return load(source, name, "t", scope or env) end
-	env.loadstring = function(source, name) return load(source, name, "t", env) end
-	env.setfenv = function(fn, scope)
+	-- etlua compiles editable templates. Keep its compiler hooks local to
+	-- the parser and XML renderer instead of exporting them to project modules.
+	local compiler = setmetatable({}, { __index = env })
+	compiler._G = compiler
+	compiler.load = function(source, name, mode, scope) return load(source, name, "t", scope or env) end
+	compiler.setfenv = function(fn, scope)
 		for index = 1, math.huge do
 			local name = debug.getupvalue(fn, index)
 			if not name then break end
@@ -104,7 +111,8 @@ function Preview:render(files, entry)
 			source = read(path)
 		end
 		loaded[name] = true
-		local chunk = assert(load(source, "@" .. path, "t", env))
+		local compilesTemplates = name == "etlua" or name == "ui.xml" or name == "ui.component"
+		local chunk = assert(load(source, "@" .. path, "t", compilesTemplates and compiler or env))
 		local result = chunk()
 		loaded[name] = result == nil and true or result
 		return loaded[name]

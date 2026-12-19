@@ -92,7 +92,10 @@ static CGFloat view_padding_horizontal(UIView *view) {
 static CGFloat view_padding_edge(UIView *view, BOOL left) {
 	BOOL rtl = view.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
 	NSNumber *value = objc_getAssociatedObject(view, left != rtl ? &kPaddingLeadingKey : &kPaddingTrailingKey);
-	return value ? value.doubleValue : view_padding_horizontal(view);
+	CGFloat declared = value ? value.doubleValue : view_padding_horizontal(view);
+	if ([view.safeAreaPadding isEqualToString:@"all"] || [view.safeAreaPadding isEqualToString:@"horizontal"])
+		declared += left ? view.safeAreaInsets.left : view.safeAreaInsets.right;
+	return declared;
 }
 
 static CGFloat view_padding_vertical(UIView *view) {
@@ -103,15 +106,18 @@ static CGFloat view_padding_vertical(UIView *view) {
 static CGFloat view_padding_top(UIView *view) {
 	NSNumber *value = objc_getAssociatedObject(view, &kPaddingTopKey);
 	CGFloat declared = value ? value.doubleValue : view_padding_vertical(view);
-	return declared + [objc_getAssociatedObject(view, &kHostSafeAreaTopKey) doubleValue]
-		+ ([view.safeAreaPadding isEqualToString:@"top"] ? view.safeAreaInsets.top : 0);
+	CGFloat hosted = [objc_getAssociatedObject(view, &kHostSafeAreaTopKey) doubleValue];
+	CGFloat safe = ([view.safeAreaPadding isEqualToString:@"top"] || [view.safeAreaPadding isEqualToString:@"all"])
+		? view.safeAreaInsets.top : 0;
+	return declared + MAX(hosted, safe);
 }
 
 static CGFloat view_padding_bottom(UIView *view) {
 	NSNumber *value = objc_getAssociatedObject(view, &kPaddingBottomKey);
 	CGFloat declared = value ? value.doubleValue : view_padding_vertical(view);
 	CGFloat hosted = [objc_getAssociatedObject(view, &kHostSafeAreaBottomKey) doubleValue];
-	CGFloat safe = [view.safeAreaPadding isEqualToString:@"bottom"] ? view.safeAreaInsets.bottom : 0;
+	CGFloat safe = ([view.safeAreaPadding isEqualToString:@"bottom"] || [view.safeAreaPadding isEqualToString:@"all"])
+		? view.safeAreaInsets.bottom : 0;
 	return declared + MAX(hosted, safe);
 }
 

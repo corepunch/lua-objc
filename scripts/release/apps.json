@@ -3,9 +3,13 @@
     "app": "youtube",
     "product": "VideoBrowser",
     "platform": "macos",
-    "channels": ["github"],
+    "channels": ["github", "appStore"],
     "plist": "apps/youtube/Info.plist",
     "assets": "apps/youtube/assets/AppIcon.icon",
+    "entitlements": "apps/youtube/AppStore.entitlements",
+    "profileSecret": "YOUTUBE_APPSTORE_PROFILE",
+    "certificateSecret": "APPSTORE_CERTIFICATE_P12",
+    "certificatePasswordSecret": "APPSTORE_CERTIFICATE_PASSWORD",
     "resources": {"youtube-api-key": {"env": "YOUTUBE_API_KEY"}}
   },
   {

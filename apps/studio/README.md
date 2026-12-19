@@ -11,12 +11,14 @@ Use Publish to GitHub from the iPhone project menu or Git panel on iPad. After c
 
 Studio supports portrait and landscape on both devices. On iPad, use the preview device menu to rotate the running project independently of the workspace.
 
-On iPhone the project itself fills the screen, running as it will
-ship, and Studio is the capsule in its tab bar, where Music keeps its player.
-The capsule says what the agent last did; a tap unfolds the conversation as a
-sheet with the project still live beneath, and Code pushes the editor over the
-transcript. The project menu in the sheet gathers the project, Run, Undo, Commit,
-Share, GitHub, New Project, Delete Project and Settings. Run it in the iPhone
+On iPhone, the running project occupies at most four fifths of the safe
+workspace. The remaining area keeps the Lua editor label, project name,
+All Projects, Code, Run and chat accessible in either orientation. Tap chat
+to open the conversation. On iPad the editor and project share the window
+side by side. Starter App and Habit Tracker offer an offline exercise that
+opens the matching source file while the example still matches the lesson.
+
+Run it in the iPhone
 Simulator with the streaming host:
 
 ```sh
@@ -65,7 +67,13 @@ actions. The optional assistant starts with `openrouter/free` and
 requires a user-supplied key; provider charges may apply for other models. Before
 enabling it, Settings explains that messages, selected attachments, and source
 requested by the agent are sent to OpenRouter and its model provider. Send starts
-a real tool loop, Stop cancels it, and changed-file cards describe actual edits.
+a real tool loop, Stop cancels it, and each set of proposed edits pauses the tool loop.
+Review the diff, then choose Apply and Run to save and test it or Discard
+to cancel the turn. Further edits require a fresh decision.
+Choose Chat for read-only discussion, Plan for a read-only implementation plan,
+or Build for proposed source changes. Chat and Plan cannot edit files or reload
+the preview; switch to Build to implement a plan. Build changes still require
+Apply and Run before source is saved or the app is reloaded.
 The agent can read a bundled reference for the actual control, model and template APIs.
 Its `testAction` tool runs a named controller action in the current preview and returns
 bounded plain data, so it can check input, creation, filters and toggles after rendering.
@@ -77,7 +85,16 @@ a working preview from a failed reload that kept the previous preview. Provider
 failures retain completed conversation context for a manual retry and explain
 when to check the key, wait for a rate limit, or choose another model. Studio
 does not automatically retry or switch to a paid model.
-New Conversation clears the in-memory conversation. Dictation uses Apple's Speech
+Each project's human-readable conversation and bounded text context persist on
+the device when you switch projects or reopen Luapp. They stay in an ignored
+`.lua-objc/` folder and are excluded from Git history and source exports. Attachments,
+tool calls and raw tool responses are not stored in the conversation. Reopen context
+contains up to 24 recent user and assistant messages (24 KB); the assistant does not
+resume a paused tool call, and mode selection returns to Build on reopen. New Conversation clears that project's transcript and model context while
+leaving its source and undo history intact. An Undo button on a saved change card
+restores only the files changed by that edit; it refuses if one of those files has
+changed since and keeps any unsaved editor draft. Card recovery is kept for the most
+recent 20 assistant edits. Dictation uses Apple's Speech
 service on demand; the attachment button accepts up to four UTF-8 text files,
 128 KB each, as context. Neither sends anything until Send is pressed.
 
@@ -85,7 +102,12 @@ Share and Export use the native share sheet to save a source ZIP. The ZIP includ
 source, the manifest, a build README and app icon; it excludes runtime data, Git, settings and
 credentials. Export rewrites the preview namespace to the real `apps/<project>` folder so
 the source can run in a lua-objc checkout on Mac. Signing a standalone iPhone app requires a Mac and Apple signing
-tools. There is no in-app cloud build or App Store deployment service.
+tools. On a Mac with a lua-objc checkout, build the export into an unsigned iOS app bundle with
+`make luapp-build SOURCE=/path/to/Project.zip`; an extracted, checked-out project folder also
+works. The default destination is `build/luapp/<app-id>.app` using the iPhoneOS SDK; set `OUT`
+for another new destination. The build uses the project name, bundle identifier, source and app
+icon. It does not sign, install, or submit the app. A phone cannot run Xcode locally; it can share
+the ZIP to a Mac for this build. There is no in-app cloud build or App Store deployment service.
 
 Run/reload, preview appearance, fit/75% zoom, preview focus, project icons,
 Templates, Examples and Settings are functional. Plugins lists the host's included
@@ -151,8 +173,8 @@ the Studio-only target remains independent of those dependencies.
 
 [Luapp: AI App Builder](https://appstoreconnect.apple.com/apps/6831704812/distribution)
 has app ID `6831704812` and bundle ID `org.luaobjc.studio`.
-Version 1.0.0 build 5 was submitted on December 5, 2026 for
-iPhone and iPad with automatic release after approval. Use the universal
+Version 1.0.0 build 7 replaced build 6 in App Review on December 13, 2026
+for iPhone and iPad with automatic release after approval. Use the universal
 `ios` record in `scripts/release/apps.json` and the `corepunch` profile in
 `asc`. Check the live review state before making further changes.
 
@@ -238,15 +260,11 @@ not linked, all for app functionality without tracking. Fastlane's privacy actio
 session; this update used the existing signed-in browser because Fastlane had no
 saved web session.
 
-Private review access is supplied to Fastlane through
-`STUDIO_REVIEW_OPENROUTER_KEY` and `STUDIO_REVIEW_GITHUB_TOKEN`, with the owner's
-explicit approval. Desktop GitHub verification also reads
-`STUDIO_REVIEW_GITHUB_TOKEN` from the environment, with no Keychain fallback or
-password dialog. Set it in the environment before running the helper; never
-commit its value. The restricted review token expires December 6, 2026, and
-grants Contents read/write access only to the private verification repository.
-Both credentials are appended to Apple's private review notes in memory,
-never committed to the repository.
+Private assistant review access uses `STUDIO_REVIEW_OPENROUTER_KEY` with
+the owner's explicit approval. Fastlane appends it to the private review
+notes in memory. Desktop GitHub verification reads
+`STUDIO_REVIEW_GITHUB_TOKEN` from the environment. Keep that credential
+out of the notes. Neither credential belongs in the repository.
 Keep command output redacted whenever supplying it. The uncommitted evidence in
 `build/studio-submission/completion.json` contains publication hashes and boolean
 checks only. `studio_readiness` compares the attached build and screenshot
@@ -277,7 +295,8 @@ workspace by the iPad build.
 The bundled Habit Tracker is copied into `Documents/HabitTracker/` on first
 launch. Source, the Code pane, and Git all use this folder. The preview maps
 these files to its isolated `demo/playground/` module namespace. Habit data
-persists locally in `data/`; Studio preferences live in `settings.json`.
+persists locally in `data/`; Studio preferences live in `settings.json`. Assistant
+conversation and change-recovery data stay in the ignored `.lua-objc/` folder.
 Native capabilities still require a host build.
 
 The preview uses a child view controller with compact/phone traits, fitted into
@@ -301,16 +320,41 @@ commit history are pushed with libgit2 over HTTPS, without a Git executable.
 View Project on GitHub opens that branch on the actual remote. Credentials, local app data and
 Studio settings are excluded. Commit identities are included in history.
 
-Push runs off the UI thread, captures the current commit, and never forces an
-update. If GitHub contains unrelated or newer commits, the push is rejected;
-choose an empty repository or reconcile the histories outside Studio. This
-release publishes local projects; it does not clone, fetch or merge remote work.
-Removing a token disables future requests and leaves the remote content intact.
+Fetch downloads one selected branch into its remote-tracking ref without changing
+the open project. Review shows the source file changes and validates the remote
+manifest and templates before Apply and Run. That explicit confirmation requires
+a clean saved workspace and a fast-forward relationship; Studio then reloads the
+workspace and runs the approved source in its local preview. For divergent
+histories, Merge Review shows the common base and both sides of each overlapping
+file. Nonconflicting changes are combined automatically; each conflict needs an
+explicit local, GitHub, deletion, or manual-text choice. Studio validates the full
+result before the separate Commit Merge and Run confirmation. The merge commit
+has both histories as parents and is never pushed automatically. To inspect the
+remote version separately, create a local branch from the reviewed remote tip.
+Push targets the checked-out branch and never forces an update. Studio rejects
+repositories with paths outside its validated project source and bundled icons,
+and credentials are passed only to an HTTPS `github.com` origin. Local app data,
+settings, conversations, and credentials stay outside Git. Removing a token
+disables future requests and leaves remote content intact.
+
+From All Projects, Clone from GitHub reviews a branch even when this device has
+no local projects. Review downloads into an unregistered temporary repository,
+shows the literal project manifest and validated source bytes, and never runs the
+downloaded code. Clone and Run is a separate confirmation. Studio fetches the
+same pinned commit into a fresh local project, preserves its commit history and
+origin remote, and adds it to the project catalog only after the checked-out
+workspace opens successfully. It then loads that approved revision in the local
+preview. Duplicate project names are rejected.
 
 `make studio-test` covers GitHub account/target validation, cancellation, commit
 authorship and publishing orchestration with injected transports.
 `./lua-objc --test tests/git_remote.test.lua` exercises actual asynchronous
 libgit2 pushes to a local bare repository and rejects conflicting history.
+`./lua-objc --test tests/git_merge.test.lua` covers three-way preview,
+per-path conflict resolution, stale and dirty guards, and two-parent commits.
+`./lua-objc --test tests/studio_git_e2e.test.lua` covers clone review and approval,
+reopening a cloned project, automatic and overlapping merge changes, and pushing
+the resulting merge to a local bare remote.
 
 ## Git
 
@@ -329,9 +373,22 @@ Commit records saved changes, including removed source files, and shows the
 short id or "No changes to commit" in the status line. No Git executable or
 network connection is required.
 
+Accepting an assistant edit first records the saved source as a checkpoint,
+then persists the proposed files. Source Control can inspect and restore a
+checkpoint; restore writes a new commit so later history remains available.
+Local branch changes require a clean saved workspace. Remote GitHub changes are
+fetched into a tracking ref, validated as literal manifest data and bounded Lua/
+etlua source, and shown with their changed source before confirmation. Fast-forward
+updates apply the pinned commit. Divergent histories use a read-only three-way
+preview; the service checks the complete proposed project before the native layer
+creates a two-parent commit. Studio rejects settings, runtime data, conversations,
+credentials, unsupported files, symlinks, and private paths from remote input and
+from pushes.
+
 There is no binary asset importer, in-app signing service,
 or continuous voice conversation. Source export and system dictation are available. Preview Lua
-uses separate globals and a module cache, with an initial-render instruction
+uses separate globals and a module cache. Only the editor presents sheets,
+and the template compiler keeps its Lua loading hooks private. Preview has an initial-render instruction
 budget; this is a development environment, not a security boundary for hostile
 code. It shares the host's native runtime.
 

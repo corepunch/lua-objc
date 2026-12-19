@@ -14,6 +14,7 @@ import zipfile
 from unittest.mock import patch
 
 from credentials import required_secrets
+import desktop
 from adventure_arena import ORIGINAL_BOOKS, prepare_workspace
 from release import apps, build, build_number, bundle_macos, bundle_resources, compile_command, main, publish, release_version, store_package
 from bundle import copy_tree, main as bundle_app
@@ -120,6 +121,59 @@ class SigningTests(unittest.TestCase):
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_desktop_launcher_uses_the_checkout_and_finder_configuration(self):
+        record = next(record for record in apps() if record['app'] == 'youtube')
+        info = plistlib.loads(Path(record['plist']).read_bytes())
+        with tempfile.TemporaryDirectory() as directory:
+            bundle = Path(directory) / 'fixture'
+            with patch.dict(os.environ, {'YOUTUBE_API_KEY': 'fixture-key'}), \
+                    patch('desktop.shutil.copy2') as copy, patch('desktop.compile_assets', return_value={}), \
+                    patch('desktop.run') as run:
+                desktop.assemble(record, bundle, info)
+            actual = plistlib.loads((bundle / 'Contents/Info.plist').read_bytes())
+            self.assertEqual(actual['CFBundleIdentifier'], info['CFBundleIdentifier'])
+            self.assertEqual(actual['LuaObjCEntry'], info['LuaObjCEntry'])
+            self.assertEqual(actual['LuaObjCWorkspace'], str(desktop.ROOT))
+            self.assertEqual(actual['LuaObjCEnvironment'], {'YOUTUBE_API_KEY': 'youtube-api-key'})
+            self.assertNotIn('fixture-key', str(actual))
+            resources = bundle / 'Contents/Resources'
+            self.assertEqual(list(resources.iterdir()), [resources / 'youtube-api-key'])
+            self.assertEqual((resources / 'youtube-api-key').read_text(), 'fixture-key')
+            copy.assert_called_once_with(desktop.ROOT / 'build/desktop/Launcher', bundle / 'Contents/MacOS/VideoBrowser')
+            self.assertEqual(run.call_args.args[1], '--verify')
+            self.assertNotIn('LuaObjCWorkspace', info)
+
+    def test_desktop_launcher_protects_other_apps_and_failed_installs(self):
+        record = next(record for record in apps() if record['app'] == 'youtube')
+        info = plistlib.loads(Path(record['plist']).read_bytes())
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / 'Video Browser.app'
+            plist = target / 'Contents/Info.plist'
+            plist.parent.mkdir(parents=True)
+            plist.write_bytes(plistlib.dumps({'CFBundleIdentifier': 'unrelated'}))
+            with self.assertRaisesRegex(ValueError, 'Another app'):
+                desktop.install(record, Path(directory))
+            plist.write_bytes(plistlib.dumps(info))
+            with patch('desktop.run'), patch('desktop.subprocess.check_output', return_value=b'Signature=adhoc'), \
+                    patch('desktop.subprocess.run') as process, patch('desktop.assemble', side_effect=ValueError('failed')):
+                process.return_value.returncode = 0
+                with self.assertRaisesRegex(ValueError, 'Quit'):
+                    desktop.install(record, Path(directory))
+                process.return_value.returncode = 1
+                with self.assertRaisesRegex(ValueError, 'failed'):
+                    desktop.install(record, Path(directory))
+            self.assertEqual(plistlib.loads(plist.read_bytes()), info)
+            self.assertEqual(list(Path(directory).iterdir()), [target])
+
+    def test_video_browser_mac_store_sandbox(self):
+        record = next(record for record in apps() if record['app'] == 'youtube')
+        self.assertIn('appStore', record['channels'])
+        self.assertEqual(record['platform'], 'macos')
+        self.assertEqual(plistlib.loads(Path(record['entitlements']).read_bytes()), {
+            'com.apple.security.app-sandbox': True,
+            'com.apple.security.network.client': True,
+        })
+
     def test_video_browser_build_embeds_public_key(self):
         record = next(record for record in apps() if record['app'] == 'youtube')
         with tempfile.TemporaryDirectory() as directory:

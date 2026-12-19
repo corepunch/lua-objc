@@ -1,10 +1,5 @@
--- Lua Studio on a phone. The project fills the screen and Studio is the
--- capsule in its tab bar (floating above a project without one), which
--- unfolds the conversation as a sheet with the running project visible
--- beneath; the code is pushed in that sheet. This controller coordinates
--- those presentations over the root controller's session, agent and
--- preview. It computes no data of its own: the capsule reads the
--- conversation, the sheet renders the same chat presentation as the iPad.
+-- The project and editor controls share the window. The chat and code
+-- sheets use the same session and assistant as the iPad workspace.
 local xml = require("ui.xml")
 local Template = require("ui.template")
 local DataModel = require("data.model")
@@ -27,8 +22,7 @@ end
 function Phone:windowConfig()
 	local ns = self.ns
 	local config, refs = xml.renderFile(VIEWS .. "layouts/Phone.etlua", {}, ns)
-	self.stage, self.chrome = refs.stage, refs.chrome
-	self.capsule = Template.new(refs.chrome, VIEWS .. "sections/Capsule.etlua", ns)
+	self.workspace = Template.new(refs.workspace, VIEWS .. "sections/PhoneWorkspace.etlua", ns)
 	self:render()
 	return config
 end
@@ -42,12 +36,18 @@ function Phone:capsuleData()
 	local root = self.root
 	local data = Capsule.status({
 		messages = root.model and root.model.messages or {},
-		busy = self:busy(),
+		busy = self:busy(), pending = root.chat.agent and root.chat.agent.pending,
+		progress = root.chat.agent and root.chat.agent.progress,
 		project = root.activeProject,
 		modelId = root.model and root.model.modelId,
 		previewError = root.preview and root.preview.lastError,
 	})
+	if root.activeProject and root.model.messages and #root.model.messages == 0 and not data.failed then
+		local exercise = Code.exercise(root.activeProject.id, root.model.files)
+		if exercise then data.title, data.detail = "Exercise and chat", exercise.title end
+	end
 	data.tint, data.actions = Theme.tint, root.actions
+	data.projectTitle = root.activeProject and root.activeProject.title or ""
 	return data
 end
 
@@ -74,30 +74,15 @@ end
 
 function Phone:render()
 	local root = self.root
-	if self.capsule and root.model then self.capsule:update(self:capsuleData()) end
+	if self.workspace then
+		local _, refs = self.workspace:update(root.model and self:capsuleData() or root:workspaceData())
+		if refs.stage then root:showPreview(refs.stage) end
+	end
 	if self:conversationOpen() and root.model then
 		local _, refs = self.conversation:update(self:conversationData())
 		self.conversationRefs = refs
 	end
 	if self.editor and not self.editor.closed and root.model then self.editor:update(self:editorData()) end
-	if self.stage then
-		if root.model then
-			if self.welcome then self.stage.accessory = self.chrome end
-			self.welcome = nil
-			root:showPreview(self.stage)
-		else
-			if not self.welcome or self.welcomeStatus ~= root.status or self.welcomeProjects ~= root.projects then
-				self.stage.accessory = nil
-				self.welcomeStatus = root.status
-				local data = root:workspaceData()
-				self.welcomeProjects = root.projects
-				local view = xml.renderFile(VIEWS .. "layouts/PhoneProjects.etlua", data, self.ns)
-				self.welcome = self.ns.HostingController(view)
-				self.stage.content = self.welcome
-				root.renderedPreviewContent = self.welcome
-			end
-		end
-	end
 end
 
 function Phone:showLatestTurn()

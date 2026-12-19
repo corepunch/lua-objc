@@ -272,6 +272,7 @@ function WebPage.install(ns, bridge, applyLayout)
 	--- @prop allowsElementFullscreen boolean optional. Allows a page to enter fullscreen using WebKit.
 	--- @prop allowsMagnification boolean optional. Pinch to magnify (macOS).
 	--- @prop allowsMediaAutoplay boolean optional. Allows a page to start media without a gesture inside the view.
+	--- @prop opensLinksExternally boolean optional. Opens clicked top-level web links and user-initiated popups through the system.
 	--- @prop suspendsMediaWhenHidden boolean optional. Suspends media while the macOS page, tab or window is hidden, not merely inactive or covered.
 	--- @prop contentBackground string optional. `hidden` shows the window's background behind the page.
 	--- @example <WebView page="page" />
@@ -284,7 +285,7 @@ function WebPage.install(ns, bridge, applyLayout)
 		local view = bridge._webView(url, function(event, value)
 			local target = weakPage[1]
 			if target then target:_nativeEvent(event, value) end
-		end, props.allowsMediaAutoplay == true, props.allowsElementFullscreen == true)
+		end, props.allowsMediaAutoplay == true, props.allowsElementFullscreen == true, props.opensLinksExternally == true)
 		view.allowsBackForwardNavigationGestures = props.allowsBackForwardNavigation ~= false
 		if ns.platform == "AppKit" and props.suspendsMediaWhenHidden then view.suspendsMediaWhenHidden = true end
 		if props.allowsMagnification ~= nil then

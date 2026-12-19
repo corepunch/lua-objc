@@ -21,4 +21,8 @@ end
 function Library:loadHistory() return self:load(HISTORY) end
 function Library:saveHistory(rows) return self:save(rows, HISTORY) end
 
+local AGREEMENT = "video-browser/agreement.json"
+function Library:accepted(version) return self:load(AGREEMENT).version == version end
+function Library:accept(version) return self:save({version = version}, AGREEMENT) end
+
 return Library

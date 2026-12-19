@@ -47,12 +47,13 @@ root.versions = {
 	record = function(_, message) table.insert(recorded, message); return "0123456789" end,
 	log = function() return { { id = "0123456789", shortId = "0123456", summary = "Update project", time = os.time() } } end,
 }
+root.sourceControl:bind(root.versions, root.session)
 root.actions.showPanel_git()
 t.expect(root.refs.history ~= nil and root.refs.commitButton ~= nil, "Source Control shows the history and commits")
 root.actions.editCommitMessage("Add a tab")
 root.actions.commitProject()
 t.assertEqual(recorded[1], "Add a tab", "the typed message is committed")
-t.assertEqual(root.refs.gitStatus.text, "Committed 0123456", "the status line reports the commit")
+t.assertEqual(root.refs.gitStatus.text, "Checkpoint 0123456", "the status line reports the checkpoint")
 t.assertEqual(root.refs.commitMessage.text, "", "a commit clears the message")
 root.actions.commitProject()
 t.assertEqual(recorded[2], "Update project", "an empty field commits with the default message")
@@ -64,4 +65,21 @@ t.expect(root.actions["selectProjectIcon_rocket-sketch"] ~= nil, "project icons 
 root.actions.showPanel_preview()
 t.expect(root.refs.preview ~= nil and root.refs.history == nil, "the preview comes back to the column")
 
+root.activeProject = root.projects[1]
+assert(root.session:apply({{path = "demo/playground/Model.lua", content = "return function(self) return self.value + 1 end"}}))
+root:render()
+t.expect(root.workspace.description.source:find('action="openExercise"', 1, true), "the counter exercise needs no agent or API key")
+root.actions.openExercise()
+t.expect(root.refs.preview and not root.refs.codePane.hidden, "the exercise opens source beside the running result")
+t.assertEqual(root.selectedFile, "Model.lua", "the exercise selects the correct file")
+root.actions.editSource("return function(self) return self.value + 2 end")
+assert(root.actions.saveSource())
+root.actions.showChat()
+t.expect(not root.workspace.description.source:find('action="openExercise"', 1, true), "the exercise retires once its example changes")
+root.chat.session = root.session
+root.chat.agent.pending = {changes = {{path = "Model.lua", lines = {"+ return 42"}}}}
+root.chat.agent.busy = true
+root:render()
+t.expect(root.refs.proposedChanges and root.refs.reviewActions and not root.refs.composer,
+	"proposed source replaces the iPad composer until the user decides")
 os.exit(t.summary() and 0 or 1)

@@ -12,6 +12,7 @@ local Shorts = require("apps.youtube.services.Shorts")
 local ChannelUploads = require("apps.youtube.services.ChannelUploads")
 local Subscriptions = require("apps.youtube.services.Subscriptions")
 local Recommendations = require("apps.youtube.services.Recommendations")
+local DeleteAccount = require("apps.youtube.services.DeleteAccount")
 local AccountRows = require("apps.youtube.services.AccountRows")
 local LocalLibrary = require("apps.youtube.flows.LocalLibrary")
 local Marks = require("apps.youtube.models.VideoMarks")
@@ -86,6 +87,7 @@ function Controller.new(api, backend, library)
 		channelURL = YouTube.channelURL,
 		account = function() return self.sync end,
 		reloadAccount = function() self:reloadAccount() end,
+		deleteAccount = function() DeleteAccount(backend, ns.json_parse) end,
 		openSettings = function() self:openSettings() end,
 		openPolicy = function() self:openAccountPolicy() end,
 		agreementVersion = resources.accountAgreementVersion,
@@ -203,7 +205,7 @@ function Controller:refreshPages()
 	for _, tab in ipairs(self.tabs) do tab:refresh() end
 end
 
--- The account's rows changed in the store: the pages and the watch toolbars
+-- The account's rows changed in the store: the pages and the watch controls
 -- that show them are drawn again.
 function Controller:libraryChanged()
 	for _, tab in ipairs(self.tabs) do tab:libraryChanged() end
@@ -309,7 +311,9 @@ function Controller:newTab(source, query)
 	ns.Scope.withScope(tab.scope, function()
 		tab:attach(ns.Window(tab:configuration()))
 		tab.navigation:updateAccount(accountProfile(self.account.user))
-		if query and query ~= "" then tab:show("search", {query = query}) else tab:show(self.manifest.startup) end
+		if self.agreed then
+			if query and query ~= "" then tab:show("search", {query = query}) else tab:show(self.manifest.startup) end
+		end
 	end)
 	table.insert(self.tabs, tab)
 	if source then source.window:addTabbedWindow(tab.window) end
@@ -334,10 +338,28 @@ function Controller:play(video, tab, queue)
 end
 
 function Controller:createWindow()
-	self:installCommands()
-	LocalLibrary({app = self.services}):prune()
+	local documents, version = self.services.documents, self.resources.accountAgreementVersion
 	local tab = self:newTab()
-	self.backend:start(function() self:accountChanged() end)
+	local function start()
+		self.agreed = true
+		self:installCommands()
+		LocalLibrary({app = self.services}):prune()
+		ns.Scope.withScope(tab.scope, function() tab:show(self.manifest.startup) end)
+		self.backend:start(function() self:accountChanged() end)
+	end
+	-- No guest session or request to YouTube before the person agrees.
+	if documents:accepted(version) then
+		start()
+	else
+		tab.sheets:present("Agreement", {}, {
+			cancel = function() tab.sheets:dismiss(); tab.window:close() end,
+			confirm = function()
+				documents:accept(version)
+				tab.sheets:dismiss()
+				start()
+			end,
+		})
+	end
 	return tab.window
 end
 

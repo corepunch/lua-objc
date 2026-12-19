@@ -23,7 +23,7 @@
 	<VStack spacing="<%= metrics.turnSpacing %>" flexGrow="1" flexShrink="1" alignment="leading">
 		<Label text="<%= message.text %>" size="<%= metrics.bodySize %>" lines="0" maxWidth="infinity" />
 		<% if message.changes then %>
-		<%- partial("ChangeCard.etlua", { changes = message.changes, summary = message.summary }) %>
+			<%- partial("ChangeCard.etlua", { changes = message.changes, summary = message.summary, recoveryId = message.recoveryId }) %>
 		<% end %>
 		<% if message.conclusion then %>
 		<Label text="<%= message.conclusion %>" size="<%= metrics.bodySize %>" lines="0" maxWidth="infinity" />
@@ -31,7 +31,17 @@
 		<% if message.previewState == "ready" then %>
 		<Label text="Preview updated" systemImage="checkmark.circle.fill" iconSize="<%= metrics.captionSize %>" size="<%= metrics.captionSize %>" color="secondary" />
 		<% elseif message.previewState == "error" then %>
-		<Label text="Preview failed. Last working version kept." systemImage="exclamationmark.triangle.fill" iconSize="<%= metrics.captionSize %>" size="<%= metrics.captionSize %>" color="systemOrange" lines="0" maxWidth="infinity" />
+		<VStack spacing="6" maxWidth="infinity" alignment="leading">
+			<Label text="Preview failed. Last working version kept." systemImage="exclamationmark.triangle.fill" iconSize="<%= metrics.captionSize %>" size="<%= metrics.captionSize %>" color="systemOrange" lines="0" maxWidth="infinity" />
+			<% if message.previewError and message.previewError ~= "" then %><Label text="<%= message.previewError %>" size="<%= metrics.captionSize %>" color="secondary" lines="0" maxWidth="infinity" /><% end %>
+			<Button title="Ask for a fix" systemImage="wand.and.stars" action="prepareFix_<%= message.id %>" disabled="<%= tostring(busy == true) %>" style="glass" />
+		</VStack>
+		<% end %>
+		<% if message.testResult then %>
+		<VStack spacing="4" maxWidth="infinity" alignment="leading">
+			<Label text="Tested action · <%= message.testResult.action or 'preview interaction' %>" weight="semibold" lines="0" maxWidth="infinity" />
+			<Label text="<%= message.testResult.summary or (message.testResult.success and 'Passed' or 'Failed') %>" color="<%= message.testResult.success and 'systemGreen' or 'systemOrange' %>" lines="0" maxWidth="infinity" />
+		</VStack>
 		<% end %>
 	</VStack>
 </HStack>

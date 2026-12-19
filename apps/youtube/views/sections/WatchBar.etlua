@@ -1,0 +1,56 @@
+<% local hasChannel = channelId and channelId ~= "" %>
+<HStack alignment="center" spacing="@contentPadding" maxWidth="infinity">
+	<VStack alignment="leading" spacing="@metadataSpacing" flexGrow="1" flexBasis="0" maxWidth="infinity">
+		<Label id="videoTitle" text="<%= title %>" weight="semibold" size="@watchTitleSize" lines="0" maxWidth="infinity" />
+		<% if channel and channel ~= "" and hasChannel then %>
+		<Button id="videoChannel" style="plain" pointerStyle="link" action="channel" accessibilityLabel="<%= channel %>" help="Open Channel">
+			<Label text="<%= channel %>" color="accent" lines="1" truncation="tail" />
+		</Button>
+		<% elseif channel and channel ~= "" then %>
+		<Label id="videoChannel" text="<%= channel %>" color="secondary" lines="1" truncation="tail" maxWidth="infinity" />
+		<% end %>
+	</VStack>
+	<HStack alignment="center" spacing="@cardSpacing">
+		<GlassEffect cornerRadius="@watchActionRadius">
+			<HStack alignment="center" spacing="0">
+				<% if hasChannel then %>
+				<Button id="watchChannel" style="plain" action="channel" systemImage="person.crop.circle"
+					accessibilityLabel="Open Channel" help="Open Channel" symbolSize="@watchActionSymbol"
+					width="@watchActionSize" height="@watchActionSize" />
+				<% local subscription = subscribed and 'Unsubscribe' or 'Subscribe' %>
+				<Button id="watchSubscribe" style="plain" action="subscribe" disabled="<%= libraryDisabled %>"
+					systemImage="<%= subscribed and 'bell.fill' or 'bell.badge' %>" symbolSize="@watchActionSymbol"
+					accessibilityLabel="<%= subscription %>" help="<%= subscription %>" width="@watchActionSize" height="@watchActionSize" />
+				<% end %>
+				<Menu id="watchSave" systemImage="text.badge.plus" accessibilityLabel="Add to Playlist" help="Add to Playlist"
+					symbolSize="@watchActionSymbol" width="@watchActionSize" height="@watchActionSize" disabled="<%= libraryDisabled %>">
+					<MenuItem title="Watch Later" checked="<%= watchLaterSaved %>" action="watchLater" />
+					<% for _, playlist in ipairs(savePlaylists) do %>
+					<MenuItem title="<%= playlist.name %>" checked="<%= playlist.saved %>" action="save-to-<%= playlist.id %>" />
+					<% end %>
+					<Separator />
+					<MenuItem title="New Playlist…" systemImage="plus" action="newVideoPlaylist" />
+				</Menu>
+			</HStack>
+		</GlassEffect>
+		<GlassEffect cornerRadius="@watchActionRadius">
+			<HStack alignment="center" spacing="0">
+				<% for _, action in ipairs({"like", "dislike"}) do
+					local active = rating == action
+					local label = (active and "Remove " or "") .. (action == "like" and "Like" or "Dislike")
+					local symbol = action == "like" and "hand.thumbsup" or "hand.thumbsdown" %>
+				<Button id="<%= action %>" style="plain" action="<%= action %>" disabled="<%= libraryDisabled %>"
+					systemImage="<%= symbol .. (active and '.fill' or '') %>" symbolSize="@watchActionSymbol"
+					accessibilityLabel="<%= label %>" help="<%= label %>" width="@watchActionSize" height="@watchActionSize" />
+				<% end %>
+			</HStack>
+		</GlassEffect>
+		<GlassEffect cornerRadius="@watchActionRadius">
+			<HStack alignment="center" spacing="0">
+				<Button id="share" style="plain" shareURL="<%= shareURL %>" systemImage="square.and.arrow.up"
+					accessibilityLabel="Share Video" help="Share Video" symbolSize="@watchActionSymbol"
+					width="@watchActionSize" height="@watchActionSize" />
+			</HStack>
+		</GlassEffect>
+	</HStack>
+</HStack>

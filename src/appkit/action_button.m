@@ -197,11 +197,25 @@ static NSColor *semantic_color(NSString *name) {
 
 @interface LuaPushButton : NSButton
 @property (nonatomic, copy) NSString *pointerStyle;
+@property (nonatomic, copy) NSString *shareURL;
 @end
 
 @implementation LuaPushButton {
 	BOOL _usesLinkPointer;
 	NSTrackingArea *_pointerTrackingArea;
+}
+
+- (void)setShareURL:(NSString *)address {
+	_shareURL = [address copy];
+	self.target = self;
+	self.action = @selector(showSharePicker:);
+}
+
+- (void)showSharePicker:(id)sender {
+	NSURL *url = [NSURL URLWithString:self.shareURL];
+	if (!url) return;
+	NSSharingServicePicker *picker = [[NSSharingServicePicker alloc] initWithItems:@[url]];
+	[picker showRelativeToRect:self.bounds ofView:self preferredEdge:NSRectEdgeMinY];
 }
 
 - (NSString *)pointerStyle {

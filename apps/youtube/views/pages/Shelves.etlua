@@ -1,5 +1,5 @@
 <% if state == "results" then %>
-<ContentPage>
+<ContentPage ignoresTitlebarWithSidebar="true">
 	<HStack spacing="@cardSpacing" alignment="center" maxWidth="infinity">
 		<%- partial("../components/CategoryHeading.etlua", {section = sections[1]}) %>
 		<Spacer />

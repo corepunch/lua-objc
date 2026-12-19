@@ -19,7 +19,7 @@ local config = Schema.config({project = project, endpoint = endpoint,
 config.tablesDB[1].name = "Video Browser"
 config.functions = {Json.object({
 	["$id"] = "video-browser-data", name = "Video Browser data", runtime = "node-22",
-	enabled = true, execute = {"users"}, scopes = {"rows.read", "rows.write"},
+	enabled = true, execute = {"users"}, scopes = {"rows.read", "rows.write", "users.write"},
 	timeout = 180, logging = false,
 	entrypoint = "main.js", commands = "", path = "../apps/youtube/backend",
 	ignore = "test.mjs\ncatalog.test.mjs\nschema.lua",

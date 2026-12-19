@@ -1,0 +1,20 @@
+<%
+  local MODES = { {name = "chat", title = "Chat", action = "setModeChat"},
+    {name = "plan", title = "Plan", action = "setModePlan"},
+    {name = "build", title = "Build", action = "setModeBuild"} }
+%>
+<VStack spacing="6" maxWidth="infinity" alignment="leading">
+	<HStack spacing="8" maxWidth="infinity" alignment="center">
+		<% for _, option in ipairs(MODES) do %>
+		<Button title="<%= option.title %>" action="<%= option.action %>" disabled="<%= tostring(busy == true) %>" height="44" style="<%= agentMode == option.name and "glassProminent" or "glass" %>" />
+		<% end %>
+	</HStack>
+	<% if agentMode == "plan" and planReady then %>
+		<HStack maxWidth="infinity" alignment="center">
+			<Button title="Revise plan" systemImage="pencil" action="revisePlan" disabled="<%= tostring(busy == true) %>" height="44" style="glass" />
+			<Spacer />
+			<Button title="Use plan in Build" systemImage="hammer" action="approvePlan" disabled="<%= tostring(busy == true) %>" height="44" style="glassProminent" />
+		</HStack>
+	<% end %>
+	<Label text="<%= agentMode == "chat" and "Read only · discuss the project" or (agentMode == "plan" and "Read only · review a plan before building" or "Edits wait for your review") %>" size="12" color="secondary" lines="1" />
+</VStack>

@@ -21,7 +21,7 @@ end
 
 function Sheets:present(view, data, actions)
 	self:dismiss()
-	actions.cancel = function() self:dismiss() end
+	actions.cancel = actions.cancel or function() self:dismiss() end
 	-- A sheet's action enters from outside the page: it runs with the
 	-- window's store.
 	for name, action in pairs(actions) do actions[name] = Model.bound(self.store, action) end

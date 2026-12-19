@@ -102,3 +102,40 @@ for (const call of calls.filter(call => call.url.includes('/rows') && !call.url.
 		'every private read is made as the caller, never with the function’s key');
 }
 console.log('Recommendation ownership, ranking and history-consent regressions passed.');
+
+// Exercise deletion entirely against an in-memory service.
+{
+	const removed = [];
+	let refused = true;
+	global.fetch = async (url, options) => {
+		const path = new URL(url).pathname;
+		if (path === '/v1/users/alice') {
+			assert.equal(options.headers['X-Appwrite-Key'], 'server');
+			assert.equal(options.method, 'DELETE');
+			removed.push(path);
+			return {ok: true};
+		}
+		assert.equal(options.headers['X-Appwrite-JWT'], 'client');
+		assert.equal(options.headers['X-Appwrite-Key'], undefined);
+		if (path === '/v1/account') return {ok: true, json: async () => ({$id: 'alice'})};
+		if (options.method === 'GET') return response(200, {rows: [
+			{$id: 'mine', $permissions: ['delete("user:alice")']},
+			{$id: 'other', $permissions: ['delete("user:bob")']},
+		]});
+		assert(path.endsWith('/mine'));
+		if (refused) return response(500, {});
+		removed.push(path);
+		return response(204, null);
+	};
+	const headers = {'x-appwrite-user-id': 'alice', 'x-appwrite-user-jwt': 'client', 'x-appwrite-key': 'server'};
+	const invoke = (confirm, auth = headers) => run({req: {method: 'POST', headers: auth,
+		bodyJson: {action: 'deleteAccount', confirm}}, res: {json: (_, status = 200) => status}});
+	assert.equal(await invoke('alice', {}), 401);
+	assert.equal(await invoke('bob'), 403);
+	assert.equal(await invoke('alice'), 502);
+	assert.equal(removed.length, 0);
+	refused = false;
+	assert.equal(await invoke('alice'), 200);
+	assert.equal(removed.length, 9);
+	assert.equal(removed.at(-1), '/v1/users/alice');
+}

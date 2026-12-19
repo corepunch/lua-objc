@@ -58,6 +58,9 @@ t.assertEqual(read(workspace.root .. "/AppIcon.png"), read("apps/studio/ProjectI
 	"first launch installs the default rocket sketch icon")
 assert(save(files))
 assert(workspace.localStorage.set("habits", '{"completed":true}'))
+assert(workspace.storage.conversation.save({ { role = "user", text = "private project chat" } }))
+t.assertEqual(workspace.localStorage.get("conversation"), nil, "project LocalStorage cannot read private chat")
+t.assertEqual(workspace.localStorage.get("studio-conversation"), nil, "private chat stays outside app LocalStorage")
 assert(write("HabitTracker/notes.txt", "Keep my project notes"))
 local versions = assert(Versions.open(Git, workspace.root))
 t.assertEqual(#versions:log(), 1, "opening materializes the project with an initial commit")
@@ -92,7 +95,8 @@ t.assertEqual(read(workspace.root .. "/notes.txt"), "Keep my project notes", "un
 local savedIgnore = assert(read(workspace.root .. "/.gitignore")) .. "/scratch/\n"
 assert(write("HabitTracker/.gitignore", savedIgnore))
 local reopenedWorkspace = Workspace.open(documentNS, read, Git, "HabitTracker")
-t.assertEqual(read(workspace.root .. "/.gitignore"), savedIgnore, "reopening preserves custom ignore rules")
+t.expect(read(workspace.root .. "/.gitignore"):find("/scratch/", 1, true), "reopening preserves custom ignore rules")
+t.expect(read(workspace.root .. "/.gitignore"):match("/%.lua%-objc/%s*$"), "reopening places private data ignore rule last")
 t.expect(reopenedWorkspace.seed["demo/playground/views/Window.etlua"] == nil,
 	"removed source stays removed after reopening")
 local rejected, rejection = save({ ["demo/playground/.git/config"] = "bad" })
@@ -185,9 +189,9 @@ local function workspace(panel)
 	}).source
 end
 local git = workspace("git")
-t.expect(git:find('<Button id="commitButton" title="Commit" action="commitProject"', 1, true) ~= nil, "Source Control commits")
-t.expect(git:find('id="commitMessage"[^>]-placeholder="Update project"[^>]-onChange="editCommitMessage"') ~= nil,
-	"the message field shows the message an empty field commits with")
+t.expect(git:find('<Button id="commitButton" title="Checkpoint" action="commitProject"', 1, true) ~= nil, "Source Control creates a manual checkpoint")
+t.expect(git:find('id="commitMessage"[^>]-placeholder="Checkpoint message"[^>]-onChange="editCommitMessage"') ~= nil,
+	"the message field describes an empty checkpoint message")
 t.expect(git:find('<Label id="gitStatus" text="Committed 0123456"', 1, true) ~= nil, "the status line reports the last commit")
 t.expect(git:find('<List id="history" data="history"', 1, true) ~= nil, "the history lists the commits")
 t.expect(git:find('id="githubButton"[^>]-action="showGitHub"') ~= nil, "GitHub publishing opens from the Source Control header")

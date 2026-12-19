@@ -405,7 +405,7 @@ local function layoutProps(attrs)
         "padding", "paddingHorizontal", "paddingVertical", "paddingLeading", "paddingTrailing", "paddingTop", "paddingBottom",
         "spacing", "alignment", "maxRows", "fixedSize",
         "flexGrow", "flexShrink", "flexBasis", "aspectRatio",
-        "containerRelativeWidth", "containerRelativeAspectRatio", "stackedWidth", "trailingMaxWidthFraction", "hidden", "allowsHitTesting", "background", "tint", "cornerRadius", "clipsToBounds", "ignoresSafeArea", "safeAreaPadding", "contentMode", "onClick", "onTap", "onDrag", "onEdgeSwipe", "onScroll",
+		"containerRelativeWidth", "containerRelativeMaxHeight", "containerRelativeAspectRatio", "stackedWidth", "trailingMaxWidthFraction", "hidden", "allowsHitTesting", "background", "tint", "cornerRadius", "clipsToBounds", "ignoresSafeArea", "safeAreaPadding", "contentMode", "onClick", "onTap", "onDrag", "onEdgeSwipe", "onScroll",
         "opacity", "offsetX", "offsetY", "colorScheme",
         "help", "dropExternalOnly",
     }
@@ -823,6 +823,8 @@ local TAG_SCHEMA = {
             horizontal    = "bool",
             vertical      = "bool",
             scrollOnKeyboard = "bool",
+            automaticallyAdjustsContentInsets = "bool",
+            ignoresTitlebarWithSidebar = "bool",
             scrollDismissesKeyboard = "str",
             scrollTargetBehavior = "str",
             topEdgeEffectStyle = "str",
@@ -1123,6 +1125,7 @@ local TAG_SCHEMA = {
             title       = { aliases = { "label" }, default = "", type = "str" },
             subtitle    = "str",
             systemImage = "str",
+            shareURL    = "str",
 			pointerStyle = "str",
 			symbolSize = "num",
             foregroundStyle = "str",
@@ -1171,6 +1174,7 @@ local TAG_SCHEMA = {
         constructor = "Menu",
         children = "items",
         props = {
+			disabled = "bool",
 			title = "str",
 			systemImage = "str",
 			imagePath = "str",
@@ -1815,6 +1819,7 @@ local TAG_SCHEMA = {
             allowsMagnification = "bool",
             allowsMediaAutoplay = "bool",
             allowsElementFullscreen = "bool",
+            opensLinksExternally = "bool",
             scrollDisabled = "bool",
             suspendsMediaWhenHidden = "bool",
         },
@@ -2429,6 +2434,7 @@ local function number(fallback) return function(v) return v == nil and fallback 
 -- Attributes applied to the view the parent holds (a padded leaf's wrapper).
 local OUTER = {
     aspectRatio = setter("aspectRatio", number(0)),
+	containerRelativeMaxHeight = setter("containerRelativeMaxHeight", number(0)),
     opacity = setter("opacity", number(1)),
     offsetX = setter("offsetX", number(0)),
     offsetY = setter("offsetY", number(0)),
@@ -2471,7 +2477,8 @@ local TAG_INNER = {
     TextEditor = { text = EDITED_TEXT, value = EDITED_TEXT },
     CodeView = { text = EDITED_TEXT, value = EDITED_TEXT },
     Preview = { appearance = setter("appearance", function(v) return v or "system" end), landscape = setter("landscape", function(v) return v == "true" or v == true end), zoom = setter("zoom", number(1)) },
-    Button = { title = setter("title", function(v) return v or "" end), label = setter("title", function(v) return v or "" end) },
+    Button = { title = setter("title", function(v) return v or "" end), label = setter("title", function(v) return v or "" end),
+        shareURL = setter("shareURL") },
     ProgressView = { value = function(view, v)
         for _, name in ipairs({ "doubleValue", "progress" }) do
             if hasProperty(view, name) then return function() view[name] = num(v) or 0 end end

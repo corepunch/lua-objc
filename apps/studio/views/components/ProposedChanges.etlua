@@ -1,0 +1,8 @@
+<% local review = { gap = 8, heading = 16, source = 13 } %>
+<VStack id="proposedChanges" spacing="<%= review.gap %>" maxWidth="infinity" alignment="leading">
+	<Label text="Review proposed code" size="<%= review.heading %>" weight="semibold" />
+	<% for _, change in ipairs(changes) do %>
+	<Label text="<%= change.path %>" weight="semibold" lines="0" maxWidth="infinity" />
+	<Label text="<%= table.concat(change.lines, '\n') %>" lines="0" maxWidth="infinity" size="<%= review.source %>" design="monospaced" />
+	<% end %>
+</VStack>

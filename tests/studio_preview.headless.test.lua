@@ -5,7 +5,8 @@ local ns={HostingController=function(value) return value end,Scope={new=function
 	local scope={disposed=false}; function scope:dispose() self.disposed=true end
 	table.insert(scopes,scope); return scope
 end,withScope=function(_,fn) return fn() end}}
-local source='local ns=require("ns"); return {new=function() return {createWindow=function() return ns.Window {content="native controller"} end} end}'
+ns.presentSheet, ns.dismiss, ns.SessionCookies = function() end, function() end, {}
+local source='local ns=require("ns"); assert(not ns.presentSheet and not ns.dismiss and not ns.SessionCookies); assert(not load and not loadstring and not setfenv); return {new=function() return {createWindow=function() return ns.Window {content="native controller"} end} end}'
 local files={["demo/playground/init.lua"]=source}
 local preview=Preview.new(ns,function() error("unexpected framework read") end)
 t.assertEqual(preview:render(files),"native controller","a project returns its hosted content")

@@ -1,6 +1,6 @@
-# Video Browser prototype
+# Video Browser for Mac
 
-Build the macOS runtime and open the prototype from the repository root.
+Build the macOS runtime and open the app from the repository root.
 
 ```sh
 make lua-objc build/AppKit.dylib
@@ -8,9 +8,32 @@ make lua-objc build/AppKit.dylib
 ```
 
 For development builds, export `YOUTUBE_API_KEY` in your shell for live search, popular videos and
-watch details. Use a key restricted to YouTube Data API v3. To build the
-standalone macOS app, run `make youtube-app`. The output is
+watch details. Use a key restricted to YouTube Data API v3.
+
+Run `make youtube-desktop` once to install **Video Browser.app** on the Desktop.
+Each fresh launch builds any changed native dependencies and loads Lua, templates
+and assets directly from this checkout, including uncommitted changes. Quit
+with Command-Q and reopen to pick up edits. Reinstall after moving the checkout,
+changing the launcher or updating the API key. Keep Xcode installed.
+
+For a standalone snapshot, run `make youtube-app`. The output is
 `build/local/youtube/unsigned/VideoBrowser.app`. The app reads the bundled configuration, including when launched from Finder. Anyone with a copy of the app can extract it. The API key is required at build time.
+
+Build the signed Mac App Store installer with a matching distribution profile
+and the Apple Distribution and Mac Installer identities in the login keychain.
+
+```sh
+make store-package APP=youtube VERSION=1.0 BUILD_NUMBER=3 PROFILE=/path/to/VideoBrowser.provisionprofile
+```
+
+The editable English listing and measurement evidence live under
+`store-assets/`. For the playback comparison, start each app alone with one
+1060 × 750 window. Play the same film at automatic quality, wait 15 seconds
+and take five samples about a second apart. Sum the physical footprints of
+the app and the WebKit content, GPU and network processes in its macOS resource
+coalition for each sample. Report the median of those sums in decimal MB.
+The result describes that run only, including the watch page in Safari and
+the embedded player in Video Browser.
 
 Choose **Search** in the sidebar, enter a query in the top bar, and press Return.
 Use Command-T to open a new tab. Click a Home shelf heading to open its full category, such as `/filter/gaming`; Back returns to the shelves.
@@ -57,6 +80,15 @@ it come and go.
 
 ## Account and subscriptions
 
+Before any network requests, the first window asks the person to agree to the
+current notice. The acceptance revision is stored on the Mac. Account offers
+permanent deletion for guests and registered accounts. The signed-in function
+checks the caller against Appwrite’s Account API, removes only that account’s
+private rows with its JWT and uses `users.write` to remove that account last.
+The catalog job has no user permissions. Bookmarks and local history remain on
+the Mac. The [public notice and support page](https://corepunch.github.io/lua-objc/video-browser/)
+is published from `web/video-browser/index.html`.
+
 The sidebar Account button opens a centered Sign In page. Create Account switches
 the form in place and asks for a display name. Before creating an account, users
 review and accept the app’s terms and privacy notice; the accepted revision and
@@ -88,7 +120,7 @@ takes its items; turning history personalization off deletes the synced
 watch events. Watch Later is a list of items under a fixed ID, with no
 playlist row. The app does not include an Appwrite server API key.
 
-The only server code is For You (`backend/`). YouTube's API has no
+The signed-in function in `backend/` serves For You and account deletion. YouTube's API has no
 recommendations, so the `video-browser-data` function ranks a shared catalog.
 It reads the caller's rows with the caller's own Appwrite JWT, so row
 security answers only that person's rows, and it writes nothing but the
@@ -218,17 +250,19 @@ No polling or background playback is added for discovery.
 Click a thumbnail to play it in the current tab. Back returns to the source grid,
 and Forward restores the same player. Use **File → New Search Tab** to open another tab.
 Page headings and video grids scroll together on one native scrolling surface.
-The full-width player keeps its 16:9 aspect ratio above up to 12 suggestions in a
-four-column grid, followed by the description and comments. The video title and
-channel appear in the title bar rather than being repeated below the player.
-YouTube attribution sits on the right of the Suggested Videos heading.
+The player reaches the top of the window. Back and Forward sit beside the sidebar toggle.
+It uses 4:3 when YouTube reports that format and defaults to 16:9 otherwise.
+The video fills the width until it reaches the height of the watch pane, then
+stays centered with black space on either side. Shorts also fit the visible
+height. The title, channel and video controls scroll with the video
+above the suggestions, description and comments.
 Selecting another thumbnail reuses the same player. Playback continues when
 another app is active or covers the window. It suspends when you return to
 results, switch tabs, minimize the window or hide the app; closing the tab releases the player.
 YouTube’s embedded player provides play, pause, seeking, captions, settings and fullscreen.
 Descriptions, public comments, and replies use the Data API key and load
 independently of playback.
-Use the video toolbar to like, dislike, or share the current video. The **Video**
+Use the controls below the video to like, dislike, or share the current video. The **Video**
 menu also offers Bookmark and Copy Video Link. Ratings are saved in the Appwrite account. Bookmarks are saved on this Mac. Open **Bookmarks** in the sidebar
 to play a saved video. **History** shows videos opened in this app over the past
 30 days and can be cleared locally.

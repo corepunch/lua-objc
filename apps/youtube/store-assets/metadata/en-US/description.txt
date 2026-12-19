@@ -1,0 +1,17 @@
+Watch YouTube in a dedicated Mac window. Find a video, put it on, and keep your favorite channels and playlists close at hand.
+
+What makes Video Browser feel at home on your Mac
+
+• Fast navigation. Open a search in a new tab with Command-T. Use Back and Forward in the sidebar to return to your results or the video you were watching.
+• Lightweight playback. Native Mac controls surround the YouTube player, so you can watch without opening a full browser window.
+• A clean design inspired by the Apple TV app for Mac. Video reaches the top of the window, with the title and controls below. Even a classic 4:3 video stays fully in view as you resize.
+
+Watch without a Google sign-in
+
+Start as a guest. Video Browser keeps your subscriptions, playlists and ratings separate from your YouTube account. If you register to use your library on another Mac, Video Browser does not send your account email or password to Google.
+
+Your bookmarks stay on this Mac. Your local history covers the last 30 days, and you can clear it whenever you like. Syncing viewing history for recommendations is off by default. Choose topics yourself or turn on history in Discovery Settings.
+
+Searches and video requests go to YouTube. Google receives your IP address, and the embedded player may use cookies and show ads.
+
+Video Browser is an independent app that uses YouTube API Services. It is not affiliated with Apple, Google or YouTube. Playback requires internet access. Availability varies by video and region.

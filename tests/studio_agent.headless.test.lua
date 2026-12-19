@@ -27,6 +27,10 @@ t.assertEqual(payload.parallel_tool_calls, nil, "free tool providers reject an e
 pending({ choices = {{ message = { role = "assistant", tool_calls = {{id = "edit", ["function"] = {
 	name = "applyFiles", arguments = {files = {{path = "demo/playground/Model.lua", content = "return { count = 1 }"}}},
 }}} }}} })
+t.expect(agent.pending and agent.busy, "editing pauses for review")
+t.assertEqual(session.workspace.files["demo/playground/Model.lua"], "return {}", "the proposal remains in memory")
+t.assertEqual(renders, 0, "unapproved source has never run")
+t.expect(agent:approve() and not agent:approve(), "the user can approve an edit only once")
 t.assertEqual(session.workspace.files["demo/playground/Model.lua"], "return { count = 1 }", "the agent saves actual source")
 t.assertEqual(renders, 1, "the saved source is previewed")
 local toolResult = payload.messages[#payload.messages]
@@ -52,6 +56,31 @@ agent:send("Again", "test-key")
 pending({ choices = {42} })
 t.expect(not agent.busy, "malformed provider data cannot leave the agent running")
 
+local readOnly = Agent.new(session, transport, codec, function() error("read-only modes cannot reload") end, function() end)
+assert(readOnly:setMode("chat"))
+local revision = session.workspace.revision
+local source = session.workspace.files["demo/playground/Model.lua"]
+local denied = readOnly:execute({["function"]={name="applyFiles",arguments={files={{path="demo/playground/Model.lua",content="return {unexpected=true}"}}}}})
+t.expect(denied.error and denied.error:find("unavailable", 1, true), "fabricated edits are rejected in Chat mode")
+t.assertEqual(session.workspace.revision, revision, "a fabricated Chat edit cannot write")
+t.assertEqual(session.workspace.files["demo/playground/Model.lua"], source, "a fabricated Chat edit cannot replace source")
+local previewDenied = readOnly:execute({["function"]={name="preview",arguments={project="playground"}}})
+t.expect(previewDenied.error and previewDenied.error:find("unavailable", 1, true), "fabricated preview reloads are rejected in Chat mode")
+local actionDenied = readOnly:execute({["function"]={name="testAction",arguments={action="deleteEverything"}}})
+t.expect(actionDenied.error and actionDenied.error:find("unavailable", 1, true), "fabricated app actions are rejected in Chat mode")
+assert(readOnly:send("Discuss this project", "test-key"))
+local chatOffered = {}
+for _, item in ipairs(payload.tools) do chatOffered[item["function"].name] = true end
+t.expect(not chatOffered.applyFiles and not chatOffered.testAction and not chatOffered.preview, "Chat exposes only read-only tools")
+readOnly:stop()
+assert(readOnly:setMode("plan"))
+assert(readOnly:send("Plan this change", "test-key"))
+local offered = {}
+for _, item in ipairs(payload.tools) do offered[item["function"].name] = true end
+t.expect(not offered.applyFiles and not offered.testAction and not offered.preview, "Plan exposes no mutating or runtime tools")
+t.expect(offered.readFile and offered.listFiles, "Plan can inspect project source")
+readOnly:stop()
+
 -- A cached/synchronous response can start the next request before transport
 -- returns its old cancel function. Stop must cancel the new request instead.
 local calls, cancelled = 0, nil
@@ -73,6 +102,56 @@ t.expect(not broken.busy and session.workspace:transcript():find("transport fail
 local chat = Chat.new()
 chat:attach(session, { transport = transport, json = codec, credentials = { read = function() return "test-key" end } },
 	function() return true end, function() end)
+assert(chat:setMode("chat"))
+assert(session.workspace:edit("demo/playground/Model.lua", "return { draft = true }"))
+local beforeDraftSend = session.workspace.revision
+chat.draft = "What does this app do?"
+t.expect(chat:send(), "read-only chat can answer with an editor draft present")
+t.assertEqual(session.workspace.revision, beforeDraftSend, "read-only chat never auto-saves source drafts")
+chat:stop()
+assert(session.workspace:edit("demo/playground/Model.lua", source))
+assert(session.workspace:edit("demo/playground/Model.lua", "return { buildDraft = true }"))
+assert(chat:setMode("build"))
+chat.draft = "Change the model"
+local sentBeforeBuildGuard = pending
+local guarded, guardError = chat:send()
+t.expect(not guarded and guardError:find("Save or discard", 1, true), "Build asks the user to resolve editor drafts")
+t.assertEqual(pending, sentBeforeBuildGuard, "Build does not dispatch around an editor draft")
+assert(session.workspace:edit("demo/playground/Model.lua", source))
+
+local planner = Chat.new()
+planner:attach(session, { transport = transport, json = codec, credentials = { read = function() return "test-key" end } },
+	function() return true end, function() end)
+assert(planner:setMode("plan"))
+planner.draft = "Add a clear empty state"
+assert(planner:send())
+pending({choices={{message={content="1. Update the empty state in Main.etlua. 2. Verify the welcome view."}}}})
+t.expect(planner.agent.planReady, "a completed Plan answer enables Build this plan")
+t.expect(planner:approvePlan(), "the reviewed plan can transition explicitly to Build")
+t.assertEqual(planner.draft, "Implement the plan above now.", "the plan prepares an editable Build instruction")
+t.expect(planner:send(), "the prepared Build instruction is still explicitly sent")
+t.expect(table.concat((function()
+	local messages = {}
+	for _, item in ipairs(payload.messages) do if item.content then table.insert(messages, item.content) end end
+	return messages
+end)(), "\n"):find("Update the empty state in Main.etlua", 1, true), "Build context includes the reviewed plan")
+planner:stop()
+assert(planner:setMode("plan"))
+planner.draft = "Choose an accessible color"
+assert(planner:send())
+pending({choices={{message={content="Use semantic system colors and verify contrast."}}}})
+planner.draft = "Preserve my existing instruction"
+local turnsBeforeRevision = #session.workspace.messages
+t.expect(planner:revisePlan(), "a reviewed plan can prepare an explicit revision request")
+t.assertEqual(planner.draft, "Preserve my existing instruction", "plan revision preserves existing unsent text")
+t.assertEqual(#session.workspace.messages, turnsBeforeRevision, "plan revision is never sent automatically")
+planner.draft = ""
+t.expect(planner:revisePlan() and planner.draft:find("Revise the plan above",1,true), "an empty composer gets an editable plan revision prompt")
+planner.draft = "Preserve my existing instruction"
+t.expect(planner:approvePlan(), "a second completed plan remains actionable")
+t.assertEqual(planner.draft, "Preserve my existing instruction", "Plan approval never overwrites an existing draft")
+planner:stop()
+
 chat.draft = "A real request"
 t.expect(chat:send(), "the composer dispatches the actual draft")
 t.assertEqual(chat.draft, "", "a dispatched draft is cleared")
@@ -139,15 +218,43 @@ local badFiles = agent:execute({["function"]={name="applyFiles",arguments={files
 t.expect(badFiles.error:find("not a JSON-encoded string",1,true),"the free router gets actionable schema correction")
 t.assertEqual(session.workspace.revision,savedRevision,"malformed file arguments never mutate source")
 local failingPreview = Agent.new(session,transport,codec,function() return nil,"Unknown tag <Input>" end,function() end)
-local result = failingPreview:execute(edit)
-local savedMessage = session.workspace.messages[#session.workspace.messages]
+local function propose(target, calls)
+	assert(target:send("Change the project", "test-key"))
+	pending({choices={{message={tool_calls=calls}}}})
+end
+local function approve(target, call)
+	propose(target, {call})
+	assert(target:approve())
+	local result = payload.messages[#payload.messages].content.result
+	pending({choices={{message={content="Finished"}}}})
+	return result
+end
+local another = {id="another", ["function"]={name="applyFiles",arguments={files={{path="demo/playground/Model.lua",content="return {repaired=true}"}}}}}
+local read = {id="read", ["function"]={name="readFile",arguments={path="demo/playground/Model.lua"}}}
+propose(agent, {read, edit, another})
+t.expect(agent.pending and agent.pending.files["demo/playground/Model.lua"] == "return {partial=true}", "a read and edit pause at the first write")
+agent:stop()
+t.expect(not agent.pending and not agent:approve(), "discard cancels the rest of the batch")
+t.assertEqual(session.workspace.revision, savedRevision, "discard never saved")
+propose(agent, {edit})
+assert(session.workspace:edit("demo/playground/Model.lua", "return 42"))
+t.expect(not agent:approve() and not agent.busy, "a proposal cannot overwrite a newer draft")
+t.assertEqual(session.workspace:source("demo/playground/Model.lua"), "return 42", "the new draft survives")
+assert(session:undo())
+propose(agent, {edit, another})
+assert(agent:approve())
+t.expect(agent.pending and agent.pending.files["demo/playground/Model.lua"] == "return {repaired=true}", "the next edit requires separate approval")
+agent:stop()
+assert(session:undo())
+local result = approve(failingPreview, edit)
+local savedMessage = session.workspace.messages[#session.workspace.messages - 1]
 t.assertEqual(result.preview,"error","a runtime failure is returned for repair")
 t.assertEqual(savedMessage.previewState,"error","saved changes retain the failed preview outcome")
 t.assertEqual(savedMessage.previewError,"Unknown tag <Input>","the actual preview diagnostic is retained")
 t.assertEqual(savedMessage.changes[1].path,"Model.lua","the failed preview still shows the actual saved diff")
-local success = agent:execute({["function"]={name="applyFiles",arguments={files={{path="demo/playground/Model.lua",content="return {repaired=true}"}}}}})
+local success = approve(agent, another)
 t.assertEqual(success.preview,"ready","a repaired edit reports success")
-t.assertEqual(session.workspace.messages[#session.workspace.messages].previewState,"ready","success is explicit on its own change card")
+t.assertEqual(session.workspace.messages[#session.workspace.messages - 1].previewState,"ready","success is explicit on its own change card")
 local interaction
 local interactive=Agent.new(session,transport,codec,function() return true end,function() end,function(name,value)
 	interaction={name=name,value=value}
@@ -158,10 +265,21 @@ local tested=interactive:execute({["function"]={name="testAction",arguments={act
 t.assertEqual(interaction.name,"toggle_1","testAction targets the named preview callback")
 t.assertEqual(interaction.value,false,"the tool preserves a false boolean argument")
 t.assertEqual(tested.data.remaining,4,"the tool returns bounded preview data")
+local visibleTest = session.workspace.messages[#session.workspace.messages].testResult
+t.assertEqual(visibleTest.action,"toggle_1","interaction outcome is visible in the conversation")
+t.expect(visibleTest.success and visibleTest.summary:find("remaining",1,true),"successful interaction includes a concise data summary")
 tested=interactive:execute({["function"]={name="testAction",arguments={action="broken"}}})
 t.assertEqual(tested.error,"missing row handler","preview interaction errors reach the model for repair")
+t.expect(not session.workspace.messages[#session.workspace.messages].testResult.success,"failed interaction outcome is visible for repair")
 tested=interactive:execute({["function"]={name="testAction",arguments={action="edit",text="draft",state=true}}})
 t.expect(tested.error:find("only one",1,true),"ambiguous event arguments are rejected")
+chat.draft="Keep my own note"
+local keyReads=0
+chat.device.credentials.read=function() keyReads=keyReads+1; return "secret" end
+t.expect(chat:prepareFix("Build failed: Bearer abc123", {visibleTest}),"Ask for a fix prepares an editable request")
+t.expect(chat.draft:find("Keep my own note",1,true) and chat.draft:find("Latest preview error",1,true),"repair preparation retains the existing composer text and error")
+t.expect(chat.draft:find("Bearer %[redacted token%]"),"repair context redacts credentials before displaying them")
+t.assertEqual(keyReads,0,"preparing a repair never reads credentials or sends a request")
 local turns=0
 local continuedMessages
 local bounded=Agent.new(session,function(body,_,callback)

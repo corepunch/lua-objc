@@ -7,9 +7,10 @@
 
 #import <WebKit/WebKit.h>
 
-@interface LuaWebView : WKWebView <WKNavigationDelegate>
+@interface LuaWebView : WKWebView <WKNavigationDelegate, WKUIDelegate>
 @property(nonatomic, strong) LuaReg *stateCallback;
 @property(nonatomic) BOOL scrollDisabled;
+@property(nonatomic) BOOL opensLinksExternally;
 #if !TARGET_OS_IPHONE
 @property(nonatomic) BOOL suspendsMediaWhenHidden;
 @property(nonatomic) BOOL mediaSuspended;
@@ -23,6 +24,19 @@ static void webview_call(LuaReg *reg, int count, const char *context, void (^pus
 	lua_State *L = reg.owner.L;
 	push(L);
 	if (lua_pcall(L, count, 0, 0) != LUA_OK) report_lua_error(L, context);
+}
+
+static BOOL webview_is_http_url(NSURL *url) {
+	NSString *scheme = url.scheme.lowercaseString;
+	return url.host.length > 0 && ([scheme isEqualToString:@"https"] || [scheme isEqualToString:@"http"]);
+}
+
+static void webview_open_external_url(NSURL *url) {
+#if TARGET_OS_IPHONE
+	[UIApplication.sharedApplication openURL:url options:@{} completionHandler:nil];
+#else
+	[NSWorkspace.sharedWorkspace openURL:url];
+#endif
 }
 
 @implementation LuaWebView
@@ -130,6 +144,28 @@ static void webview_call(LuaReg *reg, int count, const char *context, void (^pus
 		lua_pushboolean(L, loading);
 	});
 }
+- (void)webView:(__unused WKWebView *)webView
+	decidePolicyForNavigationAction:(WKNavigationAction *)action
+	decisionHandler:(void (^)(WKNavigationActionPolicy))decisionHandler {
+	NSURL *url = action.request.URL;
+	if (self.opensLinksExternally && action.targetFrame.mainFrame
+		&& action.navigationType == WKNavigationTypeLinkActivated && webview_is_http_url(url)) {
+		decisionHandler(WKNavigationActionPolicyCancel);
+		webview_open_external_url(url);
+		return;
+	}
+	decisionHandler(WKNavigationActionPolicyAllow);
+}
+- (WKWebView *)webView:(__unused WKWebView *)webView
+	createWebViewWithConfiguration:(__unused WKWebViewConfiguration *)configuration
+	forNavigationAction:(WKNavigationAction *)action windowFeatures:(__unused WKWindowFeatures *)features {
+	// WebKit sends target="_blank" and user-initiated window.open here.
+	NSURL *url = action.request.URL;
+	if (self.opensLinksExternally && !action.targetFrame && webview_is_http_url(url)) {
+		webview_open_external_url(url);
+	}
+	return nil;
+}
 - (void)webView:(__unused WKWebView *)webView didStartProvisionalNavigation:(__unused WKNavigation *)navigation {
 	[self publishLoading:YES];
 }
@@ -152,16 +188,20 @@ static void webview_call(LuaReg *reg, int count, const char *context, void (^pus
 }
 @end
 
-// _webView(url, onState, allowsMediaAutoplay, allowsElementFullscreen) -> view
+// _webView(url, onState, allowsMediaAutoplay, allowsElementFullscreen, opensLinksExternally) -> view
 static int bridge_webview(lua_State *L) {
 	const char *url = luaL_checkstring(L, 1);
 	luaL_checktype(L, 2, LUA_TFUNCTION);
 	WKWebViewConfiguration *config = [WKWebViewConfiguration new];
 	if (lua_toboolean(L, 3)) config.mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypeNone;
 	config.preferences.elementFullscreenEnabled = lua_toboolean(L, 4);
+	BOOL opensLinksExternally = lua_toboolean(L, 5);
+	if (opensLinksExternally) config.preferences.javaScriptCanOpenWindowsAutomatically = NO;
 	LuaWebView *view = [[LuaWebView alloc] initWithFrame:CGRectZero configuration:config];
 	view.stateCallback = lua_reg_create(L, 2, YES);
 	view.navigationDelegate = view;
+	view.opensLinksExternally = opensLinksExternally;
+	if (opensLinksExternally) view.UIDelegate = view;
 	NSURL *URL = *url ? [NSURL URLWithString:@(url)] : nil;
 	if (URL) [view loadRequest:[NSURLRequest requestWithURL:URL]];
 #if TARGET_OS_IPHONE

@@ -220,10 +220,14 @@ static void toolbar_group_apply(LuaToolbarItemGroup *group, NSDictionary *descri
 @property (nonatomic) BOOL ownedByNavigation;
 @property (nonatomic, strong) NSSplitView *trackingSplitView;
 @property (nonatomic, strong) NSSplitView *sidebarTrackingSplitView;
+@property (nonatomic, strong) NSSplitViewItem *sidebarItem;
+@property (nonatomic, weak) NSToolbar *sidebarToolbar;
 @property (nonatomic, copy) NSString *trackingAfterIdentifier;
 @property (nonatomic) NSInteger trackingDividerIndex;
 - (void)installSidebarTrackingSeparatorForSplitView:(NSSplitView *)splitView
+									 sidebarItem:(NSSplitViewItem *)sidebarItem
 										  inToolbar:(NSToolbar *)toolbar;
+- (void)synchronizeToolbar:(NSToolbar *)toolbar;
 - (void)installTrackingSeparatorForSplitView:(NSSplitView *)splitView
 								dividerIndex:(NSInteger)dividerIndex
 								   inToolbar:(NSToolbar *)toolbar
@@ -231,6 +235,19 @@ static void toolbar_group_apply(LuaToolbarItemGroup *group, NSDictionary *descri
 @end
 
 @implementation LuaToolbarDelegate
+
+- (void)dealloc {
+	if (_sidebarItem) [_sidebarItem removeObserver:self forKeyPath:@"collapsed"];
+}
+
+- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object
+					   change:(NSDictionary *)change context:(void *)context {
+	if (object == _sidebarItem && [keyPath isEqualToString:@"collapsed"]) {
+		[self synchronizeToolbar:_sidebarToolbar];
+		return;
+	}
+	[super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
+}
 
 - (instancetype)initWithItems:(NSArray *)items {
 	self = [super init];
@@ -263,14 +280,29 @@ static BOOL page_item_is_leading(NSDictionary *item) {
 	return ids;
 }
 
+// A run of sidebar actions after the native toggle shares its split column.
+- (NSUInteger)sidebarSeparatorIndex {
+	NSUInteger index = [_items indexOfObjectPassingTest:^BOOL(NSDictionary *item, NSUInteger idx, BOOL *stop) {
+		return [item[@"id"] isEqualToString:kToggleSidebarAlias];
+	}];
+	if (index == NSNotFound) return NSNotFound;
+	index++;
+	if (_sidebarItem.isCollapsed) return index;
+	while (index < _items.count && [_items[index][@"placement"] isEqualToString:@"sidebar"]) index++;
+	return index;
+}
+
 - (NSArray<NSString *> *)baseItemIdentifiers {
 	NSMutableArray *ids = [NSMutableArray array];
+	NSUInteger sidebarEnd = _sidebarTrackingSplitView ? [self sidebarSeparatorIndex] : NSNotFound;
+	NSUInteger index = 0;
 	BOOL insertedTrackingSeparator = NO;
 	for (NSDictionary *item in _items) {
 		NSString *identifier = item[@"id"];
-		[ids addObject:toolbar_item_identifier(identifier)];
-		if (_sidebarTrackingSplitView
-			&& [identifier isEqualToString:kToggleSidebarAlias]) {
+		BOOL collapsedOnly = [item[@"placement"] isEqualToString:@"sidebarCollapsed"];
+		if (!collapsedOnly || _sidebarItem.isCollapsed)
+			[ids addObject:toolbar_item_identifier(identifier)];
+		if (++index == sidebarEnd) {
 			[ids addObject:kSidebarTrackingSeparatorIdentifier];
 		}
 		if (_trackingSplitView
@@ -439,22 +471,39 @@ static BOOL page_item_is_leading(NSDictionary *item) {
 }
 
 - (void)installSidebarTrackingSeparatorForSplitView:(NSSplitView *)splitView
+									 sidebarItem:(NSSplitViewItem *)sidebarItem
 										  inToolbar:(NSToolbar *)toolbar
 {
 	if (_sidebarTrackingSplitView || !splitView.isVertical) return;
-	NSUInteger toggleIndex = NSNotFound;
-	for (NSUInteger index = 0; index < toolbar.items.count; index++) {
-		if ([toolbar.items[index].itemIdentifier
-			isEqualToString:NSToolbarToggleSidebarItemIdentifier]) {
-			toggleIndex = index;
-			break;
-		}
-	}
-	if (toggleIndex == NSNotFound) return;
-
+	if ([self sidebarSeparatorIndex] == NSNotFound) return;
 	_sidebarTrackingSplitView = splitView;
+	_sidebarItem = sidebarItem;
+	_sidebarToolbar = toolbar;
+	[sidebarItem addObserver:self forKeyPath:@"collapsed" options:0 context:NULL];
+	NSArray *identifiers = [self toolbarDefaultItemIdentifiers:toolbar];
 	[toolbar insertItemWithItemIdentifier:kSidebarTrackingSeparatorIdentifier
-								  atIndex:toggleIndex + 1];
+								  atIndex:[identifiers indexOfObject:kSidebarTrackingSeparatorIdentifier]];
+}
+
+- (void)synchronizeToolbar:(NSToolbar *)toolbar {
+	if (!toolbar) return;
+	NSArray *identifiers = [self toolbarDefaultItemIdentifiers:toolbar];
+	for (NSInteger index = (NSInteger)toolbar.items.count - 1; index >= 0; index--)
+		if (![identifiers containsObject:toolbar.items[index].itemIdentifier])
+			[toolbar removeItemAtIndex:index];
+	for (NSUInteger index = 0; index < identifiers.count; index++) {
+		NSString *identifier = identifiers[index];
+		if (index < toolbar.items.count && [toolbar.items[index].itemIdentifier isEqualToString:identifier]) continue;
+		for (NSUInteger later = index; later < toolbar.items.count; later++) {
+			if ([toolbar.items[later].itemIdentifier isEqualToString:identifier]) {
+				[toolbar removeItemAtIndex:(NSInteger)later];
+				break;
+			}
+		}
+		[toolbar insertItemWithItemIdentifier:identifier atIndex:(NSInteger)index];
+	}
+	while (toolbar.items.count > identifiers.count)
+		[toolbar removeItemAtIndex:(NSInteger)toolbar.items.count - 1];
 }
 
 - (void)installTrackingSeparatorForSplitView:(NSSplitView *)splitView
@@ -595,23 +644,7 @@ static int bridge_NSWindow_updateToolbar(lua_State *L) {
 		[items addObject:item];
 	}
 	delegate.items = items;
-	NSArray *identifiers = [delegate toolbarDefaultItemIdentifiers:window.toolbar];
-	for (NSInteger index = (NSInteger)window.toolbar.items.count - 1; index >= 0; index--)
-		if (![identifiers containsObject:window.toolbar.items[index].itemIdentifier])
-			[window.toolbar removeItemAtIndex:index];
-	for (NSUInteger index = 0; index < identifiers.count; index++) {
-		NSString *identifier = identifiers[index];
-		if (index < window.toolbar.items.count && [window.toolbar.items[index].itemIdentifier isEqualToString:identifier]) continue;
-		for (NSUInteger later = index; later < window.toolbar.items.count; later++) {
-			if ([window.toolbar.items[later].itemIdentifier isEqualToString:identifier]) {
-				[window.toolbar removeItemAtIndex:(NSInteger)later];
-				break;
-			}
-		}
-		[window.toolbar insertItemWithItemIdentifier:identifier atIndex:(NSInteger)index];
-	}
-	while (window.toolbar.items.count > identifiers.count)
-		[window.toolbar removeItemAtIndex:(NSInteger)window.toolbar.items.count - 1];
+	[delegate synchronizeToolbar:window.toolbar];
 	for (NSDictionary *item in items) {
 		if (item[@"view"]) continue;
 		NSString *identifier = toolbar_item_identifier(item[@"id"]);

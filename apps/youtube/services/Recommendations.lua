@@ -1,8 +1,6 @@
 -- For You. YouTube's API has no recommendations, so the app's
 -- `video-browser-data` Appwrite function ranks a shared catalog with the
--- signed-in person's own rows (apps/youtube/backend/main.js). It is the one
--- request the app sends to its own server code; everything a person saves
--- goes through the models.
+-- signed-in person's own rows (apps/youtube/backend/main.js).
 local Recommendations = {}
 Recommendations.__index = Recommendations
 

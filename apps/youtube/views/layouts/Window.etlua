@@ -1,13 +1,11 @@
 <Window title="Video Browser" width="@windowWidth" height="@windowHeight"
 	minWidth="@minimumWindowWidth" minHeight="@minimumWindowHeight" sidebarWidth="@sidebarWidth"
-	transparentTitlebar="false" visible="false" tabbingMode="preferred" onBack="back" onForward="forward"
+	transparentTitlebar="true" hideTitle="true" visible="false" tabbingMode="preferred" onBack="back" onForward="forward"
 	tabbingIdentifier="YouTubeSearch" tabBarVisible="false" onClose="close">
 	<Toolbar>
 		<ToolbarItem id="toggleSidebar" />
-		<%- partial("../components/ToolbarNavigation.etlua") %>
-		<% if watchData then %>
-		<%- partial("../components/WatchToolbar.etlua", watchData) %>
-		<% elseif toolbar.search then %>
+		<%- partial("../components/ToolbarNavigation.etlua", {toolbar = toolbar}) %>
+		<% if toolbar.search then %>
 		<ToolbarItem id="youtubeSearch" placement="principal" label="Search YouTube">
 			<SearchField id="query" placeholder="Search YouTube" accessibilityLabel="Search YouTube"
 				width="@searchWidth" onCommand="search" />

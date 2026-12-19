@@ -7,7 +7,9 @@ local Rail = require("apps.studio.helpers.Rail")
 local Theme = require("apps.studio.helpers.Theme")
 
 local welcome = xml.describeFile("apps/studio/views/layouts/PhoneProjects.etlua", {canvas = Theme.canvas, projects = {}, status = ""}).source
-t.expect(not welcome:find(Theme.canvas.wash, 1, true) and welcome:find("apps/studio/Rocket.png", 1, true), "Launchpad keeps the rocket on a neutral background")
+t.expect(not welcome:find(Theme.canvas.wash, 1, true) and welcome:find('text="Luapp"', 1, true), "phone launchpad keeps the Luapp name on its neutral system background")
+local desktopWelcome = xml.describeFile("apps/studio/views/sections/EmptyWorkspace.etlua", {phone = false, projects = {}, status = ""}).source
+t.expect(not desktopWelcome:find(Theme.canvas.wash, 1, true) and desktopWelcome:find("apps/studio/Rocket.png", 1, true), "desktop launchpad keeps the rocket on a neutral background")
 local window = xml.describeFile("apps/studio/views/layouts/Window.etlua", {canvas = Theme.canvas}).source
 local source = xml.describeFile("apps/studio/views/sections/Workspace.etlua", {
 	rail = Rail.presentation(),
@@ -127,6 +129,69 @@ t.expect(chat:find('accessibilityLabel="Send" action="sendMessage" style="glassP
 	"send is the composer's prominent action")
 local composerAt = chat:find('id="composer"', 1, true)
 t.expect(composerAt > chat:find('</ScrollView>', 1, true), "the composer stays below the transcript")
+
+local AppKit = require("AppKit")
+local chatActions = setmetatable({}, { __index = function() return function() end end })
+local function renderChatPane(agentMode, planReady, pending, width, height)
+	local data = Chat.presentation({messages = {{role = "agent", text = "A reviewable plan"}},
+		agentMode = agentMode, planReady = planReady, pending = pending,
+		progress = pending and {label = "Waiting for source review", step = 1, total = 24} or nil,
+		busy = pending ~= nil})
+	data.mode, data.actions = "chat", chatActions
+	local view, refs = xml.renderFile("apps/studio/views/sections/ChatPane.etlua", data, AppKit)
+	view.size = AppKit.Size(width, height)
+	view:layout(width)
+	t.expect(refs.chatCard.frame.size.width > 0 and refs.transcriptScroll.frame.size.height > 0,
+		"the native iPad chat lays out at " .. width .. "×" .. height)
+	t.expect(refs.composerPane.frame.size.height > 0, "the iPad composer remains inside the card")
+	return refs
+end
+for _, size in ipairs({{760, 600}, {1280, 900}}) do
+	local planRefs = renderChatPane("plan", true, nil, size[1], size[2])
+	t.expect(planRefs.composerPane.hidden == false, "Plan mode keeps its composer at both widths")
+	local pendingRefs = renderChatPane("build", false, {{path = "Model.lua", added = 1, removed = 0, lines = {"+return {}"}}}, size[1], size[2])
+	t.expect(pendingRefs.composerPane.hidden == false, "source review replaces controls inside the same card at both widths")
+end
+
+local cloneActions = setmetatable({}, { __index = function() return function() end end })
+local cloneData = {
+	owner = "octocat", repository = "demo", branch = "main", projectName = "DemoCopy", message = "Ready",
+	busy = false, githubLogin = "octocat", review = {branch = "main", shortId = "0123456", summary = "Starter"},
+	reviewFiles = {{id = "init.lua", path = "init.lua", detail = "Added"}},
+	selectedFile = {path = "init.lua", content = "return {}\n"}, source = "return {}\n", binary = false,
+	language = "lua", actions = cloneActions,
+}
+local cloneView, cloneRefs = xml.renderFile("apps/studio/views/sheets/Clone.etlua", cloneData, AppKit)
+for _, size in ipairs({{380, 640}, {560, 800}}) do
+	cloneView.size = AppKit.Size(size[1], size[2])
+	cloneView:layout(size[1])
+	t.expect(cloneRefs.cloneScroll.frame.size.width > 0 and cloneRefs.cloneScroll.frame.size.height > 0,
+		"clone details scroll at " .. size[1] .. "×" .. size[2])
+	t.expect(cloneRefs.cloneActions.frame.size.height > 0 and cloneRefs.cloneActions.frame.origin.y + cloneRefs.cloneActions.frame.size.height <= size[2] + 1,
+		"clone review/confirm controls remain in the sheet at " .. size[1])
+	t.expect(cloneRefs.cloneOwner.frame.size.width > 0 and cloneRefs.cloneProjectName.frame.size.width > 0,
+		"repository and local-name fields lay out at " .. size[1])
+end
+
+local mergeData = {
+	message = "", status = "Ready", branchName = "main", branches = {}, history = {}, busy = false,
+	remote = nil, canApplyRemote = false, canPreserveRemote = false, canReviewMerge = false,
+	merge = {branch = "main"}, mergeRemaining = 1, mergeReady = false,
+	mergeFiles = {{id = "Model.lua", path = "Model.lua", status = "C", conflict = true, detail = "Needs a choice",
+		base = "return { n = 0 }", ours = "return { n = 1 }", theirs = "return { n = 2 }"}},
+	mergeFile = {path = "Model.lua", status = "C", conflict = true, detail = "Needs a choice",
+		base = "return { n = 0 }", ours = "return { n = 1 }", theirs = "return { n = 2 }"},
+	mergeDraft = "return { n = 1 }", actions = cloneActions,
+}
+local mergeView, mergeRefs = xml.renderFile("apps/studio/views/panels/Git.etlua", mergeData, AppKit)
+for _, width in ipairs({380, 900}) do
+	mergeView.size = AppKit.Size(width, 1200)
+	mergeView:layout(width)
+	t.expect(mergeRefs.mergeReview.frame.size.width > 0 and mergeRefs.mergeFiles.frame.size.width > 0,
+		"merge source list lays out at width " .. width)
+	t.expect(mergeRefs.mergeText.frame.size.width > 0 and mergeRefs.commitMerge.frame.size.height > 0,
+		"manual resolution and explicit commit controls render at width " .. width)
+end
 
 -- The workspace is drawn from its state: the side view and whether the card
 -- shows the open file are attributes of the description, not later edits.

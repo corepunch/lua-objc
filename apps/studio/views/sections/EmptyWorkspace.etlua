@@ -1,16 +1,23 @@
 <%
-	local m = { inset = phone and 12 or 32, gap = 16, mark = phone and 76 or 112,
-		title = phone and 30 or 36, heading = 22, width = 920, stacked = 500, height = phone and 640 or 580,
-		padding = phone and 18 or 28, buttonWidth = 300, buttonHeight = 50, target = 44, radius = 28 }
+	local m = { inset = phone and 12 or 32, gap = phone and 8 or 14, mark = phone and 40 or 72, brand = phone and 15 or 17,
+		title = phone and 22 or 32, subtitle = 15, heading = 22, width = 920, stacked = 500, height = phone and 700 or 620,
+		padding = phone and 16 or 28, buttonWidth = 340, buttonHeight = 46, target = 44, radius = 28, promptHeight = phone and 82 or 132 }
 %>
 <ZStack alignment="center" maxWidth="infinity" maxHeight="infinity" padding="<%= m.inset %>">
 	<HStack id="launchpad" stackedWidth="<%= m.stacked %>" maxWidth="<%= m.width %>" maxHeight="<%= m.height %>" spacing="0" alignment="center" cornerRadius="<%= m.radius %>" clipsToBounds="true">
 		<ZStack maxWidth="infinity" maxHeight="infinity" background="background">
 			<VStack alignment="center" spacing="<%= m.gap %>" paddingHorizontal="<%= m.padding %>" maxWidth="infinity">
-				<%- partial("../components/Rocket.etlua", {size = m.mark}) %>
-				<Label text="Luapp" size="<%= m.title %>" weight="bold" />
-				<VStack maxWidth="<%= m.buttonWidth %>">
-					<Button title="New Project" systemImage="plus" style="borderedProminent" weight="semibold" action="newProject" height="<%= m.buttonHeight %>" maxWidth="infinity" />
+				<% if not phone then %><%- partial("../components/Rocket.etlua", {size = m.mark}) %><% end %>
+				<Label text="Luapp" size="<%= m.brand %>" weight="semibold" lines="1" />
+				<VStack spacing="2" alignment="center">
+					<Label text="<%= phone and 'What do you want to make?' or 'What would you like to make?' %>" size="<%= m.title %>" weight="bold" lines="0" />
+					<Label text="<%= phone and 'Review your prompt before sending.' or 'Write a prompt, review it in the editor, then choose when to send it.' %>" size="<%= m.subtitle %>" color="secondary" lines="0" />
+				</VStack>
+				<VStack maxWidth="<%= m.buttonWidth %>" spacing="<%= m.gap %>" alignment="leading">
+					<% if not phone then %><TextField id="promptProjectName" text="<%= projectNameDraft or '' %>" placeholder="Project name" accessibilityLabel="Project name" onChange="editPromptProjectName" /><% end %>
+					<TextEditor id="creationPrompt" text="<%= promptDraft or '' %>" placeholder="Describe the app or game you want to make…" accessibilityLabel="App description" onChange="editCreationPrompt" height="<%= m.promptHeight %>" maxWidth="infinity" wrapMode="true" />
+					<Button title="Review prompt in editor" systemImage="arrow.right" style="borderedProminent" weight="semibold" action="createFromPrompt" height="<%= m.buttonHeight %>" maxWidth="infinity" />
+					<Button title="Browse offline templates" systemImage="square.grid.2x2" style="bordered" action="newProject" height="<%= m.buttonHeight %>" maxWidth="infinity" />
 				</VStack>
 			</VStack>
 		</ZStack>
@@ -24,10 +31,11 @@
 				<VStack spacing="<%= m.gap %>" alignment="leading" maxWidth="infinity">
 					<% if status ~= "" then %><Label text="<%= status %>" color="secondary" lines="0" /><% end %>
 					<% if #projects == 0 then %>
-					<Label text="Choose a template to start your first project." color="secondary" lines="0" />
+					<Label text="Create your first project from a template or clone a GitHub project to get started." color="secondary" lines="0" />
 					<% else %>
 					<%- partial("../components/WelcomeProjects.etlua", {projects = projects}) %>
 					<% end %>
+					<Button title="Clone from GitHub" systemImage="arrow.down.doc" style="bordered" action="showClone" maxWidth="infinity" />
 				</VStack>
 			</ScrollView>
 		</VStack>

@@ -1,10 +1,15 @@
-Version 1.0.0 (build 5) runs on iPhone and iPad and appears as Lua Studio on the device. We removed Apple's product names from the App Store name and subtitle in response to guideline 5.2.5.
+Luapp is a Lua programming editor for iPhone and iPad. The App Store name and subtitle omit Apple device names (5.2.5).
 
-For guideline 2.5.2, please evaluate the educational programming workflow. The app includes source projects that people can read, edit and test to see how their changes affect the result. The device outline shows the running source project inside the editor. Projects use the app's bundled Lua interpreter and native UIKit controls. Sharing a project exports its editable source and assets. Creating a separate signed app from that source requires a separate Mac build and signing process.
+For guideline 2.5.2, please try the two built-in programming exercises. They work offline without an account or AI key. Every project includes its editable Lua source and etlua templates. A bundled Lua interpreter runs the current project inside the editor. Luapp has no catalog of third-party builds, app installation, signing or submission service. Export produces a source ZIP. GitHub publishing sends source to a repository the user controls.
 
-Try a source edit without signing in:
-1. Open Habit Tracker from Projects. The running project shows a heading that reads Today.
-2. On iPad, open Files in the workspace rail. On iPhone, tap the conversation capsule, tap Code, then open the file menu. In either file list, choose views/Today.etlua.
-3. Change the text in the heading from Today to My Habits. Tap the play button to save and run the project. On iPhone, go back from Code and tap Done to return to the running project. The heading now reads My Habits.
+The running project stays inside a separate viewport. On iPhone, at least one fifth of the usable height stays reserved for Luapp's editor and chat controls. On iPad the project occupies a separate column beside the editor. The workspace identifies itself as Lua Editor. The project cannot hide those controls by scrolling or changing tabs.
 
-The optional AI assistant edits the same source files. Review generated changes in the conversation and open the affected files in Code. Settings explains what is sent to OpenRouter and the selected model provider. GitHub source publishing is optional and can be tested using Sign in with GitHub and a test repository under your own GitHub account.
+Try a Lua exercise:
+1. Open Starter App. On iPhone, tap the chat row below the project. On iPad, the exercise is already beside the project.
+2. Tap Open Model.lua. In the increment function, change self.value + 1 to self.value + 2. Tap the play button to run. On iPhone, dismiss the sheet.
+3. Tap Add One twice. The counter now shows 4. Undo Last Change restores the original behavior.
+4. Open Habit Tracker to try changing the Today heading in views/Today.etlua. All source is available through Code on iPhone and Files on iPad.
+
+The optional assistant proposes source edits. Luapp shows the changed lines and waits for Apply and Run or Discard. Discard leaves the running project and saved files unchanged. Approved edits remain editable and can be undone. Settings explains what is sent to OpenRouter and the selected provider.
+
+Optional GitHub publishing uses Sign in with GitHub. On iPhone choose Publish to GitHub in the project menu. On iPad open Source Control and tap GitHub. Connect a test account you control. No GitHub account is needed for either exercise.

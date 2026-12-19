@@ -125,7 +125,9 @@ local function addPlaybackDetails(row, item)
 	local seconds = type(details) == "table" and durationSeconds(details.duration) or nil
 	row.duration = displayDuration(seconds)
 	local player = type(item.player) == "table" and item.player or {}
-	row.isShort = VideoFormat.isShort(seconds, tonumber(player.embedWidth), tonumber(player.embedHeight), row.publishedAt)
+	local width, height = tonumber(player.embedWidth), tonumber(player.embedHeight)
+	row.isShort = VideoFormat.isShort(seconds, width, height, row.publishedAt)
+	row.playerRatio = VideoFormat.playerRatio(width, height)
 end
 
 function YouTube:_videos(endpoint, parameters, idField, done, chart, chartLimit)

@@ -6,7 +6,7 @@ SDK ?= iphoneos
 ARCH ?= arm64
 IOS_MIN ?= 26.5
 APP ?= studio
-APP_DIR := apps/$(APP)
+APP_DIR ?= apps/$(APP)
 APP_ENTITLEMENTS := $(wildcard $(APP_DIR)/AppStore.entitlements)
 BUNDLE_ID ?= $(if $(filter studio,$(APP)),org.luaobjc.studio,org.luaobjc.$(APP))
 TEAM ?=
@@ -28,7 +28,8 @@ SDK_PATH := $(shell xcrun --sdk $(SDK) --show-sdk-path)
 ROOT := build/ipad/$(SDK)-$(ARCH)
 # Simulator entitlements are linked into the executable for this bundle ID.
 RUNTIME := $(ROOT)/$(if $(filter iphonesimulator,$(SDK)),$(BUNDLE_ID)/)LuaStudio
-BUNDLE := $(ROOT)/$(APP_BUNDLE).app
+BUNDLE ?= $(ROOT)/$(APP_BUNDLE).app
+WORKSPACE_APP ?=
 LUA := vendor/lua-5.4.8/src
 LUA_SOURCES := $(filter-out $(LUA)/lua.c $(LUA)/luac.c,$(wildcard $(LUA)/*.c))
 OBJECTS := $(patsubst $(LUA)/%.c,$(ROOT)/lua/%.o,$(LUA_SOURCES))
@@ -80,6 +81,7 @@ app: $(RUNTIME)
 		--identifier $(BUNDLE_ID) --minimum $(IOS_MIN) --app "$(APP_DIR)" \
 		--entry "$(APP_ENTRY)" --display-name "$(APP_DISPLAY_NAME)" \
 		--device-family $(DEVICE_FAMILY) $(if $(filter 1,$(FILE_SHARING)),--file-sharing) \
+		$(if $(WORKSPACE_APP),--workspace-app "$(WORKSPACE_APP)") \
 		$(foreach overlay,$(OVERLAY),--overlay $(overlay))
 ifeq ($(SDK),iphonesimulator)
 	codesign --force --sign - $(BUNDLE)

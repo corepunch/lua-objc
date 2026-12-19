@@ -44,6 +44,18 @@ function Code.language(path)
 	return path:match("%.etlua$") and "etlua" or "lua"
 end
 
+-- Only offer exercises that still match the user's editable example.
+function Code.exercise(project, files)
+	if project == "StarterApp" and (files[PREFIX .. "Model.lua"] or ""):find("self.value + 1", 1, true) then
+		return { file = "Model.lua", title = "Make the counter count by twos",
+			instructions = "Change self.value + 1 to self.value + 2. Tap Run, then tap Add One twice. What number do you get?" }
+	end
+	if project == "HabitTracker" and (files[PREFIX .. "views/Today.etlua"] or ""):find('text="Today"', 1, true) then
+		return { file = "views/Today.etlua", title = "Change a heading",
+			instructions = 'Find text="Today" in the template. Replace Today with My Habits, then tap Run to see your edit.' }
+	end
+end
+
 function Code.presentation(files, selected)
 	local rows = {}
 	for path in pairs(files) do

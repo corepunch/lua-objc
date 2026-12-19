@@ -40,7 +40,7 @@ fake.recommend = function()
 		thumbnail = "", category = "Education", publishedAt = "2026-12-01T00:00:00Z"}}
 end
 local function saved(playlistId) return Fake.rows(fake, "playlist-items", {playlistId = playlistId, videoId = sample.id})[1] end
-local library = {load = function() return {} end, loadHistory = function() return {} end,
+local library = {load = function() return {} end, accepted = function() return true end, loadHistory = function() return {} end,
 	save = function() return true end, saveHistory = function() return true end}
 local app = Controller.new(api, fake.backend, library)
 app:createWindow()
@@ -88,14 +88,26 @@ t.assertEqual(shown(tab).rows[1].id, sample.id)
 t.assertEqual(videoRequests[1][1], sample.id, "saved IDs are hydrated with current YouTube data")
 app:play(sample, tab)
 t.expect(tab.watching)
-t.expect(toolbarItem("watchLibrary").subitems[1].itemIdentifier == "watchChannel", "the channel opens from the native toolbar")
+local bar = tab.player.bar
+t.expect(bar.refs.watchChannel.enabled, "the channel opens from the watch controls")
+native._invokeAction(bar.refs.videoChannel)
+t.assertEqual(tab.destination, "channel", "the channel name under the video opens its in-app page")
+t.assertEqual(tab.window.title, "Example Channel")
+t.assertEqual(shown(tab).rows[1].id, sample.id)
+tab.actions.back()
+t.expect(tab.watching and tab.player.video == sample, "Back returns to the same video")
 t.assertEqual(#Fake.rows(fake, "watch-events"), 0, "opening a video does not upload history without consent")
-t.expect(toolbarItem("watchLibrary").subitems[3].menu ~= nil, "playlist actions share the native toolbar group")
-tab.player:toolbarData().actions["save-to-lessons"]()
+local function chooseLessons()
+	local menu = bar.refs.watchSave
+	t.assertEqual(menu.menu.itemArray[3].title, "Lessons")
+	menu:selectIndex(2)
+	native._invokeAction(menu)
+end
+chooseLessons()
 t.expect(saved("lessons"), "the Save menu saves to the chosen playlist")
 t.assertEqual(fake.permissions[saved("lessons").id][1], 'read("user:alice")', "a saved item is private to its owner")
-t.expect(tab.player:toolbarData().watchData.savePlaylists[1].saved, "the menu checks the playlist at once")
-tab.player:toolbarData().actions["save-to-lessons"]()
+t.expect(bar.refs.watchSave.menu.itemArray[3].state == 1, "the menu checks the playlist at once")
+chooseLessons()
 t.expect(not saved("lessons"), "choosing a checked playlist takes the video out")
 tab.player.actions.watchLater()
 t.expect(not saved("watch-later"), "Watch Later takes a saved video out")

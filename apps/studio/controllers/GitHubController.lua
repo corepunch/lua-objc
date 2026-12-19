@@ -11,6 +11,8 @@ function GitHub:refresh(message)
 	if self.root.sheetKind=="GitHub" then
 		local data=self:data(); data.actions=self.root.actions
 		self.root.sheetData=data; self.root.sheets:update(data)
+	elseif self.root.sheetKind=="Clone" and self.root.clone then
+		self.root.clone:refresh(self.message)
 	else self.root.status=self.message; self.root:render() end
 end
 function GitHub:data()
@@ -99,6 +101,7 @@ function GitHub:browserSignIn()
 	end)
 end
 function GitHub:link(create, publish)
+	if self.root.chat.agent and (self.root.chat.agent.busy or self.root.chat.agent.pending) then self:refresh("Finish or review the assistant change first"); return nil end
 	local row=Accounts.current()
 	local author,err=row:author()
 	if not author then self:refresh(err); return nil end
@@ -126,6 +129,7 @@ function GitHub:link(create, publish)
 	end)
 end
 function GitHub:publish()
+	if self.root.chat.agent and (self.root.chat.agent.busy or self.root.chat.agent.pending) then self:refresh("Finish or review the assistant change first"); return nil end
 	local row=Accounts.current()
 	if not row.linked then self:refresh("Create or link the repository first"); return nil end
 	local author,err=row:author()
@@ -134,7 +138,7 @@ function GitHub:publish()
 	if not saved then self:refresh(err); return nil end
 	self.root.chat:stop()
 	return self:start("Publishing commits…",function(done,current)
-		return self.service:push(self.root.versions,author,Model.bound(self.root.store,function(ok,detail)
+		return self.service:push(self.root.versions,author,row.branch,Model.bound(self.root.store,function(ok,detail)
 			if not current() then return end
 			done(ok,detail)
 			if ok then self:refresh("Published. Open the repository on GitHub to see your project and commit history.") end
@@ -151,6 +155,7 @@ function GitHub:cancel()
 	if not self.pending then return end
 	self.generation=(self.generation or 0)+1
 	if type(self.pending)=="function" then self.pending() else self.pending:cancel() end
+	if self.root.sourceControl then self.root.sourceControl.busy=false end
 	self.deviceCode=nil; self.pending=nil; self.busy=false; self:refresh("Cancelled. Your local commits remain on this device.")
 end
 return GitHub

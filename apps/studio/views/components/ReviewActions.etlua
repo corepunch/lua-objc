@@ -1,0 +1,6 @@
+<% local review = { gap = 12, target = 44 } %>
+<HStack id="reviewActions" padding="<%= inset %>" spacing="<%= review.gap %>" alignment="center" maxWidth="infinity">
+	<Button title="Discard" action="stopAgent" style="bordered" height="<%= review.target %>" />
+	<Spacer />
+	<Button title="Apply and Run" systemImage="play.fill" action="approveChanges" style="borderedProminent" height="<%= review.target %>" />
+</HStack>

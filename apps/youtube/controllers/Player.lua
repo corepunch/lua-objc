@@ -1,5 +1,4 @@
 local ns = require("AppKit")
-local xml = require("ui.xml")
 local Template = require("ui.template")
 local WebPage = require("ui.webpage")
 local Model = require("data.model")
@@ -22,7 +21,6 @@ local Player = {}
 Player.__index = Player
 
 local VIEWS = "apps/youtube/views/"
-local LAYOUT = VIEWS .. "layouts/Window.etlua"
 
 function Player.new(tab)
 	local root = tab.root
@@ -31,12 +29,6 @@ function Player.new(tab)
 		library = LocalLibrary({app = tab.app}),
 	}, Player)
 	self.actions = {
-		back = tab.actions.back, canGoBack = tab.actions.canGoBack,
-		forward = tab.actions.forward, canGoForward = tab.actions.canGoForward,
-		browse = tab.actions.browse,
-		hasVideo = function() return tab.watching == true end,
-		canRate = function() return tab.watching == true and root.sync.ready end,
-		canSubscribe = function() return root.sync.ready end,
 		like = function() self:rate("like") end,
 		dislike = function() self:rate("dislike") end,
 		bookmark = function() self:toggleBookmark() end,
@@ -58,19 +50,21 @@ end
 
 -- The watch page's own layout: a regular video, a Short, or a Short between
 -- its neighbors.
-function Player:arrange(short, pager, actions)
-	actions.browse = self.actions.browse
-	local _, refs = self.content:update({page = self.page, short = short, pager = pager, actions = actions})
-	self.refs, self.short = refs, short
+function Player:arrange(video, pager, actions)
+	actions.browse = self.origin.actions.browse
+	local _, refs = self.content:update({page = self.page, short = video.isShort, playerRatio = video.playerRatio,
+		pager = pager, actions = actions})
+	self.refs = refs
 end
 
-function Player:mount(short, pager, actions)
+function Player:mount(video, pager, actions)
 	local tab = self.origin
 	local resources = function() return self.root.resources end
 	ns.Scope.withScope(self.scope, function()
 		self.content = Template.new(tab.watchHost, VIEWS .. "pages/Watch.etlua", ns, resources)
-		self:arrange(short, pager, actions)
+		self:arrange(video, pager, actions)
 		local refs = self.refs
+		self.bar = Template.new(refs.watchBar, VIEWS .. "sections/WatchBar.etlua", ns, resources)
 		self.footer = Template.new(refs.footer, VIEWS .. "pages/PlayerFooter.etlua", ns, resources)
 		self.suggestions = shelfTemplate(refs.suggestions, resources)
 		self.channelShelf = shelfTemplate(refs.moreFromChannel, resources)
@@ -94,11 +88,14 @@ function Player:display(video, queue, restoring)
 			actions[side] = function() tab:play(neighbor, queue) end
 		end
 	end
-	if not self.content then self:mount(short, pager, actions)
-	elseif short or self.short then self:arrange(short, pager, actions) end
+	if not self.content then
+		self:mount(video, pager, actions)
+	elseif short or self.video.isShort or self.video.playerRatio ~= video.playerRatio then
+		self:arrange(video, pager, actions)
+	end
 	local changed = not self.video or self.video.id ~= video.id
 	self.video = video
-	self:updateToolbar()
+	self:updateBar()
 	if short then
 		self.queue = nil
 		self.refs.suggestions.hidden = true
@@ -141,7 +138,7 @@ function Player:updateChannelShelf()
 	if self.cancelUploads then self.cancelUploads() end
 	self.refs.moreFromChannel.hidden = true
 	local tab, video = self.origin, self.video
-	if self.short or not video.channelId or video.channelId == "" then return end
+	if video.isShort or not video.channelId or video.channelId == "" then return end
 	self.cancelUploads = ns.Scope.withScope(self.scope, ChannelUploads.load, self.root.api, video.channelId,
 		function(uploads, _, channel)
 			if not uploads or not channel then return end
@@ -160,8 +157,9 @@ function Player:updateChannelShelf()
 		end)
 end
 
--- The toolbar of the playing video, from the account's rows as they are.
-function Player:toolbarData()
+-- Account changes refresh only the controls below the playing video.
+function Player:updateBar()
+	if not self.origin.watching or not self.video then return end
 	local video, rating = self.video, Ratings:of(self.video.id)
 	local actions, savePlaylists = {}, {}
 	for name, action in pairs(self.actions) do actions[name] = action end
@@ -169,23 +167,13 @@ function Player:toolbarData()
 		table.insert(savePlaylists, {id = playlist.id, name = playlist.name, saved = Items:has(playlist.id, video.id)})
 		actions["save-to-" .. playlist.id] = function() self:save(playlist.id) end
 	end
-	return {resources = self.root.resources, actions = actions, toolbar = {}, watchData = {
-		liked = rating == "like", disliked = rating == "dislike",
+	self.bar:update({actions = actions, title = video.title, channel = video.channel,
+		rating = rating,
 		shareURL = YouTube.watchURL(video.id), channelId = video.channelId,
 		subscribed = video.channelId ~= nil and Channels:has(video.channelId),
 		watchLaterSaved = Items:has(Items.watchLater, video.id), savePlaylists = savePlaylists,
 		libraryDisabled = not self.root.sync.ready,
-	}}
-end
-
-function Player:updateToolbar()
-	if not self.origin.watching or not self.video then return end
-	self.window.title, self.window.subtitle = self.video.title, self.video.channel or ""
-	if self.toolbarScope then self.toolbarScope:dispose() end
-	self.toolbarScope = ns.Scope.new()
-	ns.Scope.withScope(self.toolbarScope, function()
-		self.window:updateToolbar(xml.toolbarFile(LAYOUT, self:toolbarData(), ns))
-	end)
+	})
 end
 
 -- What went wrong, under the video: a page that did not load, a change the
@@ -245,10 +233,9 @@ end
 function Player:close()
 	if self.details then self.details:close() end
 	if self.cancelUploads then self.cancelUploads() end
-	if self.toolbarScope then self.toolbarScope:dispose() end
 end
 
--- Code enters through these methods from the window's toolbar, the menu
+-- Code enters through these methods from the watch page, the menu
 -- bar and service callbacks: each runs with the app's store bound.
 for name, method in pairs(Player) do
 	if type(method) == "function" and name ~= "new" then

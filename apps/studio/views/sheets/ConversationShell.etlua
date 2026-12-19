@@ -5,7 +5,7 @@
   -- iPad spreads over its stage bar, chat header and rail.
 %>
 <Sheet>
-	<NavigationStack id="conversationNav" title="<%= project.title %>" subtitle="<%= modelId %>" background="background">
+	<NavigationStack id="conversationNav" title="<%= project.title %>" subtitle="Lua Editor · <%= modelId %>" background="background">
 		<Toolbar>
 			<ToolbarItem id="sheetProject" placement="topBarLeading">
 				<Menu id="projectMenu" systemImage="<%= project.icon %>" imagePath="<%= project.imagePath or "" %>" style="plain" accessibilityLabel="Project: <%= project.title %>">
@@ -14,6 +14,7 @@
 					<% end %>
 					<Separator />
 					<MenuItem title="All Projects" systemImage="folder" action="showProjects" />
+					<MenuItem title="Source Control…" systemImage="point.3.connected.trianglepath.dotted" action="showSourceControl" />
 					<MenuItem title="Run Again" systemImage="arrow.clockwise" action="reloadPreview" />
 					<MenuItem title="Undo Last Change" systemImage="arrow.uturn.backward" action="undoChange" />
 					<MenuItem title="New Conversation" systemImage="square.and.pencil" action="newConversation" />

@@ -1,5 +1,5 @@
 <% if state == "results" then %>
-<ContentPage>
+<ContentPage ignoresTitlebarWithSidebar="true">
 	<LazyVGrid id="shortsGrid" columns="@shortsMinimumColumns" minimumColumnWidth="@shortsMinimumColumnWidth"
 		itemAspectRatio="@shortRatio" itemFooterHeight="0" spacing="@shortsGridSpacing"
 		drawsBackground="false" scrollDisabled="true" maxWidth="infinity">

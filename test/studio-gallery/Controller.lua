@@ -84,6 +84,7 @@ function Gallery:captureChat(scene, window, at)
 	local changed = agent.changed
 	agent.changed = function()
 		changed()
+		if agent.pending then return self.actions.approveChanges() end
 		if agent.busy then return end
 		assert(self.model.files[path]:find('text="My Habits"', 1, true))
 		assert(self.model:transcript():find(reply, 1, true), "The requested reply must be visible")
@@ -231,6 +232,7 @@ function Gallery:recordGameChat(name, at)
 	self:openPrompt("")
 	at(.40, function() self:openPrompt(edit.prompt) end)
 	at(.82, function() assert(self:sendMessage()) end)
+	at(1.45, function() assert(self.actions.approveChanges()) end)
 	at(2.42, function()
 		assert(self.model.files[path] == content, "The preview must have the edited game")
 		self.phone:closeConversation()

@@ -77,6 +77,18 @@ function Account:acceptAgreement(accepted)
 	self.accepted = accepted == true
 end
 
+function Account:deleteAccount()
+	local user = Model.backend.account.user
+	if not user or Model.backend.accountBusy then return end
+	local title = user.anonymous and "Delete Guest Account" or "Delete Account"
+	if self.app.confirm({title = title .. "?", confirm = title,
+		message = "This permanently deletes your Video Browser account and all synced data. Your bookmarks and local history stay on this Mac. This cannot be undone."}) then
+		self:forget()
+		self.email, self.name = nil, nil
+		self.app.deleteAccount()
+	end
+end
+
 function Account:reviewPolicy() self.app.openPolicy() end
 function Account:openSettings() self.app.openSettings() end
 function Account:browse() self.app.show("home") end

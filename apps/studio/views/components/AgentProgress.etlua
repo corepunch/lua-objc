@@ -1,0 +1,9 @@
+<%
+  local stepLabel = progress.step and ("Step " .. progress.step .. " of " .. progress.total) or ""
+  local status = progress.label or "Working"
+  local detail = stepLabel ~= "" and (stepLabel .. " · " .. status) or status
+%>
+<HStack spacing="10" paddingHorizontal="16" paddingVertical="8" maxWidth="infinity" alignment="center" accessibilityLabel="<%= detail %>">
+	<ProgressView accessibilityLabel="<%= status %>" />
+	<Label text="<%= detail %>" size="12" color="secondary" lines="1" truncation="tail" />
+</HStack>

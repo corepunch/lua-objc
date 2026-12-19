@@ -57,6 +57,9 @@ function Fake.new(options)
 		local path, query = request.url:sub(#ENDPOINT + 1):match("^([^?]*)%??(.*)$")
 		local refusal = fake.refuse and fake.refuse(request, path)
 		if refusal then return reply(done, 500, Json.object({message = refusal})) end
+		if path == "/functions/video-browser-data/executions" and ns.json_parse(ns.json_parse(request.body).body).action == "deleteAccount" then
+			return reply(done, 201, Json.object({status = "completed", responseBody = '{"deleted":true}'}))
+		end
 		if path == "/functions/video-browser-data/executions" then
 			fake.executions = fake.executions + 1
 			local answer = Json.object({ok = true, videos = fake.recommend and fake.recommend() or {}})

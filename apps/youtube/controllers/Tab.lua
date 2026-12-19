@@ -201,7 +201,7 @@ function Tab:presented(entry, data)
 	self.rows = data.rows or {}
 	if self.watching then return end
 	local window = self.window
-	window.title, window.subtitle = data.title or entry.title, ""
+	window.title = data.title or entry.title
 	self:updateToolbar(data)
 	self.navigation:select(entry.attrs.within or entry.id)
 	if data.focus and self.page.refs[data.focus] then window:focus(self.page.refs[data.focus]) end
@@ -266,8 +266,10 @@ function Tab:watch(id, restoring)
 	if not played then return end
 	if not self.player then self.player = Player.new(self) end
 	local arriving = not self.watching
-	-- The toolbar is the player's until the page is shown again.
-	self.watching, self.toolbarKey = true, nil
+	self.watching = true
+	-- Keep the document title for native tabs and the Window menu.
+	self.window.title = played.video.title
+	if arriving then self:updateToolbar({}) end
 	self.player:display(played.video, played.queue, restoring)
 	if arriving then
 		self.pages:selectTab(1)
@@ -291,7 +293,7 @@ end
 -- The account's rows, or what is kept on this Mac, changed.
 function Tab:libraryChanged()
 	self:refresh()
-	if self.player then self.player:updateToolbar() end
+	if self.player then self.player:updateBar() end
 end
 
 -- The backend answered a write; `message` is why it refused one, which is
@@ -300,7 +302,7 @@ function Tab:remoteChanged(message)
 	local page = self.page
 	if page then ns.Scope.withScope(self.pageScope, function() page:remoteChanged(message) end) end
 	if not self.player then return end
-	self.player:updateToolbar()
+	self.player:updateBar()
 	if message and self.watching then self.player:showMessage(message) end
 end
 

@@ -507,6 +507,17 @@ iPhone simulator, run `make ipad-run APP=adventure-arena DEVICE_TYPE=iPhone`.
 Physical devices require a matching Apple Development identity and provisioning
 profile. Use `PROFILE` and `TEAM` to select them explicitly.
 
+### Build a Luapp export on a Mac
+
+Studio exports source ZIPs that can be built from a lua-objc checkout without
+editing the project files. Use `make luapp-build SOURCE=/path/to/Project.zip`
+or point `SOURCE` at a checked-out project folder. The default SDK is
+`iphoneos` (arm64, iPhone and iPad), and the unsigned app is written to
+`build/luapp/<app-id>.app`; set `OUT` to choose another new output path. The
+bundle uses the project name, bundle identifier, source and 1024 × 1024 app
+icon. It does not sign, install, or submit the app. A signed device build still
+needs the normal local Apple Development identity and provisioning profile.
+
 ### Releases: GitHub and App Store Connect
 
 [App build checks](.github/workflows/app-build-checks.yml) runs packaging tests

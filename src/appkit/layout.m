@@ -209,7 +209,19 @@ static CGFloat view_fixed_height(NSView *view) {
 
 static CGFloat view_optional_dimension(NSView *view, const void *key, CGFloat fallback) {
 	NSNumber *value = objc_getAssociatedObject(view, key);
-	return value ? value.doubleValue : fallback;
+	CGFloat limit = value ? value.doubleValue : fallback;
+	// A vertical scroll document has unbounded height. Resolve a relative
+	// maximum against its native viewport during both measurement and placement.
+	if (key == &kKeys[kMaxHeightKey]) {
+		CGFloat fraction = view.containerRelativeMaxHeight;
+		NSScrollView *scroll = fraction > 0 ? view.enclosingScrollView : nil;
+		if (scroll) {
+			NSEdgeInsets insets = scroll.contentInsets;
+			CGFloat height = MAX(0, scroll.contentSize.height - insets.top - insets.bottom);
+			limit = MIN(limit, height * fraction);
+		}
+	}
+	return limit;
 }
 
 static CGFloat clamp_dimension(CGFloat value, CGFloat minimum, CGFloat maximum) {
@@ -222,7 +234,10 @@ static NSSize fit_view_aspect(NSView *view, NSSize proposal) {
 	CGFloat ratio = view.aspectRatio;
 	if (ratio <= 0) return proposal;
 	CGFloat width = MAX(0, MIN(proposal.width, proposal.height * ratio));
-	return NSMakeSize(width, width / ratio);
+	// A minimum frame can surround the fitted content, but must still
+	// respect the space the parent offered on each axis.
+	return NSMakeSize(MAX(width, MIN(proposal.width, view.minWidth)),
+		MAX(width / ratio, MIN(proposal.height, view.minHeight)));
 }
 
 static CGFloat view_flex_grow(NSView *view, BOOL horizontal);

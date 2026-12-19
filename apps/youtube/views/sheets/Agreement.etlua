@@ -1,0 +1,13 @@
+<Sheet width="@policyWidth" height="@policyHeight">
+	<VStack spacing="@headingPadding" padding="@pagePadding" maxWidth="infinity" maxHeight="infinity">
+		<ScrollView vertical="true" maxWidth="infinity" maxHeight="infinity">
+			<%- partial("../sections/Policy.etlua", {resources = resources}) %>
+		</ScrollView>
+		<Divider />
+		<HStack alignment="center" spacing="@cardSpacing" maxWidth="infinity">
+			<Label text="Agree to these terms and the privacy policy to continue." lines="0" maxWidth="infinity" />
+			<Button id="decline" title="Quit" action="cancel" keyboardShortcut="cancelAction" />
+			<Button id="agree" title="Agree" action="confirm" style="borderedProminent" />
+		</HStack>
+	</VStack>
+</Sheet>

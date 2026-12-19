@@ -24,6 +24,7 @@
 	<Number id="videoRatio" value="1.7777777777777777" />
 	<Number id="shortRatio" value="0.5625" />
 	<Number id="shortPlayerWidth" value="288" />
+	<Number id="shortMinimumWidth" value="200" />
 	<!-- Three portrait cards and two heading gaps. The compact frame keeps the 200-point player usable. -->
 	<Number id="shortPagerWidth" value="892" />
 	<Number id="shortPagerMinimumWidth" value="628" />
@@ -40,7 +41,7 @@
 	<Number id="videoMenuSpace" value="30" />
 	<Number id="metadataSpacing" value="2" />
 	<Number id="placeholderIconSize" value="24" />
-	<Number id="sidebarWidth" value="188" />
+	<Number id="sidebarWidth" value="240" />
 	<Number id="sidebarSymbolScale" value="1.18" />
 	<Number id="sidebarAvatarSize" value="28" />
 	<Number id="durationFontSize" value="12" />
@@ -72,9 +73,13 @@
 	<Number id="sheetContentMaxHeight" value="480" />
 	<Number id="navigationIconWidth" value="24" />
 	<Number id="navigationIndicatorWidth" value="12" />
+	<Number id="watchTitleSize" value="15" />
+	<Number id="watchActionSize" value="34" />
+	<Number id="watchActionRadius" value="17" />
+	<Number id="watchActionSymbol" value="16" />
 	<Number id="watchDetailsSpacing" value="24" />
 	<Number id="aboutCornerRadius" value="10" />
-	<String id="accountAgreementVersion" value="2026-12-10" />
+	<String id="accountAgreementVersion" value="2026-12-17" />
 	<String id="interestNews" value="News" />
 	<String id="interestMusic" value="Music" />
 	<String id="interestGaming" value="Gaming" />

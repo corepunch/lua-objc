@@ -5,7 +5,7 @@ Sheet.__index = Sheet
 function Sheet.new(ns)
 	return setmetatable({ns = ns}, Sheet)
 end
-function Sheet:present(view, data)
+function Sheet:present(view, data, onDismiss)
 	-- Catalog → creation is a change of sheet content. Keep UIKit's existing
 	-- presentation instead of presenting from a controller being dismissed.
 	if self.template and not self.template.closed then
@@ -20,7 +20,7 @@ function Sheet:present(view, data)
 		self.template = Template.new(refs.content, "apps/studio/views/sheets/" .. view .. ".etlua", self.ns)
 		self.template:update(data)
 		return native
-	end, {title = data.title, presentationStyle = popup and "formSheet" or "pageSheet",
+	end, {title = data.title, presentationStyle = popup and "formSheet" or "pageSheet", onDismiss = onDismiss,
 		detents = not popup and {"large"} or nil, dragIndicator = not popup})
 end
 function Sheet:update(data)

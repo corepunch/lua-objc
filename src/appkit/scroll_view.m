@@ -8,18 +8,45 @@ typedef NS_ENUM(NSInteger, LuaScrollGestureTarget) {
 /* SwiftUI scrollTargetBehavior; recorded for parity, since Mac wheel and
  * trackpad scrolling stays continuous as it does in SwiftUI on macOS. */
 @property(nonatomic, copy) NSString *scrollTargetBehavior;
+@property(nonatomic) BOOL ignoresTitlebarWithSidebar;
 @property(nonatomic) LuaScrollGestureTarget gestureTarget;
 @property(nonatomic, strong) NSEvent *pendingScrollBegin;
 @end
 @implementation LuaScrollView
+- (BOOL)canExtendBesideSidebar {
+	NSWindow *window = self.window;
+	if (!window.titlebarAppearsTransparent || window.titleVisibility != NSWindowTitleHidden
+		|| window.tabGroup.isTabBarVisible) return NO;
+	// Collapsing the sidebar moves the window controls over the document.
+	NSSplitViewController *split = (NSSplitViewController *)window.contentViewController;
+	return [split isKindOfClass:NSSplitViewController.class] && split.splitViewItems.count >= 2
+		&& !split.splitViewItems.firstObject.isCollapsed
+		&& [self isDescendantOf:split.splitViewItems[1].viewController.view];
+}
 - (void)layout {
+	// Removing a top inset can clamp the clip origin immediately. Measure
+	// before that happens so the same inset isn't subtracted twice.
+	BOOL besideSidebar = self.ignoresTitlebarWithSidebar && self.window;
+	NSPoint origin = NSZeroPoint;
+	if (besideSidebar) {
+		origin = self.contentView.bounds.origin;
+		BOOL adjust = ![self canExtendBesideSidebar];
+		if (self.automaticallyAdjustsContentInsets != adjust) {
+			self.automaticallyAdjustsContentInsets = adjust;
+			if (!adjust) {
+				NSEdgeInsets insets = self.contentInsets;
+				insets.top = 0;
+				self.contentInsets = insets;
+			}
+		}
+	}
 	[super layout];
 	// AppKit can resolve the toolbar inset after a new document has already
 	// been measured. Reconcile its reading position in that native layout pass.
 	NSNumber *measuredInset = objc_getAssociatedObject(self, &kKeys[kScrollTopInsetKey]);
 	CGFloat inset = self.contentInsets.top;
 	if (measuredInset && measuredInset.doubleValue != inset && !self.documentView.isFlipped) {
-		NSPoint origin = self.contentView.bounds.origin;
+		if (!besideSidebar) origin = self.contentView.bounds.origin;
 		origin.y += inset - measuredInset.doubleValue;
 		objc_setAssociatedObject(self, &kKeys[kScrollTopInsetKey], @(inset), OBJC_ASSOCIATION_RETAIN);
 		[self.contentView scrollToPoint:origin];

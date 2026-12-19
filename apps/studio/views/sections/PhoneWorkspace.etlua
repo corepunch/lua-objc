@@ -1,0 +1,25 @@
+<% if empty then %>
+<%- partial("../layouts/PhoneProjects.etlua", {projects = projects, status = status}) %>
+<% else
+	-- Split the usable height before mounting the project. Its own tab bar,
+	-- scrolling and safe-area preferences cannot move the editor controls.
+	local layout = { project = 4, editor = 1, fold = 520, inset = 12, gap = 8, target = 44, title = 16, detail = 13 }
+%>
+<VStack id="phoneWorkspace" spacing="0" maxWidth="infinity" maxHeight="infinity">
+	<Preview id="stage" fullScreen="true" flexGrow="<%= layout.project %>" maxWidth="infinity" maxHeight="infinity" />
+	<Divider />
+	<HStack id="tools" stackedWidth="<%= layout.fold %>" flexGrow="<%= layout.editor %>" paddingHorizontal="<%= layout.inset %>" spacing="<%= layout.gap %>" maxWidth="infinity" maxHeight="infinity" alignment="center" background="secondaryBackground" tint="<%= tint %>">
+		<HStack id="editorBar" flexGrow="1" spacing="<%= layout.gap %>" maxWidth="infinity" maxHeight="infinity" alignment="center">
+			<Button systemImage="folder" accessibilityLabel="All Projects" action="showProjects" width="<%= layout.target %>" height="<%= layout.target %>" style="plain" />
+			<Button systemImage="point.3.connected.trianglepath.dotted" accessibilityLabel="Source Control" action="showSourceControl" width="<%= layout.target %>" height="<%= layout.target %>" style="plain" />
+			<VStack spacing="1" alignment="leading" flexGrow="1" flexShrink="1">
+				<Label text="Luapp · Lua Editor" size="<%= layout.title %>" weight="semibold" lines="1" />
+				<Label text="<%= projectTitle %>" size="<%= layout.detail %>" color="secondary" lines="1" truncation="middle" />
+			</VStack>
+			<Button title="Code" action="showCode" height="<%= layout.target %>" style="glass" />
+			<Button systemImage="play.fill" accessibilityLabel="Run" action="reloadPreview" width="<%= layout.target %>" height="<%= layout.target %>" style="glassProminent" />
+		</HStack>
+		<%- partial("Capsule.etlua", {title = title, detail = detail, tint = tint, busy = busy, pending = pending, failed = failed}) %>
+	</HStack>
+</VStack>
+<% end %>

@@ -49,11 +49,7 @@ module StudioRelease
     notes = ASSETS.join("review-notes.txt").read
     review_key = ENV["STUDIO_REVIEW_OPENROUTER_KEY"]
     unless review_key.to_s.empty?
-      notes += "\n\nPrivate App Review access: open Settings, paste the following OpenRouter key, and tap Save Key and Enable Agent. Leave the model set to openrouter/free. Then request a small source edit in a new Starter App project. This key is supplied only for Apple's review; do not publish it.\n#{review_key}\n"
-    end
-    github_key = ENV["STUDIO_REVIEW_GITHUB_TOKEN"]
-    unless github_key.to_s.empty?
-      notes += "\n\nPrivate GitHub review access (expires December 6, 2026): open GitHub in the rail, connect using the following token, set owner corepunch and repository lua-studio-git-verification-20261106, choose a NEW branch such as app-review-1106-1 (change the suffix if it already exists), and tap Link Existing. Edit source, then Commit and Publish. View Project on GitHub opens that branch. This token permits Contents read/write in this isolated test repository only; it cannot create other repositories.\n#{github_key}\n"
+      notes += "\n\nPrivate App Review access: open Settings, paste the following OpenRouter key, and tap Save Key and Enable Agent. Leave the model set to openrouter/free. Open Starter App, request a small source edit, inspect the proposed code and choose Apply and Run. This key is supplied only for Apple's review; do not publish it.\n#{review_key}\n"
     end
     raise "Review notes exceed Apple's limit" if notes.length > 4000
     {
@@ -93,7 +89,7 @@ module StudioRelease
     blockers << "Pass the live assistant edit/save/preview test." unless evidence["liveAgentPassed"] == true
     blockers << "Provide private App Review access to the assistant." unless evidence["reviewAccessConfigured"] == true
     blockers << "Verify the iPad libgit2 push against GitHub." unless evidence["gitHubIntegrationPassed"] == true
-    blockers << "Provide the restricted GitHub review token." unless evidence["githubReviewAccessConfigured"] == true
+    blockers << "Verify GitHub sign-in instructions in the review notes." unless evidence["githubReviewInstructionsVerified"] == true
     blockers
   end
 

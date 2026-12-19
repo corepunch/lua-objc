@@ -28,7 +28,7 @@ def check_backend(app):
                 '<Backend provider="appwrite" endpoint="https://fra.cloud.appwrite.io/v1" project="<project ID>" />')
 
 
-def copy_tree(source, workspace, lua_only=False, runtime_only=False):
+def copy_tree(source, workspace, lua_only=False, runtime_only=False, destination=None):
     source = Path(source)
     for path in source.rglob('*'):
         relative = path.relative_to(source)
@@ -41,7 +41,7 @@ def copy_tree(source, workspace, lua_only=False, runtime_only=False):
         studio_rulebook = path.name == 'AGENTS.md' and path.is_relative_to(Path('apps/studio/Documents'))
         if runtime_only and not studio_rulebook and path.suffix in ('.md', '.plist', '.entitlements', '.xcprivacy', '.sh', '.py', '.c', '.m', '.h'):
             continue
-        target = workspace / path
+        target = workspace / destination / relative if destination else workspace / path
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(path, target)
 
@@ -70,7 +70,7 @@ def asset_kits(*roots):
     return sorted(kit for kit in kits if (Path('assets/kenney') / kit).is_dir())
 
 
-def resolve_app_and_entry(app, entry):
+def resolve_app_and_entry(app, entry, workspace_app=None):
     """Resolve app slugs while keeping app and entry paths in sync."""
     source = Path(app)
     if not source.is_dir() and (Path('apps') / source).is_dir():
@@ -80,7 +80,15 @@ def resolve_app_and_entry(app, entry):
     if not source.is_dir():
         raise ValueError(f'app directory does not exist: {app}')
     # Entry paths are workspace-relative (for example apps/foo/init.lua).
-    if not Path(entry).is_file():
+    if workspace_app:
+        logical_app = Path(workspace_app)
+        if ('\\' in workspace_app or logical_app.is_absolute()
+                or any(part in ('', '.', '..') or part.startswith('.') for part in logical_app.parts)
+                or entry != (logical_app / 'init.lua').as_posix()):
+            raise ValueError('workspace app and entry must name the same safe app folder')
+        if not (source / 'init.lua').is_file():
+            raise ValueError(f'app entry does not exist: {source}/init.lua')
+    elif not Path(entry).is_file():
         raise ValueError(f'app entry does not exist: {entry}')
     return source.as_posix(), entry
 
@@ -111,13 +119,15 @@ def main():
     parser.add_argument('--app', required=True)
     parser.add_argument('--entry', required=True)
     parser.add_argument('--display-name', required=True)
+    parser.add_argument('--workspace-app',
+                        help='logical app path in Workspace when source lives in a staging directory')
     parser.add_argument('--device-family', choices=('1', '2', '1,2'), required=True)
     parser.add_argument('--file-sharing', action='store_true')
     parser.add_argument('--overlay', action='append', default=[],
                         help='copy this folder\'s files into the workspace at their paths relative to it')
     args = parser.parse_args()
     try:
-        args.app, args.entry = resolve_app_and_entry(args.app, args.entry)
+        args.app, args.entry = resolve_app_and_entry(args.app, args.entry, args.workspace_app)
         if args.sdk == 'iphoneos':
             check_backend(args.app)
     except ValueError as error:
@@ -158,7 +168,7 @@ def main():
     if workspace.exists():
         shutil.rmtree(workspace)
     copy_tree('lua', workspace, lua_only=True)
-    copy_tree(args.app, workspace, runtime_only=True)
+    copy_tree(args.app, workspace, runtime_only=True, destination=args.workspace_app)
     if args.app == 'apps/studio':
         copy_tree('demo/playground', workspace)
     for kit in asset_kits(args.app, *(['demo/playground'] if args.app == 'apps/studio' else [])):

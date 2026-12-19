@@ -7,6 +7,10 @@
 #include <stdlib.h>
 #include <unistd.h>
 
+#ifdef LUA_OBJC_DEVELOPMENT
+int prepare_development(void);
+#endif
+
 /*
  * The executable of every bundled macOS lua-objc app.
  * It runs the Lua entry point the bundle's Info.plist names under
@@ -22,18 +26,25 @@
  * is denied the lookup and abort()s inside +[NSApplication sharedApplication].
  */
 int main(int argc, char **argv) {
-	char executable[PATH_MAX], resources[PATH_MAX], entry[PATH_MAX];
-	uint32_t length = sizeof(executable);
-	if (_NSGetExecutablePath(executable, &length)) return 1;
+	char entry[PATH_MAX];
 	CFTypeRef value = CFBundleGetValueForInfoDictionaryKey(CFBundleGetMainBundle(), CFSTR("LuaObjCEntry"));
 	if (!value || CFGetTypeID(value) != CFStringGetTypeID()
 			|| !CFStringGetCString(value, entry, sizeof(entry), kCFStringEncodingUTF8)) {
 		fprintf(stderr, "%s: Info.plist names no LuaObjCEntry\n", argv[0]);
 		return 1;
 	}
+#ifdef LUA_OBJC_DEVELOPMENT
+	if (prepare_development()) return 1;
+	const char *path = "./build/AppKit.dylib";
+#else
+	char executable[PATH_MAX], resources[PATH_MAX];
+	uint32_t length = sizeof(executable);
+	if (_NSGetExecutablePath(executable, &length)) return 1;
 	snprintf(resources, sizeof(resources), "%s/../Resources", dirname(executable));
 	if (chdir(resources)) { perror("resources"); return 1; }
-	void *module = dlopen("../Frameworks/AppKit.dylib", RTLD_NOW | RTLD_GLOBAL);
+	const char *path = "../Frameworks/AppKit.dylib";
+#endif
+	void *module = dlopen(path, RTLD_NOW | RTLD_GLOBAL);
 	if (!module) { fprintf(stderr, "%s\n", dlerror()); return 1; }
 	int (*run)(int, char **) = (int (*)(int, char **))dlsym(module, "lua_objc_main");
 	if (!run) return 1;

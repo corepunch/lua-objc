@@ -1,0 +1,5 @@
+Agree to the privacy notice on first launch. A guest session opens automatically. Registration is optional. Search for Big Buck Bunny and open a result to test playback in the embedded YouTube player. Back and Forward are in the sidebar toolbar. The video fits the window, including 4:3 content.
+
+Subscriptions, playlists, ratings, comments for viewing, discovery settings and playback can be evaluated without registering. The app does not request Google credentials. Account offers permanent guest or registered account deletion after confirmation. Use only a disposable account to test deletion.
+
+The memory comparison uses a single 1060 × 750 window per app on the same M1 iMac running macOS 27.2.1, with no other Safari windows. The figures are medians of five physical footprint samples during playback of Big Buck Bunny (YE7VzlLtp-4), including each app and its WebKit content, GPU and network processes. Safari 27.2 used the YouTube watch page. Video Browser 1.0 build 3 used the embedded player. Results vary with video, quality, ads and system state.

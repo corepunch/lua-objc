@@ -2,8 +2,8 @@
 <% local creating = mode == "register" %>
 <% local message = errors and errors[1] or failure %>
 <% local title = registered and "Your Account" or creating and (review and "Terms & Privacy" or "Create an Account") or "Sign In to Video Browser" %>
-<VStack id="accountPage" safeAreaPadding="top" spacing="0" alignment="center" maxWidth="infinity" maxHeight="infinity">
-	<ScrollView id="accountScroll" vertical="true" scrollOnKeyboard="true" maxWidth="infinity" maxHeight="infinity">
+<VStack id="accountPage" spacing="0" alignment="center" maxWidth="infinity" maxHeight="infinity">
+	<ScrollView id="accountScroll" vertical="true" ignoresTitlebarWithSidebar="true" scrollOnKeyboard="true" maxWidth="infinity" maxHeight="infinity">
 		<VStack paddingVertical="@contentPadding" alignment="center" maxWidth="infinity" maxHeight="infinity">
 			<ContentUnavailable id="accountStatus" title="<%= title %>" systemImage="<%= creating and 'person.badge.plus' or 'person.crop.circle' %>">
 				<VStack id="accountForm" width="@accountFormWidth" spacing="@accountFormSpacing" alignment="center">
@@ -51,6 +51,12 @@
 					<Button id="submitAccount" title="Sign In" action="submit" style="borderedProminent" disabled="<%= busy %>" />
 					<Button id="openRegistration" title="Create Account…" style="plain" foregroundStyle="accent" action="createAccount" disabled="<%= busy %>" />
 					<%- partial("../components/AccountPrivacyNotice.etlua", {}) %>
+					<% end %>
+					<% if not signedIn and not creating then %>
+					<Button id="retryAccount" title="Start Guest Session" action="retry" disabled="<%= busy %>" />
+					<% elseif signedIn and not creating then %>
+					<Button id="deleteAccount" title="<%= registered and 'Delete Account…' or 'Delete Guest Account…' %>"
+						action="deleteAccount" style="plain" foregroundStyle="systemRed" disabled="<%= busy %>" />
 					<% end %>
 				</VStack>
 			</ContentUnavailable>

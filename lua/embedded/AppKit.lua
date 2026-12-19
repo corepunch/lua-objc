@@ -47,6 +47,7 @@ local layout_properties = {
 	"flexBasis",
 	"fillWidth",
 	"containerRelativeWidth",
+	"containerRelativeMaxHeight",
 	"containerRelativeAspectRatio",
 	"fillHeight",
 	"fitDiameter",
@@ -479,6 +480,7 @@ function AppKit.Menu(props)
 		props.title or (props.systemImage and "" or "Menu"), props.systemImage or "", props.symbolSize,
 		props.imagePath or "", props.symbolRotation)
 	if props.accessibilityLabel then button.accessibilityLabel = props.accessibilityLabel end
+	if props.disabled ~= nil then button.enabled = not props.disabled end
 	if props.style == "glass" then
 		-- macOS 26 draws native button bezels in glass. The circular bezel
 		-- owns the symbol-only menu's shape, focus ring and pressed state.
@@ -491,7 +493,8 @@ end
 -- #Preview equivalent: renders a named preview in the IDE canvas.
 -- In a real window context it behaves like Window; in canvas eval the
 -- bridge intercepts it the same way it intercepts Window.
---- Creates a fixed-size preview root for the IDE canvas.
+--- Creates a device-sized canvas or fills the space allocated by the parent.
+--- @prop fullScreen boolean optional. Fill the assigned viewport without a fixed device size.
 ---
 --- This component is backed by the platform control or container. Prefer its XML tag in an `.etlua` template; keep view-tree construction out of controllers.
 --- @prop content value optional. Rendered child content or the control’s text value.
@@ -505,8 +508,11 @@ function AppKit.Preview(props)
 	local height = props.height or 852   -- iPhone 16 logical height
 	local content_fn = props.content
 	local root = bridge._vstack()
-	root.fixedWidth  = width
-	root.fixedHeight = height
+	if not props.fullScreen then
+		root.fixedWidth = width
+		root.fixedHeight = height
+	end
+	applyLayout(root, props)
 	if content_fn then
 		local child = content_fn()
 		if type(child) == "userdata" then
@@ -516,7 +522,7 @@ function AppKit.Preview(props)
 		-- allow inline children: ns.Preview { ns.Text "hi" }
 		addChildren(root, props)
 	end
-	root:layout(width)
+	if not props.fullScreen then root:layout(width) end
 	return root
 end
 
@@ -820,6 +826,8 @@ end
 --- This component is backed by the platform control or container. Prefer its XML tag in an `.etlua` template; keep view-tree construction out of controllers.
 --- @prop content value optional. Rendered child content or the control’s text value.
 --- @prop contentHeight number optional. Scroll content height; zero lets the content size itself.
+--- @prop automaticallyAdjustsContentInsets boolean optional. Let AppKit inset the document beneath window chrome.
+--- @prop ignoresTitlebarWithSidebar boolean optional. Extend to the top when the sidebar holds all window controls.
 --- @prop contentWidth number optional. Scroll content width; zero lets the content size itself.
 --- @prop horizontal boolean optional. Component-specific setting passed to the native control.
 --- @prop vertical boolean optional. Component-specific setting passed to the native control.
@@ -846,6 +854,10 @@ function AppKit.ScrollView(props)
 		view.hasVerticalScroller = false
 	end
 	if props.scrollOnKeyboard then view.scrollOnKeyboard = true end
+	if props.ignoresTitlebarWithSidebar then view.ignoresTitlebarWithSidebar = true end
+	if props.automaticallyAdjustsContentInsets ~= nil then
+		view.automaticallyAdjustsContentInsets = props.automaticallyAdjustsContentInsets
+	end
 	-- scrollDismissesKeyboard has no Mac counterpart: a hardware keyboard is
 	-- never on screen, so SwiftUI ignores it on macOS as well.
 	-- Trackpad and wheel scrolling on the Mac is continuous; SwiftUI's
@@ -1674,6 +1686,7 @@ local keyboardShortcuts = { defaultAction = "\r", cancelAction = "\27" }
 --- @prop accessibilityLabel string optional. VoiceOver label.
 --- @prop keyboardShortcut string optional. `defaultAction` (Return) or `cancelAction` (Escape), as SwiftUI `.keyboardShortcut`.
 --- @prop pointerStyle string optional. `link` shows the pointing hand while hovering. `default` uses the system pointer.
+--- @prop shareURL string optional. Present the native sharing picker for this URL in place of an action.
 --- @platform AppKit NSButton (rounded) or LuaActionButton (compound). UIKit UIButton.
 --- @example <Button title="Save" action="save" />
 --- @see Link, Toggle, Toolbar
@@ -1696,6 +1709,10 @@ function AppKit.Button(props)
 		button = bridge._button(title, action, type(props) == "table" and props.content or nil)
 	end
 	if type(props) == "table" then
+		if props.shareURL then
+			assert(not action, "Button accepts either shareURL or action")
+			button.shareURL = props.shareURL
+		end
 		if props.size then
 			button.font = bridge._font(props.size, props.weight)
 			if compound then button.titleLabel.font = button.font end

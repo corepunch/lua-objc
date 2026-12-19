@@ -2,6 +2,14 @@ local VideoFormat = {}
 
 local SUGGESTION_LIMIT = 12
 
+-- Embed dimensions are rounded to whole pixels. Only 4:3 needs a taller
+-- landscape player; the template supplies the default for other formats.
+function VideoFormat.playerRatio(width, height)
+	if width and height and height > 0 and math.abs(width / height - 4 / 3) < 0.01 then
+		return 4 / 3
+	end
+end
+
 -- The public API has no Shorts flag. Use YouTube's published duration and
 -- aspect-ratio rules; missing dimensions must not hide a normal video.
 function VideoFormat.isShort(seconds, width, height, publishedAt)

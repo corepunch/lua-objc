@@ -77,6 +77,20 @@ t.assertEqual(#Catalog.new(ns,git,read):list(),0,"a fresh session does not resur
 local fresh=assert(catalog:create("Fresh","StarterApp"))
 t.assertEqual(fresh.id,"Fresh","creation works after deleting all projects")
 t.assertEqual(#catalog:list(),1,"only the new project returns to the catalog")
+local promptCreated=assert(catalog:createFromPrompt("Starter App","A small app to track garden watering."))
+t.assertEqual(promptCreated.id,"PromptStarterApp","prompt projects have their own identity, separate from the offline exercise")
+t.assertEqual(promptCreated.workspace.seed["demo/playground/Controller.lua"],fresh.workspace.seed["demo/playground/Controller.lua"],
+	"prompt creation starts from the bundled offline app without a model call")
+local promptDuplicate=assert(catalog:createFromPrompt("Starter App","A second idea."))
+t.assertEqual(promptDuplicate.id,"PromptStarterApp2","repeated project names receive a unique folder")
+local privatePrompt=assert(catalog:createFromPrompt("", "API key sk-secret-value should never become a project title"))
+t.assertEqual(privatePrompt.id,"PromptNewApp","an omitted title uses a neutral project name")
+t.expect(not catalog:createFromPrompt("Empty","  "),"prompt creation requires a description")
+t.expect(not catalog:createFromPrompt("Large",string.rep("x",16001)),"prompt creation bounds input size")
+t.assertEqual(catalog:list()[3].title,"Starter App 2","duplicate project titles stay distinguishable")
+for _, project in ipairs(catalog:list()) do
+	if project.id == privatePrompt.id then t.assertEqual(project.title,"New App","the prompt is not written into the project title") end
+end
 local ids={}; for _, entry in ipairs(catalog:templates()) do table.insert(ids, entry.id) end
 t.assertEqual(table.concat(ids,","),"StarterApp,HabitTracker,Platformer,Racing","templates are listed in sheet order")
 local platformer=assert(catalog:create("My Game","Platformer"))
@@ -100,7 +114,9 @@ for i,name in ipairs({"corridor","chair","character-oobi"}) do
 	t.expect(model.info.bounds and read(model.path):sub(1,4)=="glTF","placement data and actual GLB")
 	content = content:gsub("</SceneView>", '<Node model="'..model.path..'" position="'..(i-1)..' 0 -5" /></SceneView>')
 end
-t.expect(tool("applyFiles",{files={{path=stage,content=content}}}).saved,"save the furnished stage")
+local _, proposal = tool("applyFiles",{files={{path=stage,content=content}}})
+t.expect(proposal and documents["MyGame/views/pages/Stage.etlua"] ~= content, "furnishing is proposed first")
+t.expect(session:saveFiles(proposal.files), "save the furnished stage")
 t.assertEqual(documents["MyGame/views/pages/Stage.etlua"],content,"scene saved to the new project")
 t.expect(tool("searchAssets",{query=" "}).error,"blank query rejected")
 t.assertEqual(tool("searchAssets",{query="../"}).total,0,"query is literal")

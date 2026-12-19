@@ -5,6 +5,8 @@
 %>
 <%- partial("Header.etlua", { icon = "square.stack.fill", title = "Projects",
 	action = { id = "newProjectButton", title = "New Project", icon = "plus", action = "newProject" } }) %>
+<Button id="cloneGitHubProject" title="Clone from GitHub" systemImage="arrow.down.doc" accessibilityLabel="Clone a GitHub project" action="showClone" style="plain" maxWidth="infinity" />
+<Divider />
 <List id="projectList" data="projectRows" onSelect="openProjectRow" style="plain" header="false" alternatingRows="false" rowHeight="<%= PROJECTS.rowHeight %>" maxWidth="infinity" maxHeight="infinity">
 	<Column id="title" title="" imageKey="icon" subtitleKey="detail" />
 </List>

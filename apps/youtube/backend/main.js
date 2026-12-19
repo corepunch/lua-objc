@@ -2,7 +2,9 @@ import {BackendError, storage} from './storage.js';
 import {titles, videos} from './catalog.js';
 import {recommendations} from './recommendations.js';
 
-// For You: the one thing the app asks its server for. YouTube's API has no
+import deleteAccount from './delete-account.js';
+
+// For You. YouTube's API has no
 // recommendations, so this ranks the shared catalog for the caller.
 //
 // Everything a person saves is written by the app itself, as rows only
@@ -13,6 +15,7 @@ import {recommendations} from './recommendations.js';
 export default async ({req, res, error: report = console.error}) => {
 	const jwt = req.headers['x-appwrite-user-jwt'], key = req.headers['x-appwrite-key'];
 	if (!jwt || !key) return res.json({error: 'Authentication required.'}, 401);
+	if (req.bodyJson?.action === 'deleteAccount') return deleteAccount({req, res});
 	try {
 		const own = storage({'X-Appwrite-JWT': jwt});
 		const [subscriptions, ratings, dismissals, preferences] = await Promise.all(

@@ -43,16 +43,26 @@ end
 function Capsule.status(state)
 	local messages = state.messages or {}
 	if not state.project then return { title = "No project", detail = "Tap to create one" } end
+	if state.pending then return { title = "Review changes", detail = "Tap to inspect the proposed code", pending = true } end
 	if state.busy then
 		local request = ""
 		for index = #messages, 1, -1 do
 			if messages[index].role == "user" then request = firstLine(messages[index].text); break end
 		end
-		return { title = "Working…", detail = request, busy = true }
+		local progress = state.progress
+		local title = progress and progress.label or "Working…"
+		local step = progress and progress.step and ("Step " .. progress.step .. " of " .. progress.total) or request
+		return { title = title, detail = step, busy = true }
 	end
 	local last = messages[#messages]
 	if last and last.role == "error" then
 		return { title = "Something went wrong", detail = firstLine(last.text), failed = true }
+	end
+	if last and last.restored then
+		if last.previewState == "error" then
+			return { title = "Source restored", detail = "Preview failed. Last working preview kept.", failed = true }
+		end
+		return { title = "Change restored", detail = "Source and preview updated." }
 	end
 	local turn = lastTurn(messages)
 	local changes, failed = changesOf(turn)
@@ -69,7 +79,7 @@ function Capsule.status(state)
 	if #turn > 0 then
 		return { title = firstLine(turn[#turn].text), detail = "Tap to continue" }
 	end
-	return { title = "Ask to change anything", detail = state.project.title .. " · " .. (state.modelId or "") }
+	return { title = "Open chat", detail = state.modelId or "" }
 end
 
 return Capsule

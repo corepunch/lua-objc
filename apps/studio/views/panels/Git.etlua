@@ -1,19 +1,119 @@
 <%
-  -- Source control: commit the saved project with a message, read its
-  -- history, and publish to GitHub from the header. The status line reports
-  -- the last commit or why it did not happen.
-  local GIT = { inset = 16, spacing = 10, rowHeight = 56, caption = 12 }
+  -- Local checkpoints and the reviewed GitHub source share this native panel.
+  local GIT = { inset = 16, spacing = 10, rowHeight = 56, caption = 12, historyHeight = 160, fileListHeight = 112, diffHeight = 144 }
 %>
 <%- partial("Header.etlua", { icon = "point.3.connected.trianglepath.dotted", title = "Source Control",
-	action = { id = "githubButton", title = "GitHub", icon = "arrow.triangle.branch", action = "showGitHub" } }) %>
-<VStack padding="<%= GIT.inset %>" spacing="<%= GIT.spacing %>" maxWidth="infinity" alignment="leading">
-	<HStack spacing="<%= GIT.spacing %>" maxWidth="infinity" alignment="center">
-		<TextField id="commitMessage" text="<%= message %>" placeholder="<%= placeholder %>" accessibilityLabel="Commit message" onChange="editCommitMessage" disabled="<%= tostring(busy == true) %>" flexGrow="1" />
-		<Button id="commitButton" title="Commit" action="commitProject" disabled="<%= tostring(busy == true) %>" style="glassProminent" />
-	</HStack>
-	<Label id="gitStatus" text="<%= status %>" size="<%= GIT.caption %>" color="secondary" lines="2" truncation="tail" maxWidth="infinity" />
-</VStack>
-<Divider />
-<List id="history" data="history" style="plain" header="false" alternatingRows="false" rowHeight="<%= GIT.rowHeight %>" maxWidth="infinity" maxHeight="infinity">
-	<Column id="summary" title="" imageKey="icon" subtitleKey="detail" />
-</List>
+	action = { id = "githubButton", title = "GitHub account and publishing", icon = "arrow.triangle.branch", action = "showGitHub" } }) %>
+<ScrollView id="sourceControlScroll" maxWidth="infinity" maxHeight="infinity">
+	<VStack padding="<%= GIT.inset %>" spacing="<%= GIT.spacing %>" maxWidth="infinity" alignment="leading">
+		<HStack spacing="<%= GIT.spacing %>" maxWidth="infinity" alignment="center">
+			<TextField id="commitMessage" text="<%= message %>" placeholder="Checkpoint message" accessibilityLabel="Checkpoint message" onChange="editCommitMessage" disabled="<%= tostring(busy == true) %>" flexGrow="1" />
+			<Button id="commitButton" title="Checkpoint" action="commitProject" disabled="<%= tostring(busy == true) %>" style="glassProminent" />
+		</HStack>
+		<Label id="gitStatus" text="<%= status %>" size="<%= GIT.caption %>" color="secondary" lines="2" truncation="tail" maxWidth="infinity" />
+		<HStack spacing="<%= GIT.spacing %>" maxWidth="infinity" alignment="center">
+			<Menu id="branchMenu" title="<%= branchName or 'Branch' %>" systemImage="arrow.triangle.branch" style="glass" accessibilityLabel="Local branch">
+				<% for _, branch in ipairs(branches or {}) do %>
+				<MenuItem title="<%= branch.name %>" systemImage="<%= branch.current and 'checkmark' or 'arrow.triangle.branch' %>" checked="<%= tostring(branch.current == true) %>" action="switchBranch_<%= branch.name %>" />
+				<% end %>
+			</Menu>
+			<TextField id="branchName" text="<%= branchDraft or '' %>" placeholder="New branch" accessibilityLabel="New local branch name" onChange="editBranchName" disabled="<%= tostring(busy == true) %>" flexGrow="1" />
+			<Button id="createBranch" title="Create" action="createBranch" disabled="<%= tostring(busy == true) %>" style="glass" />
+		</HStack>
+		<Divider />
+		<Label text="GitHub sync" weight="semibold" />
+		<Label text="Check for incoming source or publish your checkpoints. Fetch only prepares a review; it never runs or applies downloaded code." color="secondary" lines="0" maxWidth="infinity" />
+		<Button id="fetchRemote" title="Check GitHub for changes" systemImage="arrow.down.circle" action="fetchGitHub" style="glass" disabled="<%= tostring(busy == true) %>" />
+		<% if remote then %>
+		<VStack id="remoteReview" spacing="<%= GIT.spacing %>" maxWidth="infinity" alignment="leading">
+			<Label text="GitHub review · <%= remote.branch or '' %>" weight="semibold" />
+			<Label text="Fetched source is shown for review only. Studio validates it as data and does not run it. Apply only after reviewing the changes." color="secondary" lines="0" maxWidth="infinity" />
+			<Label id="remoteStatus" text="<%= remoteStatus %>" color="secondary" lines="0" maxWidth="infinity" />
+			<% if remote.files and #remote.files > 0 then %>
+			<Label text="Incoming source" weight="semibold" />
+			<List id="incomingFiles" data="incomingFiles" style="plain" header="false" alternatingRows="false" rowHeight="48" height="<%= GIT.fileListHeight %>" maxWidth="infinity" maxHeight="200">
+				<Column id="path" title="Files to change" subtitleKey="detail" />
+			</List>
+			<% for index, file in ipairs(remote.files) do %>
+			<% local language = file.path:match("%.etlua$") and "etlua" or "lua" %>
+			<VStack id="incomingDiff<%= index %>" spacing="4" maxWidth="infinity" alignment="leading">
+				<Label text="<%= file.path %> · <%= file.detail or file.status or 'changed' %>" weight="semibold" lines="0" maxWidth="infinity" />
+				<% if file.oldContent and file.oldContent ~= '' then %><Label text="Current" color="secondary" /><CodeView text="<%= file.oldContent %>" language="<%= language %>" editable="false" wrapMode="true" height="<%= GIT.diffHeight %>" maxWidth="infinity" /><% else %><Label text="Current · no file" color="secondary" /><% end %>
+				<% if file.newContent and file.newContent ~= '' then %><Label text="GitHub" color="secondary" /><CodeView text="<%= file.newContent %>" language="<%= language %>" editable="false" wrapMode="true" height="<%= GIT.diffHeight %>" maxWidth="infinity" /><% else %><Label text="GitHub · file removed" color="secondary" /><% end %>
+			</VStack>
+			<% end %>
+			<% end %>
+			<HStack spacing="<%= GIT.spacing %>" stackedWidth="560" maxWidth="infinity" alignment="center">
+				<Button id="applyRemote" title="Apply reviewed source…" action="applyRemote" style="glassProminent" disabled="<%= tostring(not canApplyRemote) %>" />
+				<Button id="preserveRemote" title="Keep in new branch" action="preserveRemote" style="glass" disabled="<%= tostring(not canPreserveRemote) %>" />
+				<% if remote.relation == "diverged" then %><Button id="reviewMerge" title="Review three-way merge…" action="reviewMerge" style="glass" disabled="<%= tostring(not canReviewMerge) %>" /><% end %>
+			</HStack>
+		</VStack>
+		<% end %>
+		<% if merge then %>
+		<VStack id="mergeReview" spacing="<%= GIT.spacing %>" maxWidth="infinity" alignment="leading">
+			<Label text="Three-way merge review" weight="semibold" />
+			<Label text="Compare the common base, this device, and GitHub. Choose a version or edit each conflict. The merge stays local; nothing is committed or run until you confirm below." color="secondary" lines="0" maxWidth="infinity" />
+			<Label id="mergeConflictCount" text="<%= mergeRemaining %> conflict(s) remaining" color="secondary" />
+			<List id="mergeFiles" data="mergeFiles" onSelect="selectMergeFile" style="plain" header="false" alternatingRows="false" rowHeight="48" height="<%= GIT.fileListHeight %>" maxWidth="infinity">
+				<Column id="path" title="Files" subtitleKey="detail" />
+			</List>
+			<% if mergeFile then %>
+				<Label text="<%= mergeFile.path %> · <%= mergeFile.detail %>" weight="semibold" lines="0" maxWidth="infinity" />
+				<% if mergeFile.conflict then %>
+					<% local language = mergeFile.path:match("%.etlua$") and "etlua" or "lua" %>
+					<Label text="Base version" color="secondary" />
+					<% if mergeFile.baseBinary then %><Label text="Binary file at the common base." color="secondary" lines="0" /><% elseif mergeFile.base then %><CodeView text="<%= mergeFile.base %>" language="<%= language %>" editable="false" wrapMode="true" height="<%= GIT.diffHeight %>" maxWidth="infinity" /><% else %><Label text="No file at the common base (added later)." color="secondary" lines="0" /><% end %>
+					<Label text="This device" color="secondary" />
+					<% if mergeFile.oursBinary then %><Label text="Binary file on this device." color="secondary" lines="0" /><% elseif mergeFile.ours then %><CodeView text="<%= mergeFile.ours %>" language="<%= language %>" editable="false" wrapMode="true" height="<%= GIT.diffHeight %>" maxWidth="infinity" /><% else %><Label text="File deleted on this device." color="secondary" lines="0" /><% end %>
+					<Label text="GitHub" color="secondary" />
+					<% if mergeFile.theirsBinary then %><Label text="Binary file on GitHub." color="secondary" lines="0" /><% elseif mergeFile.theirs then %><CodeView text="<%= mergeFile.theirs %>" language="<%= language %>" editable="false" wrapMode="true" height="<%= GIT.diffHeight %>" maxWidth="infinity" /><% else %><Label text="File deleted on GitHub." color="secondary" lines="0" /><% end %>
+					<HStack spacing="<%= GIT.spacing %>" stackedWidth="400" maxWidth="infinity" alignment="center">
+						<Button title="Use This Device" action="resolveMerge_ours" style="glass" />
+						<Button title="Use GitHub" action="resolveMerge_theirs" style="glass" />
+						<Button title="Delete File" action="resolveMerge_delete" style="glass" />
+					</HStack>
+					<% if not mergeFile.binary then %>
+						<Label text="Or edit the result" color="secondary" />
+						<TextEditor id="mergeText" text="<%= mergeDraft %>" accessibilityLabel="Edited merge result" onChange="editMergeText" height="<%= GIT.diffHeight %>" maxWidth="infinity" wrapMode="true" />
+						<Button title="Use Edited Text" action="resolveMerge_manual" style="glass" />
+					<% end %>
+				<% elseif mergeFile.binary then %>
+					<Label text="Automatically merged binary file · <%= mergeFile.status %>" color="secondary" lines="0" />
+				<% elseif mergeFile.status == "D" then %>
+					<Label text="File is deleted in the merged result." color="secondary" lines="0" />
+				<% elseif mergeFile.content then %>
+					<Label text="Automatically merged result" color="secondary" />
+					<CodeView text="<%= mergeFile.content %>" language="<%= mergeFile.path:match("%.etlua$") and "etlua" or "lua" %>" editable="false" wrapMode="true" height="<%= GIT.diffHeight %>" maxWidth="infinity" />
+				<% else %><Label text="This file is binary or has no text preview." color="secondary" lines="0" /><% end %>
+			<% end %>
+			<Button id="commitMerge" title="Commit Merge and Run…" action="commitMerge" style="glassProminent" disabled="<%= tostring(not mergeReady) %>" />
+		</VStack>
+		<% end %>
+		<Divider />
+		<Label text="Checkpoints" weight="semibold" />
+		<List id="history" data="history" onSelect="selectCommit" style="plain" header="false" alternatingRows="false" rowHeight="<%= GIT.rowHeight %>" height="<%= GIT.historyHeight %>" maxWidth="infinity" maxHeight="280">
+			<Column id="summary" title="" imageKey="icon" subtitleKey="detail" />
+		</List>
+		<% if selected then %>
+		<VStack id="checkpointDetail" spacing="<%= GIT.spacing %>" maxWidth="infinity" alignment="leading">
+			<Label text="<%= selected.summary or selected.error or 'Checkpoint details' %>" weight="semibold" lines="0" maxWidth="infinity" />
+			<% if selected.author or selected.time then %><Label text="<%= (selected.author or '') .. (selected.author and selected.time and ' · ' or '') .. (selected.date or '') %>" color="secondary" /> <% end %>
+			<% if selected.files then %>
+			<List id="checkpointFiles" data="checkpointFiles" style="plain" header="false" alternatingRows="false" rowHeight="48" height="<%= GIT.fileListHeight %>" maxWidth="infinity" maxHeight="200">
+				<Column id="file" title="Changed files" subtitleKey="detail" />
+			</List>
+			<% for index, file in ipairs(selected.files) do %>
+			<% local language = file.path:match("%.etlua$") and "etlua" or "lua" %>
+			<VStack id="checkpointDiff<%= index %>" spacing="4" maxWidth="infinity" alignment="leading">
+				<Label text="<%= file.path %> · <%= file.detail or file.status or 'changed' %>" weight="semibold" lines="0" maxWidth="infinity" />
+				<% if file.oldContent and file.oldContent ~= '' then %><Label text="Before" color="secondary" /><CodeView text="<%= file.oldContent %>" language="<%= language %>" editable="false" wrapMode="true" height="<%= GIT.diffHeight %>" maxWidth="infinity" /><% else %><Label text="Before · no file" color="secondary" /><% end %>
+				<% if file.newContent and file.newContent ~= '' then %><Label text="After" color="secondary" /><CodeView text="<%= file.newContent %>" language="<%= language %>" editable="false" wrapMode="true" height="<%= GIT.diffHeight %>" maxWidth="infinity" /><% else %><Label text="After · file removed" color="secondary" /><% end %>
+			</VStack>
+			<% end %>
+			<% end %>
+			<% if selected.id then %><Button id="restoreCheckpoint" title="Restore as a new checkpoint…" systemImage="arrow.uturn.backward" action="restoreCheckpoint_<%= selected.id %>" style="glass" disabled="<%= tostring(busy == true) %>" /><% end %>
+		</VStack>
+		<% end %>
+	</VStack>
+</ScrollView>

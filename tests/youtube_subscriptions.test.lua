@@ -102,7 +102,7 @@ local browseAPI = {
 	withPlaybackDetails = function(_, rows, done) done(rows) end,
 	search = function(_, _, done) done({{id = "aqz-KE-bpKQ", title = "Search result"}}) end,
 }
-local library = {load = function() return {} end, loadHistory = function() return {} end}
+local library = {load = function() return {} end, accepted = function() return true end, loadHistory = function() return {} end}
 local app = Controller.new(browseAPI, backend, library)
 local window = app:createWindow()
 local tab = app.tabs[1]
@@ -126,7 +126,9 @@ t.assertEqual(shown(tab).rows[1].title, "Search result")
 tab.navigation.list:selectRow(0, false)
 t.expect(tab.destination == "home" and charts == 1, "sidebar Home asks for the public charts again")
 t.expect(window:workspaceState().hasSidebarToggle, "Home keeps the native sidebar toggle")
-t.assertEqual(window.toolbar.items[#window.toolbar.items].itemIdentifier, "back")
+t.assertEqual(window.toolbar.items[2].itemIdentifier, "back")
+t.assertEqual(window.toolbar.items[3].itemIdentifier, "forward")
+t.assertEqual(window.toolbar.items[4].itemIdentifier, "lua-objc.sidebarTrackingSeparator")
 browseAPI.popular = function(_, done) done({{id = "kXYiU_JCYtU", title = "Music clip", category = "Music"}}) end
 tab.actions.home()
 t.expect(tab.page.refs.shelf1 and tab.page.refs["category-music"] and not tab.page.refs.shelf2,

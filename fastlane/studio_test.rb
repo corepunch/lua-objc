@@ -30,7 +30,12 @@ expect(config.fetch("name") == locale.join("name.txt").read.strip, "Store names 
   value = locale.join("#{field}.txt").read.strip
   expect(!value.empty? && value.length <= limit, "Invalid #{field} length")
 end
-expect(StudioRelease::ASSETS.join("review-notes.txt").read.length <= 4000, "Review notes exceed Apple's limit")
+notes = StudioRelease::ASSETS.join("review-notes.txt").read
+expect(notes.length <= 4000, "Review notes exceed Apple's limit")
+expect(notes.include?("Sign in with GitHub"), "GitHub uses the current sign-in flow")
+expect(!StudioRelease::ROOT.join("fastlane/studio.rb").read.include?("STUDIO_REVIEW_GITHUB_TOKEN"), "Keep developer tokens out of review notes")
+expect(!notes.match?(/build [0-9]|Lua Studio/), "Reusable review notes must not hard-code a build or former name")
+expect(notes.include?("Apply and Run") && notes.include?("Discard"), "Reviewers need the source approval steps")
 
 commands = []
 with_stub(:run, ->(*arguments) { commands << arguments; "built" }) { StudioRelease.build(number: "7.2") }
@@ -96,7 +101,7 @@ require "digest"
 evidence = {
   "privacyPolicySHA256" => Digest::SHA256.file(StudioRelease::ROOT.join("apps/studio/PRIVACY.md")).hexdigest,
   "privacyAnswersSHA256" => Digest::SHA256.file(StudioRelease::ASSETS.join("app-privacy.json")).hexdigest,
-  "liveAgentPassed" => true, "reviewAccessConfigured" => true, "gitHubIntegrationPassed" => true, "githubReviewAccessConfigured" => true
+  "liveAgentPassed" => true, "reviewAccessConfigured" => true, "gitHubIntegrationPassed" => true, "githubReviewInstructionsVerified" => true
 }
 Dir.mktmpdir do |folder|
   capture = Pathname.new(folder).join("ipad.png")
@@ -105,6 +110,7 @@ Dir.mktmpdir do |folder|
   report = {attachedBuildNumber: "3", expectedBuildNumber: "3", screenshots: shots}
   with_stub(:screenshot_files, -> { [capture] }) do
     expect(StudioRelease.submission_blockers(report, evidence).empty?, "Verified preparation should be ready")
+    expect(StudioRelease.submission_blockers(report, evidence.merge("githubReviewInstructionsVerified" => false)).length == 1, "Require verified GitHub instructions")
     expect(StudioRelease.submission_blockers(report.merge(attachedBuildNumber: "2"), evidence).length == 1, "An old attached build must block preparation")
     expect(StudioRelease.submission_blockers(report.merge(screenshots: []), evidence).length == 1, "Missing uploaded screenshots must block preparation")
     expect(StudioRelease.submission_blockers(report, evidence.merge("privacyPolicySHA256" => "old")).length == 1, "A stale policy receipt must not pass")

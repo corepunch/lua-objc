@@ -141,6 +141,11 @@ static void observe_workspace_pane(NSView *pane) {
 		OBJC_ASSOCIATION_RETAIN);
 }
 
+static BOOL workspace_extends_top(NSView *content) {
+	NSString *edges = content.ignoresSafeArea;
+	return [edges isEqualToString:@"top"] || [edges isEqualToString:@"all"] || [edges isEqualToString:@"edges"];
+}
+
 static NSViewController *workspace_pane_controller(
 	NSView *content, BOOL followsSafeAreaLeading) {
 	NSViewController *controller = [[NSViewController alloc] init];
@@ -151,8 +156,7 @@ static NSViewController *workspace_pane_controller(
 	[host addSubview:content];
 	NSLayoutXAxisAnchor *leadingAnchor = followsSafeAreaLeading
 		? host.safeAreaLayoutGuide.leadingAnchor : host.leadingAnchor;
-	NSString *edges = content.ignoresSafeArea;
-	BOOL extendsTop = [edges isEqualToString:@"top"] || [edges isEqualToString:@"all"] || [edges isEqualToString:@"edges"];
+	BOOL extendsTop = workspace_extends_top(content);
 	[NSLayoutConstraint activateConstraints:@[
 		[content.leadingAnchor constraintEqualToAnchor:leadingAnchor],
 		[content.trailingAnchor constraintEqualToAnchor:host.trailingAnchor],
@@ -272,7 +276,9 @@ static int bridge_set_window_workspace(lua_State *L) {
 		[splitController addSplitViewItem:detailItem];
 	}
 	CGFloat contentWidth = window.contentLayoutRect.size.width;
-	CGFloat contentHeight = window.contentLayoutRect.size.height;
+	// A full-height pane already includes the toolbar in its requested size.
+	CGFloat contentHeight = workspace_extends_top(content)
+		? window.contentView.bounds.size.height : window.contentLayoutRect.size.height;
 	window.styleMask |= NSWindowStyleMaskFullSizeContentView;
 	/* Tahoe gives toolbar windows the large concentric frame that lets the
 	 * semantic sidebar surround the traffic lights. A workspace without
@@ -325,6 +331,7 @@ static int bridge_set_window_workspace(lua_State *L) {
 		&kKeys[kToolbarDelegateKey]);
 	[toolbarDelegate
 		installSidebarTrackingSeparatorForSplitView:splitController.splitView
+									 sidebarItem:sidebarItem
 										 inToolbar:window.toolbar];
 	[content setNeedsLayout:YES];
 	[content layoutSubtreeIfNeeded];

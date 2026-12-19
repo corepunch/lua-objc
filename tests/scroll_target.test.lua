@@ -46,6 +46,22 @@ for _, width in ipairs({320, 390, 672}) do
 	t.assertSize(tiles.square, side, side, "The thumbnail stays square at width " .. width)
 end
 
+local page, body = xml.render([[
+<ScrollView>
+	<VStack spacing="0">
+		<VStack id="media" aspectRatio="2" maxWidth="infinity" maxHeight="160" containerRelativeMaxHeight="0.5" />
+		<VStack height="500" />
+	</VStack>
+</ScrollView>]], {}, ns)
+for _, height in ipairs({240, 400, 180}) do
+	page.size = ns.Size(500, height)
+	page:layout(500)
+	local limit = math.min(160, page.contentSize.height / 2)
+	t.assertSize(body.media, limit * 2, limit, "the scroll viewport limits media independently of document height")
+	t.assertEqual(page.documentView.size.height, limit + 500, "only the capped view shrinks")
+end
+
 local uikit = assert(io.open("src/uikit/constructors.m", "r")):read("*a")
 t.expect(uikit:find("scrollViewWillEndDragging", 1, true) ~= nil,
 	"UIKit snaps released drags to the content's children")
+os.exit(t.summary() and 0 or 1)

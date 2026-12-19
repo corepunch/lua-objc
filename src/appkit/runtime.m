@@ -132,6 +132,8 @@ LUA_NUMBER_ACCESSORS(containerRelativeAspectRatio, setContainerRelativeAspectRat
 	kContainerRelativeAspectRatioKey, 0, MAX(0, value))
 LUA_NUMBER_ACCESSORS(containerRelativeWidth, setContainerRelativeWidth,
 	kContainerRelativeWidthKey, 0, MAX(0, value))
+LUA_NUMBER_ACCESSORS(containerRelativeMaxHeight, setContainerRelativeMaxHeight,
+	kContainerRelativeMaxHeightKey, 0, MAX(0, value))
 LUA_BOOL_ACCESSORS(fillHeight, setFillHeight, kFillHeightKey)
 /* A ZStack's content in units, like `LuaArcView.fitDiameter`: the stack's
  * shorter side spans this many units, and each child that does not fill the

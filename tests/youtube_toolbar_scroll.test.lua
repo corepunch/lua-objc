@@ -11,12 +11,20 @@ for index = 1, 30 do
 end
 local backend = require("tests.support.youtube").new().backend
 local app = Controller.new({popular = function(_, done) done({}) end,
-	popularCategory = function(_, _, done) done(rows) end}, backend, {
+	search = function(_, _, done) done(rows) end,
+	popularCategory = function(_, _, done) done(rows) end,
+	withPlaybackDetails = function(_, videos, done) done(videos) end}, backend, {
 	load = function() return {} end,
-	loadHistory = function() return {} end,
+	accepted = function() return true end, loadHistory = function() return {} end,
 })
 local window = app:createWindow()
 local tab = app.tabs[1]
+t.assertEqual(window.size.height, tonumber(app.resources.windowHeight), "the toolbar does not shrink the window")
+local function topClearance()
+	local feed = tab.page.refs.pageScroll
+	local clip = feed.contentView.bounds
+	return clip.origin.y + clip.size.height - feed.documentView.frame.size.height
+end
 -- A chart's page is a grid long enough to scroll.
 tab:show("category", {slug = "news"})
 local scroll = tab.page.refs.pageScroll
@@ -36,7 +44,8 @@ t.expect(footer.frameInWindow.origin.y + footer.frame.size.height
 	"the divider has breathing room above it")
 local badgeFrame = tab.page.refs.youtubeAttribution.frameInWindow
 local bottomInset = badgeFrame.origin.y - footer.frameInWindow.origin.y
-local topInset = divider.frameInWindow.origin.y - badgeFrame.origin.y - badgeFrame.size.height
+local copyright = tab.page.refs.appCopyright.frameInWindow
+local topInset = divider.frameInWindow.origin.y - copyright.origin.y - copyright.size.height
 t.expect(math.abs(topInset - bottomInset) <= 1 and math.abs(bottomInset - tonumber(app.resources.pagePadding)) <= 1,
 	"the content below the divider has matching top and bottom padding")
 for _, width in ipairs({620, 1000, 1500}) do
@@ -47,7 +56,12 @@ for _, width in ipairs({620, 1000, 1500}) do
 	t.expect(math.abs((rowFrame.origin.x + rowFrame.size.width / 2)
 		- (footerFrame.origin.x + footerFrame.size.width / 2)) <= 1, "the legal row is centered in the content pane")
 	local badge = refs.youtubeAttribution.frameInWindow
-	for _, name in ipairs({"appCopyright", "youtubeTerms", "googlePrivacy", "appwritePrivacy"}) do
+	local credit = refs.appCopyright
+	t.expect(credit.frame.size.width >= credit.intrinsicContentSize.width, "the copyright fits above the policy links")
+	t.expect(math.abs(credit.frameInWindow.origin.x + credit.frame.size.width / 2
+		- footerFrame.origin.x - footerFrame.size.width / 2) <= 1, "the copyright is centered over the links")
+	t.expect(credit.frameInWindow.origin.y >= badge.origin.y + badge.size.height, "the rows do not overlap")
+	for _, name in ipairs({"youtubeTerms", "googlePrivacy", "appwritePrivacy"}) do
 		local view = refs[name]
 		local item = view.frameInWindow
 		t.expect(item.size.width >= view.intrinsicContentSize.width, "footer text is not clipped")
@@ -72,6 +86,10 @@ t.expect(scroll.contentView.bounds.origin.y > bottom, "relayout preserves the re
 -- Search removes the feed scroll view. Opening Subscriptions installs a new one
 -- while the subscription request is still delivering its preliminary rows.
 tab.actions.searchPage()
+tab:show("search", {query = "News"})
+native._runLoopTick(0.001)
+local toolbarHeight = window.contentView.frame.size.height - window.contentLayoutRect.size.height
+t.assertEqual(topClearance(), toolbarHeight, "results clear the native search field")
 local complete, preview
 app.subscriptions.load = function(_, done, show)
 	complete, preview = done, show
@@ -79,25 +97,65 @@ end
 tab.actions.subscriptions()
 native._runLoopTick(0.001)
 preview(rows)
-local function topClearance()
-	local feed = tab.page.refs.pageScroll
-	local clip = feed.contentView.bounds
-	return clip.origin.y + clip.size.height - feed.documentView.frame.size.height
-end
 native._runLoopTick(0.001)
-local toolbarHeight = window.contentView.frame.size.height - window.contentLayoutRect.size.height
 t.expect(tab.page.request:data({}).refreshing, "the preview is visible with the request pending")
-t.assertEqual(topClearance(), toolbarHeight, "the preview clears the toolbar before completion")
+t.assertEqual(topClearance(), 0, "the preview reaches the top after leaving Search")
 complete(rows)
 native._runLoopTick(0.001)
-t.assertEqual(topClearance(), toolbarHeight, "completion keeps the heading in the same position")
+t.assertEqual(topClearance(), 0, "completion keeps the feed at the top")
+window:toggleSidebar()
+native._appkitLayout(window)
+t.assertEqual(topClearance(), toolbarHeight, "without the sidebar the feed clears the window buttons")
+window:toggleSidebar()
+native._appkitLayout(window)
+t.assertEqual(topClearance(), 0, "restoring the sidebar releases the space without scrolling the feed")
+window.tabBarVisible = true
+native._appkitLayout(window)
+t.assertEqual(topClearance(), window.size.height - window.contentLayoutRect.size.height,
+	"the feed clears a visible native tab strip")
+window.tabBarVisible = false
+native._appkitLayout(window)
+t.assertEqual(topClearance(), 0, "hiding the tab strip returns the feed to the top")
 local title = window.title
 tab.actions.account()
 t.expect(tab.page.refs.accountPage and not window.attachedSheet and not app.settings,
 	"Account opens as a page, not a popup")
 t.assertEqual(window.title, "Account")
+t.assertEqual(tab.page.refs.accountScroll.frame.size.height, window.size.height, "Account fills the window")
 tab.actions.back()
 t.assertEqual(window.title, title, "Back returns to the previous feed")
 t.expect(tab.page.refs.pageScroll ~= nil, "the feed is restored after leaving Account")
+local function item(id)
+	for _, entry in ipairs(window.toolbar.items) do
+		if entry.itemIdentifier == id then return entry end
+	end
+end
+for _, id in ipairs({"homeShortcut", "forYouShortcut", "searchShortcut"}) do
+	t.expect(not item(id), id .. " is hidden while the sidebar is open")
+end
+window:toggleSidebar()
+native._appkitLayout(window)
+for _, id in ipairs({"back", "forward", "homeShortcut", "forYouShortcut", "searchShortcut"}) do
+	local found = assert(item(id), "missing toolbar item " .. id)
+	local visible = false
+	for _, entry in ipairs(window.toolbar.visibleItems) do
+		if entry == found then visible = true end
+	end
+	t.expect(visible, id .. " remains visible with the sidebar closed")
+end
+native._invokeAction(item("forYouShortcut"))
+t.assertEqual(tab.destination, "forYou", "For You shortcut opens its page")
+native._invokeAction(item("homeShortcut"))
+t.assertEqual(tab.destination, "home", "Home shortcut opens its page")
+native._invokeAction(item("searchShortcut"))
+t.assertEqual(tab.destination, "search", "Search shortcut opens the search page")
+t.expect(tab.searchField ~= nil and not item("searchShortcut"), "the search field replaces the search shortcut")
+local searchField = tab.searchField
+window:toggleSidebar()
+native._appkitLayout(window)
+t.assertEqual(item("youtubeSearch").searchField, searchField, "reopening the sidebar keeps the search field")
+for _, id in ipairs({"homeShortcut", "forYouShortcut", "searchShortcut"}) do
+	t.expect(not item(id), id .. " disappears when the sidebar reopens")
+end
 window:close()
 os.exit(t.summary() and 0 or 1)

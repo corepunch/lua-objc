@@ -16,5 +16,7 @@ for _, tableConfig in ipairs(config.tables) do
 end
 t.assertEqual(config.functions[2]["$id"], "video-browser-catalog")
 t.assertEqual(#config.functions[2].execute, 0, "only the server can run catalog maintenance")
+t.assertEqual(config.functions[1].scopes[3], "users.write", "only the signed-in function can remove accounts")
+t.assertEqual(#config.functions[2].scopes, 2, "catalog refresh has no account permissions")
 os.remove(path)
 os.exit(t.summary() and 0 or 1)

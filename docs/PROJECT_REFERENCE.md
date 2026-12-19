@@ -523,7 +523,11 @@ item, allowing a tracking toolbar separator to create a native titlebar section
 boundary between content and detail. In this form, `transparentTitlebar`
 defaults to `true`. A toolbar item with `id = "toggleSidebar"` uses AppKit's
 standard first-responder action. The workspace pairs it with a native tracking
-separator so the button follows the semantic sidebar divider.
+separator so the button follows the semantic sidebar divider. Place toolbar
+items with `placement="sidebar"` directly after `toggleSidebar` to keep those
+actions on the sidebar side of the divider as the window resizes; they move
+to the content side when the sidebar is collapsed. Items with
+`placement="sidebarCollapsed"` appear only while the sidebar is collapsed.
 
 #### Sidebar recipe
 
@@ -691,6 +695,12 @@ true` is also supplied). Set `contentWidth` larger than the viewport to preserve
 width while the scroll view fills its parent. Use it for fixed-format rows
 such as a seven-day forecast.
 
+On macOS, use `ignoresTitlebarWithSidebar="true"` on a full-height scroll
+view when the sidebar holds all window controls. With a transparent title
+bar and hidden title, the document reaches the top until the sidebar
+collapses or a native tab strip appears. Omit this option on pages with
+toolbar actions or a search field above the document.
+
 ```lua
 ns.ScrollView {
   content = ns.HStack { fixedWidth = 772, ... },
@@ -725,6 +735,12 @@ least one card); `"paging"` is UIKit paging by the visible width. Mac wheel and
 trackpad scrolling stays continuous, as in SwiftUI on macOS. Horizontal shelves
 deliver touches immediately (`delaysContentTouches = NO`) and hide iOS 26 scroll
 edge effects, which belong to the page's own scroll view.
+
+On macOS, `containerRelativeMaxHeight="1"` caps a view at the visible height
+of its enclosing scroll view, excluding content insets. A fraction such as
+`0.5` caps it at half that height. The smaller of this limit and a numeric
+`maxHeight` applies as the window resizes. Outside a scroll view the relative
+limit has no effect.
 
 `scrollDismissesKeyboard` is SwiftUI's modifier of the same name:
 `interactively` lets a downward drag pull the keyboard away with the finger, as
@@ -1046,6 +1062,9 @@ render data with `<WebView page="page" />`. Use an embedded view for a real
 in-app browsing workflow; open a normal external link in the system browser.
 
 Pass per-request headers as the second argument to `page:loadURL(url, headers)`.
+`<WebView opensLinksExternally="true" />` hands clicked top-level HTTP and
+HTTPS links and user-initiated popups to the system to open. Programmatic
+loads and subframe navigation continue inside the WebView.
 `<WebView allowsMediaAutoplay="true" />` permits playback started by the
 page. On AppKit, `suspendsMediaWhenHidden="true"` suspends playback while the
 containing window or tab is hidden.
@@ -2076,7 +2095,7 @@ returns `(config, refs)` instead of `(view, refs)`:
 `maxWidth`, `maxHeight`, `appearance`, `orientation`, `tabbingMode`, `tabbingIdentifier`,
 `toolbarLabels`, `visible`, `sidebarWidth`, `toolbarContentDividerAfter`.
 
-**ToolbarItem attributes:** `id`, `label`, `icon`, `tooltip`, `action`,
+**ToolbarItem attributes:** `id`, `label`, `icon`, `tooltip`, `action`, `placement`,
 `bordered`, `visibilityPriority`, `badge` (a count the system draws on the item, macOS 26; 0 shows none). `<ToolbarSpacer />` creates the native
 flexible space item. A `ToolbarItem` accepts at most one view child, installed by
 `AppKit.Window` as the item's custom control — toolbar content is declared in

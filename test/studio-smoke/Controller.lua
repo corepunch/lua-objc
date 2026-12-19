@@ -78,6 +78,10 @@ function Harness:createWindow()
 		local changed = self.chat.agent.changed
 		self.chat.agent.changed = function()
 			changed()
+			if self.chat.agent.pending then
+				assert(self.previewContent == working, "unapproved source ran")
+				return self.actions.approveChanges()
+			end
 			if self.chat.agent.busy then return end
 			if scenario == "provider-error" and self.smokeState.responses == 1 then
 				self.chat.draft = "Try again"

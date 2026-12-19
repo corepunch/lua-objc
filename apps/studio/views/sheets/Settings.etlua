@@ -3,7 +3,7 @@
 	<ScrollView flexGrow="1" maxWidth="infinity">
 		<VStack padding="@sheetInset" spacing="@sheetSpacing" maxWidth="infinity" alignment="leading">
 			<Label text="OpenRouter API key" weight="semibold" />
-			<Label text="Messages and project source are sent to OpenRouter and the selected model provider when you press Send. Provider charges may apply. Your API key stays in this device’s Keychain and is excluded from exports." lines="0" maxWidth="infinity" color="secondary" />
+			<Label text="Messages, selected text attachments, and project source the assistant reads are sent to OpenRouter and the selected model provider after you press Send. Provider charges may apply. Your API key stays in this device’s Keychain and is excluded from exports." lines="0" maxWidth="infinity" color="secondary" />
 			<Link title="Privacy Policy" url="https://github.com/corepunch/lua-objc/blob/main/apps/studio/PRIVACY.md" />
 			<TextField id="apiKey" text="<%= keyDraft %>" secure="true" placeholder="<%= hasKey and 'A key is saved in Keychain' or 'Enter your OpenRouter API key' %>" accessibilityLabel="OpenRouter API key" onChange="editKey" />
 			<HStack alignment="center">
