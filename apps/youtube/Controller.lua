@@ -12,6 +12,7 @@ local Shorts = require("apps.youtube.services.Shorts")
 local ChannelUploads = require("apps.youtube.services.ChannelUploads")
 local Subscriptions = require("apps.youtube.services.Subscriptions")
 local Recommendations = require("apps.youtube.services.Recommendations")
+local Discovery = require("apps.youtube.services.Discovery")
 local DeleteAccount = require("apps.youtube.services.DeleteAccount")
 local AccountRows = require("apps.youtube.services.AccountRows")
 local LocalLibrary = require("apps.youtube.flows.LocalLibrary")
@@ -78,6 +79,15 @@ function Controller.new(api, backend, library)
 	-- What every page reads as `self.app`, beside what its window adds.
 	self.services = {
 		documents = library, shorts = Shorts.new(self.api),
+		discovery = Discovery.new(function(request, done)
+			if self.api.http then return self.api.http(request, done) end
+			done(nil)
+		end, {
+			{title = resources.discoveryNewsTitle, channel = resources.discoveryNewsChannel},
+			{title = resources.discoveryScienceTitle, channel = resources.discoveryScienceChannel},
+			{title = resources.discoveryIdeasTitle, channel = resources.discoveryIdeasChannel},
+			{title = resources.discoveryGamesTitle, channel = resources.discoveryGamesChannel},
+		}),
 		recommendations = Recommendations.new(backend, ns.json_parse),
 		subscriptions = {load = function(_, done, early)
 			return ns.Scope.withScope(self.feedScope, function() return self.subscriptions:load(done, early) end)
@@ -135,7 +145,7 @@ function Controller:installCommands()
 		end)
 	end
 	local commands = xml.renderFile(VIEWS .. "layouts/Commands.etlua", {actions = {
-		newTab = function() self:newTab(self:activeTab()) end,
+		newTab = function() self:newTab(self:activeTab(), "") end,
 		settings = function() self:openSettings() end,
 		search = function()
 			local active = self:activeTab()
@@ -306,18 +316,18 @@ function Controller:saveDiscovery(settings, save)
 	self:refreshPages()
 end
 
-function Controller:newTab(source, query)
+function Controller:newTab(source, query, background)
 	local tab = Tab.new(self)
 	ns.Scope.withScope(tab.scope, function()
 		tab:attach(ns.Window(tab:configuration()))
 		tab.navigation:updateAccount(accountProfile(self.account.user))
 		if self.agreed then
-			if query and query ~= "" then tab:show("search", {query = query}) else tab:show(self.manifest.startup) end
+			if query ~= nil then tab:show("search", {query = query}) else tab:show(self.manifest.startup) end
 		end
 	end)
 	table.insert(self.tabs, tab)
 	if source then source.window:addTabbedWindow(tab.window) end
-	if not _G.__headless then tab.window:show() end
+	if not background and not _G.__headless then tab.window:show() end
 	return tab
 end
 

@@ -169,6 +169,7 @@ diskmap-showcase: $(LUA_OBJC_BIN) $(FRAMEWORK_MODULES) $(NATIVE_PLUGINS)
 	./$(LUA_OBJC_BIN) apps/diskmap/init.lua --showcase
 
 TEST_FILES = $(wildcard tests/*.test.lua)
+TEST_JOBS ?= 8
 
 # The same vendored Lua as the iPad host, with no AppKit, simulator, network,
 # Ruby environment or downloaded dependencies needed for application logic.
@@ -192,18 +193,7 @@ studio-test: build/headless-lua
 	done
 
 test: build/headless-lua $(LUA_OBJC_BIN) $(FRAMEWORK_MODULES) $(NATIVE_PLUGINS) $(PARITY_IMAGE_DIFF)
-	@passed=0; failed=0; \
-	for t in $(TEST_FILES); do \
-		echo "--- $$t ---"; \
-		if ./$(LUA_OBJC_BIN) --test $$t 2>&1; then \
-			passed=$$((passed + 1)); \
-		else \
-			failed=$$((failed + 1)); \
-		fi; \
-		echo ""; \
-	done; \
-	echo "$$((passed + failed)) test files: $$passed passed, $$failed failed"; \
-	test $$failed -eq 0
+	@python3 scripts/test_runner.py --jobs $(TEST_JOBS) $(TEST_FILES)
 
 DEVELOPER_DIR ?= /Applications/Xcode.app/Contents/Developer
 export DEVELOPER_DIR

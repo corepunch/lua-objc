@@ -1677,7 +1677,7 @@ local keyboardShortcuts = { defaultAction = "\r", cancelAction = "\27" }
 --- navigation and `Toggle` for on/off state.
 --- @tag Button
 --- @prop title string required. Button label. Use a precise verb.
---- @prop action function optional. Called with sender: `function(btn) ... end`.
+--- @prop action function optional. Called with the sender and whether the action was a Command-click: `function(btn, commandClick) ... end`.
 --- @prop style string optional. "plain", "link", "primary", or "row".
 --- @prop systemImage string optional. SF Symbol name shown beside the title.
 --- @prop size number optional. Title font size; omit for system default.

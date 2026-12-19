@@ -1,4 +1,7 @@
 _G.__headless = true
+local WebPage = require("ui.webpage")
+local originalLoad = WebPage.loadURL
+WebPage.loadURL = function() end
 local t = require("TestKit")
 local ns = require("AppKit")
 local native = require("AppKitNative")
@@ -238,4 +241,5 @@ t.expect(#remote.subscriptions == 0 and #remote["subscription-groups"][1].channe
 tab.actions.searchPage()
 t.assertEqual(tab.destination, "search", "ordinary Search replaces library pages")
 app:closeTab(tab)
+WebPage.loadURL = originalLoad
 os.exit(t.summary() and 0 or 1)

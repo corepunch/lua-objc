@@ -67,13 +67,15 @@ function ShortsShelf:fetch(done)
 end
 function ShortsShelf:title() return self.shelf end
 
-local Search = Routes.extend(Videos, {})
+local Search = Routes.extend(Videos, {view = "pages/Search"})
 function Search:wanted()
 	local query = self.args.query or ""
-	if query == "" then return nil, "idle" end
-	return query
+	return query == "" and "discovery" or "search:" .. query
 end
-function Search:fetch(done) return self.app.api:search(self.args.query, done) end
+function Search:fetch(done, early)
+	if not self.args.query or self.args.query == "" then return self.app.discovery:load(done, early) end
+	return self.app.api:search(self.args.query, done)
+end
 function Search:title()
 	local query = self.args.query or ""
 	return query ~= "" and query or nil
@@ -81,6 +83,18 @@ end
 function Search:data(state)
 	local data = Videos.data(self, state)
 	data.query, data.toolbar = self.args.query or "", {search = true}
+	data.discovering = data.query == ""
+	if data.discovering then
+		data.sections = {}
+		local current
+		for _, row in ipairs(data.rows) do
+			if not current or current.title ~= row.topic then
+				current = {title = row.topic, videos = {}}
+				table.insert(data.sections, current)
+			end
+			table.insert(current.videos, row)
+		end
+	end
 	return data
 end
 

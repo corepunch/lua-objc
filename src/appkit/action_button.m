@@ -13,12 +13,19 @@
 	return instance;
 }
 
-- (void)onAction:(id)sender {
+- (void)dispatchAction:(id)sender commandClick:(BOOL)commandClick {
 	LuaReg *reg = objc_getAssociatedObject(sender, &kKeys[kCallbackKey]);
 	lua_State *L = lua_reg_live_state(reg);
 	if (!L || !lua_reg_push(reg)) return;
 	push_objc(L, sender, "nsview");
-	lua_objc_pcall(L, 1, 0, "button");
+	lua_pushboolean(L, commandClick);
+	lua_objc_pcall(L, 2, 0, "button");
+}
+
+- (void)onAction:(id)sender {
+	NSEvent *event = NSApp.currentEvent;
+	BOOL mouse = event.type == NSEventTypeLeftMouseUp || event.type == NSEventTypeLeftMouseDown;
+	[self dispatchAction:sender commandClick:mouse && (event.modifierFlags & NSEventModifierFlagCommand) != 0];
 }
 
 @end
@@ -36,7 +43,7 @@ static int bridge_invoke_action(lua_State *L) {
 			return 0;
 		}
 	}
-	[[LuaButtonTarget shared] onAction:obj];
+	[[LuaButtonTarget shared] dispatchAction:obj commandClick:lua_toboolean(L, 2)];
 	return 0;
 }
 

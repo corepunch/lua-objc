@@ -51,7 +51,7 @@ function Tab.new(root)
 	self.app = setmetatable({
 		show = function(id, params) self:show(id, params) end,
 		back = function() self:back() end,
-		play = function(row, queue) self:play(row, queue) end,
+		play = function(row, queue, commandClick) self:openVideo(row, queue, commandClick) end,
 		refresh = function() self:refresh() end,
 		perform = function(name, ...) return self:perform(name, ...) end,
 		suggestions = function(video) return self:suggestions(video) end,
@@ -94,7 +94,7 @@ function Tab:configuration()
 	local config, refs = xml.renderFile(LAYOUT, {resources = root.resources, actions = self.actions, toolbar = {}}, ns)
 	self.pages, self.host, self.watchHost = refs.pages, refs.results, refs.watch
 	self.navigation = Navigation.new(root.manifest, root.resources, function(id)
-		if id == "search" then self:searchPage() else self:show(id) end
+		if id == "search" then self:searchPage(true) else self:show(id) end
 	end, self.actions.account)
 	config.sidebar = self.navigation.view
 	self.sheets = Sheets.new(function() return self.window end, root.resources, root.store)
@@ -241,9 +241,12 @@ function Tab:updateToolbar(data)
 	end)
 end
 
--- The sidebar's Search and File ▸ Search: the search page as it was left,
--- or an empty one, with the field ready to type in.
-function Tab:searchPage()
+-- Search focuses the field on the search page or the current video.
+function Tab:searchPage(openPage)
+	if self.watching and not openPage then
+		self.window:focus(self.searchField)
+		return
+	end
 	if self.destination ~= "search" then
 		self:show("search", {query = ""})
 	elseif self.watching then
@@ -260,6 +263,11 @@ function Tab:play(video, queue)
 	self:watch(video.id)
 end
 
+function Tab:openVideo(video, queue, commandClick)
+	local target = commandClick and self.root:newTab(self, nil, true) or self
+	target:play(video, queue)
+end
+
 -- Shows the player on a video this window played.
 function Tab:watch(id, restoring)
 	local played = self.played[id]
@@ -269,7 +277,7 @@ function Tab:watch(id, restoring)
 	self.watching = true
 	-- Keep the document title for native tabs and the Window menu.
 	self.window.title = played.video.title
-	if arriving then self:updateToolbar({}) end
+	if arriving then self:updateToolbar({toolbar = {search = true}, query = self.searchQuery or ""}) end
 	self.player:display(played.video, played.queue, restoring)
 	if arriving then
 		self.pages:selectTab(1)

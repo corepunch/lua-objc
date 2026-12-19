@@ -110,7 +110,7 @@ function Videos:data(state)
 	local rows = self:list()
 	local handlers = {}
 	for _, row in ipairs(rows) do
-		handlers["play-" .. row.id] = function() self.app.play(row, rows) end
+		handlers["play-" .. row.id] = function(_, _, commandClick) self.app.play(row, rows, commandClick) end
 	end
 	local shown = self.state
 	if shown == "results" and #rows == 0 then shown = "empty" end

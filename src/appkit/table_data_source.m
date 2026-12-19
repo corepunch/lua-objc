@@ -27,7 +27,6 @@
 @property (nonatomic, strong) NSTextField *valueField;
 @property (nonatomic) NSInteger lines;
 @property (nonatomic) CGFloat imageWidth;
-@property (nonatomic) CGFloat sidebarSymbolScale;
 @property (nonatomic, strong) NSProgressIndicator *loadingIndicator;
 @property (nonatomic, strong) NSButton *actionButton;
 @property (nonatomic, strong) NSTextField *badgeField;
@@ -45,7 +44,7 @@
 		case NSTableViewRowSizeStyleLarge: pointSize = kSidebarLargeSymbolPointSize; break;
 		default: pointSize = kSidebarMediumSymbolPointSize; break;
 	}
-	return pointSize * (self.sidebarSymbolScale > 0 ? self.sidebarSymbolScale : 1);
+	return pointSize;
 }
 
 - (void)updateSidebarSymbol {
@@ -526,7 +525,6 @@ static NSView *table_cell_view(NSTableView *tableView, NSTableColumn *column, NS
 		}
 	}
 	cell.imageWidth = [cellSpec[@"imageSize"] doubleValue];
-	cell.sidebarSymbolScale = [cellSpec[@"sidebarSymbolScale"] doubleValue];
 	if (cell.actionButton) {
 		NSString *symbolKey = cellSpec[@"image"];
 		NSString *symbol = symbolKey ? rowData[symbolKey] : nil;
@@ -639,6 +637,9 @@ static NSView *table_cell_view(NSTableView *tableView, NSTableColumn *column, NS
 	cell.sizesSidebarSymbol = symbolName.length > 0 && cell.imageWidth == 0
 		&& tableView.effectiveStyle == NSTableViewStyleSourceList
 		&& tableView.rowSizeStyle != NSTableViewRowSizeStyleCustom;
+	// AppKit's unconfigured symbol canvas is smaller than the sidebar slot;
+	// allow it to grow as well as shrink when the user's row size changes.
+	cell.imageView.imageScaling = cell.sizesSidebarSymbol ? NSImageScaleProportionallyUpOrDown : NSImageScaleProportionallyDown;
 	if (symbolName.length > 0) {
 		NSImage *image = [NSImage imageWithSystemSymbolName:symbolName
 			accessibilityDescription:text];

@@ -10,7 +10,7 @@ local Marks = require("apps.youtube.models.VideoMarks")
 local function listed(rows, state, app)
 	local handlers = {}
 	for _, row in ipairs(rows) do
-		handlers["play-" .. row.id] = function() app.play(row, rows) end
+		handlers["play-" .. row.id] = function(_, _, commandClick) app.play(row, rows, commandClick) end
 	end
 	return {state = #rows > 0 and "results" or "empty", rows = rows, failure = state.error, handlers = handlers}
 end

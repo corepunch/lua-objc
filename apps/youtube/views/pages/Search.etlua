@@ -1,0 +1,18 @@
+<% if not discovering then %>
+<%- partial("Videos.etlua", {state = state, page = page, title = title, rows = rows,
+	message = message, notice = notice, failure = failure, errors = errors, toolbar = toolbar}) %>
+<% elseif state == "results" then %>
+<ContentPage ignoresTitlebarWithSidebar="false">
+	<Label text="@discoveryHeading" size="@headingSize" weight="semibold" />
+	<% for index, section in ipairs(sections) do %>
+	<Label text="<%= section.title %>" size="@sectionSize" weight="semibold" />
+	<%- partial("../components/VideoShelf.etlua", {section = section, index = index}) %>
+	<% end %>
+</ContentPage>
+<% else %>
+<% local browsePage = {title = page.attrs.discoveryTitle, attrs = {
+	emptyTitle = page.attrs.discoveryEmptyTitle, emptySymbol = page.attrs.discoveryEmptySymbol,
+	emptyDescription = page.attrs.discoveryEmptyDescription, errorTitle = page.attrs.discoveryErrorTitle,
+	loading = page.attrs.discoveryLoading}} %>
+<%- partial("../components/PageState.etlua", {state = state, page = browsePage, message = message}) %>
+<% end %>

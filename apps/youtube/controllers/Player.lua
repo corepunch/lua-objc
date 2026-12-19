@@ -119,7 +119,7 @@ local function showShelf(host, template, section, browse, play)
 	host.hidden = #section.videos == 0
 	if host.hidden then return end
 	local actions = {["category-" .. section.slug] = browse}
-	for _, row in ipairs(section.videos) do actions["play-" .. row.id] = function() play(row) end end
+	for _, row in ipairs(section.videos) do actions["play-" .. row.id] = function(_, commandClick) play(row, commandClick) end end
 	template:update({section = section, actions = actions})
 	template.refs.shelf1:scrollTo("top", false)
 end
@@ -131,7 +131,7 @@ function Player:updateSuggestions(queue)
 	showShelf(self.refs.suggestions, self.suggestions,
 		{title = "Suggested", slug = "suggested", videos = VideoFormat.suggestions(queue, id)},
 		function() tab:show("suggested", {video = id}) end,
-		function(row) tab:play(row, queue) end)
+		function(row, commandClick) tab:openVideo(row, queue, commandClick) end)
 end
 
 function Player:updateChannelShelf()
@@ -153,7 +153,7 @@ function Player:updateChannelShelf()
 				{title = "More From " .. channel.title, slug = "channel", videos = rows,
 					accessibilityLabel = "See all videos from " .. channel.title},
 				function() tab:show("channel", {channel = channel.id, title = channel.title}) end,
-				function(row) tab:play(row, rows) end)
+				function(row, commandClick) tab:openVideo(row, rows, commandClick) end)
 		end)
 end
 

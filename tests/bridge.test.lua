@@ -357,6 +357,20 @@ t.assertEqual(sourceTree.className, "LuaScrollView",
 t.expect(not sourceTree.drawsBackground,
 	"source list remains transparent over native sidebar glass")
 
+local symbols = ns.List {
+	width = 200, height = 120, header = false, style = "sourceList",
+	columns = {{id = "name", cell = {image = "icon"}}},
+	data = {{name = "Home", icon = "house"}},
+}
+local symbolCell = bridge._tableCell(symbols, 0, 0)
+t.assertEqual(symbolCell.imageView.imageScaling, 3,
+	"source-list symbols scale into their native sidebar slot")
+symbols.documentView.rowSizeStyle = 1
+local smallSymbol = bridge._tableCell(symbols, 0, 0).imageView.frame.size.width
+symbols.documentView.rowSizeStyle = 3
+local largeSymbol = bridge._tableCell(symbols, 0, 0).imageView.frame.size.width
+t.expect(largeSymbol > smallSymbol, "sidebar symbols follow the system row size")
+
 local segmented = bridge._segmentedControl({
 	{ "folder", "Files" },
 	{ "magnifyingglass", "Find" },

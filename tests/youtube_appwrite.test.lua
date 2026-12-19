@@ -1,4 +1,7 @@
 _G.__headless = true
+local WebPage = require("ui.webpage")
+local originalLoad = WebPage.loadURL
+WebPage.loadURL = function() end
 local t = require("TestKit")
 local ns = require("AppKit")
 local native = require("AppKitNative")
@@ -128,4 +131,5 @@ native._invokeAction(tab.page.refs.deleteAccount)
 t.expect(not account.user and not backend.accountBusy, "confirmed deletion forgets the session")
 t.expect(not tab.page.refs.deleteAccount and tab.page.refs.retryAccount, "a deleted account leaves the browser disconnected")
 tab.window:close()
+WebPage.loadURL = originalLoad
 os.exit(t.summary() and 0 or 1)

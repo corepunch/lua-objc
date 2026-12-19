@@ -42,7 +42,6 @@
 	<Number id="metadataSpacing" value="2" />
 	<Number id="placeholderIconSize" value="24" />
 	<Number id="sidebarWidth" value="240" />
-	<Number id="sidebarSymbolScale" value="1.18" />
 	<Number id="sidebarAvatarSize" value="28" />
 	<Number id="durationFontSize" value="12" />
 	<Number id="durationInset" value="5" />
@@ -73,6 +72,15 @@
 	<Number id="sheetContentMaxHeight" value="480" />
 	<Number id="navigationIconWidth" value="24" />
 	<Number id="navigationIndicatorWidth" value="12" />
+	<String id="discoveryNewsTitle" value="News · BBC News" />
+	<String id="discoveryHeading" value="Browse" />
+	<String id="discoveryNewsChannel" value="UC16niRr50-MSBwiO3YDb3RA" />
+	<String id="discoveryScienceTitle" value="Science · NASA" />
+	<String id="discoveryScienceChannel" value="UCLA_DiR1FfKNvjuUpBHmylQ" />
+	<String id="discoveryIdeasTitle" value="Ideas · TED" />
+	<String id="discoveryIdeasChannel" value="UCAuUUnT6oDeKwE6v1NGQxug" />
+	<String id="discoveryGamesTitle" value="Games · IGN" />
+	<String id="discoveryGamesChannel" value="UCKy1dAqELo0zrOtPkf0eTMw" />
 	<Number id="watchTitleSize" value="15" />
 	<Number id="watchActionSize" value="34" />
 	<Number id="watchActionRadius" value="17" />

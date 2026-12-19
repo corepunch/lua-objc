@@ -169,7 +169,7 @@ local function parseXML(src, opts)
             local selfClose = inner:sub(-1) == "/"
             if selfClose then inner = inner:sub(1, -2) end
 
-            local tag, rest = inner:match("^([%w_%-%.]+)(.*)$")
+            local tag, rest = inner:match("^([%w_:%-%.]+)(.*)$")
             if not tag then error("xml: bad tag near pos " .. lt) end
             local attrs, references = parseAttrs(rest or "")
 
@@ -1499,7 +1499,6 @@ local TAG_SCHEMA = {
             alignment = "str",
             systemImage = "str",
             imageKey = "str",
-            sidebarSymbolScale = "num",
             imagePathKey = "str",
             subtitleKey = "str",
             fileIconKey = "str",
@@ -1522,7 +1521,7 @@ local TAG_SCHEMA = {
             helpKey = "str",
         },
         collect = function(props)
-            for key, field in pairs({enabledKey = "enabled", visibleKey = "visible", badgeKey = "badge", loadingKey = "loading", controlSize = "controlSize", buttonSymbol = "button", buttonMenu = "buttonMenu", badgeColorKey = "badgeColor", appIconKey = "appIcon", subtitleKey = "secondary", fileIconKey = "fileIcon", imageKey = "image", imagePathKey = "imagePath", imageColorKey = "imageColor", imageSize = "imageSize", sidebarSymbolScale = "sidebarSymbolScale", levelKey = "level", levelColorKey = "levelColor", valueKey = "value", lines = "lines", labelStyle = "labelStyle", helpKey = "help"}) do
+            for key, field in pairs({enabledKey = "enabled", visibleKey = "visible", badgeKey = "badge", loadingKey = "loading", controlSize = "controlSize", buttonSymbol = "button", buttonMenu = "buttonMenu", badgeColorKey = "badgeColor", appIconKey = "appIcon", subtitleKey = "secondary", fileIconKey = "fileIcon", imageKey = "image", imagePathKey = "imagePath", imageColorKey = "imageColor", imageSize = "imageSize", levelKey = "level", levelColorKey = "levelColor", valueKey = "value", lines = "lines", labelStyle = "labelStyle", helpKey = "help"}) do
                 if props[key] then
                     props.cell = props.cell or {}
                     props.cell[field] = props[key]
