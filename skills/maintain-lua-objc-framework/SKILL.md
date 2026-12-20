@@ -175,26 +175,15 @@ rg -n 'text="Open"|text="52W H"' /tmp/layout.xml
 The dump XML records per-node: class, frame, intrinsic/fitting sizes,
 clip-to-bounds, overflow state, and text content. Table nodes additionally
 record column widths and per-cell text geometry with `cropped` and `ellipsis`
-flags. Always inspect the dump before and after layout changes so diagnosis
-and fix are both evidenced.
+flags. For layout fixes compare the affected node with the baseline.
+Reuse an existing dump or capture XML for the same state.
 
 ## Verify
 
-Read [references/testing.md](references/testing.md) whenever native behavior,
-module registration, examples, or test infrastructure changes.
+Choose checks from the [test routing table](references/testing.md#test-routing).
+Run `make test` once for implementation changes. For UIKit or shared native
+changes also run `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer make uikit`.
+Check the SDK only if discovery fails. Check the scoped diff once.
 
-At minimum:
-
-```sh
-make test
-DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer make uikit
-git diff --check
-```
-
-Use `xcode-select -p` and `xcrun --sdk iphonesimulator --show-sdk-path` before
-assuming the UIKit SDK is unavailable. Setting `DEVELOPER_DIR` for one command
-does not change system configuration.
-
-Headless tests prove construction, properties, layout contracts, and data
-mutation without showing windows. They do not replace required screenshot,
-resize, state, accessibility, light, and dark visual QA for UI changes.
+Use visual checks for affected geometry, appearance and interactions. Include
+additional sizes, states and accessibility settings where behavior varies.

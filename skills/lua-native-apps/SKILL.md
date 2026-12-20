@@ -113,20 +113,11 @@ request names it.
 
 ## Verifying a UI change
 
-Headless tests are necessary and never sufficient. Follow
-[references/verification.md](references/verification.md), and for a layout
-or restyle in particular:
-
-1. Capture every affected page in one launch with a capture plan, in each
-   state the change touches (both chart styles, focused and unfocused, empty,
-   measuring), light and dark, at the default and minimum window sizes.
-2. When the request names a reference ("like the Overview"), capture the
-   reference beside the candidates and compare them region by region: heading,
-   card, legend, lists, toolbar.
-3. Read the captures for repeated titles, clipped values (`100` for `100%`),
-   controls that moved surface, and gaps. Compare `--capture` layout XML, not
-   PNG diffs, for geometry.
-4. Then run the headless suite.
+Use the [verification recipes](references/verification.md) for the affected surface.
+Capture the changed state once. Add appearances, sizes or states when the change
+affects them or the user requests them. Batch comparisons in one launch. Reuse
+the reference capture and layout XML when available. Check clipping, alignment,
+repeated titles and misplaced actions. Count existing passing checks toward coverage.
 
 ## Model and route boundaries
 

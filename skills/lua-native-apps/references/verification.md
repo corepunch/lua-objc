@@ -17,8 +17,7 @@ make test
 
 ## Real AppKit screenshots
 
-Build and launch the app through the actual host. Use the native screenshot flag
-to capture the settled window:
+Choose the relevant examples below. Build only if the host is stale.
 
 ```sh
 make
@@ -27,9 +26,7 @@ make
 ./lua-objc --screenshot=/tmp/app-small.png --width=760 --height=468 apps/<app>/init.lua
 ```
 
-Inspect each image. Check light and dark appearances, substantially smaller and
-larger sizes, long text, selection, keyboard focus, and every relevant empty,
-loading, disabled, and error state. For iOS streamed simulator work, use the
+Inspect affected states and sizes. Include both appearances for color changes. For iOS streamed simulator work, use the
 workflow in [`docs/ios.md`](../../../docs/ios.md); do not substitute environment
 variables or a different screenshot command.
 
@@ -77,7 +74,7 @@ rg -n 'cropped="true"|outsideParent="true"|contentClipped="true"' /tmp/layout.xm
 ```
 
 Inspect the affected node's computed frame, intrinsic/fitting size, clipping,
-and parent geometry. Repeat the dump after the fix. Do not manually construct a
+and parent geometry. Reuse capture XML for the same state when checking the fix. Do not manually construct a
 diagnostic hierarchy in application code.
 
 ## Test the changed surface
