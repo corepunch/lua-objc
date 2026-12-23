@@ -1,6 +1,6 @@
 # Elsewhere App Store copy
 
-Proposed App Store descriptions and search keywords for Elsewhere 1.0.2.
+App Store descriptions, search keywords and release notes for Elsewhere 1.0.3.
 
 Only when asked to work on App Store promotional media, stage localized English
 and German screenshots and App Previews from the final build in the editable App
@@ -25,9 +25,9 @@ Playing on your own? Solve a locked-room murder in Victorian London or head to a
 
 Pick one of six featured adventures in Discover. All 13 are available in English and German and play offline. Elsewhere saves your progress as you go, so you can pick up the story next time.
 
-**Keywords** · `family,game,night,kids,read aloud,story,book,puzzle,mystery,detective,fantasy,offline,horror,sci fi`
+**Keywords** · `parents,family,game,night,kids,read aloud,story,book,puzzle,mystery,detective,fantasy,offline,horror`
 
-**What’s New** · All 13 adventures now have smaller maps and fewer detours. Room-count labels help you choose. Older saves may play out differently after this update.
+**What’s New** · It’s easier to find your way through all 13 adventures in English and German. Room descriptions point out more exits, characters respond to more of the things you show them, and puzzles give clearer clues without spelling out the answer. We also fixed misleading directions and added more words for objects you can see.
 
 ## German (de-DE)
 
@@ -45,6 +45,6 @@ Wenn du lieber allein spielst, kläre im London von 1888 einen Mord in einem ver
 
 Unter „Entdecken“ findest du sechs Empfehlungen für den Einstieg. Alle 13 Abenteuer sind auf Deutsch und Englisch spielbar, auch offline. Elsewhere speichert deinen Fortschritt automatisch.
 
-**Schlüsselwörter** · `spieleabend,familienspiel,vorlesen,kinder,lesespiel,spielbuch,rätsel,krimi,detektiv,fantasy,offline`
+**Schlüsselwörter** · `eltern,spieleabend,familienspiel,vorlesen,kinder,spielbuch,rätsel,krimi,detektiv,fantasy,offline`
 
-**Neu in dieser Version** · Alle 13 Abenteuer haben jetzt kleinere Karten und weniger Umwege. Die Raumzahlen helfen dir bei der Auswahl. Mit älteren Spielständen können sich manche Ereignisse nach diesem Update anders entwickeln.
+**Neu in dieser Version** · In allen 13 Abenteuern findest du dich jetzt auf Deutsch und Englisch leichter zurecht. Die Raumbeschreibungen machen Ausgänge besser erkennbar. Figuren reagieren auf mehr Gegenstände, die du ihnen zeigst. Rätsel bieten deutlichere Hinweise, ohne die Lösung zu verraten. Wir haben auch falsche Wegbeschreibungen korrigiert und weitere Bezeichnungen für Gegenstände ergänzt.

@@ -73,14 +73,14 @@ local meridian = StorySizes.measure(root, "books/blackout-at-meridian",
 	"blackout-at-meridian.zil", "books.blackout-at-meridian")
 t.assertEqual(meridian.rooms, 27, "the compact city retains its playable room inventory")
 t.assertEqual(meridian.setup, 0)
-t.assertEqual(meridian.objects, 77, "one canonical tram serves all the city viewpoints")
+t.assertEqual(meridian.objects, 79, "the far wall is a separate lamp target")
 t.assertEqual(meridian.takeable, 10, "portable rescue and district tools remain counted")
 
 local battleworld = StorySizes.measure(root, "books/last-door-of-battleworld",
 	"last-door-of-battleworld.zil", "books.last-door-of-battleworld")
 t.assertEqual(battleworld.rooms, 25, "the compact map retains its playable route")
 t.assertEqual(battleworld.setup, 1, "the Signal Desk is setup only")
-t.assertEqual(battleworld.objects, 45, "the compact encounter and district objects are counted")
+t.assertEqual(battleworld.objects, 50, "the bridge and workbench can be examined")
 t.assertEqual(battleworld.takeable, 3, "portable tools are counted without TRYTAKEBIT scenery")
 
 local zork = StorySizes.measure(root, "infocom/zork1", "zork1.zil", "infocom.zork1")
