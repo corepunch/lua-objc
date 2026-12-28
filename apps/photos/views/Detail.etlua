@@ -1,0 +1,97 @@
+<VStack spacing="0" maxWidth="infinity" maxHeight="infinity" safeAreaPadding="bottom">
+<ScrollView id="detailScroll" flexGrow="1" flexBasis="0" maxWidth="infinity" maxHeight="infinity" automaticallyAdjustsContentInsets="true">
+  <VStack paddingHorizontal="20" paddingTop="12" paddingBottom="30" spacing="14" alignment="leading" maxWidth="infinity">
+    <% if unavailable then %>
+    <Label textStyle="headline" text="<%= t('File No Longer Available') %>" size="17" weight="semibold" lines="0" />
+    <% else %>
+    <% local previewHeight = height or (previewOnly and 480 or 280)
+       local ready = originalReady
+       if showingCopy then ready = copyReady end %>
+    <ZStack id="detailPreview" height="<%= previewHeight %>" maxWidth="infinity"
+        alignment="<%= item.video and 'center' or 'bottomTrailing' %>" background="systemGray5" cornerRadius="22" clipsToBounds="true">
+      <% if item.video then %>
+      <PhotoThumbnail id="originalPhoto" asset="<%= item.id %>" large="true" onLoad="poster"
+          opacity="<%= showingCopy and copyReady == false and 0 or 1 %>" maxWidth="infinity" height="<%= previewHeight %>" />
+      <% if copy then %>
+      <PhotoThumbnail id="copyPhoto" path="<%= copy.path %>" large="true" onLoad="poster"
+          opacity="<%= showingCopy and copyReady and 1 or 0 %>" maxWidth="infinity" height="<%= previewHeight %>" />
+      <% end %>
+      <% elseif showingCopy then %>
+      <PhotoThumbnail id="copyPhoto" path="<%= copy.path %>" large="true"
+          maxWidth="infinity" height="<%= previewHeight %>" />
+      <% else %>
+      <PhotoThumbnail id="originalPhoto" asset="<%= item.id %>" large="true"
+          maxWidth="infinity" height="<%= previewHeight %>" />
+      <% end %>
+      <Button id="expandPhoto" style="plain" action="preview" maxWidth="infinity" maxHeight="infinity"
+          accessibilityLabel="<%= t(item.video and 'Play' or 'Zoom In') %>">
+        <ZStack padding="12" alignment="<%= item.video and 'center' or 'bottomTrailing' %>" maxWidth="infinity" maxHeight="infinity">
+          <% if item.video and ready == nil then %>
+          <ZStack id="posterLoading" width="52" height="52" background="background" cornerRadius="26">
+            <ProgressView indeterminate="true" tint="primary" />
+          </ZStack>
+          <% else %>
+          <SystemImage name="<%= item.video and 'play.circle.fill' or 'arrow.up.left.and.arrow.down.right.circle.fill' %>"
+              size="<%= item.video and 52 or 30 %>" width="<%= item.video and 68 or 40 %>" height="<%= item.video and 68 or 40 %>"
+              color="<%= item.video and ready == false and 'secondary' or 'white' %>" />
+          <% end %>
+        </ZStack>
+      </Button>
+    </ZStack>
+    <% if copy then %>
+    <Picker id="comparison" style="segmented" value="<%= comparison %>" onChange="compare" maxWidth="infinity">
+      <Option title="<%= originalSegment %>" />
+      <Option title="<%= copySegment %>" />
+    </Picker>
+    <% end %>
+    <% if previewOnly then %>
+    <VStack spacing="4" alignment="leading">
+      <Label textStyle="headline" text="<%= size %>" size="17" weight="semibold" />
+      <Label textStyle="subheadline" text="<%= attributes %>" color="secondary" lines="0" />
+    </VStack>
+    <% else %>
+    <% if not copy then %>
+    <HStack spacing="10" alignment="center" maxWidth="infinity">
+      <Label textStyle="title2" text="<%= size %>" size="24" weight="bold" lines="0" />
+      <Spacer />
+      <Label textStyle="subheadline" text="<%= attributes %>" color="secondary" lines="0" />
+    </HStack>
+    <% end %>
+    <% if card then %>
+    <VStack id="detailProgress" maxWidth="infinity" />
+    <% else %>
+    <% if result then %>
+    <HStack spacing="8" alignment="center" maxWidth="infinity">
+      <SystemImage name="<%= saved and 'checkmark.circle.fill' or 'info.circle' %>" color="<%= saved and 'systemGreen' or 'accent' %>" size="19" />
+      <Label textStyle="headline" text="<%= result %>" lines="0" maxWidth="infinity" />
+    </HStack>
+    <% end %>
+    <% if stats and not saved and not unverified then %><%- partial("Savings.etlua", {stats=stats,t=t}) %><% end %>
+    <% if canPrepare and not item.live and not saved and not unverified then %>
+    <VStack padding="16" spacing="12" alignment="leading" maxWidth="infinity" cornerRadius="20" background="secondarySystemGroupedBackground">
+      <HStack alignment="center" maxWidth="infinity" spacing="8">
+        <SystemImage name="slider.horizontal.3" color="accent" size="17" width="21" />
+        <Label textStyle="headline" text="<%= t('Copy Quality') %>" lines="0" maxWidth="infinity" />
+      </HStack>
+      <Picker id="compressionMode" style="segmented" value="<%= preset %>" onChange="mode"
+          disabled="<%= saving and 'true' or 'false' %>" maxWidth="infinity">
+        <% for _, mode in ipairs(presets) do %><Option title="<%= t(item.video and mode.video or mode.photo) %>" /><% end %>
+      </Picker>
+    </VStack>
+    <% end %>
+    <Label textStyle="subheadline" text="<%= explanation %>" color="secondary" lines="0" maxWidth="infinity" />
+    <% end %>
+    <% end %>
+    <% end %>
+  </VStack>
+</ScrollView>
+<% if not unavailable and not previewOnly and (card or canPrepare) then %>
+<%- partial("ActionBar.etlua", {
+    t=t, preparing=card, saving=saving, finished=unverified or saved,
+    deleteLabel=saved and trash and t("Delete Original"),
+    identifier=copy and "saveCopy" or "prepareCopy", action=copy and "save" or "prepare",
+    label=t(copy and "Save Copy" or item.live and "Make Still Photo" or "Compress & Compare"),
+    symbol=copy and "square.and.arrow.down" or item.live and "livephoto.slash" or "arrow.down.right.and.arrow.up.left"
+}) %>
+<% end %>
+</VStack>

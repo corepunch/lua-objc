@@ -1,0 +1,19 @@
+<VStack spacing="0" maxWidth="infinity" alignment="leading" paddingHorizontal="20" paddingTop="5" paddingBottom="8">
+	<% if heading then %>
+	<Label textStyle="largeTitle" isHeader="true" text="<%= heading %>" paddingBottom="4" size="33" weight="bold" maxWidth="infinity" lines="0" />
+	<% end %>
+	<% if hint then %>
+	<Label textStyle="subheadline" text="<%= hint %>" lines="0" maxWidth="infinity" color="secondary" />
+	<% end %>
+	<% if filters then %>
+	<Picker id="mediaFilter" style="segmented" value="<%= filterIndex %>" onChange="filter" maxWidth="infinity" paddingTop="12" paddingBottom="6">
+		<% for _, label in ipairs(filters) do %><Option title="<%= label %>" /><% end %>
+	</Picker>
+	<% end %>
+	<% if largeText then %><VStack spacing="4" alignment="leading" maxWidth="infinity" paddingTop="10"><% else %>
+	<HStack spacing="6" alignment="center" maxWidth="infinity" minHeight="<%= button and 44 or 38 %>">
+	<% end %>
+		<Label textStyle="subheadline" text="<%= name %>" maxWidth="infinity" lines="0" />
+		<% if button then %><Button action="toggle" style="plain" foregroundStyle="#454FDE|#99A3FF" title="<%= button %>" minHeight="44" <% if not largeText then %>size="15"<% end %> /><% end %>
+	<% if largeText then %></VStack><% else %></HStack><% end %>
+</VStack>

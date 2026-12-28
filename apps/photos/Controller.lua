@@ -1,0 +1,94 @@
+local xml = require("ui.xml")
+local Library = require("apps.photos.models.Library")
+local Screen = require("apps.photos.controllers.Screen")
+local Dashboard = require("apps.photos.controllers.Dashboard")
+local Controller = {}
+Controller.__index = Controller
+
+function Controller.new(photos, format, platform)
+	local ns = platform or require("ns")
+	format = format or ns.localizedFormat
+	local self = setmetatable({ns = ns, photos = photos or require("Photos"), library = Library.new(), stack = {}}, Controller)
+	local strings = {}
+	function self.number(value) return format("number", value) end
+	function self.t(key, ...)
+		if not strings[key] then strings[key] = format("key", key) end
+		if select("#", ...) == 0 then return strings[key] end
+		local args = {...}
+		return (strings[key]:gsub("%%(%d+)%$@", function(i)
+			local value = assert(args[tonumber(i)], "missing argument for " .. key)
+			return type(value) == "number" and self.number(value) or value
+		end))
+	end
+	function self.size(bytes) return bytes and format("size", bytes) or "—" end
+	function self.compareSize(bytes) return bytes and format("compare", bytes) or "—" end
+	function self.exactSize(bytes) return bytes and format("exact", bytes) or self.t("Size unknown") end
+	function self.day(epoch) return epoch and format("day", epoch) or "" end
+	function self.time(epoch) return epoch and format("time", epoch) or "" end
+	function self.date(epoch) return epoch and format("date", epoch) or "" end
+	function self.duration(s) return ("%d:%02d"):format(math.floor(s / 60), math.floor(s % 60)) end
+	return self
+end
+
+function Controller:push(...) return Screen.push(self, ...) end
+
+function Controller:popTo(screen)
+	if not screen or screen.closed or self.stack[#self.stack] == screen then return end
+	while #self.stack > 1 and self.stack[#self.stack] ~= screen do self.stack[#self.stack]:dispose() end
+	self.ns.popToPage(self.navigation, screen.page)
+end
+
+function Controller:alert(title, message)
+	self.ns.confirm({title = title, message = message, destructive = self.t("Got it"), cancel = ""})
+end
+
+function Controller:confirm(title, message, label, action)
+	self.ns.confirm({title = title, message = message, destructive = label, action = action, cancel = self.t("Cancel")})
+end
+
+function Controller:deleted(items)
+	if self.grid then self.grid:remove(items) end
+	self:refresh()
+end
+
+function Controller:refresh()
+	local access = self.photos.status()
+	if self.cancelScan then self.cancelScan() end
+	self.cancelScan, self.results, self.cache = nil, nil, nil
+	if self.access ~= access then
+		self.access = access
+		self:popTo(self.home)
+		self.library = Library.new()
+	end
+	local generation = {}
+	self.generation = generation
+	local allowed = access == "authorized" or access == "limited"
+	self.opening = allowed
+	Dashboard.draw(self)
+	if not allowed then return end
+	self.cancelScan = self.photos.scan(function(event)
+		if self.generation ~= generation then return end
+		if event.cached then
+			self.cache = event
+		else
+			self.cache, self.opening = nil, false
+			if event.reset then self.library = Library.new() end
+			self.library:apply(event)
+			if self.grid then self.grid:refresh() end
+			if self.home.refs.scroll then self.ns.endRefreshing(self.home.refs.scroll) end
+		end
+		Dashboard.draw(self)
+	end)
+end
+
+function Controller:createWindow()
+	local config, refs = xml.renderFile("apps/photos/views/Window.etlua", {}, self.ns)
+	local window = self.ns.Window(config)
+	self.navigation = refs.navigation
+	self.home = Screen.home(self, refs.home)
+	self.stack[1] = self.home
+	self.stopObserving = self.photos.observe(function() self:refresh() end)
+	self:refresh()
+	return window
+end
+return Controller

@@ -672,6 +672,18 @@ local function collectParagraphRecords(props, children)
 	end
 end
 
+local function gradientStops(props, a)
+    if not a.colors then return end
+    props.colors = {}
+    for name in a.colors:gmatch("[^,%s]+") do table.insert(props.colors, name) end
+    if a.locations then
+        props.locations = {}
+        for value in a.locations:gmatch("[^,%s]+") do
+            table.insert(props.locations, (assert(tonumber(value), "invalid gradient stop")))
+        end
+    end
+end
+
 local TAG_SCHEMA = {
     -- Layout containers
     VStack = {
@@ -773,6 +785,13 @@ local TAG_SCHEMA = {
         constructor = "Group",
         children    = "array",
     },
+    AnimatedLayer = {
+        constructor = "AnimatedLayer",
+        children = "array",
+        props = { property = "str", fromValue = "num", toValue = "num", duration = "num", curve = "str",
+            running = "bool", autoreverses = "bool", addsParentWidth = "bool", settleDuration = "num",
+            contentRotation = "num", hidesWhenStopped = "bool" },
+    },
     ZStack = {
         constructor = "ZStack",
         children    = "array",
@@ -799,6 +818,7 @@ local TAG_SCHEMA = {
         props = {
             value = "num",
             indeterminate = "bool",
+            thickness = "num", style = "str", duration = "num",
             tint = "str",
             controlSize = "str",
         },
@@ -829,6 +849,7 @@ local TAG_SCHEMA = {
             scrollTargetBehavior = "str",
             topEdgeEffectStyle = "str",
         },
+        transform = function(props, attrs) bindActions(props, attrs, { "onRefresh" }) end,
     },
     -- SwiftUI Charts SectorMark: a pie or donut built from native arcs.
     -- Non-mark children are centered over the chart.
@@ -936,6 +957,7 @@ local TAG_SCHEMA = {
         constructor = "Text",
         positional  = { "text", "value", default = "" },
 		props = {
+			textStyle = "str", isHeader = "bool",
             size       = "num",
             weight     = "str",
 			design     = "str",
@@ -1127,6 +1149,7 @@ local TAG_SCHEMA = {
             systemImage = "str",
             shareURL    = "str",
 			pointerStyle = "str",
+			imagePadding = "num",
 			symbolSize = "num",
             foregroundStyle = "str",
             style       = "str",
@@ -1275,6 +1298,7 @@ local TAG_SCHEMA = {
             systemImage = "str",
             description = "str",
             descriptionAlignment = "str",
+            style = "str", loading = "bool",
             imageSize = "num",
             lines = "num",
         },
@@ -1398,9 +1422,22 @@ local TAG_SCHEMA = {
         constructor = "TrimTimeline",
         transform = function(props, attrs) bindActions(props, attrs, { "onChange" }) end,
     },
+    PhotoThumbnail = {
+        constructor = "PhotoThumbnail",
+        props = { asset = "str", path = "str", side = "num", large = "bool" },
+        transform = function(props, attrs) bindActions(props, attrs, { "onLoad" }) end,
+    },
+    SectionedGrid = {
+        constructor = "SectionedGrid",
+        props = { columns = "num", inset = "num", paging = "bool", page = "num", balancesRows = "bool",
+            headerHeight = "num", firstHeaderHeight = "num" },
+        transform = function(props, attrs)
+            bindActions(props, attrs, { "cell", "header", "onSelect", "onLongPress", "onPage", "onSettled" })
+        end,
+    },
     Image = {
         constructor = "Image",
-        props = { resizable = "bool" },
+        props = { resizable = "bool", asset = "str" },
         transform = function(props, a, _, ns)
             if a.system or a.symbol then
                 props[1] = a.system or a.symbol
@@ -1430,12 +1467,12 @@ local TAG_SCHEMA = {
             startPoint = "str",
             endPoint = "str",
         },
-        -- colors="systemIndigo,systemPink": a comma-separated list, in order.
-        transform = function(props, a)
-            if not a.colors then return end
-            props.colors = {}
-            for name in a.colors:gmatch("[^,%s]+") do table.insert(props.colors, name) end
-        end,
+        transform = gradientStops,
+    },
+    RadialGradient = {
+        constructor = "RadialGradient",
+        props = { center = "str", centerOffsetX = "num", centerOffsetY = "num", endRadius = "num" },
+        transform = gradientStops,
     },
     MeshPoint = {
         kind = "record", flag = "__meshPoint",
@@ -1664,6 +1701,8 @@ local TAG_SCHEMA = {
             systemItem = "str",
             bordered = "bool",
             visibilityPriority = "num",
+            disabled = "bool",
+            tint = "str",
             badge = "num",
         },
         collect = function(rec, children)
@@ -2390,7 +2429,7 @@ end
 --     place keeps its native view, state and focus;
 --   * stacks insert, move and remove children individually; any other node
 --     whose structure changed is rebuilt and replaces the old one;
---   * nothing animates: a reconcile applies its changes at once.
+--   * reconciliation is immediate. Explicit layer effects belong to their views.
 --
 -- Planning builds new subtrees and validates every change first; nothing on
 -- screen changes if planning fails, so a render error keeps the old view.
@@ -2410,7 +2449,7 @@ end
 local function identity(node) return node.attrs.id or node.attrs.key end
 
 -- Stacks whose native subviews are exactly their element children, in order.
-local CONTAINERS = { VStack = true, HStack = true, ZStack = true, FlowStack = true }
+local CONTAINERS = { VStack = true, HStack = true, ZStack = true, AnimatedLayer = true, FlowStack = true }
 
 -- Attributes that only identify a node; changing them patches nothing.
 local IDENTITY_ATTRS = { key = true }
@@ -2467,6 +2506,7 @@ local INNER = {
     accessibilityLabel = function(view, v) return function() view.accessibilityLabel = v or "" end end,
 }
 local TAG_INNER = {
+    AnimatedLayer = { running = setter("running", function(v) return v == nil or bool(v) end) },
     Label = { text = TEXT, value = TEXT },
     Paragraph = { text = TEXT, value = TEXT,
         firstLineIndent = setter("firstLineIndent", number(0)),

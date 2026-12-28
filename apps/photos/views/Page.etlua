@@ -1,0 +1,3 @@
+<Page title="<%= title %>" titleDisplayMode="inline" backButtonDisplayMode="minimal" onDisappear="leave">
+	<VStack id="content" maxWidth="infinity" maxHeight="infinity" spacing="0" tint="#454FDE|#99A3FF" background="<%= background %>" />
+</Page>

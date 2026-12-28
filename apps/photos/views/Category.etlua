@@ -1,0 +1,15 @@
+<Button id="<%= tile.id %>" action="<%= tile.id %>" style="plain" maxWidth="infinity" minHeight="72"
+	accessibilityLabel="<%= tile.title .. ', ' .. (tile.count and tile.count .. ', ' or '') .. tile.subtitle %>">
+	<HStack paddingHorizontal="14" paddingVertical="12" spacing="14" alignment="center" maxWidth="infinity">
+		<PhotoThumbnail asset="<%= tile.cover %>" width="54" height="54" side="200" cornerRadius="13" clipsToBounds="true" />
+		<VStack maxWidth="infinity" alignment="leading" spacing="5">
+			<Label textStyle="headline" text="<%= tile.title %>" lines="0" maxWidth="infinity" />
+			<HStack spacing="5" alignment="center" maxWidth="infinity">
+				<SystemImage name="<%= tile.icon %>" size="13" width="17" height="17" color="<%= tile.count and 'secondary' or 'accent' %>" />
+				<Label textStyle="subheadline" text="<%= (tile.count and tile.count .. '  ·  ' or '') .. tile.subtitle %>"
+					color="<%= tile.count and 'secondary' or 'accent' %>" lines="0" maxWidth="infinity" />
+			</HStack>
+		</VStack>
+		<SystemImage name="chevron.right" color="tertiary" size="14" weight="semibold" width="12" />
+	</HStack>
+</Button>

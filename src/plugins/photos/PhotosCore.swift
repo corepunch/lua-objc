@@ -1,0 +1,396 @@
+import AVKit
+import Photos
+import QuickLook
+import UIKit
+
+private final class PreviewFile {
+    let url: URL
+    let asset: PHAsset?
+
+    init(_ url: URL, asset: PHAsset? = nil) {
+        self.url = url
+        self.asset = asset
+    }
+
+    deinit { try? FileManager.default.removeItem(at: url) }
+}
+
+private final class PhotoPreview: QLPreviewController, QLPreviewControllerDataSource {
+    let file: PreviewFile
+
+    init(_ file: PreviewFile) {
+        self.file = file
+        super.init(nibName: nil, bundle: nil)
+        dataSource = self
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+    func numberOfPreviewItems(in controller: QLPreviewController) -> Int { 1 }
+    func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> any QLPreviewItem {
+        file.url as NSURL
+    }
+}
+
+private final class LibraryObserver: NSObject, PHPhotoLibraryChangeObserver {
+    private let callback: () -> Void
+    private var activeToken: NSObjectProtocol?
+    private var registered = false
+    private var updateQueued = false
+
+    init(_ callback: @escaping () -> Void) {
+        self.callback = callback
+        super.init()
+        registerIfAuthorized()
+        activeToken = NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification,
+                                                              object: nil, queue: .main) { [weak self] _ in
+            self?.scheduleUpdate()
+        }
+    }
+
+    func registerIfAuthorized() {
+        let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        if !registered, status == .limited || status == .authorized {
+            PHPhotoLibrary.shared().register(self)
+            registered = true
+        }
+    }
+
+    private func scheduleUpdate() {
+        guard activeToken != nil, !updateQueued else { return }
+        updateQueued = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self, activeToken != nil else { return }
+            updateQueued = false
+            guard UIApplication.shared.applicationState != .background else { return }
+            registerIfAuthorized()
+            callback()
+        }
+    }
+
+    func photoLibraryDidChange(_ changeInstance: PHChange) {
+        DispatchQueue.main.async { [weak self] in self?.scheduleUpdate() }
+    }
+
+    func cancel() {
+        if let activeToken { NotificationCenter.default.removeObserver(activeToken) }
+        activeToken = nil
+        if registered { PHPhotoLibrary.shared().unregisterChangeObserver(self) }
+        registered = false
+    }
+
+    deinit { cancel() }
+}
+
+@MainActor
+@objc(LuaPhotosCore)
+public final class PhotosCore: NSObject {
+    private var prepared = [String: PreviewFile]()
+    private var scanTask: Task<Void, Never>?
+    private var backgroundToken: NSObjectProtocol?
+    private var previewTask: Task<Void, Never>?
+    private let observers = NSHashTable<LibraryObserver>.weakObjects()
+
+    private static let changed = String(localized: "Some files changed or are no longer available. Refresh your selection.")
+    public typealias Event = ([String: Any]) -> Void
+
+    @objc public func status() -> String {
+        Self.statusName(PHPhotoLibrary.authorizationStatus(for: .readWrite))
+    }
+
+    private static func statusName(_ status: PHAuthorizationStatus) -> String {
+        switch status {
+        case .authorized: return "authorized"
+        case .limited: return "limited"
+        case .denied: return "denied"
+        case .restricted: return "restricted"
+        case .notDetermined: return "notDetermined"
+        @unknown default: return "restricted"
+        }
+    }
+
+    @objc public func authorize(_ callback: @escaping (String) -> Void) {
+        PHPhotoLibrary.requestAuthorization(for: .readWrite) { [weak self] status in
+            DispatchQueue.main.async { [weak self] in
+                self?.observers.allObjects.forEach { $0.registerIfAuthorized() }
+                callback(Self.statusName(status))
+            }
+        }
+    }
+
+    @objc public func manage(_ presenter: UIViewController?) {
+        if status() == "limited", let presenter {
+            PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: presenter)
+        } else if let url = URL(string: UIApplication.openSettingsURLString) {
+            UIApplication.shared.open(url)
+        }
+    }
+
+    @objc public func observe(_ callback: @escaping () -> Void) -> () -> Void {
+        let observer = LibraryObserver(callback)
+        observers.add(observer)
+        return { observer.cancel() }
+    }
+
+    @objc public func scan(_ callback: @escaping Event) -> () -> Void {
+        if backgroundToken == nil {
+            backgroundToken = NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification,
+                                                                     object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.scanTask?.cancel() }
+            }
+        }
+        // Wait for the previous scan to release its cache before starting a replacement.
+        scanTask?.cancel()
+        let previous = scanTask
+        let task = Task.detached {
+            await previous?.value
+            guard !Task.isCancelled else { return }
+            await Scanner.scan { event in
+                if !Task.isCancelled { callback(event) }
+            }
+        }
+        scanTask = task
+        return { task.cancel() }
+    }
+
+    @objc public func similar(_ ids: [String], callback: @escaping Event) -> () -> Void {
+        let task = Task.detached {
+            guard !Task.isCancelled else { return }
+            let assets = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
+            var items = [Media]()
+            for index in 0..<assets.count {
+                guard !Task.isCancelled else { return }
+                let asset = assets.object(at: index)
+                if !asset.isHidden { items.append(Media(asset)) }
+            }
+            let result = await FrameSearch.run(items) { checked, total in
+                if !Task.isCancelled { callback(["checked": checked, "total": total]) }
+            }
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+                guard !Task.isCancelled else { return }
+                callback(["checked": result.examined, "total": result.examined,
+                          "groups": result.groups.map { $0.map(\.id) }, "skipped": result.skipped, "done": true])
+            }
+        }
+        return { task.cancel() }
+    }
+
+    private nonisolated static func asset(_ id: String) -> PHAsset? {
+        guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject,
+              !asset.isHidden else { return nil }
+        return asset
+    }
+
+    private nonisolated static func matches(_ asset: PHAsset, expected: [String: Any]?) -> Bool {
+        guard let expected else { return true }
+        return (expected["id"] as? String).map { $0 == asset.localIdentifier } != false
+            && (expected["favorite"] as? Bool).map { $0 == asset.isFavorite } != false
+            && expected["modified"] as? Double == asset.modificationDate?.timeIntervalSince1970
+    }
+
+    @objc public func supports(_ id: String) -> Bool {
+        guard let asset = Self.asset(id) else { return false }
+        return Optimizer.supports(asset)
+    }
+
+    @objc public func prepare(_ id: String, bytes: NSNumber?, preset: Int,
+                       expected: [String: Any]?, callback: @escaping Event) -> () -> Void {
+        var encoding = false
+        let report: Optimizer.Report = { stage in
+            guard !Task.isCancelled else { return }
+            switch stage {
+            case .downloading(let progress):
+                if !encoding { callback(["stage": "loading", "progress": progress]) }
+            case .encoding:
+                encoding = true
+                callback(["stage": "encoding"])
+            case .exporting(let progress):
+                callback(["stage": "encoding", "progress": progress])
+            }
+        }
+        let task = Task.detached { [weak self] in
+            do {
+                guard !Task.isCancelled else { return }
+                guard let asset = Self.asset(id), Self.matches(asset, expected: expected) else {
+                    throw Optimizer.Failure.sourceUnavailable
+                }
+                let url: URL
+                if preset == 0 {
+                    url = try await Optimizer.prepareStill(asset, report: report)
+                } else {
+                    guard preset > 0, CompressionPreset.all.indices.contains(preset - 1), Optimizer.supports(asset) else {
+                        throw Optimizer.Failure.unsupported
+                    }
+                    url = try await Optimizer.prepare(asset, originalBytes: bytes?.intValue,
+                                                      preset: CompressionPreset.all[preset - 1], report: report)
+                }
+                let file = PreviewFile(url, asset: asset)
+                guard let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > 0 else {
+                    throw Optimizer.Failure.unknownSize
+                }
+                await MainActor.run { [weak self] in
+                    guard let self, !Task.isCancelled else { return }
+                    self.prepared[url.path] = file
+                    callback(["stage": "done", "progress": 1, "path": url.path, "bytes": size])
+                }
+            } catch {
+                await MainActor.run {
+                    guard !Task.isCancelled else { return }
+                    var event: [String: Any] = ["stage": "error", "error": error.localizedDescription]
+                    if error is Optimizer.InsufficientSavings { event["code"] = "insufficientSavings" }
+                    callback(event)
+                }
+            }
+        }
+        return { task.cancel() }
+    }
+
+    @objc public func save(_ entries: [[String: Any]], callback: @escaping ([String]?, String?) -> Void) -> () -> Void {
+        let files = entries.map { entry in (entry, (entry["path"] as? String).flatMap { prepared[$0] }) }
+        let task = Task.detached {
+            do {
+                try Task.checkCancellation()
+                let pairs = try files.map { entry, file in
+                    guard let file, let source = file.asset,
+                          let id = entry["id"] as? String, id == source.localIdentifier,
+                          let asset = Self.asset(id), asset.modificationDate == source.modificationDate,
+                          asset.isFavorite == source.isFavorite,
+                          Self.matches(asset, expected: entry["item"] as? [String: Any]) else {
+                        throw Optimizer.Failure.sourceUnavailable
+                    }
+                    return (file.url, asset)
+                }
+                let ids = try await Optimizer.saveCopies(pairs)
+                await MainActor.run { callback(ids, nil) }
+            } catch {
+                await MainActor.run { callback(nil, error.localizedDescription) }
+            }
+            // Keep each copy alive until PhotoKit's transaction has consumed the file.
+            withExtendedLifetime(files) {}
+        }
+        return { task.cancel() }
+    }
+
+    @objc public func available(_ ids: [String], requireStills: Bool) -> Bool {
+        Self.visible(ids, requireStills: requireStills)
+    }
+
+    private nonisolated static func visible(_ ids: [String], requireStills: Bool) -> Bool {
+        let assets = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
+        return !ids.isEmpty && assets.count == ids.count && (0..<assets.count).allSatisfy {
+            let asset = assets.object(at: $0)
+            return !asset.isHidden && (!requireStills || (asset.mediaType == .image && !asset.mediaSubtypes.contains(.photoLive)))
+        }
+    }
+
+    @objc public func delete(_ ids: [String], expected: [String: [String: Any]], copies: [String]?,
+                             requireStills: Bool, callback: @escaping (Bool, String?) -> Void) -> () -> Void {
+        let active = UIApplication.shared.applicationState == .active
+        let task = Task.detached {
+            guard !Task.isCancelled else { return }
+            let assets = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
+            guard active, assets.count > 0, assets.count == ids.count, expected.count == ids.count, (0..<assets.count).allSatisfy({ index in
+                let asset = assets.object(at: index)
+                return !asset.isHidden && asset.canPerform(.delete)
+                    && expected[asset.localIdentifier] != nil
+                    && Self.matches(asset, expected: expected[asset.localIdentifier])
+            }) else {
+                await MainActor.run { callback(false, Self.changed) }
+                return
+            }
+            if let copies {
+                guard copies.count == ids.count, Set(copies).isDisjoint(with: ids),
+                      Self.visible(copies, requireStills: requireStills) else {
+                    await MainActor.run {
+                        callback(false, String(localized: "Some copies are no longer available. Originals will remain in your library."))
+                    }
+                    return
+                }
+            }
+            do {
+                try Task.checkCancellation()
+                try await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest.deleteAssets(assets) }
+                await MainActor.run { callback(true, nil) }
+            } catch {
+                let failure = error as NSError
+                let cancelled = failure.domain == PHPhotosErrorDomain && failure.code == PHPhotosError.Code.userCancelled.rawValue
+                await MainActor.run { callback(false, cancelled ? nil : error.localizedDescription) }
+            }
+        }
+        return { task.cancel() }
+    }
+
+    @objc public func discard(_ path: String) { prepared[path] = nil }
+
+    private func presentable(_ presenter: UIViewController) -> Bool {
+        presenter.viewIfLoaded?.window != nil && presenter.presentedViewController == nil
+            && !presenter.isBeingDismissed && !presenter.isMovingFromParent
+            && (presenter.navigationController.map { $0.visibleViewController === presenter } ?? true)
+    }
+
+    @objc public func preview(_ path: String, presenter: UIViewController) {
+        guard let file = prepared[path], presentable(presenter) else { return }
+        previewTask?.cancel()
+        presenter.present(PhotoPreview(file), animated: true)
+    }
+
+    @objc public func playCopy(_ path: String, presenter: UIViewController) {
+        guard let file = prepared[path], presentable(presenter) else { return }
+        previewTask?.cancel()
+        showPlayer(AVPlayerItem(url: file.url), presenter: presenter, file: file)
+    }
+
+    private func showPlayer(_ item: AVPlayerItem, presenter: UIViewController, file: PreviewFile? = nil) {
+        let player = AVPlayerViewController()
+        player.player = AVPlayer(playerItem: item)
+        if let file { objc_setAssociatedObject(player, &playerFileKey, file, .OBJC_ASSOCIATION_RETAIN_NONATOMIC) }
+        presenter.present(player, animated: true) { [weak player] in player?.player?.play() }
+    }
+
+    @objc public func play(_ id: String, presenter: UIViewController) {
+        previewTask?.cancel()
+        previewTask = Task { [weak self, weak presenter] in
+            guard let asset = Self.asset(id), asset.mediaType == .video else {
+                if let self, let presenter, presentable(presenter) {
+                    showError(String(localized: "No Video"), String(localized: "File No Longer Available"), presenter: presenter)
+                }
+                return
+            }
+            let manager = PHImageManager.default()
+            let stream = AsyncStream<AVPlayerItem> { continuation in
+                let options = PHVideoRequestOptions()
+                options.isNetworkAccessAllowed = true
+                let request = manager.requestPlayerItem(forVideo: asset, options: options) { item, info in
+                    if info?[PHImageResultIsDegradedKey] as? Bool == true { return }
+                    if let item { continuation.yield(item) }
+                    continuation.finish()
+                }
+                continuation.onTermination = { if case .cancelled = $0 { manager.cancelImageRequest(request) } }
+            }
+            var iterator = stream.makeAsyncIterator()
+            let item = await iterator.next()
+            guard !Task.isCancelled, let self, let presenter, presentable(presenter) else { return }
+            if let item { showPlayer(item, presenter: presenter) }
+            else {
+                showError(String(localized: "No Video"), String(localized: "Couldn’t load the video. Check your internet connection."),
+                          presenter: presenter)
+            }
+        }
+    }
+
+    private func showError(_ title: String, _ detail: String, presenter: UIViewController) {
+        let alert = UIAlertController(title: title, message: detail, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: String(localized: "Got it"), style: .default))
+        presenter.present(alert, animated: true)
+    }
+
+    @objc public func close() {
+        if let backgroundToken { NotificationCenter.default.removeObserver(backgroundToken) }
+        backgroundToken = nil
+        scanTask?.cancel()
+        previewTask?.cancel()
+        prepared.removeAll()
+    }
+}
+
+private var playerFileKey: UInt8 = 0

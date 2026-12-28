@@ -1,0 +1,44 @@
+<ScrollView id="scroll" maxWidth="infinity" maxHeight="infinity" background="systemGroupedBackground"
+	<% if not welcome then %>onRefresh="refresh"<% end %>>
+	<VStack maxWidth="infinity" paddingHorizontal="20" paddingTop="12" paddingBottom="32" spacing="20" alignment="leading">
+	<% if welcome then %>
+		<%- partial("Welcome.etlua", {t=t, request=request}) %>
+	<% else %>
+		<%- partial("Storage.etlua", {card=card, t=t, largeText=largeText, hasFiles=hasFiles}) %>
+		<% if limited then %>
+		<Button action="manage" style="bordered" cornerRadius="24" imagePadding="9" systemImage="photo.badge.plus"
+			title="<%= t('Change Photo Selection') %>" maxWidth="infinity" minHeight="48" />
+		<% end %>
+		<% if empty then %>
+		<ContentUnavailable style="system" title="<%= t('No available files. Add photos or videos to your library.') %>"
+			systemImage="photo.on.rectangle.angled" maxWidth="infinity" minHeight="220" />
+		<% elseif hasFiles then %>
+		<VStack spacing="8" maxWidth="infinity" alignment="leading">
+			<HStack spacing="8" alignment="center" maxWidth="infinity">
+				<Label textStyle="title2" isHeader="true" text="<%= t(#highlights > 0 and 'Largest Items' or 'Entire Library') %>"
+					weight="bold" size="22" lines="0" maxWidth="infinity" />
+				<Button id="category.all" action="category.all" style="plain" foregroundStyle="accent" title="<%= t('All Files') %>" minHeight="44" />
+			</HStack>
+			<% if #highlights > 0 then %>
+			<%- partial("Highlights.etlua", {items=highlights, largeText=largeText}) %>
+			<% end %>
+		</VStack>
+		<% end %>
+		<% if #sections > 0 then %>
+		<VStack id="categories" spacing="22" alignment="leading" maxWidth="infinity">
+		<% for _, section in ipairs(sections) do %>
+			<VStack spacing="12" alignment="leading" maxWidth="infinity">
+				<Label textStyle="title2" isHeader="true" text="<%= section.title %>" weight="bold" size="22" lines="0" />
+				<VStack background="secondarySystemGroupedBackground" maxWidth="infinity" cornerRadius="22" spacing="0" clipsToBounds="true">
+					<% for i, tile in ipairs(section.rows) do %>
+					<% if i > 1 then %><Divider paddingLeading="82" /><% end %>
+					<%- partial("Category.etlua", {tile=tile}) %>
+					<% end %>
+				</VStack>
+			</VStack>
+		<% end %>
+		</VStack>
+		<% end %>
+	<% end %>
+	</VStack>
+</ScrollView>

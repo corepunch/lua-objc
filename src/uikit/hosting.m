@@ -244,7 +244,7 @@ static int bridge_install_scene(lua_State *L) {
 	/* A locked orientation turns the screen now, not at the next rotation. */
 	if (orientation) {
 		[root setNeedsUpdateOfSupportedInterfaceOrientations];
-		[root setNeedsUpdateOfPrefersInterfaceOrientationLocked];
+		if (@available(iOS 26.0, *)) [root setNeedsUpdateOfPrefersInterfaceOrientationLocked];
 		UIInterfaceOrientationMask mask = root.supportedInterfaceOrientations;
 		[window.windowScene requestGeometryUpdateWithPreferences:
 			[[UIWindowSceneGeometryPreferencesIOS alloc] initWithInterfaceOrientations:mask] errorHandler:nil];

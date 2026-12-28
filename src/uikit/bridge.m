@@ -225,9 +225,20 @@ static int bridge_UIKitNavigation_pop(lua_State *L);
 #include "performance_probe.m"
 #include "reorder_container.m"
 #include "../shared/lazy_collection.m"
+static const CGSize kGridTitleSize = {168, 36};
+static const CGFloat kGridTitleFontSize = 15;
+static const CGFloat kGridTitleMinimumScale = 0.65;
+#include "sectioned_grid.m"
+#include "format.m"
+#include "layer_animation.m"
+#include "byte_count.m"
+#if LUA_PHOTOS
+#include "photo_thumbnail.m"
+#endif
 #include "../shared/scene_models.m"
 #include "../shared/scene_view.m"
 #include "scene_assets.m"
+static const UIEdgeInsets kImageViewerInset = {12, 0, 0, 16};
 #include "presentation.m"
 #include "game_center.m"
 #include "video_editing.m"
@@ -244,6 +255,21 @@ static int bridge_bundle_preferred_languages(lua_State *L) {
 }
 
 static const luaL_Reg bridge_lib[] = {
+#if LUA_PHOTOS
+	{"_photoThumbnail", bridge_photo_thumbnail},
+#endif
+	{"_sectionedGrid", bridge_sectioned_grid},
+	{"reloadGrid", bridge_reload_grid},
+	{"setGridTitle", bridge_set_grid_title},
+	{"_refreshControl", bridge_pull_to_refresh},
+	{"localizedFormat", bridge_localized_format},
+	{"_animatedLayer", bridge_animated_layer},
+	{"_animateLayer", bridge_animate_layer},
+	{"_strokeProgress", bridge_stroke_progress},
+	{"animateByteCount", bridge_animate_byte_count},
+	{"crossDissolve", bridge_cross_dissolve},
+	{"_popToPage", bridge_pop_to_page},
+	{"contentHeight", bridge_content_height},
 	{"_pickVideos", bridge_pick_videos},
 	{"_loadVideoFiles", bridge_load_video_files},
 	{"_prepareVideo", bridge_prepare_video},
@@ -309,6 +335,9 @@ static const luaL_Reg bridge_lib[] = {
 	{"_sceneNodes", bridge_scene_nodes},
 	{"_sceneSend", bridge_scene_send},
 	{"_label", bridge_UIKitControls_label},
+	{"_scaleLabel", bridge_scale_label},
+	{"accessibilityTextSize", bridge_accessibility_text_size},
+	{"_unavailableView", bridge_unavailable_view},
 	{"_paragraph", bridge_UIKitControls_paragraph},
 	{"_paragraphSetLinks", bridge_paragraph_set_links},
 	{"_paragraphLinks", bridge_paragraph_links},
@@ -387,6 +416,7 @@ static const luaL_Reg bridge_lib[] = {
 	{"_printHTML", bridge_UIKitPresentation_printHTML},
 	{"_importTextFiles", bridge_UIKitPresentation_importTextFiles},
 	{"_dismiss", bridge_UIKitPresentation_dismiss},
+	{"zoomImage", bridge_zoom_image},
 	{"_confirm", bridge_UIKitPresentation_confirm},
 	{"_setCurrentScope", bridge_set_current_scope},
 	{"_getCurrentScope", bridge_get_current_scope},

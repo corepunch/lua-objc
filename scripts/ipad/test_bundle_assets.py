@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location('ipad_bundle', Path(__file__).with_name('bundle.py'))
@@ -53,24 +54,39 @@ class LocalizationTest(unittest.TestCase):
             (root / 'app/de.lproj').mkdir(parents=True)
             (root / 'app/de.lproj/InfoPlist.strings').write_text('"a" = "b";')
             (root / 'bundle/fr.lproj').mkdir(parents=True)
-            bundle.copy_localizations(root / 'app', root / 'bundle')
+            bundle.copy_localizations(root / 'app', root / 'bundle', 'iphonesimulator')
             self.assertTrue((root / 'bundle/de.lproj/InfoPlist.strings').is_file())
             self.assertFalse((root / 'bundle/fr.lproj').exists())
 
-    def test_the_workspace_copy_leaves_lproj_folders_out(self):
+    def test_string_catalogs_compile_into_the_bundle_root(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app = Path(directory) / 'app'
+            app.mkdir()
+            catalog = app / 'Localizable.xcstrings'
+            catalog.touch()
+            output = Path(directory) / 'bundle'
+            with patch.object(bundle.subprocess, 'run') as run:
+                bundle.copy_localizations(app, output, 'iphoneos')
+            run.assert_called_once_with(
+                ['xcrun', '--sdk', 'iphoneos', 'xcstringstool', 'compile', str(catalog),
+                 '--output-directory', str(output)], check=True)
+
+    def test_the_workspace_copy_leaves_localization_sources_out(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / 'app/ru.lproj').mkdir(parents=True)
             (root / 'app/ru.lproj/InfoPlist.strings').write_text('"a" = "b";')
             (root / 'app/init.lua').write_text('return {}')
+            (root / 'app/Localizable.xcstrings').touch()
             previous = Path.cwd()
             try:
                 os.chdir(root)
-                bundle.copy_tree('app', root / 'workspace')
+                bundle.copy_tree('app', root / 'workspace', runtime_only=True)
             finally:
                 os.chdir(previous)
             self.assertTrue((root / 'workspace/app/init.lua').is_file())
             self.assertFalse((root / 'workspace/app/ru.lproj').exists())
+            self.assertFalse((root / 'workspace/app/Localizable.xcstrings').exists())
 
 
 if __name__ == '__main__':

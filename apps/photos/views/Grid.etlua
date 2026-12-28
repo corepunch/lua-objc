@@ -1,0 +1,9 @@
+<% if message then %>
+<ContentUnavailable style="system" loading="<%= searching or false %>" title="<%= message %>" systemImage="photo.stack"
+	description="<%= description %>" maxWidth="infinity" maxHeight="infinity" />
+<% else %>
+<SectionedGrid id="grid" columns="3" inset="<%= similar and 14 or 0 %>" spacing="<%= similar and 6 or 2 %>"
+	balancesRows="<%= similar or false %>" firstHeaderHeight="<%= review and 54 or similar and 126 or 98 %>" headerHeight="54"
+	cell="cell" header="header" onSelect="open" onSettled="settled" <% if not review then %>onLongPress="hold"<% end %>
+	maxWidth="infinity" maxHeight="infinity" background="background" />
+<% end %>

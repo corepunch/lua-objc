@@ -7,6 +7,7 @@ SOURCE := $(ROOT)/vendor/libgit2
 OUT ?= $(ROOT)/build/libgit2/$(SDK)-$(ARCH)
 SDK ?= macosx
 ARCH ?= arm64
+IOS_MIN ?= 26.5
 
 ifeq ($(filter $(SDK),macosx iphoneos iphonesimulator),)
 $(error unsupported libgit2 SDK '$(SDK)')
@@ -19,10 +20,10 @@ ifeq ($(SDK),macosx)
 MIN_VERSION := -mmacosx-version-min=26.0
 ICONV_DEFINE := -DGIT2_USE_ICONV
 else ifeq ($(SDK),iphoneos)
-MIN_VERSION := -miphoneos-version-min=26.5
+MIN_VERSION := -miphoneos-version-min=$(IOS_MIN)
 ICONV_DEFINE :=
 else
-MIN_VERSION := -mios-simulator-version-min=26.5
+MIN_VERSION := -mios-simulator-version-min=$(IOS_MIN)
 ICONV_DEFINE :=
 endif
 

@@ -32,42 +32,44 @@ static char kTabBarDelegateKey;
  * `accessoryHidden` is SwiftUI's `tabViewBottomAccessory(isEnabled:)`: the
  * accessory keeps its content and state while it is removed from the bar. */
 @interface LuaTabBarController : UITabBarController
-@property(nonatomic, strong) UITabAccessory *luaAccessory;
+@property(nonatomic, strong) UITabAccessory *luaAccessory API_AVAILABLE(ios(26.0));
 @property(nonatomic) BOOL accessoryHidden;
 @end
 @implementation LuaTabBarController
 - (void)setAccessoryHidden:(BOOL)hidden {
 	_accessoryHidden = hidden;
-	[self setBottomAccessory:hidden ? nil : self.luaAccessory
-		animated:self.viewIfLoaded.window != nil && !UIAccessibilityIsReduceMotionEnabled()];
+	if (@available(iOS 26.0, *)) {
+		[self setBottomAccessory:hidden ? nil : self.luaAccessory
+			animated:self.viewIfLoaded.window != nil && !UIAccessibilityIsReduceMotionEnabled()];
+	}
 }
 @end
 
 static int bridge_tabview_accessory(lua_State *L) {
 	LuaTabBarController *tbc = lua_objc_check_object(L, 1, [LuaTabBarController class], "TabView");
 	UIView *content = check_view(L, 2);
-	LuaTabAccessoryHost *host = [[LuaTabAccessoryHost alloc] initWithFrame:CGRectZero];
-	host.luaContent = content;
-	[host addSubview:content];
-	tbc.luaAccessory = [[UITabAccessory alloc] initWithContentView:host];
-	tbc.accessoryHidden = lua_toboolean(L, 3);
+	if (@available(iOS 26.0, *)) {
+		LuaTabAccessoryHost *host = [[LuaTabAccessoryHost alloc] initWithFrame:CGRectZero];
+		host.luaContent = content;
+		[host addSubview:content];
+		tbc.luaAccessory = [[UITabAccessory alloc] initWithContentView:host];
+		tbc.accessoryHidden = lua_toboolean(L, 3);
+	}
 	return 0;
 }
 
 static int bridge_tabview(lua_State *L) {
 	LuaTabBarController *tbc = [[LuaTabBarController alloc] init];
-	const char *behavior = luaL_optstring(L, 1, "automatic");
-	if (strcmp(behavior, "automatic") == 0)
-		tbc.tabBarMinimizeBehavior = UITabBarMinimizeBehaviorAutomatic;
-	else if (strcmp(behavior, "never") == 0)
-		tbc.tabBarMinimizeBehavior = UITabBarMinimizeBehaviorNever;
-	else if (strcmp(behavior, "onScroll") == 0
-		|| strcmp(behavior, "onScrollDown") == 0)
-		tbc.tabBarMinimizeBehavior = UITabBarMinimizeBehaviorOnScrollDown;
-	else if (strcmp(behavior, "onScrollUp") == 0)
-		tbc.tabBarMinimizeBehavior = UITabBarMinimizeBehaviorOnScrollUp;
-	else
-		return luaL_error(L, "minimizeBehavior must be 'automatic', 'never', 'onScroll', or 'onScrollUp'");
+	static const char *const behaviors[] = { "automatic", "never", "onScroll", "onScrollUp", "onScrollDown", NULL };
+	int behavior = luaL_checkoption(L, 1, "automatic", behaviors);
+	if (@available(iOS 26.0, *)) {
+		static const UITabBarMinimizeBehavior nativeBehaviors[] = {
+			UITabBarMinimizeBehaviorAutomatic, UITabBarMinimizeBehaviorNever,
+			UITabBarMinimizeBehaviorOnScrollDown, UITabBarMinimizeBehaviorOnScrollUp,
+			UITabBarMinimizeBehaviorOnScrollDown,
+		};
+		tbc.tabBarMinimizeBehavior = nativeBehaviors[behavior];
+	}
 	push_objc(L, tbc, "uiviewcontroller");
 	return 1;
 }
@@ -88,6 +90,8 @@ static char kPageBackButtonModeKey;
 - (UIViewController *)currentController { return self.topViewController; }
 - (void)navigationController:(UINavigationController *)navigation willShowViewController:(UIViewController *)controller animated:(BOOL)animated {
 	[navigation setNavigationBarHidden:[objc_getAssociatedObject(controller, &kNavigationBarHiddenKey) boolValue] animated:animated];
+	if (controller.toolbarItems.count || !navigation.toolbarHidden)
+		[navigation setToolbarHidden:controller.toolbarItems.count == 0 animated:animated];
 	NSNumber *backMode = objc_getAssociatedObject(controller, &kPageBackButtonModeKey);
 	NSUInteger index = [navigation.viewControllers indexOfObject:controller];
 	if (backMode && index != NSNotFound && index > 0)
@@ -263,12 +267,46 @@ static void uikit_reload_keyboard_toolbar(UIViewController *controller) {
 /* SwiftUI .toolbar placements for a navigation destination. `principal`
  * becomes the title view; leading placements sit beside the back button;
  * `keyboard` items ride above the keyboard (LuaKeyboardToolbar). */
+static NSArray<UIMenuElement *> *page_menu_elements(lua_State *L, int index) {
+	int list = lua_absindex(L, index);
+	NSMutableArray *elements = [NSMutableArray array];
+	for (NSInteger i = 1, n = luaL_len(L, list); i <= n; i++) {
+		lua_rawgeti(L, list, i);
+		int item = lua_gettop(L);
+		lua_getfield(L, item, "title");
+		NSString *title = @(luaL_optstring(L, -1, ""));
+		lua_getfield(L, item, "items");
+		if (lua_istable(L, -1)) {
+			[elements addObject:[UIMenu menuWithTitle:title image:nil identifier:nil options:UIMenuOptionsDisplayInline
+				children:page_menu_elements(L, -1)]];
+		} else {
+			lua_getfield(L, item, "systemImage");
+			const char *symbol = luaL_optstring(L, -1, "");
+			lua_getfield(L, item, "action");
+			LuaReg *callback = lua_reg_opt(L, -1);
+			UIAction *action = [UIAction actionWithTitle:title image:symbol[0] ? [UIImage systemImageNamed:@(symbol)] : nil
+				identifier:nil handler:^(__unused UIAction *sender) {
+					lua_State *state = lua_reg_live_state(callback);
+					if (state && lua_reg_push(callback)) lua_objc_pcall(state, 0, 0, "toolbar menu");
+				}];
+			lua_getfield(L, item, "checked");
+			if (lua_toboolean(L, -1)) action.state = UIMenuElementStateOn;
+			lua_getfield(L, item, "disabled");
+			if (!callback || lua_toboolean(L, -1)) action.attributes = UIMenuElementAttributesDisabled;
+			[elements addObject:action];
+		}
+		lua_settop(L, item - 1);
+	}
+	return elements;
+}
+
 static int bridge_UIKitNavigation_page_toolbar(lua_State *L) {
 	UIViewController *controller = check_view_controller(L, 1);
 	luaL_checktype(L, 2, LUA_TTABLE);
 	UINavigationItem *navigationItem = controller.navigationItem;
 	NSMutableArray<UIBarButtonItem *> *leading = [NSMutableArray array];
 	NSMutableArray<UIBarButtonItem *> *trailing = [NSMutableArray array];
+	NSMutableArray<UIBarButtonItem *> *bottom = [NSMutableArray array];
 	NSMutableArray<UIView *> *keyboard = [NSMutableArray array];
 	lua_Integer count = luaL_len(L, 2);
 	for (lua_Integer i = 1; i <= count; i++) {
@@ -295,7 +333,8 @@ static int bridge_UIKitNavigation_page_toolbar(lua_State *L) {
 			UIBarButtonItem *barItem;
 			if (systemItem.length) {
 				UIBarButtonSystemItem kind;
-				if ([systemItem isEqualToString:@"done"]) kind = UIBarButtonSystemItemDone;
+				if ([systemItem isEqualToString:@"flexibleSpace"]) kind = UIBarButtonSystemItemFlexibleSpace;
+				else if ([systemItem isEqualToString:@"done"]) kind = UIBarButtonSystemItemDone;
 				else if ([systemItem isEqualToString:@"cancel"]) kind = UIBarButtonSystemItemCancel;
 				else return luaL_error(L, "systemItem must be 'done' or 'cancel'");
 				barItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:kind
@@ -313,16 +352,34 @@ static int bridge_UIKitNavigation_page_toolbar(lua_State *L) {
 				if (action) objc_setAssociatedObject(barItem, &kCallbackKey, action, OBJC_ASSOCIATION_RETAIN);
 			}
 			barItem.accessibilityLabel = label.length ? label : nil;
+			lua_getfield(L, item, "id");
+			if (lua_isstring(L, -1)) barItem.accessibilityIdentifier = @(lua_tostring(L, -1));
+			lua_getfield(L, item, "disabled");
+			barItem.enabled = !lua_toboolean(L, -1);
+			lua_getfield(L, item, "tint");
+			if (lua_isstring(L, -1)) barItem.tintColor = lua_objc_uikit_system_color(lua_tostring(L, -1));
+			lua_getfield(L, item, "menuItems");
+			if (lua_istable(L, -1)) {
+				barItem.target = nil;
+				barItem.action = NULL;
+				barItem.menu = [UIMenu menuWithChildren:page_menu_elements(L, -1)];
+			}
 			BOOL isLeading = [placement isEqualToString:@"topBarLeading"]
 				|| [placement isEqualToString:@"navigation"]
 				|| [placement isEqualToString:@"cancellationAction"];
-			[isLeading ? leading : trailing addObject:barItem];
+			if ([placement isEqualToString:@"bottomBar"]) [bottom addObject:barItem];
+			else [isLeading ? leading : trailing addObject:barItem];
 		}
 		lua_settop(L, item - 1);
 	}
 	navigationItem.leftItemsSupplementBackButton = YES;
 	navigationItem.leftBarButtonItems = leading;
 	navigationItem.rightBarButtonItems = trailing;
+	if (bottom.count || controller.toolbarItems.count) {
+		controller.toolbarItems = bottom;
+		if (controller.navigationController.topViewController == controller)
+			[controller.navigationController setToolbarHidden:bottom.count == 0 animated:NO];
+	}
 	objc_setAssociatedObject(controller, &kKeyboardToolbarKey,
 		keyboard.count ? [[LuaKeyboardToolbar alloc] initWithItems:keyboard] : nil, OBJC_ASSOCIATION_RETAIN);
 
@@ -431,4 +488,22 @@ static int bridge_UIKitTabView_onChange(lua_State *L) {
 			delegate, OBJC_ASSOCIATION_RETAIN);
 	}
 	return 0;
+}
+
+static int bridge_pop_to_page(lua_State *L) {
+	UINavigationController *nav = (UINavigationController *)check_view_controller(L, 1);
+	UIViewController *page = check_view_controller(L, 2);
+	if (![nav.viewControllers containsObject:page]) return luaL_error(L, "page is not on this navigation stack");
+	[nav popToViewController:page animated:!UIAccessibilityIsReduceMotionEnabled()];
+	return 0;
+}
+
+static int bridge_content_height(lua_State *L) {
+	UIViewController *controller = check_view_controller(L, 1);
+	UIWindow *window = controller.view.window ?: LRTApplicationWindow();
+	CGFloat height = window.safeAreaLayoutGuide.layoutFrame.size.height;
+	UINavigationController *nav = controller.navigationController;
+	if (nav && !nav.navigationBarHidden) height -= nav.navigationBar.bounds.size.height;
+	lua_pushnumber(L, height);
+	return 1;
 }

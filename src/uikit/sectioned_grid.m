@@ -1,0 +1,366 @@
+#pragma mark - Sectioned collection
+
+static NSString *const kSectionedGridCell = @"sectionedGridCell";
+static const NSInteger kSectionedGridColumns = 3;
+static const CGFloat kSectionedGridGap = 2;
+
+@interface LuaSectionedGridHeader : UICollectionReusableView
+@property(nonatomic, strong) UIView *hostedView;
+@end
+
+@implementation LuaSectionedGridHeader
+- (void)setHostedView:(UIView *)view {
+	[_hostedView removeFromSuperview];
+	_hostedView = view;
+	if (view) [self addSubview:view];
+	[self setNeedsLayout];
+}
+- (UICollectionViewLayoutAttributes *)preferredLayoutAttributesFittingAttributes:(UICollectionViewLayoutAttributes *)attributes {
+	if (!_hostedView || attributes.size.width <= 0) return attributes;
+	CGSize size = measure_size(_hostedView, CGSizeMake(attributes.size.width, CGFLOAT_MAX));
+	if (!isfinite(size.height) || size.height <= 0) return attributes;
+	UICollectionViewLayoutAttributes *fitted = [attributes copy];
+	fitted.size = CGSizeMake(attributes.size.width, ceil(size.height));
+	return fitted;
+}
+- (void)layoutSubviews {
+	[super layoutSubviews];
+	if (!_hostedView) return;
+	_hostedView.frame = self.bounds;
+	layout_recursive(_hostedView, self.bounds.size.width);
+}
+@end
+
+@interface LuaSectionedGrid : UICollectionView <UICollectionViewDataSource, UICollectionViewDelegate>
+@property(nonatomic, copy) NSArray<NSNumber *> *counts;
+@property(nonatomic) NSInteger columns;
+@property(nonatomic) CGFloat gap;
+@property(nonatomic) CGFloat horizontalInset;
+@property(nonatomic) NSInteger startingPage;
+@property(nonatomic) BOOL balancesRows;
+@property(nonatomic, weak) UILabel *compactTitle;
+@property(nonatomic) CGFloat fadeStart;
+@property(nonatomic) CGFloat fadeDistance;
+@property(nonatomic) CGFloat headerHeight;
+@property(nonatomic) CGFloat firstHeaderHeight;
+@property(nonatomic, strong) LuaReg *itemFactory;
+@property(nonatomic, strong) LuaReg *headerFactory;
+@property(nonatomic, strong) LuaReg *activate;
+@property(nonatomic, strong) LuaReg *hold;
+@property(nonatomic, strong) LuaReg *onPage;
+@property(nonatomic, strong) LuaReg *onSettled;
+- (void)longPress:(UILongPressGestureRecognizer *)gesture;
+- (void)replaceCounts:(NSArray<NSNumber *> *)counts;
+@end
+
+static UIView *sectioned_grid_content(LuaReg *factory, NSIndexPath *indexPath, BOOL *selected) {
+	BOOL header = selected == NULL;
+	lua_State *L = lua_reg_live_state(factory);
+	if (!L || !lua_reg_push(factory)) return nil;
+	lua_pushinteger(L, indexPath.section + 1);
+	if (!header) lua_pushinteger(L, indexPath.item + 1);
+	if (lua_objc_pcall(L, header ? 1 : 2, header ? 1 : 2, "sectioned grid factory") != LUA_OK) return nil;
+	if (selected) {
+		*selected = lua_isboolean(L, -1) && lua_toboolean(L, -1);
+		lua_pop(L, 1);
+	}
+	ObjCRef *ref = lua_objc_test_ref(L, -1);
+	id result = ref ? (__bridge id)ref->ptr : nil;
+	if (![result isKindOfClass:UIView.class]) {
+		fprintf(stderr, "sectioned grid factory must return a view\n");
+		result = nil;
+	}
+	lua_pop(L, 1);
+	return result;
+}
+
+static void sectioned_grid_notify(LuaReg *callback, NSIndexPath *indexPath, const char *context) {
+	lua_State *L = lua_reg_live_state(callback);
+	if (!L || !lua_reg_push(callback)) return;
+	if (indexPath) {
+		lua_pushinteger(L, indexPath.section + 1);
+		lua_pushinteger(L, indexPath.item + 1);
+	}
+	lua_objc_pcall(L, indexPath ? 2 : 0, 0, context);
+}
+
+@implementation LuaSectionedGrid
+- (NSInteger)numberOfSectionsInCollectionView:(__unused UICollectionView *)collectionView {
+	return self.counts.count;
+}
+- (NSInteger)collectionView:(__unused UICollectionView *)collectionView
+		numberOfItemsInSection:(NSInteger)section {
+	return self.counts[section].integerValue;
+}
+- (UICollectionViewCell *)collectionView:(UICollectionView *)collectionView
+		cellForItemAtIndexPath:(NSIndexPath *)indexPath {
+	LuaLazyCollectionCell *cell = [collectionView dequeueReusableCellWithReuseIdentifier:kSectionedGridCell
+		forIndexPath:indexPath];
+	BOOL selected = NO;
+	cell.hostedView = sectioned_grid_content(self.itemFactory, indexPath, &selected);
+	cell.accessibilityLabel = cell.hostedView.accessibilityLabel;
+	cell.isAccessibilityElement = cell.accessibilityLabel.length > 0;
+	cell.accessibilityTraits = UIAccessibilityTraitButton | (selected ? UIAccessibilityTraitSelected : 0);
+	return cell;
+}
+- (UICollectionReusableView *)collectionView:(UICollectionView *)collectionView
+		viewForSupplementaryElementOfKind:(NSString *)kind atIndexPath:(NSIndexPath *)indexPath {
+	LuaSectionedGridHeader *header = [collectionView dequeueReusableSupplementaryViewOfKind:kind
+		withReuseIdentifier:kind forIndexPath:indexPath];
+	header.hostedView = sectioned_grid_content(self.headerFactory, indexPath, NULL);
+	return header;
+}
+- (void)collectionView:(__unused UICollectionView *)collectionView
+		didEndDisplayingCell:(LuaLazyCollectionCell *)cell forItemAtIndexPath:(__unused NSIndexPath *)indexPath {
+	cell.hostedView = nil;
+}
+- (void)collectionView:(__unused UICollectionView *)collectionView
+		didEndDisplayingSupplementaryView:(LuaSectionedGridHeader *)header
+		forElementOfKind:(__unused NSString *)elementKind atIndexPath:(__unused NSIndexPath *)indexPath {
+	header.hostedView = nil;
+}
+- (void)collectionView:(UICollectionView *)collectionView didSelectItemAtIndexPath:(NSIndexPath *)indexPath {
+	[collectionView deselectItemAtIndexPath:indexPath animated:NO];
+	sectioned_grid_notify(self.activate, indexPath, "sectioned grid activation");
+}
+- (void)longPress:(UILongPressGestureRecognizer *)gesture {
+	if (gesture.state != UIGestureRecognizerStateBegan) return;
+	NSIndexPath *indexPath = [self indexPathForItemAtPoint:[gesture locationInView:self]];
+	if (indexPath) sectioned_grid_notify(self.hold, indexPath, "sectioned grid hold");
+}
+- (void)scrollViewDidScroll:(UIScrollView *)scroll {
+	if (!self.compactTitle) return;
+	CGFloat y = scroll.contentOffset.y + scroll.adjustedContentInset.top;
+	self.compactTitle.alpha = self.fadeDistance > 0 ? MIN(1, MAX(0, (y - self.fadeStart) / self.fadeDistance)) : 1;
+}
+- (void)scrollSettled {
+	if (self.pagingEnabled && self.onPage) {
+		CGPoint center = CGPointMake(CGRectGetMidX(self.bounds), CGRectGetMidY(self.bounds));
+		NSIndexPath *indexPath = [self indexPathForItemAtPoint:center];
+		if (indexPath) sectioned_grid_notify(self.onPage, indexPath, "sectioned grid page");
+	}
+	sectioned_grid_notify(self.onSettled, nil, "sectioned grid scroll");
+}
+- (void)scrollViewDidEndDragging:(__unused UIScrollView *)scrollView willDecelerate:(BOOL)decelerate {
+	if (!decelerate) [self scrollSettled];
+}
+- (void)scrollViewDidEndDecelerating:(__unused UIScrollView *)scrollView {
+	[self scrollSettled];
+}
+- (void)scrollViewDidEndScrollingAnimation:(__unused UIScrollView *)scrollView {
+	[self scrollSettled];
+}
+- (void)layoutSubviews {
+	if (!self.pagingEnabled) {
+		CGFloat bottomInset = uikit_scroll_bottom_inset(self);
+		if (self.contentInset.bottom != bottomInset) {
+			self.contentInset = UIEdgeInsetsMake(0, 0, bottomInset, 0);
+			self.verticalScrollIndicatorInsets = self.contentInset;
+		}
+	}
+	[super layoutSubviews];
+	if (!self.pagingEnabled || self.startingPage < 1 || !self.window || self.bounds.size.width <= 0) return;
+	NSInteger page = self.startingPage;
+	NSIndexPath *last = nil;
+	for (NSUInteger section = 0; section < self.counts.count; section++) {
+		NSInteger count = self.counts[section].integerValue;
+		if (count <= 0) continue;
+		last = [NSIndexPath indexPathForItem:MIN(page, count) - 1 inSection:section];
+		if (page <= count) break;
+		page -= count;
+	}
+	if (!last || ![self layoutAttributesForItemAtIndexPath:last]) return;
+	self.startingPage = 0;
+	[self scrollToItemAtIndexPath:last atScrollPosition:UICollectionViewScrollPositionLeft animated:NO];
+}
+- (void)replaceCounts:(NSArray<NSNumber *> *)counts {
+	CGPoint offset = self.contentOffset;
+	BOOL initialPagePending = self.pagingEnabled && self.startingPage > 0;
+	self.counts = counts;
+	[self.collectionViewLayout invalidateLayout];
+	[self reloadData];
+	if (!self.window) return;
+	[self layoutIfNeeded];
+	if (initialPagePending) return;
+	UIEdgeInsets inset = self.adjustedContentInset;
+	offset.x = MIN(MAX(offset.x, -inset.left), MAX(-inset.left,
+		self.contentSize.width - self.bounds.size.width + inset.right));
+	offset.y = MIN(MAX(offset.y, -inset.top), MAX(-inset.top,
+		self.contentSize.height - self.bounds.size.height + inset.bottom));
+	if (!CGPointEqualToPoint(self.contentOffset, offset)) self.contentOffset = offset;
+}
+@end
+
+static NSCollectionLayoutGroup *sectioned_grid_row(NSInteger columns, CGFloat width, CGFloat gap) {
+	CGFloat side = MAX(kLazyMinimumItemWidth, width / columns);
+	NSCollectionLayoutSize *itemSize = [NSCollectionLayoutSize
+		sizeWithWidthDimension:[NSCollectionLayoutDimension fractionalWidthDimension:1.0 / columns]
+		heightDimension:[NSCollectionLayoutDimension fractionalHeightDimension:1]];
+	NSCollectionLayoutSize *rowSize = [NSCollectionLayoutSize
+		sizeWithWidthDimension:[NSCollectionLayoutDimension fractionalWidthDimension:1]
+		heightDimension:[NSCollectionLayoutDimension absoluteDimension:side]];
+	NSCollectionLayoutItem *item = [NSCollectionLayoutItem itemWithLayoutSize:itemSize];
+	CGFloat half = gap / 2;
+	item.contentInsets = NSDirectionalEdgeInsetsMake(half, half, half, half);
+	return [NSCollectionLayoutGroup horizontalGroupWithLayoutSize:rowSize repeatingSubitem:item count:columns];
+}
+
+static NSCollectionLayoutSection *sectioned_grid_section(LuaSectionedGrid *grid, NSInteger index,
+		id<NSCollectionLayoutEnvironment> environment) {
+	CGSize size = environment.container.effectiveContentSize;
+	if (grid.pagingEnabled) {
+		NSCollectionLayoutSize *pageSize = [NSCollectionLayoutSize
+			sizeWithWidthDimension:[NSCollectionLayoutDimension fractionalWidthDimension:1]
+			heightDimension:[NSCollectionLayoutDimension fractionalHeightDimension:1]];
+		NSCollectionLayoutGroup *page = [NSCollectionLayoutGroup horizontalGroupWithLayoutSize:pageSize
+			subitems:@[[NSCollectionLayoutItem itemWithLayoutSize:pageSize]]];
+		return [NSCollectionLayoutSection sectionWithGroup:page];
+	}
+
+	NSInteger columns = grid.columns;
+	if (UIContentSizeCategoryIsAccessibilityCategory(environment.traitCollection.preferredContentSizeCategory))
+		columns = MIN(columns, 2);
+	CGFloat width = MAX(kLazyMinimumItemWidth, size.width - 2 * grid.horizontalInset);
+	NSInteger remaining = grid.counts[index].integerValue;
+	NSCollectionLayoutGroup *group;
+	if (grid.balancesRows && remaining > 0) {
+		NSMutableArray<NSCollectionLayoutGroup *> *rows = [NSMutableArray new];
+		CGFloat height = 0;
+		while (remaining > 0) {
+			// Four related items read as two pairs rather than as three plus a full-width item.
+			NSInteger count = columns == 3 && remaining == 4 ? 2 : MIN(columns, remaining);
+			NSCollectionLayoutGroup *row = sectioned_grid_row(count, width, grid.gap);
+			height += row.layoutSize.heightDimension.dimension;
+			[rows addObject:row];
+			remaining -= count;
+		}
+		NSCollectionLayoutSize *groupSize = [NSCollectionLayoutSize
+			sizeWithWidthDimension:[NSCollectionLayoutDimension fractionalWidthDimension:1]
+			heightDimension:[NSCollectionLayoutDimension absoluteDimension:height]];
+		group = [NSCollectionLayoutGroup verticalGroupWithLayoutSize:groupSize subitems:rows];
+	} else {
+		group = sectioned_grid_row(columns, width, grid.gap);
+	}
+	NSCollectionLayoutSection *section = [NSCollectionLayoutSection sectionWithGroup:group];
+	section.contentInsets = NSDirectionalEdgeInsetsMake(0, grid.horizontalInset, grid.balancesRows ? grid.gap : 0, grid.horizontalInset);
+	section.supplementaryContentInsetsReference = UIContentInsetsReferenceNone;
+	CGFloat headerHeight = index == 0 ? grid.firstHeaderHeight : grid.headerHeight;
+	if (grid.headerFactory && headerHeight > 0) {
+		NSCollectionLayoutSize *headerSize = [NSCollectionLayoutSize
+			sizeWithWidthDimension:[NSCollectionLayoutDimension fractionalWidthDimension:1]
+			heightDimension:[NSCollectionLayoutDimension estimatedDimension:headerHeight]];
+		section.boundarySupplementaryItems = @[[NSCollectionLayoutBoundarySupplementaryItem
+			boundarySupplementaryItemWithLayoutSize:headerSize elementKind:UICollectionElementKindSectionHeader
+			alignment:NSRectAlignmentTop]];
+	}
+	return section;
+}
+
+static int bridge_sectioned_grid(lua_State *L) {
+	NSInteger columns = luaL_optinteger(L, 1, kSectionedGridColumns);
+	CGFloat gap = luaL_optnumber(L, 2, kSectionedGridGap);
+	CGFloat inset = luaL_optnumber(L, 3, 0);
+	BOOL paging = lua_toboolean(L, 4);
+	NSInteger startingPage = luaL_optinteger(L, 5, 1);
+	CGFloat headerHeight = luaL_optnumber(L, 7, 0);
+	CGFloat firstHeaderHeight = luaL_optnumber(L, 8, headerHeight);
+	if (columns < 1 || startingPage < 1 || !isfinite(gap) || gap < 0 || !isfinite(inset) || inset < 0
+		|| !isfinite(headerHeight) || headerHeight < 0 || !isfinite(firstHeaderHeight) || firstHeaderHeight < 0) {
+		return luaL_error(L, "invalid sectioned grid dimensions");
+	}
+	luaL_checktype(L, 9, LUA_TFUNCTION);
+	for (int index = 10; index <= 14; index++) {
+		if (!lua_isnoneornil(L, index)) luaL_checktype(L, index, LUA_TFUNCTION);
+	}
+
+	__block __weak LuaSectionedGrid *weakGrid;
+	UICollectionViewCompositionalLayoutConfiguration *configuration = [UICollectionViewCompositionalLayoutConfiguration new];
+	configuration.contentInsetsReference = UIContentInsetsReferenceNone;
+	configuration.scrollDirection = paging ? UICollectionViewScrollDirectionHorizontal : UICollectionViewScrollDirectionVertical;
+	UICollectionViewCompositionalLayout *layout = [[UICollectionViewCompositionalLayout alloc]
+		initWithSectionProvider:^NSCollectionLayoutSection *(NSInteger index, id<NSCollectionLayoutEnvironment> environment) {
+			LuaSectionedGrid *grid = weakGrid;
+			if (!grid || (NSUInteger)index >= grid.counts.count) return nil;
+			return sectioned_grid_section(grid, index, environment);
+		} configuration:configuration];
+	LuaSectionedGrid *grid = [[LuaSectionedGrid alloc] initWithFrame:CGRectMake(0, 0, kLazyCollectionWidth, kLazyCollectionHeight)
+		collectionViewLayout:layout];
+	weakGrid = grid;
+	grid.counts = @[];
+	grid.columns = columns;
+	grid.gap = gap;
+	grid.horizontalInset = inset;
+	grid.pagingEnabled = paging;
+	grid.startingPage = startingPage;
+	grid.balancesRows = lua_toboolean(L, 6);
+	grid.headerHeight = headerHeight;
+	grid.firstHeaderHeight = firstHeaderHeight;
+	grid.itemFactory = lua_reg_opt(L, 9);
+	grid.headerFactory = lua_reg_opt(L, 10);
+	grid.activate = lua_reg_opt(L, 11);
+	grid.hold = lua_reg_opt(L, 12);
+	grid.onPage = lua_reg_opt(L, 13);
+	grid.onSettled = lua_reg_opt(L, 14);
+	grid.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+	grid.showsHorizontalScrollIndicator = NO;
+	grid.showsVerticalScrollIndicator = !paging;
+	grid.backgroundColor = UIColor.clearColor;
+	grid.prefetchingEnabled = NO;
+	grid.dataSource = grid;
+	grid.delegate = grid;
+	[grid registerClass:LuaLazyCollectionCell.class forCellWithReuseIdentifier:kSectionedGridCell];
+	[grid registerClass:LuaSectionedGridHeader.class forSupplementaryViewOfKind:UICollectionElementKindSectionHeader
+		withReuseIdentifier:UICollectionElementKindSectionHeader];
+	if (grid.hold) {
+		[grid addGestureRecognizer:[[UILongPressGestureRecognizer alloc]
+			initWithTarget:grid action:@selector(longPress:)]];
+	}
+	push_objc(L, grid, "uiview");
+	return 1;
+}
+
+// UIKit owns the title container's transition. Only fade its label as the
+// heading scrolls away, without delivering per-frame callbacks to Lua.
+static int bridge_set_grid_title(lua_State *L) {
+	LuaSectionedGrid *grid = lua_objc_check_object(L, 1, LuaSectionedGrid.class, "SectionedGrid");
+	UINavigationItem *item = check_view_controller(L, 2).navigationItem;
+	NSString *title = @(luaL_checkstring(L, 3));
+	CGFloat start = luaL_checknumber(L, 4), distance = luaL_checknumber(L, 5);
+	luaL_argcheck(L, isfinite(start) && isfinite(distance) && distance >= 0, 5, "invalid title fade range");
+	UILabel *label = grid.compactTitle;
+	if (!label || label.superview != item.titleView) {
+		UIView *container = [[UIView alloc] initWithFrame:(CGRect){CGPointZero, kGridTitleSize}];
+		label = [[UILabel alloc] initWithFrame:container.bounds];
+		label.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+		label.textAlignment = NSTextAlignmentCenter;
+		label.font = [UIFont systemFontOfSize:kGridTitleFontSize weight:UIFontWeightSemibold];
+		label.adjustsFontSizeToFitWidth = YES;
+		label.minimumScaleFactor = kGridTitleMinimumScale;
+		[container addSubview:label];
+		item.titleView = container;
+		grid.compactTitle = label;
+	}
+	label.text = title;
+	label.accessibilityLabel = item.title;
+	grid.fadeStart = start;
+	grid.fadeDistance = distance;
+	[grid scrollViewDidScroll:grid];
+	return 0;
+}
+
+static int bridge_reload_grid(lua_State *L) {
+	LuaSectionedGrid *grid = lua_objc_check_object(L, 1, LuaSectionedGrid.class, "SectionedGrid");
+	luaL_checktype(L, 2, LUA_TTABLE);
+	lua_Integer sections = lua_rawlen(L, 2);
+	NSMutableArray<NSNumber *> *counts = [NSMutableArray arrayWithCapacity:sections];
+	for (lua_Integer section = 1; section <= sections; section++) {
+		lua_rawgeti(L, 2, section);
+		int valid;
+		lua_Integer count = lua_tointegerx(L, -1, &valid);
+		lua_pop(L, 1);
+		if (!valid || count < 0) return luaL_argerror(L, 2, "expected nonnegative integer section sizes");
+		[counts addObject:@(count)];
+	}
+	[grid replaceCounts:counts];
+	return 0;
+}

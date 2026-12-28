@@ -89,8 +89,13 @@ static int bridge_UIKitControls_materialView(lua_State *L) {
 	objc_setAssociatedObject(self, &kCornerRadiusKey, @(radius), OBJC_ASSOCIATION_RETAIN);
 	// Glass owns the material's shape. The ordinary UIView cornerRadius alias
 	// also masks content, which is a different modifier from glassEffect.
-	self.cornerConfiguration = [UICornerConfiguration configurationWithUniformRadius:
-		[UICornerRadius fixedRadius:radius]];
+	if (@available(iOS 26.0, *)) {
+		self.cornerConfiguration = [UICornerConfiguration configurationWithUniformRadius:
+			[UICornerRadius fixedRadius:radius]];
+	} else {
+		self.layer.cornerRadius = radius;
+		self.clipsToBounds = YES;
+	}
 }
 @end
 
@@ -99,15 +104,22 @@ static int bridge_UIKitControls_glassEffect(lua_State *L) {
 	const char *styleName = luaL_optstring(L, 2, "regular");
 	CGFloat cornerRadius = luaL_optnumber(L, 3, 0);
 	BOOL interactive = lua_toboolean(L, 4);
-	UIGlassEffectStyle style;
-	if (strcmp(styleName, "regular") == 0) style = UIGlassEffectStyleRegular;
-	else if (strcmp(styleName, "clear") == 0) style = UIGlassEffectStyleClear;
-	else return luaL_error(L, "glass style must be 'regular' or 'clear'");
-	UIGlassEffect *effect = [UIGlassEffect effectWithStyle:style];
-	effect.interactive = interactive;
-	LuaGlassEffectView *view = [[LuaGlassEffectView alloc] initWithEffect:effect];
-	if (lua_isnoneornil(L, 3)) view.cornerConfiguration = UICornerConfiguration.capsuleConfiguration;
-	else view.cornerRadius = cornerRadius;
+	if (strcmp(styleName, "regular") != 0 && strcmp(styleName, "clear") != 0)
+		return luaL_error(L, "glass style must be 'regular' or 'clear'");
+	BOOL clear = strcmp(styleName, "clear") == 0;
+	LuaGlassEffectView *view;
+	if (@available(iOS 26.0, *)) {
+		UIGlassEffect *effect = [UIGlassEffect effectWithStyle:clear
+			? UIGlassEffectStyleClear : UIGlassEffectStyleRegular];
+		effect.interactive = interactive;
+		view = [[LuaGlassEffectView alloc] initWithEffect:effect];
+		if (lua_isnoneornil(L, 3)) view.cornerConfiguration = UICornerConfiguration.capsuleConfiguration;
+	} else {
+		UIBlurEffect *effect = [UIBlurEffect effectWithStyle:clear
+			? UIBlurEffectStyleSystemUltraThinMaterial : UIBlurEffectStyleSystemMaterial];
+		view = [[LuaGlassEffectView alloc] initWithEffect:effect];
+	}
+	if (!lua_isnoneornil(L, 3)) view.cornerRadius = cornerRadius;
 	content.frame = view.contentView.bounds;
 	content.autoresizingMask = UIViewAutoresizingFlexibleWidth
 		| UIViewAutoresizingFlexibleHeight;
@@ -123,8 +135,12 @@ static int bridge_UIKitControls_glassEffectContainer(lua_State *L) {
 	UIView *content = check_view(L, 1);
 	CGFloat spacing = (CGFloat)luaL_optnumber(L, 2, 0);
 	if (spacing < 0) return luaL_error(L, "glass container spacing must be nonnegative");
-	UIGlassContainerEffect *effect = [[UIGlassContainerEffect alloc] init];
-	effect.spacing = spacing;
+	UIVisualEffect *effect = nil;
+	if (@available(iOS 26.0, *)) {
+		UIGlassContainerEffect *container = [[UIGlassContainerEffect alloc] init];
+		container.spacing = spacing;
+		effect = container;
+	}
 	UIVisualEffectView *view = [[UIVisualEffectView alloc] initWithEffect:effect];
 	content.frame = view.contentView.bounds;
 	content.autoresizingMask = UIViewAutoresizingFlexibleWidth
@@ -317,7 +333,9 @@ static int bridge_UIKitControls_zstack(lua_State *L) {
 	self.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
 	self.contentInset = UIEdgeInsetsZero;
 	CGSize viewport = self.bounds.size;
-	if (self.alwaysBounceHorizontal) apply_scroll_container_widths(self.luaContent, viewport.width);
+	// A vertical feed may also contain width-relative cards. Resolve their
+	// aspect ratios before measuring the scroll content's natural height.
+	apply_scroll_container_widths(self.luaContent, viewport.width);
 	CGFloat topInset = view_padding_top(self);
 	if (self.scrollOverlayAccessory) topInset += MAX(0, self.safeAreaInsets.top);
 	CGFloat bottomInset = self.alwaysBounceVertical ? uikit_scroll_bottom_inset(self) : 0;
@@ -418,8 +436,10 @@ static int bridge_UIKitControls_scrollView(lua_State *L) {
 	if (!lua_isnoneornil(L, 6)) {
 		static const char *const styles[] = { "automatic", "soft", "hard", NULL };
 		int style = luaL_checkoption(L, 6, NULL, styles);
-		scroll.topEdgeEffect.style = @[ UIScrollEdgeEffectStyle.automaticStyle,
-			UIScrollEdgeEffectStyle.softStyle, UIScrollEdgeEffectStyle.hardStyle ][style];
+		if (@available(iOS 26.0, *)) {
+			scroll.topEdgeEffect.style = @[ UIScrollEdgeEffectStyle.automaticStyle,
+				UIScrollEdgeEffectStyle.softStyle, UIScrollEdgeEffectStyle.hardStyle ][style];
+		}
 	}
 	/* Safe-area placement is owned by LuaHostingController. Automatic UIKit
 	 * adjustment would add the same inset again to the root scroll content. */
@@ -436,10 +456,12 @@ static int bridge_UIKitControls_scrollView(lua_State *L) {
 		scroll.delaysContentTouches = NO;
 		/* A shelf scrolls sideways within the page; iOS 26 edge effects belong
 		 * to the page's own scroll view under the bars, never to a shelf. */
-		scroll.topEdgeEffect.hidden = YES;
-		scroll.bottomEdgeEffect.hidden = YES;
-		scroll.leftEdgeEffect.hidden = YES;
-		scroll.rightEdgeEffect.hidden = YES;
+		if (@available(iOS 26.0, *)) {
+			scroll.topEdgeEffect.hidden = YES;
+			scroll.bottomEdgeEffect.hidden = YES;
+			scroll.leftEdgeEffect.hidden = YES;
+			scroll.rightEdgeEffect.hidden = YES;
+		}
 	}
 	scroll.showsHorizontalScrollIndicator = horizontal;
 	scroll.showsVerticalScrollIndicator = vertical;
@@ -605,6 +627,37 @@ static int bridge_UIKitControls_textEditor(lua_State *L) {
 	return 1;
 }
 
+static int bridge_accessibility_text_size(lua_State *L) {
+	lua_pushboolean(L, UIContentSizeCategoryIsAccessibilityCategory(UIApplication.sharedApplication.preferredContentSizeCategory));
+	return 1;
+}
+
+static int bridge_scale_label(lua_State *L) {
+	UILabel *label = lua_objc_check_object(L, 1, UILabel.class, "Label");
+	static const char *const styles[] = {"body", "headline", "subheadline", "largeTitle", "title2",
+		"footnote", "caption", "callout", NULL};
+	UIFontTextStyle textStyle = @[UIFontTextStyleBody, UIFontTextStyleHeadline, UIFontTextStyleSubheadline,
+		UIFontTextStyleLargeTitle, UIFontTextStyleTitle2, UIFontTextStyleFootnote, UIFontTextStyleCaption1,
+		UIFontTextStyleCallout][luaL_checkoption(L, 2, NULL, styles)];
+	label.font = lua_toboolean(L, 4)
+		? [[UIFontMetrics metricsForTextStyle:textStyle] scaledFontForFont:label.font]
+		: [UIFont preferredFontForTextStyle:textStyle];
+	label.adjustsFontForContentSizeCategory = YES;
+	if (lua_toboolean(L, 3)) label.accessibilityTraits |= UIAccessibilityTraitHeader;
+	return 0;
+}
+
+static int bridge_unavailable_view(lua_State *L) {
+	BOOL loading = lua_toboolean(L, 4);
+	UIContentUnavailableConfiguration *config = loading ?
+		UIContentUnavailableConfiguration.loadingConfiguration : UIContentUnavailableConfiguration.emptyConfiguration;
+	config.text = @(luaL_checkstring(L, 1));
+	if (!lua_isnoneornil(L, 2)) config.secondaryText = @(luaL_checkstring(L, 2));
+	if (!loading && !lua_isnoneornil(L, 3)) config.image = [UIImage systemImageNamed:@(luaL_checkstring(L, 3))];
+	push_objc(L, [[UIContentUnavailableView alloc] initWithConfiguration:config], "uiview");
+	return 1;
+}
+
 static int bridge_UIKitControls_label(lua_State *L) {
 	const char *text = luaL_optstring(L, 1, "");
 	UILabel *obj = [[UILabel alloc] initWithFrame:CGRectZero];
@@ -676,6 +729,9 @@ static int bridge_UIKitControls_pageControl(lua_State *L) {
 
 @interface LuaGradientView : UIView
 @property(nonatomic, strong) CAGradientLayer *gradient;
+@property(nonatomic) CGPoint radialAnchor;
+@property(nonatomic) CGPoint radialOffset;
+@property(nonatomic) CGFloat radius;
 /* Semantic stops, kept so the layer's CGColors follow the appearance. */
 @property(nonatomic, copy) NSArray<UIColor *> *colors;
 - (void)resolveColors;
@@ -687,6 +743,13 @@ static int bridge_UIKitControls_pageControl(lua_State *L) {
 - (void)layoutSubviews {
 	[super layoutSubviews];
 	self.gradient.frame = self.bounds;
+	CGSize size = self.bounds.size;
+	if (self.radius > 0 && size.width > 0 && size.height > 0) {
+		CGPoint center = CGPointMake(self.radialAnchor.x + self.radialOffset.x / size.width,
+			self.radialAnchor.y + self.radialOffset.y / size.height);
+		self.gradient.startPoint = center;
+		self.gradient.endPoint = CGPointMake(center.x + self.radius / size.width, center.y + self.radius / size.height);
+	}
 	/* A layer takes its corner from the view, but a sublayer is not clipped
 	 * by it; the gradient carries the same corner. */
 	self.gradient.cornerRadius = self.layer.cornerRadius;
@@ -702,7 +765,7 @@ static int bridge_UIKitControls_pageControl(lua_State *L) {
 }
 @end
 
-/* SwiftUI LinearGradient(colors:startPoint:endPoint:): evenly spaced semantic
+/* SwiftUI gradients: semantic
  * stops between two unit points, top-left origin. */
 static int bridge_UIKitControls_linearGradientColors(lua_State *L) {
 	LuaGradientView *view = (LuaGradientView *)check_view(L, 1);
@@ -717,8 +780,32 @@ static int bridge_UIKitControls_linearGradientColors(lua_State *L) {
 	}
 	view.colors = colors;
 	view.gradient.locations = nil;
-	view.gradient.startPoint = CGPointMake(luaL_checknumber(L, 3), luaL_checknumber(L, 4));
-	view.gradient.endPoint = CGPointMake(luaL_checknumber(L, 5), luaL_checknumber(L, 6));
+	if (lua_istable(L, 7)) {
+		luaL_argcheck(L, luaL_len(L, 7) == count, 7, "each color needs a gradient location");
+		NSMutableArray<NSNumber *> *locations = [NSMutableArray arrayWithCapacity:count];
+		for (lua_Integer i = 1; i <= count; i++) {
+			lua_geti(L, 7, i);
+			double value = luaL_checknumber(L, -1);
+			lua_pop(L, 1);
+			luaL_argcheck(L, value >= locations.lastObject.doubleValue && value <= 1, 7,
+				"expected ordered gradient locations in 0...1");
+			[locations addObject:@(value)];
+		}
+		view.gradient.locations = locations;
+	}
+	CGPoint start = CGPointMake(luaL_checknumber(L, 3), luaL_checknumber(L, 4));
+	CGPoint end = CGPointMake(luaL_checknumber(L, 5), luaL_checknumber(L, 6));
+	if (!lua_isnoneornil(L, 8)) {
+		CGFloat radius = luaL_checknumber(L, 8);
+		luaL_argcheck(L, isfinite(radius) && radius > 0, 8, "expected a positive radius");
+		view.gradient.type = kCAGradientLayerRadial;
+		view.radius = radius;
+		view.radialAnchor = start;
+		view.radialOffset = end;
+	} else {
+		view.gradient.startPoint = start;
+		view.gradient.endPoint = end;
+	}
 	[view resolveColors];
 	return 0;
 }
@@ -779,9 +866,11 @@ static int bridge_UIKitControls_button(lua_State *L) {
 	} else if (strcmp(style, "borderedProminent") == 0) {
 		configuration = [UIButtonConfiguration borderedProminentButtonConfiguration];
 	} else if (strcmp(style, "glass") == 0) {
-		configuration = [UIButtonConfiguration glassButtonConfiguration];
+		if (@available(iOS 26.0, *)) configuration = [UIButtonConfiguration glassButtonConfiguration];
+		else configuration = [UIButtonConfiguration borderedButtonConfiguration];
 	} else if (strcmp(style, "glassProminent") == 0) {
-		configuration = [UIButtonConfiguration prominentGlassButtonConfiguration];
+		if (@available(iOS 26.0, *)) configuration = [UIButtonConfiguration prominentGlassButtonConfiguration];
+		else configuration = [UIButtonConfiguration borderedProminentButtonConfiguration];
 		/* SwiftUI .glassProminent: white type on glass filled with the tint. */
 		configuration.baseForegroundColor = UIColor.whiteColor;
 	} else if (strcmp(style, "default") == 0 || strcmp(style, "plain") == 0
@@ -811,6 +900,7 @@ static int bridge_UIKitControls_button(lua_State *L) {
 			strcmp(foregroundStyle, "accent") == 0
 				? obj.tintColor : lua_objc_uikit_system_color(foregroundStyle);
 		if (controlSize[0]) configuration.buttonSize = buttonSize;
+		if (!lua_isnoneornil(L, 12)) configuration.imagePadding = luaL_checknumber(L, 12);
 		if (strcmp(role, "destructive") == 0) {
 			if (strcmp(style, "borderedProminent") == 0) {
 				configuration.baseBackgroundColor = UIColor.systemRedColor;
@@ -953,9 +1043,13 @@ static int bridge_UIKitControls_menu(lua_State *L) {
 	}
 
 	UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
-	UIButtonConfiguration *configuration = strcmp(style, "glass") == 0
-		? [UIButtonConfiguration glassButtonConfiguration]
-		: [UIButtonConfiguration plainButtonConfiguration];
+	UIButtonConfiguration *configuration = nil;
+	if (strcmp(style, "glass") == 0) {
+		if (@available(iOS 26.0, *)) configuration = [UIButtonConfiguration glassButtonConfiguration];
+		else configuration = [UIButtonConfiguration borderedButtonConfiguration];
+	} else {
+		configuration = [UIButtonConfiguration plainButtonConfiguration];
+	}
 	configuration.title = [NSString stringWithUTF8String:buttonTitle];
 	configuration.titleLineBreakMode = NSLineBreakByTruncatingTail;
 	configuration.cornerStyle = UIButtonConfigurationCornerStyleCapsule;

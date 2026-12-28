@@ -1,0 +1,2 @@
+<SectionedGrid id="pager" paging="true" page="<%= page %>" spacing="0" columns="1" cell="frame" onPage="change"
+	maxWidth="infinity" maxHeight="infinity" background="systemGroupedBackground" />

@@ -7,6 +7,9 @@
 int luaopen_UIKitNative(lua_State *L);
 int luaopen_Git(lua_State *L);
 int luaopen_Speech(lua_State *L);
+#ifdef LUA_PHOTOS
+int luaopen_Photos(lua_State *L);
+#endif
 
 static UIWindow *gHostWindow;
 static const NSTimeInterval kInternalCaptureSettleDelay = 1.0;
@@ -218,12 +221,16 @@ static int bridge_read_file(lua_State *L) {
 	lua_setfield(_L, -2, "_captureInternal");
 	lua_pop(_L, 1);
 	// iOS cannot load plugin dylibs from package.cpath, so the host links the
-	// Git and Speech modules (src/plugins) and offers them to require().
+	// bundled modules (src/plugins) and offers them to require().
 	luaL_getsubtable(_L, LUA_REGISTRYINDEX, LUA_PRELOAD_TABLE);
 	lua_pushcfunction(_L, luaopen_Git);
 	lua_setfield(_L, -2, "Git");
 	lua_pushcfunction(_L, luaopen_Speech);
 	lua_setfield(_L, -2, "Speech");
+#ifdef LUA_PHOTOS
+	lua_pushcfunction(_L, luaopen_Photos);
+	lua_setfield(_L, -2, "Photos");
+#endif
 	lua_pop(_L, 1);
 
 	lua_getglobal(_L, "package");

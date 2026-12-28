@@ -177,6 +177,17 @@ static void layout_recursive(UIView *view, CGFloat width);
 	objc_setAssociatedObject(self, &kCornerRadiusKey, @(radius), OBJC_ASSOCIATION_RETAIN);
 	self.layer.cornerRadius = radius;
 	self.clipsToBounds = radius > 0;
+	if ([self isKindOfClass:UIButton.class]) {
+		UIButton *button = (UIButton *)self;
+		UIButtonConfiguration *configuration = button.configuration;
+		if (configuration) {
+			UIBackgroundConfiguration *background = configuration.background;
+			background.cornerRadius = radius;
+			configuration.background = background;
+			configuration.cornerStyle = UIButtonConfigurationCornerStyleFixed;
+			button.configuration = configuration;
+		}
+	}
 }
 - (NSString *)safeAreaPadding { return objc_getAssociatedObject(self, &kSafeAreaPaddingKey); }
 - (void)setSafeAreaPadding:(NSString *)value { objc_setAssociatedObject(self, &kSafeAreaPaddingKey, value, OBJC_ASSOCIATION_COPY); }

@@ -172,13 +172,15 @@ static UIColor *lua_objc_uikit_system_color(const char *name) {
 			return traits.userInterfaceStyle == UIUserInterfaceStyleDark ? dark : light;
 		}];
 	}
-	if (name[0] == '#' && strlen(name + 1) == 6) {
+	if (name[0] == '#' && (strlen(name + 1) == 6 || strlen(name + 1) == 8)) {
 		char *end = NULL;
 		unsigned long rgb = strtoul(name + 1, &end, 16);
 		if (end && *end == '\0') {
+			CGFloat alpha = 1;
+			if (strlen(name + 1) == 8) { alpha = (rgb & 0xff) / 255.0; rgb >>= 8; }
 			return [UIColor colorWithRed:((rgb >> 16) & 0xff) / 255.0
 				green:((rgb >> 8) & 0xff) / 255.0
-				blue:(rgb & 0xff) / 255.0 alpha:1.0];
+				blue:(rgb & 0xff) / 255.0 alpha:alpha];
 		}
 	}
 	if (strcmp(name, "clear") == 0) return UIColor.clearColor;
@@ -210,6 +212,8 @@ static UIColor *lua_objc_uikit_system_color(const char *name) {
 	if (strcmp(name, "secondaryBackground") == 0) return UIColor.secondarySystemBackgroundColor;
 	if (strcmp(name, "tertiaryBackground") == 0 || strcmp(name, "tertiarySystemBackground") == 0)
 		return UIColor.tertiarySystemBackgroundColor;
+	if (strcmp(name, "systemGroupedBackground") == 0) return UIColor.systemGroupedBackgroundColor;
+	if (strcmp(name, "secondarySystemGroupedBackground") == 0) return UIColor.secondarySystemGroupedBackgroundColor;
 	if (strcmp(name, "background") == 0) return UIColor.systemBackgroundColor;
 	return UIColor.labelColor;
 }
@@ -248,6 +252,8 @@ static UIImageSymbolWeight lua_objc_uikit_symbol_weight(const char *weightName) 
 	if (strcmp(weightName, "bold") == 0) weight = UIImageSymbolWeightBold;
 	else if (strcmp(weightName, "semibold") == 0)
 		weight = UIImageSymbolWeightSemibold;
+	else if (strcmp(weightName, "medium") == 0)
+		weight = UIImageSymbolWeightMedium;
 	else if (strcmp(weightName, "light") == 0)
 		weight = UIImageSymbolWeightLight;
 	else if (strcmp(weightName, "heavy") == 0)

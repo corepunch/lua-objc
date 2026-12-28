@@ -1,0 +1,21 @@
+<Toolbar>
+	<% for _, entry in ipairs(items) do %>
+		<% if entry.menu then %>
+			<ToolbarMenu id="<%= entry.id %>" label="<%= entry.label %>" icon="<%= entry.icon %>" placement="topBarTrailing">
+				<% for _, group in ipairs(entry.menu) do %>
+					<% if group.title then %><MenuItem title="<%= group.title %>"><% end %>
+					<% for _, row in ipairs(group.rows) do %>
+						<MenuItem title="<%= row.title %>" systemImage="<%= row.icon or '' %>" action="<%= row.id %>" checked="<%= row.checked or false %>" />
+					<% end %>
+					<% if group.title then %></MenuItem><% end %>
+				<% end %>
+			</ToolbarMenu>
+		<% elseif entry.space then %>
+			<ToolbarItem placement="bottomBar" systemItem="flexibleSpace" />
+		<% else %>
+			<ToolbarItem id="<%= entry.identifier or entry.id %>" label="<%= entry.label %>" icon="<%= entry.icon or '' %>"
+				placement="<%= entry.bottom and 'bottomBar' or 'topBarTrailing' %>" disabled="<%= entry.disabled or false %>"
+				<% if entry.destructive then %>tint="systemRed"<% end %> action="<%= entry.id %>" />
+		<% end %>
+	<% end %>
+</Toolbar>

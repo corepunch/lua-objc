@@ -1,0 +1,48 @@
+<ZStack maxWidth="infinity" fixedSize="vertical" cornerRadius="28" clipsToBounds="true">
+	<LinearGradient colors="#343DAB,#4435BE,#251A75" locations="0,0.5,1" startPoint="topLeading" endPoint="bottomTrailing" />
+	<RadialGradient colors="#3EA8FFF0,#6072FF00" center="topTrailing" centerOffsetX="-54" centerOffsetY="58" endRadius="220" />
+	<VStack spacing="10" padding="20" maxWidth="infinity" alignment="leading">
+		<HStack spacing="4" maxWidth="infinity" alignment="center" paddingBottom="5">
+			<VStack spacing="2" maxWidth="infinity" alignment="leading">
+				<Label textStyle="headline" text="<%= card.title %>" color="white" size="16" lines="0" weight="semibold" />
+				<Label textStyle="largeTitle" id="totalBytes" text="<%= card.value %>" color="white" size="42" weight="bold" monospacedDigit="true" lines="1" minimumScaleFactor="0.48" maxWidth="infinity" />
+			</VStack>
+			<% if not largeText then %><%- partial("ScanArtwork.etlua", {scanning=card.scanning}) %><% end %>
+		</HStack>
+		<HStack maxWidth="infinity" spacing="8" alignment="center">
+			<Label textStyle="footnote" text="<%= card.status %>" color="white" lines="2" maxWidth="infinity" />
+			<% if card.scanning then %><Label textStyle="footnote" text="<%= card.percent %>" size="14" weight="bold" color="#7AFFE0" /><% end %>
+		</HStack>
+		<ZStack id="storageRail" maxWidth="infinity" height="10" alignment="leading" clipsToBounds="true" cornerRadius="5" background="<%= card.track %>">
+			<ProgressView id="storageShare" value="<%= card.fraction %>" maxWidth="infinity" height="10"
+				thickness="10" tint="#78FADB" duration="<%= card.progressDuration %>" />
+			<% if card.scanning then %>
+			<AnimatedLayer id="railSheen" width="100" height="10" property="translationX" fromValue="-105" toValue="5"
+				addsParentWidth="true" duration="2.15" hidesWhenStopped="true">
+				<LinearGradient colors="#FFFFFF00,#FFFFFFB3,#FFFFFF00" startPoint="leading" endPoint="trailing" />
+			</AnimatedLayer>
+			<% end %>
+		</ZStack>
+		<% if largeText then %><VStack maxWidth="infinity" spacing="0"><% else %><HStack maxWidth="infinity" spacing="12" alignment="center"><% end %>
+			<% for index, value in ipairs({card.video, card.photo}) do %>
+			<% if value.group then %>
+			<Button id="<%= value.group %>" action="<%= value.group %>" style="plain" minHeight="44" accessibilityLabel="<%= value.text %>"
+				<% if largeText then %>maxWidth="infinity"<% else %>flexGrow="1" flexBasis="0"<% end %>>
+			<% end %>
+			<HStack spacing="7" alignment="center" minHeight="44" <% if value.group or largeText then %>maxWidth="infinity"<% else %>flexGrow="1" flexBasis="0"<% end %>>
+				<SystemImage name="<%= index == 1 and 'video.fill' or 'photo.fill' %>" width="18" height="17" color="<%= index == 1 and '#78FADB' or 'white' %>" />
+				<Label textStyle="subheadline" id="<%= index == 1 and 'videoBytes' or 'photoBytes' %>" text="<%= value.text %>" color="white"
+					lines="<%= largeText and 0 or 1 %>" minimumScaleFactor="0.68" maxWidth="infinity" />
+				<% if value.group then %><SystemImage name="chevron.right" size="12" width="9" color="white" weight="semibold" /><% end %>
+			</HStack>
+			<% if value.group then %></Button><% end %>
+			<% end %>
+		<% if largeText then %></VStack><% else %></HStack><% end %>
+		<% if hasFiles then %>
+		<Button id="optimize" action="optimize" title="<%= t(largeText and 'Choose Files' or 'Optimize Photos & Videos') %>"
+			<% if not largeText then %>systemImage="arrow.down.right.and.arrow.up.left" weight="semibold" size="17"<% end %>
+			imagePadding="9" style="borderedProminent" controlSize="large" tint="white" foregroundStyle="#342794"
+			maxWidth="infinity" minHeight="50" cornerRadius="25" />
+		<% end %>
+	</VStack>
+</ZStack>

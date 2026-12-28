@@ -1,0 +1,34 @@
+<ZStack id="compressionCard" maxWidth="infinity" fixedSize="vertical">
+  <LinearGradient colors="#4A57DE,#302699" startPoint="topLeading" endPoint="bottomTrailing" cornerRadius="26" />
+  <VStack padding="20" spacing="12" alignment="leading" maxWidth="infinity">
+    <HStack spacing="12" alignment="center" maxWidth="infinity">
+      <VStack spacing="4" alignment="leading" maxWidth="infinity">
+        <Label textStyle="headline" text="<%= card.title %>" size="17" weight="semibold" color="white" lines="0" />
+        <Label textStyle="largeTitle" text="<%= card.value %>" size="32" weight="bold" monospacedDigit="true" color="white" lines="1" minimumScaleFactor="0.54" />
+        <Label textStyle="footnote" text="<%= card.detail %>" color="#ECEAFA" lines="0" />
+      </VStack>
+      <ZStack width="70" height="70" alignment="center" allowsHitTesting="false">
+        <Arc width="70" height="70" diameter="64" startAngle="-90" endAngle="270" lineWidth="5" stroke="white" strokeAlpha="0.18" />
+        <% if card.fraction then %>
+        <ProgressView id="exportFraction" style="circular" thickness="5" tint="#78FADB" duration="0.22"
+            value="<%= card.fraction %>" width="69" height="69" />
+        <% else %>
+        <AnimatedLayer id="exportWaiting" property="rotation" fromValue="0" toValue="<%= 2 * math.pi %>"
+            curve="linear" duration="1.35" width="70" height="70" hidesWhenStopped="true">
+          <Arc width="70" height="70" diameter="64" startAngle="-90" endAngle="7.2"
+              lineCap="round" lineWidth="5" stroke="#78FADB" />
+        </AnimatedLayer>
+        <% end %>
+        <AnimatedLayer id="exportSymbol" width="40" height="40" property="scale"
+            fromValue="1" toValue="0.82" duration="0.95" autoreverses="true">
+          <SystemImage name="<%= card.symbol %>" size="28" color="white" />
+        </AnimatedLayer>
+      </ZStack>
+    </HStack>
+    <% if card.batch then %>
+    <Label textStyle="footnote" text="<%= card.batch %>" color="white" lines="0" />
+    <% if card.skipped then %><Label textStyle="footnote" text="<%= card.skipped %>" color="white" lines="0" /><% end %>
+    <ProgressView value="<%= card.total %>" thickness="4" height="4" duration="0.22" tint="#78FADB" accessibilityLabel="<%= card.batch %>" />
+    <% end %>
+  </VStack>
+</ZStack>

@@ -1,0 +1,19 @@
+<VStack id="savings" spacing="14" padding="18" maxWidth="infinity" alignment="leading" background="secondarySystemGroupedBackground" cornerRadius="22">
+	<HStack spacing="10" alignment="center" maxWidth="infinity">
+		<SystemImage name="arrow.down.right.and.arrow.up.left.circle.fill" color="accent" size="26" width="32" height="32" />
+		<Label textStyle="headline" isHeader="true" text="<%= t('You can free up %1$@', stats.savings) %>" lines="0" maxWidth="infinity" />
+		<% if stats.percent then %>
+		<Label textStyle="headline" text="<%= stats.percent %>" color="#117644|#6BE4A3" lines="1" />
+		<% end %>
+	</HStack>
+	<% for _, row in ipairs({{'Original',stats.original,1,'secondary'}, {'Copy',stats.copy,stats.ratio,'accent'}}) do %>
+	<VStack spacing="6" alignment="leading" maxWidth="infinity">
+		<HStack spacing="8" alignment="center" maxWidth="infinity">
+			<Label textStyle="subheadline" text="<%= t(row[1]) %>" maxWidth="infinity" lines="0" />
+			<Label textStyle="subheadline" size="15" weight="semibold" text="<%= row[2] %>" lines="1" />
+		</HStack>
+		<ProgressView value="<%= row[3] %>" tint="<%= row[4] %>" thickness="6" height="6" maxWidth="infinity"
+			accessibilityLabel="<%= t(row[1]) .. ', ' .. row[2] %>" />
+	</VStack>
+	<% end %>
+</VStack>

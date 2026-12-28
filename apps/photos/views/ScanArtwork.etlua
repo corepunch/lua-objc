@@ -1,0 +1,28 @@
+<ZStack width="92" height="78" alignment="topLeading" allowsHitTesting="false">
+	<AnimatedLayer id="backPrint" width="92" height="78" property="translationY" fromValue="0" toValue="3"
+		duration="2.15" autoreverses="true" running="<%= scanning %>" settleDuration="0.32">
+		<Image asset="ScanBack" width="92" height="78" />
+	</AnimatedLayer>
+	<ZStack width="92" height="78" alignment="topLeading" paddingLeading="19.5" paddingTop="15">
+		<AnimatedLayer id="frontPrint" width="65" height="54" property="translationY" fromValue="0" toValue="-4"
+			contentRotation="0.13" duration="2.15" autoreverses="true" running="<%= scanning %>" settleDuration="0.32">
+			<ZStack width="65" height="54" alignment="topLeading" clipsToBounds="true" cornerRadius="13">
+				<Image asset="ScanArtwork" width="65" height="54" />
+				<% if scanning then %>
+				<AnimatedLayer id="scanLight" width="65" height="24" property="translationY" fromValue="-24" toValue="56"
+					duration="2.15" hidesWhenStopped="true">
+					<LinearGradient colors="#FFFFFF00,#FFFFFF70,#FFFFFF" locations="0,0.92,1" />
+				</AnimatedLayer>
+				<% end %>
+			</ZStack>
+		</AnimatedLayer>
+	</ZStack>
+	<% if not scanning then %>
+	<ZStack width="92" height="78" paddingTrailing="2" paddingBottom="1" alignment="bottomTrailing">
+		<ZStack id="scanCheck" width="28" height="28" alignment="center">
+			<VStack width="22" height="22" cornerRadius="11" background="systemIndigo" />
+			<SystemImage name="checkmark.circle.fill" color="#7AFFE0" size="28" weight="semibold" />
+		</ZStack>
+	</ZStack>
+	<% end %>
+</ZStack>

@@ -118,7 +118,7 @@ static int bridge_UIKitPresentation_confirm(lua_State *L) {
 		preferredStyle:UIAlertControllerStyleAlert];
 	UIAlertAction *primaryAction = [UIAlertAction
 		actionWithTitle:[NSString stringWithUTF8String:primary]
-		style:UIAlertActionStyleDestructive
+		style:cancel && cancel[0] ? UIAlertActionStyleDestructive : UIAlertActionStyleDefault
 		handler:^(__unused UIAlertAction *action) {
 			lua_State *callL = lua_reg_live_state(callback);
 			if (callL && lua_reg_push(callback))
@@ -290,5 +290,67 @@ static int bridge_UIKitPresentation_importTextFiles(lua_State *L) {
 	UIViewController *presenter = lua_uikit_presenter();
 	if (!presenter) return luaL_error(L, "no UIKit presenter is installed");
 	[presenter presentViewController:picker animated:!UIAccessibilityIsReduceMotionEnabled() completion:nil];
+	return 0;
+}
+
+static int bridge_pull_to_refresh(lua_State *L) {
+	UIScrollView *scroll = (UIScrollView *)check_view(L, 1);
+	if (![scroll isKindOfClass:UIScrollView.class]) return luaL_error(L, "expected a scroll view");
+	LuaReg *callback = lua_reg_opt(L, 2);
+	if (!callback) { [scroll.refreshControl endRefreshing]; return 0; }
+	UIRefreshControl *refresh = [UIRefreshControl new];
+	[refresh addAction:[UIAction actionWithHandler:^(__unused UIAction *action) {
+		lua_State *state = lua_reg_live_state(callback);
+		if (state && lua_reg_push(callback)) lua_objc_pcall(state, 0, 0, "refresh");
+	}] forControlEvents:UIControlEventValueChanged];
+	scroll.alwaysBounceVertical = YES;
+	scroll.refreshControl = refresh;
+	return 0;
+}
+
+// Zoom the displayed UIImage. This retains edits and orientation without
+// requesting a second copy of an iCloud asset.
+@interface LuaImageViewer : UIViewController <UIScrollViewDelegate>
+@property(nonatomic, strong) UIImageView *picture;
+@property(nonatomic) CGFloat maximumZoomScale;
+@end
+
+@implementation LuaImageViewer
+- (void)viewDidLoad {
+	[super viewDidLoad];
+	self.view.backgroundColor = UIColor.blackColor;
+	UIScrollView *scroll = [[UIScrollView alloc] initWithFrame:self.view.bounds];
+	scroll.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+	[self.view addSubview:scroll];
+	self.picture.frame = scroll.bounds;
+	self.picture.contentMode = UIViewContentModeScaleAspectFit;
+	self.picture.autoresizingMask = scroll.autoresizingMask;
+	[scroll addSubview:self.picture];
+	scroll.maximumZoomScale = self.maximumZoomScale;
+	scroll.delegate = self;
+
+	UIButton *done = [UIButton buttonWithType:UIButtonTypeClose];
+	[done addTarget:self action:@selector(close:) forControlEvents:UIControlEventTouchUpInside];
+	done.translatesAutoresizingMaskIntoConstraints = NO;
+	[self.view addSubview:done];
+	[NSLayoutConstraint activateConstraints:@[
+		[done.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:kImageViewerInset.top],
+		[done.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-kImageViewerInset.right]
+	]];
+}
+- (void)close:(UIButton *)sender { [self dismissViewControllerAnimated:YES completion:nil]; }
+- (UIView *)viewForZoomingInScrollView:(UIScrollView *)scrollView { return self.picture; }
+@end
+
+static int bridge_zoom_image(lua_State *L) {
+	UIImageView *source = lua_objc_check_object(L, 1, UIImageView.class, "Image");
+	CGFloat limit = luaL_checknumber(L, 2);
+	luaL_argcheck(L, isfinite(limit) && limit >= 1, 2, "maximum zoom must be at least one");
+	UIViewController *presenter = lua_uikit_presenter();
+	if (!source.image || !source.window || ![source isDescendantOfView:presenter.view]) return 0;
+	LuaImageViewer *viewer = [LuaImageViewer new];
+	viewer.picture = [[UIImageView alloc] initWithImage:source.image];
+	viewer.maximumZoomScale = limit;
+	[presenter presentViewController:viewer animated:YES completion:nil];
 	return 0;
 }

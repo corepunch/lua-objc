@@ -39,14 +39,14 @@ def copy_tree(source, workspace, lua_only=False, runtime_only=False, destination
             continue
         # Studio copies AGENTS.md as a manifest-owned project source.
         studio_rulebook = path.name == 'AGENTS.md' and path.is_relative_to(Path('apps/studio/Documents'))
-        if runtime_only and not studio_rulebook and path.suffix in ('.md', '.plist', '.entitlements', '.xcprivacy', '.sh', '.py', '.c', '.m', '.h'):
+        if runtime_only and not studio_rulebook and path.suffix in ('.md', '.plist', '.entitlements', '.xcprivacy', '.xcstrings', '.sh', '.py', '.c', '.m', '.h'):
             continue
         target = workspace / destination / relative if destination else workspace / path
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(path, target)
 
 
-def copy_localizations(app, bundle):
+def copy_localizations(app, bundle, sdk):
     """The app's <language>.lproj folders (InfoPlist.strings: the permission
     prompts and the name under the icon) go to the bundle root, where iOS reads
     them; they are not Workspace files. A language the app dropped is removed."""
@@ -55,6 +55,9 @@ def copy_localizations(app, bundle):
     for folder in sorted(Path(app).glob('*.lproj')):
         if folder.is_dir():
             shutil.copytree(folder, bundle / folder.name)
+    for catalog in sorted(Path(app).glob('*.xcstrings')):
+        subprocess.run(['xcrun', '--sdk', sdk, 'xcstringstool', 'compile', str(catalog),
+                        '--output-directory', str(bundle)], check=True)
 
 
 def asset_kits(*roots):
@@ -163,7 +166,7 @@ def main():
     else:
         (bundle / 'PrivacyInfo.xcprivacy').unlink(missing_ok=True)
     (bundle / 'Info.plist').write_bytes(plistlib.dumps(info))
-    copy_localizations(args.app, bundle)
+    copy_localizations(args.app, bundle, args.sdk)
     workspace = bundle / 'Workspace'
     if workspace.exists():
         shutil.rmtree(workspace)

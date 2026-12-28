@@ -1,0 +1,35 @@
+<% if largeText then %>
+<VStack id="highlights" maxWidth="infinity" spacing="0" background="secondarySystemGroupedBackground" cornerRadius="22">
+<% else %>
+<HStack id="highlights" spacing="9" maxWidth="infinity" containerRelativeWidth="1" containerRelativeAspectRatio="<%= #items == 3 and 2.8 or 2.25 %>">
+<% end %>
+	<% for _, item in ipairs(items) do %>
+	<% if largeText then %>
+	<Button id="<%= item.action %>" action="<%= item.action %>" style="plain" maxWidth="infinity" accessibilityLabel="<%= item.label %>">
+		<HStack alignment="center" maxWidth="infinity" spacing="14" padding="14">
+			<PhotoThumbnail asset="<%= item.id %>" width="54" height="54" cornerRadius="12" clipsToBounds="true" />
+			<Label textStyle="headline" text="<%= item.size %>" lines="0" maxWidth="infinity" />
+			<SystemImage name="chevron.right" color="secondary" width="12" />
+		</HStack>
+	</Button>
+	<% else %>
+	<Button id="<%= item.action %>" action="<%= item.action %>" style="plain" minWidth="0" flexGrow="1" flexBasis="0"
+		maxHeight="infinity" accessibilityLabel="<%= item.label %>">
+		<ZStack maxWidth="infinity" maxHeight="infinity" cornerRadius="18" clipsToBounds="true" background="secondarySystemGroupedBackground">
+			<PhotoThumbnail asset="<%= item.id %>" side="480" maxWidth="infinity" maxHeight="infinity" />
+			<LinearGradient colors="#00000000,#00000010,#000000CA" locations="0,0.42,1" />
+			<VStack spacing="4" padding="11" alignment="leading" maxWidth="infinity" maxHeight="infinity">
+				<% if item.badge then %>
+				<HStack alignment="center" spacing="4" paddingHorizontal="6" paddingVertical="4" background="#00000088" cornerRadius="8">
+					<SystemImage name="<%= item.video and 'video.fill' or 'livephoto' %>" color="white" size="11" />
+					<Label textStyle="caption" text="<%= item.badge %>" weight="semibold" size="12" color="white" lines="1" />
+				</HStack>
+				<% end %>
+				<Spacer />
+				<Label textStyle="headline" text="<%= item.size %>" size="17" weight="bold" color="white" lines="1" minimumScaleFactor="0.62" maxWidth="infinity" />
+			</VStack>
+		</ZStack>
+	</Button>
+	<% end %>
+	<% end %>
+<% if largeText then %></VStack><% else %></HStack><% end %>

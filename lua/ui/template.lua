@@ -2,7 +2,7 @@
 -- later updates reconcile the new description with the mounted views (see
 -- xml.reconcile): unchanged nodes keep their native views, changed
 -- attributes apply in place, and only nodes whose structure changed are
--- rebuilt. Updates apply at once; nothing animates.
+-- rebuilt. Updates apply at once, without implicit animations.
 local xml = require("ui.xml")
 local Template = {}; Template.__index = Template
 local function copy(value)

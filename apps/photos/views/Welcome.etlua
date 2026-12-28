@@ -1,0 +1,19 @@
+<VStack maxWidth="infinity" alignment="center" spacing="20">
+	<Image asset="LaunchMark" maxWidth="infinity" height="112" />
+	<Label textStyle="largeTitle" isHeader="true" text="<%= t(request and 'Save space on your iPhone' or 'Photo Access Needed') %>"
+		lines="0" weight="bold" size="34" alignment="center" maxWidth="infinity" />
+	<Label textStyle="body" text="<%= t(request and 'Find large photos and videos, compare quality, then decide what to keep.' or 'Allow Diskmap to access your library in iPhone Settings.') %>"
+		color="secondary" lines="0" maxWidth="infinity" alignment="center" />
+	<VStack maxWidth="infinity" alignment="leading" padding="20" spacing="22" cornerRadius="22" background="secondarySystemGroupedBackground">
+		<% for _, row in ipairs({{'arrow.left.and.right.square','Before-and-after comparison'}, {'lock.shield','Processed on your iPhone'}, {'checkmark.circle','Originals stay until you delete them'}}) do %>
+		<HStack alignment="center" spacing="12" maxWidth="infinity">
+			<SystemImage name="<%= row[1] %>" width="28" height="23" color="accent" />
+			<Label textStyle="body" text="<%= t(row[2]) %>" lines="0" maxWidth="infinity" />
+		</HStack>
+		<% end %>
+	</VStack>
+	<Button id="request" action="request" cornerRadius="26" style="borderedProminent" tint="#454FDE" controlSize="large" maxWidth="infinity"
+		minHeight="52" title="<%= t(request and 'Choose Photo Access' or 'Open Settings') %>" />
+	<Label textStyle="footnote" text="<%= t('You can select individual files. Deletion always requires confirmation.') %>"
+		alignment="center" maxWidth="infinity" lines="0" color="secondary" />
+</VStack>

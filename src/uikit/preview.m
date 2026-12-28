@@ -35,7 +35,7 @@
  * player over any screen. */
 @property(nonatomic, strong) UIView *accessory;
 @property(nonatomic, strong) LuaTabAccessoryHost *accessoryHost;
-@property(nonatomic, strong) UITabAccessory *tabAccessory;
+@property(nonatomic, strong) UITabAccessory *tabAccessory API_AVAILABLE(ios(26.0));
 @property(nonatomic, strong) UIVisualEffectView *floatingAccessory;
 - (void)updateTrim;
 @end
@@ -149,10 +149,12 @@
 	[self installAccessory];
 }
 - (void)uninstallAccessory {
-	if ([_content isKindOfClass:UITabBarController.class] && _tabAccessory
-			&& ((UITabBarController *)_content).bottomAccessory == _tabAccessory)
-		((UITabBarController *)_content).bottomAccessory = nil;
-	_tabAccessory = nil;
+	if (@available(iOS 26.0, *)) {
+		if ([_content isKindOfClass:UITabBarController.class] && _tabAccessory
+				&& ((UITabBarController *)_content).bottomAccessory == _tabAccessory)
+			((UITabBarController *)_content).bottomAccessory = nil;
+		_tabAccessory = nil;
+	}
 	if (_floatingAccessory) {
 		_content.additionalSafeAreaInsets = UIEdgeInsetsZero;
 		[_floatingAccessory removeFromSuperview];
@@ -162,15 +164,23 @@
 }
 - (void)installAccessory {
 	if (!_accessoryHost || !_content) return;
-	if ([_content isKindOfClass:UITabBarController.class]) {
-		_tabAccessory = [[UITabAccessory alloc] initWithContentView:_accessoryHost];
-		((UITabBarController *)_content).bottomAccessory = _tabAccessory;
-		return;
+	UIVisualEffectView *glass;
+	if (@available(iOS 26.0, *)) {
+		if ([_content isKindOfClass:UITabBarController.class]) {
+			_tabAccessory = [[UITabAccessory alloc] initWithContentView:_accessoryHost];
+			((UITabBarController *)_content).bottomAccessory = _tabAccessory;
+			return;
+		}
+		UIGlassEffect *effect = [UIGlassEffect effectWithStyle:UIGlassEffectStyleRegular];
+		effect.interactive = YES;
+		glass = [[UIVisualEffectView alloc] initWithEffect:effect];
+		glass.cornerConfiguration = UICornerConfiguration.capsuleConfiguration;
+	} else {
+		glass = [[UIVisualEffectView alloc] initWithEffect:
+			[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemMaterial]];
+		glass.clipsToBounds = YES;
+		glass.layer.cornerCurve = kCACornerCurveContinuous;
 	}
-	UIGlassEffect *effect = [UIGlassEffect effectWithStyle:UIGlassEffectStyleRegular];
-	effect.interactive = YES;
-	UIVisualEffectView *glass = [[UIVisualEffectView alloc] initWithEffect:effect];
-	glass.cornerConfiguration = UICornerConfiguration.capsuleConfiguration;
 	_accessoryHost.frame = glass.contentView.bounds;
 	_accessoryHost.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
 	[glass.contentView addSubview:_accessoryHost];
@@ -206,6 +216,8 @@
 				width = MIN(width, CGRectGetWidth(self.bounds) * _landscapeAccessoryWidthFraction);
 			_floatingAccessory.frame = CGRectMake(CGRectGetMidX(self.bounds) - width / 2,
 				bottom - kPreviewAccessoryHeight, width, kPreviewAccessoryHeight);
+			if (_floatingAccessory.clipsToBounds)
+				_floatingAccessory.layer.cornerRadius = CGRectGetHeight(_floatingAccessory.bounds) / 2;
 			[self bringSubviewToFront:_floatingAccessory];
 			/* The content keeps clear of the capsule, as it keeps clear of a tab bar. */
 			_content.additionalSafeAreaInsets = UIEdgeInsetsMake(0, 0, kPreviewAccessoryHeight + margin, 0);

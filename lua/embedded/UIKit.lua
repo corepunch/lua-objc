@@ -348,6 +348,26 @@ function UIKit.navigationPages(nav)
 	return pages
 end
 
+function UIKit.endRefreshing(scroll)
+	bridge._refreshControl(scroll)
+end
+
+function UIKit.updatePageToolbar(controller, items)
+	bridge._pageToolbar(controller, items)
+end
+
+-- UIKit can pop interactively, independently of a Lua action.
+function UIKit.syncNavigation(nav)
+	local stack = navScreenScopes[nav]
+	local depth = #UIKit.navigationPages(nav)
+	while stack and #stack >= depth and #stack > 0 do table.remove(stack):close() end
+end
+
+function UIKit.popToPage(nav, page)
+	bridge._popToPage(nav, page)
+	UIKit.syncNavigation(nav)
+end
+
 function UIKit.popScreen(nav)
 	assert(nav ~= nil, "popScreen requires a navigation stack")
 	local stack = navScreenScopes[nav]
@@ -664,6 +684,25 @@ function UIKit.ZStack(props)
 	return view
 end
 
+--- Repeats one Core Animation effect on a ZStack while it is visible and running.
+--- Translation is in points, rotation in radians. Reduce Motion stops the repeat.
+--- @example <AnimatedLayer property="rotation" fromValue="0" toValue="6.283185" duration="1.35" curve="linear"><SystemImage name="arrow.clockwise" /></AnimatedLayer>
+function UIKit.AnimatedLayer(props)
+	local view = bridge._animatedLayer(props.property, props.fromValue, props.toValue,
+		props.duration, props.curve, props.autoreverses, props.addsParentWidth,
+		props.settleDuration or 0, props.running ~= false, props.contentRotation or 0, props.hidesWhenStopped)
+	applyLayout(view, props)
+	addChildren(view, props)
+	return view
+end
+
+--- Animate a view from a presentation value to its actual layer value once.
+--- Call with a mounted view and a property such as scale, opacity or translationY.
+function UIKit.animateLayer(view, property, options)
+	bridge._animateLayer(view, property, options.fromValue, options.duration,
+		options.delay or 0, options.curve, options.damping or 0)
+end
+
 -- UIScrollViewKeyboardDismissMode for each SwiftUI ScrollDismissesKeyboardMode.
 local KEYBOARD_DISMISS_MODES = { automatic = 0, never = 0, immediately = 1, interactively = 2 }
 
@@ -686,6 +725,7 @@ function UIKit.ScrollView(props)
 	local view = bridge._scrollView(content, props.contentWidth or 0,
 		props.contentHeight or 0, props.horizontal == true, props.vertical ~= false,
 		props.topEdgeEffectStyle)
+	if props.onRefresh then bridge._refreshControl(view, props.onRefresh) end
 	if props.scrollOnKeyboard then view.scrollOnKeyboard = true end
 	-- SwiftUI scrollDismissesKeyboard. `interactively` lets the keyboard
 	-- follow a downward drag as Messages does; `immediately` dismisses it when
@@ -1012,6 +1052,8 @@ end
 --- @prop truncation string optional. Text truncation position: `head`, `middle`, or `tail`.
 --- @prop minimumScaleFactor number optional. Smallest fraction of `size` the text shrinks to when space is short.
 --- @prop weight value optional. Component-specific setting passed to the native control.
+--- @prop textStyle string optional. Dynamic Type style. An explicit size scales with this style.
+--- @prop isHeader boolean optional. Announce a styled label as a VoiceOver heading.
 --- @prop wrapping boolean optional. Component-specific setting passed to the native control.
 --- @platform UIKit uses the UIKit implementation.
 function UIKit.Label(arg)
@@ -1051,6 +1093,7 @@ function UIKit.Label(arg)
 			v.font = bridge._font(props.size, props.weight, props.italic, props.design,
 				props.monospacedDigit == true, props.fontName, props.smallCaps == true)
 		end
+		if props.textStyle then bridge._scaleLabel(v, props.textStyle, props.isHeader, props.size ~= nil) end
 		local lines = props.lineLimit or props.lines
 		if lines then
 			v.numberOfLines = lines
@@ -1135,13 +1178,22 @@ function UIKit.Title(arg)
 	})
 end
 
---- Displays a raster or vector image asset.
----
---- This component is backed by the platform control or container. Prefer its XML tag in an `.etlua` template; keep view-tree construction out of controllers.
---- @prop contentMode string optional. Image scaling mode such as fit or fill.
---- @prop darkPath string optional. The image shown under a dark appearance; the view follows appearance changes.
---- @example <Image />
---- @platform AppKit uses the AppKit implementation. UIKit uses the UIKit implementation.
+--- Displays a PhotoKit asset or a local image or video thumbnail.
+--- @prop onLoad function optional. Called once with the asset ID or file path and a success boolean.
+--- @platform UIKit
+function UIKit.PhotoThumbnail(props)
+	local view = bridge._photoThumbnail(props.asset, props.path, props.large, props.side, props.onLoad)
+	return applyLayout(view, props)
+end
+
+-- A cell factory can return its selection state after the view. A labeled
+-- root is presented to VoiceOver as one button, including that state.
+function UIKit.SectionedGrid(p)
+	local view = bridge._sectionedGrid(p.columns, p.spacing, p.inset, p.paging, p.page, p.balancesRows,
+		p.headerHeight, p.firstHeaderHeight, p.cell, p.header, p.onSelect, p.onLongPress, p.onPage, p.onSettled)
+	return applyLayout(view, p)
+end
+
 function UIKit.Image(arg)
 	local path
 	local props
@@ -1154,6 +1206,10 @@ function UIKit.Image(arg)
 		path = tostring(arg)
 	end
 	local darkPath = props and props.darkPath
+	if props and props.asset then
+		local view = bridge._image(props.asset)
+		return applyLayout(view, props)
+	end
 	if bridge._readFile and path:sub(1, 1) ~= "/" then
 		local body, err = bridge._readFile(path)
 		if err then error(err) end
@@ -1225,6 +1281,20 @@ local UNIT_POINTS = {
 	bottomLeading = { 0, 1 }, bottom = { 0.5, 1 }, bottomTrailing = { 1, 1 },
 }
 
+--- A circular gradient anchored to a unit point, with offsets and radius in points.
+--- @example <RadialGradient colors="systemBlue,clear" center="topTrailing" endRadius="160" />
+--- @platform UIKit.
+function UIKit.RadialGradient(props)
+	local radius = assert(props.endRadius, "expected gradient radius")
+	local anchor = assert(UNIT_POINTS[props.center or "center"], "invalid radial gradient center")
+	local view = bridge._linearGradient()
+	bridge._linearGradientColors(view, assert(props.colors, "expected gradient colors"),
+		anchor[1], anchor[2], props.centerOffsetX or 0, props.centerOffsetY or 0,
+		props.locations, radius)
+	view.fillWidth, view.fillHeight = true, true
+	return applyLayout(view, props)
+end
+
 --- Fills content with a linear gradient, as SwiftUI's LinearGradient.
 ---
 --- With `colors` the gradient runs through those semantic colors, evenly
@@ -1250,7 +1320,7 @@ function UIKit.LinearGradient(props)
 		local stop = UNIT_POINTS[props.endPoint or "bottom"]
 		assert(start, "LinearGradient startPoint is not a unit point: " .. tostring(props.startPoint))
 		assert(stop, "LinearGradient endPoint is not a unit point: " .. tostring(props.endPoint))
-		bridge._linearGradientColors(view, props.colors, start[1], start[2], stop[1], stop[2])
+		bridge._linearGradientColors(view, props.colors, start[1], start[2], stop[1], stop[2], props.locations)
 	end
 	-- Gradients have no intrinsic size and accept both proposed dimensions.
 	view.fillWidth, view.fillHeight = true, true
@@ -1393,11 +1463,11 @@ function UIKit.Button(props)
 	if action then
 		button = bridge._button(title, action, style or "default",
 			props.systemImage or "", props.role or "", font, props.content,
-			props.symbolSize or 0, foreground, props.weight, props.controlSize)
+			props.symbolSize or 0, foreground, props.weight, props.controlSize, props.imagePadding)
 	else
 		button = bridge._button(title, nil, style or "default",
 			props.systemImage or "", props.role or "", font, props.content,
-			props.symbolSize or 0, foreground, props.weight, props.controlSize)
+			props.symbolSize or 0, foreground, props.weight, props.controlSize, props.imagePadding)
 	end
 	if type(props) == "table" and props.truncation then
 		local modes = { head = 3, tail = 4, middle = 5 }
@@ -1509,6 +1579,10 @@ local UNAVAILABLE = { spacing = 8, imageSize = 28, actionsTop = 8 }
 --- @platform AppKit uses the AppKit implementation. UIKit uses the UIKit implementation.
 function UIKit.ContentUnavailable(props)
 	props = props or {}
+	if props.style == "system" then
+		local view = bridge._unavailableView(props.title, props.description, props.systemImage, props.loading)
+		return applyLayout(view, props)
+	end
 	-- SwiftUI's ContentUnavailableView takes the space it is offered and
 	-- centers its message in it. The spacers make the stack flexible along
 	-- its main axis, so it fills the parent's height and centers vertically.
@@ -1720,11 +1794,21 @@ UIKit.Divider = UIKit.Separator
 --- This component is backed by the platform control or container. Prefer its XML tag in an `.etlua` template; keep view-tree construction out of controllers.
 --- @prop value table optional. Current selected, edited, or measured value.
 --- @prop tint color optional. Progress color for determinate progress or activity color for the spinner.
+--- @prop thickness number optional. UIKit draws a rounded stroke of this width for a determinate value.
+--- @prop style string optional. With thickness, use linear or circular.
+--- @prop duration number optional. Seconds to interpolate between stroke values.
 --- @example <ProgressView />
 --- @platform AppKit uses the AppKit implementation. UIKit uses the UIKit implementation.
 function UIKit.ProgressView(props)
 	props = props or {}
 	local view
+	if props.thickness then
+		local circular = props.style == "circular"
+		assert(circular or not props.style or props.style == "linear", "ProgressView style must be linear or circular")
+		view = bridge._strokeProgress(props.value, circular, props.thickness, props.duration or 0)
+		if not circular then view.fillWidth = true end
+		return applyLayout(view, props)
+	end
 	if props.value ~= nil then
 		view = bridge._progressView(props.value)
 	else

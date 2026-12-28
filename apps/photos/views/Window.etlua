@@ -1,0 +1,5 @@
+<Window title="Diskmap" orientation="portrait">
+	<NavigationStack id="navigation" background="systemGroupedBackground" titleDisplayMode="inline">
+		<VStack id="home" spacing="0" maxWidth="infinity" maxHeight="infinity" background="systemGroupedBackground" tint="#454FDE|#99A3FF" />
+	</NavigationStack>
+</Window>
