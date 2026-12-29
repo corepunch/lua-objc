@@ -142,6 +142,10 @@ def main():
     app_info = Path(args.app) / 'Info.plist'
     if app_info.is_file():
         info.update(plistlib.loads(app_info.read_bytes()))
+    if 'BGTaskSchedulerPermittedIdentifiers' in info:
+        info['BGTaskSchedulerPermittedIdentifiers'] = [
+            value.replace('$(PRODUCT_BUNDLE_IDENTIFIER)', args.identifier)
+            for value in info['BGTaskSchedulerPermittedIdentifiers']]
     info.update(CFBundleDisplayName=args.display_name, CFBundleName=args.display_name,
                 CFBundleExecutable='LuaStudio', CFBundleIdentifier=args.identifier,
                 CFBundleSupportedPlatforms=['iPhoneOS' if args.sdk == 'iphoneos' else 'iPhoneSimulator'],

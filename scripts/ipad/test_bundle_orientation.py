@@ -40,7 +40,9 @@ class OrientationTest(unittest.TestCase):
                     os.chdir(directory)
                     Path('apps/test').mkdir(parents=True)
                     Path('apps/test/init.lua').write_text('return {}')
-                    Path('apps/test/Info.plist').write_bytes(plistlib.dumps(STUDIO))
+                    app_info = dict(STUDIO, BGTaskSchedulerPermittedIdentifiers=[
+                        '$(PRODUCT_BUNDLE_IDENTIFIER).livePhotos', 'org.luaobjc.fixed'])
+                    Path('apps/test/Info.plist').write_bytes(plistlib.dumps(app_info))
                     Path('ios/LuaRuntime').mkdir(parents=True)
                     Path('ios/LuaRuntime/Info.plist').write_bytes(plistlib.dumps({
                         'UISupportedInterfaceOrientations': ['UIInterfaceOrientationPortrait']}))
@@ -57,6 +59,8 @@ class OrientationTest(unittest.TestCase):
                     self.assertEqual(info['UISupportedInterfaceOrientations~ipad'], PORTRAIT + ['UIInterfaceOrientationPortraitUpsideDown'] + LANDSCAPE)
                     self.assertEqual(info['UIDeviceFamily'], [1, 2])
                     self.assertEqual(info['CFBundleIdentifier'], 'org.luaobjc.test')
+                    self.assertEqual(info['BGTaskSchedulerPermittedIdentifiers'],
+                                     ['org.luaobjc.test.livePhotos', 'org.luaobjc.fixed'])
                 finally:
                     os.chdir(previous)
 
