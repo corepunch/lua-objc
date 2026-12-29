@@ -1,30 +1,15 @@
 <VStack id="batch" spacing="0" safeAreaPadding="bottom" maxWidth="infinity" maxHeight="infinity" background="systemGroupedBackground">
+  <% if reviewing then %>
+  <SectionedGrid id="copies" columns="1" spacing="1" inset="18" headerHeight="280" estimatedRowHeight="78"
+      cell="cell" header="header" onSelect="open" maxWidth="infinity" maxHeight="infinity" flexGrow="1" flexBasis="0" />
+  <% else %>
   <ScrollView maxWidth="infinity" maxHeight="infinity" flexGrow="1" flexBasis="0">
-    <VStack padding="18" spacing="0" alignment="leading" maxWidth="infinity">
-      <% if card then %>
-      <VStack id="batchProgress" maxWidth="infinity" />
-      <% elseif stats then %>
-      <%- partial("Savings.etlua", {stats=stats,t=t}) %>
-      <Label textStyle="subheadline" text="<%= detail %>" color="secondary" lines="0" paddingTop="12" paddingHorizontal="6" />
-      <% else %>
-      <HStack padding="18" spacing="14" alignment="center" maxWidth="infinity" background="secondarySystemGroupedBackground" cornerRadius="20">
-        <% if choosing and not retry then %>
-        <PhotoThumbnail asset="<%= cover %>" side="200" width="64" height="64" cornerRadius="14" clipsToBounds="true" />
-        <% else %>
-        <SystemImage name="<%= symbol %>" size="25" width="27" height="27" color="accent" />
-        <% end %>
-        <VStack spacing="6" alignment="leading" maxWidth="infinity">
-          <Label isHeader="true" textStyle="title2" text="<%= title %>" size="22" weight="semibold" lines="0" />
-          <Label textStyle="subheadline" text="<%= detail %>" color="secondary" lines="0" />
-        </VStack>
-      </HStack>
-      <% end %>
-      <% if heading then %>
-      <Label textStyle="headline" text="<%= heading %>" size="17" color="secondary" weight="semibold" lines="0" paddingTop="24" paddingBottom="10" paddingHorizontal="6" />
-      <% end %>
-      <% if choosing or #rows > 0 then %>
+    <VStack paddingBottom="18" spacing="0" alignment="leading" maxWidth="infinity">
+      <%- partial("BatchHeader.etlua", {card=card, stats=stats, title=title, detail=detail, symbol=symbol,
+          choosing=choosing, retry=retry, cover=cover, heading=heading, savingProgress=savingProgress, t=t}) %>
+      <VStack paddingHorizontal="18" spacing="0" alignment="leading" maxWidth="infinity">
+      <% if choosing then %>
       <VStack spacing="0" alignment="leading" maxWidth="infinity" background="secondarySystemGroupedBackground" cornerRadius="26" clipsToBounds="true">
-        <% if choosing then %>
         <% for index, mode in ipairs(presets) do %>
         <% if index > 1 then %><Divider /><% end %>
         <Button id="batchQuality<%= index - 1 %>" action="quality<%= index - 1 %>" style="plain"
@@ -39,38 +24,17 @@
           </HStack>
         </Button>
         <% end %>
-        <% else %>
-        <% for index, row in ipairs(rows) do %>
-        <% if index > 1 then %><Divider /><% end %>
-        <% if not card then %>
-        <Button action="<%= row.action %>" style="plain" maxWidth="infinity"
-            accessibilityLabel="<%= row.a11y %> <%= t('Opens a copy') %>">
-        <% end %>
-          <HStack paddingLeading="12" paddingTrailing="20" paddingVertical="12" spacing="11" alignment="center" maxWidth="infinity">
-            <% if card then %>
-            <SystemImage name="<%= row.symbol %>" color="accent" width="32" />
-            <% else %>
-            <PhotoThumbnail asset="<%= row.id %>" side="180" width="54" height="54" cornerRadius="10" clipsToBounds="true" />
-            <% end %>
-            <VStack spacing="4" alignment="leading" maxWidth="infinity">
-              <Label textStyle="headline" text="<%= row.size %>" size="17" weight="semibold" lines="0" />
-              <Label textStyle="caption" text="<%= row.metadata %>" color="secondary" lines="0" />
-            </VStack>
-            <% if row.percent and not card then %><Label textStyle="subheadline" text="<%= row.percent %>" color="#117644|#6BE4A3" /><% end %>
-            <SystemImage name="<%= card and 'checkmark' or 'chevron.right' %>" color="<%= card and 'accent' or 'tertiary' %>" />
-          </HStack>
-        <% if not card then %></Button><% end %>
-        <% end %>
-        <% end %>
       </VStack>
       <% end %>
       <% if footer then %>
       <Label textStyle="footnote" paddingTop="12" text="<%= footer %>" color="secondary" lines="0" paddingHorizontal="6" />
       <% end %>
+      </VStack>
     </VStack>
   </ScrollView>
+  <% end %>
   <%- partial("ActionBar.etlua", {
       t=t, preparing=card, saving=saving, finished=saved or unverified, deleteLabel=saved and label,
-      identifier="batchNext", action="next", label=label, symbol=actionSymbol
+      identifier="batchNext", action=primaryAction, label=label, symbol=actionSymbol
   }) %>
 </VStack>

@@ -1188,9 +1188,11 @@ end
 
 -- A cell factory can return its selection state after the view. A labeled
 -- root is presented to VoiceOver as one button, including that state.
+-- estimatedRowHeight lets a single-column grid fit each row to its content.
 function UIKit.SectionedGrid(p)
 	local view = bridge._sectionedGrid(p.columns, p.spacing, p.inset, p.paging, p.page, p.balancesRows,
-		p.headerHeight, p.firstHeaderHeight, p.cell, p.header, p.onSelect, p.onLongPress, p.onPage, p.onSettled)
+		p.headerHeight, p.firstHeaderHeight, p.cell, p.header, p.onSelect, p.onLongPress, p.onPage, p.onSettled,
+		p.estimatedRowHeight)
 	return applyLayout(view, p)
 end
 

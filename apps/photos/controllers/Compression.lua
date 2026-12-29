@@ -1,3 +1,4 @@
+local xml = require("ui.xml")
 local delete = require("apps.photos.controllers.Deletion")
 local Model = require("apps.photos.models.Compression")
 local Compression = {}
@@ -27,7 +28,10 @@ local function cancelPreparation(app, state)
     local request = state.request
     state.request = nil
     if request and request.cancel then request.cancel() end
-    for _, copy in ipairs(state.copies) do app.photos.discard(copy.path) end
+    if state.journal and not state.saved and not state.unverified then return end
+    for _, copy in ipairs(state.copies) do
+        if copy.path then app.photos.discard(copy.path) end
+    end
     state.copies = {}
 end
 
@@ -42,22 +46,34 @@ local verificationNote = "Check the copies in Photos. Your originals haven’t b
 
 local function save(app, state, failureTitle, redraw)
     if state.closed or state.saving or state.saved or state.unverified or #state.copies == 0 then return end
-    state.saving = true
+    state.saving, state.saveError = true, nil
     redraw()
-    app.photos.save(state.copies, function(ids, message)
+    local function finish(ids, message)
         state.saving = false
+        if state.journal then
+            app.savingBatch = false
+            if app.refreshPending then app:refresh() end
+        end
         if state.closed then return cancelPreparation(app, state) end
         if Model.savedMatches(state.copies, ids) then
             state.saved = ids
-        elseif ids and #ids > 0 then
+        elseif (state.journal and state.journal.uncertain) or (ids and #ids > 0) then
             -- A write may have succeeded. Neither repeat it nor offer deletion.
             state.unverified = true
             app:alert(app.t(verificationTitle), app.t(verificationNote))
+        elseif state.journal then
+            state.saveError = message or app.t("Couldn’t save the copy to your library.")
         else
             app:alert(app.t(failureTitle), message or app.t("Couldn’t save the copy to your library."))
         end
         redraw()
-    end)
+    end
+    if state.journal then
+        app.savingBatch = true
+        state.journal:save(state.copies, redraw, finish)
+    else
+        app.photos.save(state.copies, finish)
+    end
 end
 
 local function previewCopy(photo, copy)
@@ -154,7 +170,7 @@ function Compression.detail(app, item, previewOnly)
             return
         end
         state.result = nil
-        card = Model.progress(app, item, state.preset, 1, 1, 0)
+        card = Model.progress(app, item, state.preset, 1, 1)
         redraw()
         screen:scrollTo("detailScroll", "compressionCard")
         prepare(app, state, item, state.preset, function(event)
@@ -193,7 +209,17 @@ function Compression.detail(app, item, previewOnly)
     return screen
 end
 
-function Compression.batch(app, items)
+function Compression.resume(app)
+    local journal, err = app:liveBatch()
+    if not journal then return app:alert(app.t("Couldn’t save progress"), err) end
+    local ok, items, copies = pcall(journal.read, journal)
+    if not ok or journal.missing then
+        return app:alert(app.t("File No Longer Available"), app.t("Check the copies in Photos. Your originals haven’t been deleted."))
+    end
+    return Compression.batch(app, items, journal, copies)
+end
+
+function Compression.batch(app, items, journal, restored)
     if #items == 0 then return end
     local t, photo = app.t, app.photos
     local converting, known, size = Model.selection(items)
@@ -203,22 +229,58 @@ function Compression.batch(app, items)
         if (item.video and "video" or "photo") ~= media then media = "detail" end
         if not converting and (item.live or not item.bytes) then skippedInAdvance = skippedInAdvance + 1 end
     end
-    local state = { copies = {}, rows = {}, preset = converting and 0 or 1, skipped = 0, low = 0, savings = 0 }
+    if converting and not journal then
+        local err
+        journal, err = app:liveBatch()
+        if not journal then return app:alert(t("Couldn’t save progress"), err) end
+        if journal:exists() then
+            return app:alert(t("Resume Live Photo Conversion"), t("Finish or discard the current conversion before starting another."))
+        end
+        local ok, message = journal:start(items)
+        if not ok then return app:alert(t("Couldn’t save progress"), message) end
+        app.pendingConversion = true
+    end
+    local state = {copies = restored or {}, journal = journal, preset = converting and 0 or 1, skipped = 0, low = 0}
+    if journal then
+        state.skipped = journal.processed - #state.copies
+        state.unverified = journal.uncertain
+        if #journal.committed > 0 and #journal.committed == #state.copies then
+            if Model.savedMatches(state.copies, journal.committed) then state.saved = journal.committed
+            else state.unverified = true end
+        end
+    end
     local screen = app:push(t(converting and "Convert Live Photos" or "Compress selected"), "Batch",
-        function() cleanup(app, state) end)
+        function()
+            if journal and (state.saved or state.unverified) then
+                journal:clear()
+                app.pendingConversion = journal:exists()
+            end
+            cleanup(app, state)
+        end)
     local actions, card = {}, nil
     local progress
     local unavailableCopies = "Some copies are no longer available. Originals will remain in your library."
     local function verified()
         return Model.savedMatches(state.copies, state.saved) and photo.available(state.saved, converting)
     end
+    -- The savings summary and the first tap must use the same readiness check.
+    local function primaryAction()
+        if state.closed or card or state.saving or state.saved or state.unverified then return end
+        return #state.copies > 0 and "save" or "prepare"
+    end
     local function redraw()
         if state.closed then return end
-        local choosing = not converting and not card and #state.copies == 0
-        local summary, detail, symbol, label, actionSymbol
-        local stats = not card and Model.comparison(app, state.copies) or nil
-        local finished = state.saved or state.unverified
-        if state.unverified then
+        if card and progress and not progress:isDisposed() then return progress:update({card = card}) end
+        local action = primaryAction()
+        local written = journal and #journal.committed or 0
+        local savingProgress = journal and state.saving and written / #state.copies or nil
+        local choosing = not converting and action == "prepare"
+        local summary, detail, symbol, label, actionSymbol, stats
+        if state.saving then
+            summary = journal and t("Saved %1$@ of %2$@", written, #state.copies) or t("Files — %1$@", #state.copies)
+            symbol = "square.and.arrow.down"
+            detail = t("Originals stay until you delete them")
+        elseif state.unverified then
             summary, detail, symbol = t(verificationTitle), t(verificationNote), "exclamationmark.triangle"
         elseif state.saved then
             summary, symbol = t("Copies Saved"), "checkmark.circle.fill"
@@ -228,13 +290,18 @@ function Compression.batch(app, items)
             else
                 detail = t(unavailableCopies)
             end
-        elseif not card and #state.copies > 0 then
-            summary = stats and t("You can free up %1$@", stats.savings) or t("Still Photos")
+        elseif action == "save" then
+            stats = Model.comparison(app, state.copies)
+            summary = t("Still Photos")
             local skipped = state.skipped > 0 and " " .. t("· Skipped — %1$@", state.skipped) or ""
             detail = t("Copies ready — %1$@%2$@\nReview quality before saving. To save space, delete the originals.", #state.copies, skipped)
             symbol = "checkmark.circle.fill"
-            label, actionSymbol = t("Save Copies (%1$@)", #state.copies), "square.and.arrow.down"
-        elseif not card then
+            if written > 0 then
+                detail = t("Saved %1$@ of %2$@", written, #state.copies) .. "\n" .. t("Originals stay until you delete them")
+            end
+            label = t(written > 0 and "Save Remaining (%1$@)" or "Save Copies (%1$@)", #state.copies - written)
+            actionSymbol = "square.and.arrow.down"
+        elseif action == "prepare" then
             symbol, actionSymbol = "photo.on.rectangle.angled", "arrow.down.right.and.arrow.up.left"
             if state.attempted then
                 summary = t(converting and "Couldn’t prepare still photos" or "Couldn’t reduce")
@@ -255,52 +322,65 @@ function Compression.batch(app, items)
             heading = t(converting and "Preparing still photos…" or "Originals stay until you delete them")
         elseif choosing then
             heading = t("Copy Quality")
-        elseif #state.copies > 0 then
+        elseif #state.copies > 0 and not state.saving then
             heading = t("Open a copy to review")
         end
         local footer
-        if converting and not state.saved then
+        if converting and not state.saved and not state.saving then
             footer = t(Model.stillExplanation)
         elseif choosing then
             footer = t("HEIC and HEVC reduce file size with some loss of quality. Edit history and albums aren’t transferred. iCloud requires an internet connection.\n\nWe’ll skip Live Photos, RAW, GIFs, bursts, and files with an unknown size or no space savings.")
         end
-        screen:update({
+        local reviewing = not card and not state.saving and #state.copies > 0
+        local data = {
             actions = actions, t = t, card = card ~= nil, title = summary, detail = detail, symbol = symbol,
-            media = media, cover = items[1].id, retry = state.attempted,
-            choosing = choosing, presets = Model.presets, preset = state.preset, rows = state.rows,
-            heading = heading, footer = footer, label = label, actionSymbol = actionSymbol,
-            saved = state.saved ~= nil, saving = state.saving,
-            unverified = state.unverified,
-            stats = not finished and stats or nil,
-        })
-        -- Fraction changes belong to the card. The list changes only between files.
+            media = media, cover = items[1].id, retry = state.attempted, reviewing = reviewing,
+            choosing = choosing, presets = Model.presets, preset = state.preset, savingProgress = savingProgress,
+            heading = heading, footer = footer, label = label, primaryAction = action, actionSymbol = actionSymbol,
+            saved = state.saved ~= nil, saving = state.saving, unverified = state.unverified, stats = stats,
+            saveError = state.saveError,
+        }
+        actions.header = function()
+            return xml.renderFile("apps/photos/views/BatchHeader.etlua", data, app.ns)
+        end
+        screen:update(data)
         if card then
-            if not progress or progress:isDisposed() then progress = screen:child("batchProgress", "CompressionCard") end
+            progress = screen:child("batchProgress", "CompressionCard")
             progress:update({card = card})
         else
             progress = nil
+            if reviewing then app.ns.reloadGrid(screen.refs.copies, {#state.copies}) end
         end
     end
-    local function appendRow(copy)
-        local index = #state.rows + 1
+    -- Format only visible rows. A large conversion must not create one view
+    -- or load one thumbnail for every original before Save can be tapped.
+    function actions.cell(_, index)
+        local copy = state.copies[index]
         local original, bytes = app.size(copy.item.bytes), app.size(copy.bytes)
         local metadata = Model.details(app, copy.item)
         local percent = Model.percent(copy.item, copy.bytes)
-        local action = "preview" .. index
-        actions[action] = function()
-            if not state.closed and not card then
-                previewCopy(photo, copy)
-            end
-        end
-        state.rows[index] = {
+        return xml.renderFile("apps/photos/views/BatchRow.etlua", {
             id = copy.id, size = original .. " → " .. bytes, metadata = metadata,
             percent = percent > 0 and "−" .. percent .. "%" or nil,
-            a11y = t("%1$@. Original · %2$@. Copy · %3$@.", metadata, original, bytes),
-            action = action, symbol = copy.item.video and "video.fill" or "photo.fill",
-        }
+            a11y = t("%1$@. Original · %2$@. Copy · %3$@.", metadata, original, bytes) .. " " .. t("Opens a copy"),
+        }, app.ns)
+    end
+    function actions.open(_, index)
+        local copy = state.copies[index]
+        if state.closed or card or state.saving or not copy then return end
+        if copy.path then return previewCopy(photo, copy) end
+        local id = journal.committed[index]
+        if id then
+            Compression.detail(app, {id = id, bytes = copy.bytes, width = copy.item.width, height = copy.item.height}, true)
+        end
     end
     local function start()
-        local index, advancing = 0, false
+        if journal and journal.processed == #items then
+            local ok, message = journal:start(items)
+            if not ok then return app:alert(t("Couldn’t save progress"), message) end
+            journal.processed, state.skipped = 0, 0
+        end
+        local index, advancing = journal and journal.processed or 0, false
         local function advance()
             if advancing then return end
             advancing = true
@@ -313,16 +393,22 @@ function Compression.batch(app, items)
                     break
                 end
                 if converting or (item.bytes and not item.live and photo.supports(item.id)) then
-                    card = Model.progress(app, item, state.preset, index, #items, state.savings)
+                    card = Model.progress(app, item, state.preset, index, #items)
                     if state.skipped > 0 then card.skipped = t("Skipped — %1$@", state.skipped) end
                     redraw()
                     prepare(app, state, item, state.preset, function(event)
                         if Model.updateProgress(app, card, event) then progress:update({card = card}) end
                     end, function(copy, _, low)
+                        if journal then
+                            local ok, message = journal:record(copy)
+                            if not ok then
+                                if copy then photo.discard(copy.path) end
+                                screen:close()
+                                return app:alert(t("Couldn’t save progress"), message)
+                            end
+                        end
                         if copy then
-                            state.copies[#state.copies + 1] = copy
-                            appendRow(copy)
-                            state.savings = state.savings + (item.bytes or copy.bytes) - copy.bytes
+                            table.insert(state.copies, copy)
                         else
                             state.skipped = state.skipped + 1
                             if low then state.low = state.low + 1 end
@@ -336,7 +422,7 @@ function Compression.batch(app, items)
             advancing = false
         end
         state.cancelled = false
-        state.skipped, state.low, state.savings, state.rows = 0, 0, 0, {}
+        if not journal then state.skipped, state.low = 0, 0 end
         advance()
     end
     function actions.done()
@@ -347,7 +433,7 @@ function Compression.batch(app, items)
         if converting then return screen:close() end
         state.cancelled = true
         cancelPreparation(app, state)
-        state.rows, state.skipped, state.low, state.savings = {}, 0, 0, 0
+        state.skipped, state.low = 0, 0
         card, state.attempted = nil, nil
         redraw()
     end
@@ -371,11 +457,16 @@ function Compression.batch(app, items)
         for index, copy in ipairs(state.copies) do originals[index] = copy.item end
         delete(app, screen, state, originals, review, screen.closeToRoot)
     end
-    function actions.next()
-        if state.closed or card or state.saving or state.saved or state.unverified then return end
-        if #state.copies == 0 then start() else save(app, state, "Couldn’t save", redraw) end
+    function actions.prepare()
+        if primaryAction() == "prepare" then start() end
     end
-    if converting then start() else redraw() end
+    function actions.save()
+        if primaryAction() == "save" then save(app, state, "Couldn’t save", redraw) end
+    end
+    if journal and journal.processed < #items then start() else
+        state.attempted = journal ~= nil
+        redraw()
+    end
     return screen
 end
 

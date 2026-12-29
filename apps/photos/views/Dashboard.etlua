@@ -4,6 +4,14 @@
 	<% if welcome then %>
 		<%- partial("Welcome.etlua", {t=t, request=request}) %>
 	<% else %>
+		<% if pendingConversion then %>
+		<VStack spacing="4" maxWidth="infinity">
+			<Button action="resume" style="borderedProminent" controlSize="large" systemImage="livephoto"
+				title="<%= t('Resume Live Photo Conversion') %>" maxWidth="infinity" minHeight="50" />
+			<Button action="discard" style="plain" role="destructive" title="<%= t('Discard Prepared Copies') %>"
+				maxWidth="infinity" minHeight="44" />
+		</VStack>
+		<% end %>
 		<%- partial("Storage.etlua", {card=card, t=t, largeText=largeText, hasFiles=hasFiles}) %>
 		<% if limited then %>
 		<Button action="manage" style="bordered" cornerRadius="24" imagePadding="9" systemImage="photo.badge.plus"

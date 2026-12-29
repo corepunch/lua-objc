@@ -1430,7 +1430,7 @@ local TAG_SCHEMA = {
     SectionedGrid = {
         constructor = "SectionedGrid",
         props = { columns = "num", inset = "num", paging = "bool", page = "num", balancesRows = "bool",
-            headerHeight = "num", firstHeaderHeight = "num" },
+            headerHeight = "num", firstHeaderHeight = "num", estimatedRowHeight = "num" },
         transform = function(props, attrs)
             bindActions(props, attrs, { "cell", "header", "onSelect", "onLongPress", "onPage", "onSettled" })
         end,

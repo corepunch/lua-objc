@@ -6,13 +6,20 @@ import UIKit
 private final class PreviewFile {
     let url: URL
     let asset: PHAsset?
+    let id: String
+    let stillBytes: Int?
+    var discardOnRelease = true
 
-    init(_ url: URL, asset: PHAsset? = nil) {
+    init(_ url: URL, id: String, asset: PHAsset?, stillBytes: Int?) {
         self.url = url
+        self.id = id
         self.asset = asset
+        self.stillBytes = stillBytes
     }
 
-    deinit { try? FileManager.default.removeItem(at: url) }
+    deinit {
+        if discardOnRelease { try? FileManager.default.removeItem(at: url) }
+    }
 }
 
 private final class PhotoPreview: QLPreviewController, QLPreviewControllerDataSource {
@@ -193,6 +200,28 @@ public final class PhotosCore: NSObject {
         return Optimizer.supports(asset)
     }
 
+    @objc public func liveDirectory() throws -> String {
+        try Optimizer.liveDirectory().path
+    }
+
+    @objc public func restoreStill(_ filename: String, id: String, bytes: Int) -> String? {
+        let name = filename as NSString
+        guard !id.isEmpty, name.lastPathComponent == filename,
+              UUID(uuidString: name.deletingPathExtension) != nil,
+              !name.pathExtension.isEmpty,
+              name.pathExtension.utf8.allSatisfy({ (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) }),
+              let directory = try? Optimizer.liveDirectory(create: false) else { return nil }
+        let url = directory.appendingPathComponent(filename, isDirectory: false)
+        guard (try? Optimizer.checkStill(url, bytes: bytes)) != nil else { return nil }
+        if let file = prepared[url.path] {
+            return file.id == id && file.stillBytes == bytes ? url.path : nil
+        }
+        let file = PreviewFile(url, id: id, asset: nil, stillBytes: bytes)
+        file.discardOnRelease = false
+        prepared[url.path] = file
+        return url.path
+    }
+
     @objc public func prepare(_ id: String, bytes: NSNumber?, preset: Int,
                        expected: [String: Any]?, callback: @escaping Event) -> () -> Void {
         var encoding = false
@@ -224,12 +253,21 @@ public final class PhotosCore: NSObject {
                     url = try await Optimizer.prepare(asset, originalBytes: bytes?.intValue,
                                                       preset: CompressionPreset.all[preset - 1], report: report)
                 }
-                let file = PreviewFile(url, asset: asset)
-                guard let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > 0 else {
-                    throw Optimizer.Failure.unknownSize
+                let size: Int
+                do {
+                    guard let bytes = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize, bytes > 0 else {
+                        throw Optimizer.Failure.unknownSize
+                    }
+                    size = bytes
+                } catch {
+                    try? FileManager.default.removeItem(at: url)
+                    throw error
                 }
+                // Live batches already carry the source snapshot in their journal.
+                let file = PreviewFile(url, id: id, asset: preset == 0 ? nil : asset, stillBytes: preset == 0 ? size : nil)
                 await MainActor.run { [weak self] in
                     guard let self, !Task.isCancelled else { return }
+                    file.discardOnRelease = preset != 0
                     self.prepared[url.path] = file
                     callback(["stage": "done", "progress": 1, "path": url.path, "bytes": size])
                 }
@@ -250,18 +288,35 @@ public final class PhotosCore: NSObject {
         let task = Task.detached {
             do {
                 try Task.checkCancellation()
+                let originals = entries.compactMap { $0["id"] as? String }
+                let assets = PHAsset.fetchAssets(withLocalIdentifiers: originals, options: nil)
+                guard assets.count == files.count else { throw Optimizer.Failure.sourceUnavailable }
+                var byID = [String: PHAsset](minimumCapacity: assets.count)
+                for i in 0..<assets.count {
+                    let asset = assets.object(at: i)
+                    byID[asset.localIdentifier] = asset
+                }
                 let pairs = try files.map { entry, file in
-                    guard let file, let source = file.asset,
-                          let id = entry["id"] as? String, id == source.localIdentifier,
-                          let asset = Self.asset(id), asset.modificationDate == source.modificationDate,
-                          asset.isFavorite == source.isFavorite,
-                          Self.matches(asset, expected: entry["item"] as? [String: Any]) else {
+                    let expected = entry["item"] as? [String: Any]
+                    guard let file, let id = entry["id"] as? String, id == file.id,
+                          let asset = byID[id], !asset.isHidden, Self.matches(asset, expected: expected) else {
                         throw Optimizer.Failure.sourceUnavailable
+                    }
+                    if let source = file.asset {
+                        guard asset.modificationDate == source.modificationDate,
+                              asset.isFavorite == source.isFavorite else { throw Optimizer.Failure.sourceUnavailable }
+                    } else {
+                        guard expected?["favorite"] is Bool else { throw Optimizer.Failure.sourceUnavailable }
+                    }
+                    if let bytes = file.stillBytes {
+                        guard Optimizer.isLivePhoto(asset) else { throw Optimizer.Failure.sourceUnavailable }
+                        try Optimizer.checkStill(file.url, bytes: bytes)
                     }
                     return (file.url, asset)
                 }
                 let ids = try await Optimizer.saveCopies(pairs)
-                await MainActor.run { callback(ids, nil) }
+                let error = ids == [""] ? Optimizer.Failure.unverifiedSave.localizedDescription : nil
+                await MainActor.run { callback(ids, error) }
             } catch {
                 await MainActor.run { callback(nil, error.localizedDescription) }
             }
@@ -320,7 +375,9 @@ public final class PhotosCore: NSObject {
         return { task.cancel() }
     }
 
-    @objc public func discard(_ path: String) { prepared[path] = nil }
+    @objc public func discard(_ path: String) {
+        prepared.removeValue(forKey: path)?.discardOnRelease = true
+    }
 
     private func presentable(_ presenter: UIViewController) -> Bool {
         presenter.viewIfLoaded?.window != nil && presenter.presentedViewController == nil

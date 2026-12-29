@@ -57,6 +57,8 @@ enum Optimizer {
         case videoEncoding
         case unknownSize
         case save
+        case unverifiedSave
+        case stillStorage
 
         var errorDescription: String? {
             switch self {
@@ -66,6 +68,8 @@ enum Optimizer {
             case .videoEncoding: return String(localized: "Couldn’t create an HEVC copy of the video.")
             case .unknownSize: return String(localized: "Size unknown")
             case .save: return String(localized: "Couldn’t save the copy to your library.")
+            case .unverifiedSave: return String(localized: "Couldn’t verify saved copies")
+            case .stillStorage: return String(localized: "Couldn’t save progress")
             }
         }
     }
@@ -138,14 +142,44 @@ enum Optimizer {
     }
 
     static func prepareStill(_ asset: PHAsset, report: @escaping Report) async throws -> URL {
-        guard asset.mediaType == .image, asset.mediaSubtypes.contains(.photoLive), !asset.isHidden else {
+        guard isLivePhoto(asset), !asset.isHidden else {
             throw Failure.unsupported
         }
         try Task.checkCancellation()
         let (data, orientation) = try await imageData(for: asset, report: report)
         try Task.checkCancellation()
         await report(.encoding)
-        return try writeStill(data, orientation: orientation, in: FileManager.default.temporaryDirectory)
+        return try writeStill(data, orientation: orientation, in: liveDirectory())
+    }
+
+    static func isLivePhoto(_ asset: PHAsset) -> Bool {
+        asset.mediaType == .image && asset.mediaSubtypes.contains(.photoLive)
+    }
+
+    static func liveDirectory(create: Bool = true) throws -> URL {
+        let manager = FileManager.default
+        var url = try manager.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                  appropriateFor: nil, create: create)
+            .appendingPathComponent("LivePhotoStills", isDirectory: true)
+        if create {
+            try manager.createDirectory(at: url, withIntermediateDirectories: true,
+                                        attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+        }
+        let values = try url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey, .isExcludedFromBackupKey])
+        guard values.isDirectory == true, values.isSymbolicLink == false else { throw Failure.stillStorage }
+        if create, values.isExcludedFromBackup != true {
+            var backup = URLResourceValues()
+            backup.isExcludedFromBackup = true
+            try url.setResourceValues(backup)
+        }
+        return url
+    }
+
+    static func checkStill(_ url: URL, bytes: Int) throws {
+        let values = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
+        guard bytes > 0, values.isRegularFile == true, values.isSymbolicLink == false, values.fileSize == bytes else {
+            throw Failure.stillStorage
+        }
     }
 
     // The current still already contains the rendered edits. Copy its encoded bytes
@@ -184,7 +218,7 @@ enum Optimizer {
 
     static func save(_ url: URL, original: PHAsset) async throws -> String {
         let ids = try await saveCopies([(url, original)])
-        guard let id = ids.first else { throw Failure.save }
+        guard let id = ids.first, !id.isEmpty else { throw Failure.save }
         return id
     }
 
@@ -201,7 +235,8 @@ enum Optimizer {
                 if let id = request.placeholderForCreatedAsset?.localIdentifier { identifiers.append(id) }
             }
         }
-        guard identifiers.count == pairs.count else { throw Failure.save }
+        // The transaction has committed even if PhotoKit did not supply all identifiers.
+        guard identifiers.count == pairs.count, !identifiers.contains("") else { return [""] }
         return identifiers
     }
 

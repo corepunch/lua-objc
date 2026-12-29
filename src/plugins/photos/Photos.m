@@ -264,6 +264,23 @@ static int photos_supports(lua_State *L) {
 	return 1;
 }
 
+static int photos_live_directory(lua_State *L) {
+	NSError *error = nil;
+	NSString *path = [photos_state(L).core liveDirectoryAndReturnError:&error];
+	push_value(L, path);
+	if (path) return 1;
+	push_value(L, error.localizedDescription);
+	return 2;
+}
+
+static int photos_restore_still(lua_State *L) {
+	NSString *filename = check_string(L, 1);
+	NSString *assetID = check_string(L, 2);
+	lua_Integer bytes = luaL_checkinteger(L, 3);
+	push_value(L, [photos_state(L).core restoreStill:filename id:assetID bytes:(NSInteger)bytes]);
+	return 1;
+}
+
 static int photos_prepare(lua_State *L) {
 	NSString *assetID = check_string(L, 1);
 	NSNumber *bytes = lua_isnoneornil(L, 2) ? nil : @(luaL_checkinteger(L, 2));
@@ -392,6 +409,7 @@ int luaopen_Photos(lua_State *L) {
 		{"status", photos_status}, {"authorize", photos_authorize}, {"manage", photos_manage},
 		{"observe", photos_observe}, {"scan", photos_scan}, {"similar", photos_similar},
 		{"supports", photos_supports}, {"prepare", photos_prepare}, {"save", photos_save},
+		{"liveDirectory", photos_live_directory}, {"restoreStill", photos_restore_still},
 		{"available", photos_available}, {"delete", photos_delete}, {"discard", photos_discard},
 		{"preview", photos_preview}, {"play", photos_play}, {"playCopy", photos_play_copy},
 		{NULL, NULL}

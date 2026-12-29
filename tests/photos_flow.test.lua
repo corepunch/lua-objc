@@ -38,6 +38,7 @@ local photos = {
 	delete = function(ids, cb) deleted = ids; cb(true) end,
 }
 local app = Controller.new(photos, function(_, value) return tostring(value) end, ns)
+function app:liveBatch() return {exists = function() return false end} end
 local function screen(name, cleanup)
 	local self = {name = name, page = {}}
 	function self:bar(title, items, actions)

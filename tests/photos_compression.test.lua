@@ -3,6 +3,8 @@ local t = require("TestKit")
 local xml = require("ui.xml")
 local Compression = require("apps.photos.controllers.Compression")
 
+local LiveBatch = require("apps.photos.models.LiveBatch")
+local tempFiles = {}
 local function fixture()
     local calls = { prepared = {}, discarded = {}, deleted = {} }
     local app = {
@@ -33,6 +35,19 @@ local function fixture()
         play = function(id) calls.played = id end,
         playCopy = function(path) calls.played = path end,
     }
+    app.photos.liveDirectory = function() return "/unused" end
+    app.photos.restoreStill = function(name) return name end
+    function app:liveBatch()
+        if not calls.path then
+            calls.path = os.tmpname()
+            os.remove(calls.path)
+            table.insert(tempFiles, calls.path)
+        end
+        local journal = LiveBatch.new(self.photos)
+        journal.path = calls.path
+        return journal
+    end
+    app.ns.reloadGrid = function(_, counts) calls.reviewCount = counts[1] end
     function app:push(title, template, close)
         local screen = { title = title, template = template, refs = { originalPhoto = {} } }
         calls.screen = screen
@@ -59,6 +74,10 @@ end
 local function template(screen, expected)
     local description = xml.describeFile("apps/photos/views/" .. screen.template .. ".etlua", screen.data)
     xml.validateActions(description)
+    if screen.data.reviewing then
+        local header = xml.describeFile("apps/photos/views/BatchHeader.etlua", screen.data)
+        description.source = description.source .. header.source
+    end
     t.expect(description.source:find(expected, 1, true) ~= nil, expected)
     return description.source
 end
@@ -115,6 +134,8 @@ template(screen, 'path="smaller"')
 t.expect(screen.data.copyReady and screen.data.originalReady, "switching versions keeps both posters mounted")
 t.assertEqual(screen.data.attributes, "4K  ·  1:03  ·  ♥", "original preview restores metadata")
 screen.data.actions.save()
+local savingCopy = template(screen, 'text="Saving to Photos…"')
+t.expect(not savingCopy:find('id="saveCopy"', 1, true), "saving replaces the single-copy action")
 calls.save.finish(nil, "full")
 t.assertEqual(calls.alert[1], "Copy Not Saved", "save failures use the original alert")
 screen.data.actions.save()
@@ -148,7 +169,7 @@ local raw = { id = "raw", bytes = 700 }
 local batch = Compression.batch(app, { raw, photo, video })
 template(batch, 'id="batchQuality0"')
 batch.data.actions.quality1()
-batch.data.actions.next()
+batch.data.actions.prepare()
 t.expect(#calls.prepared == 1 and calls.prepared[1].id == "photo", "batch skips unsupported files and prepares serially")
 calls.prepared[1].emit({ stage = "done", bytes = 250, path = "photo-copy" })
 t.assertEqual(calls.prepared[2].id, "video", "next batch file starts after completion")
@@ -157,33 +178,33 @@ calls.prepared[2].emit({ stage = "encoding", progress = 0.32 })
 t.assertEqual(batch.progress.data.card.value, "32%")
 t.assertEqual(batch.progress.data.card.skipped, "Skipped — 1")
 t.assertEqual(batch.data, before, "progress updates leave the list mounted")
-t.assertEqual(batch.progress.data.card.batch, "Processed 2 of 3  ·  −250 B", "batch reports processed count and savings")
-t.assertEqual(batch.data.rows[1].size, "500 B → 250 B", "completed copies appear while the next file prepares")
-template(batch, 'name="checkmark"')
-batch.data.actions.preview1()
+t.assertEqual(batch.progress.data.card.batch, "Processed 2 of 3", "progress shows the count without partial savings")
+t.expect(not batch.data.reviewing and not calls.reviewCount, "preparation never mounts the full list")
+batch.data.actions.open(1, 1)
 t.assertEqual(calls.preview, nil, "prepared rows stay non-interactive until the batch finishes")
 calls.prepared[2].emit({ stage = "error", code = "insufficientSavings" })
 template(batch, "Copies ready — 1 · Skipped — 2")
-batch.data.actions.preview1()
+t.assertEqual(calls.reviewCount, 1, "the native review list gets only completed copies")
+batch.data.actions.open(1, 1)
 t.assertEqual(calls.preview, "photo-copy", "prepared batch row opens the copy")
-batch.data.actions.next()
+batch.data.actions.save()
 calls.save.finish({ "photo" })
 t.expect(batch.data.unverified and not batch.data.label, "a returned original ID is unverified")
 
 local savedRequest = calls.save
-batch.data.actions.next()
+batch.data.actions.save()
 t.assertEqual(calls.save, savedRequest, "an ambiguous save cannot be repeated")
 t.expect(not batch.data.saved and not batch.data.label)
 template(batch, "Couldn’t verify saved copies")
 
 local verifiedBatch = Compression.batch(app, { photo })
 template(verifiedBatch, "Up to 2560 px")
-verifiedBatch.data.actions.next()
+verifiedBatch.data.actions.prepare()
 calls.prepared[3].emit({ stage = "done", bytes = 250, path = "another-copy" })
-verifiedBatch.data.actions.next()
 t.assertEqual(verifiedBatch.data.stats.original, "500 B", "batch exposes original size")
 t.assertEqual(verifiedBatch.data.stats.copy, "250 B", "batch exposes copy size")
 t.assertEqual(verifiedBatch.data.stats.savings, "250 B", "batch exposes savings")
+verifiedBatch.data.actions.save()
 calls.save.finish({ "new-photo" })
 template(verifiedBatch, 'action="done"')
 template(verifiedBatch, 'action="delete"')
@@ -234,28 +255,131 @@ t.assertEqual(calls.confirm, nil, "unverified save cannot lead to deletion")
 single:close()
 
 local mixed = Compression.batch(app, {photo, video})
-mixed.data.actions.next()
+mixed.data.actions.prepare()
 calls.prepared[3].emit({stage = "done", bytes = 240, path = "one"})
 mixed.data.actions.stop()
-t.expect(calls.prepared[4].cancelled and mixed.data.choosing and #mixed.data.rows == 0)
+t.expect(calls.prepared[4].cancelled and mixed.data.choosing and not mixed.data.reviewing)
 t.assertEqual(calls.discarded[#calls.discarded], "one")
-mixed.data.actions.next()
+mixed.data.actions.prepare()
 calls.prepared[5].emit({stage = "done", bytes = 240, path = "photo-copy"})
 calls.prepared[6].emit({stage = "done", bytes = 60, path = "video-copy"})
 t.assertEqual(mixed.data.stats.original, "600 B")
 t.assertEqual(mixed.data.stats.copy, "300 B")
 t.assertEqual(mixed.data.stats.savings, "300 B")
 t.assertEqual(mixed.data.stats.percent, "−50%")
-mixed.data.actions.preview2()
+mixed.data.actions.open(1, 2)
 t.assertEqual(calls.played, "video-copy")
 mixed:close()
 local still = Compression.batch(app, {live})
 still.data.actions.stop()
 t.expect(still.closed and calls.prepared[7].cancelled)
+
+-- Exercise the button that the rendered batch actually binds, including UIKit's
+-- enabled state. Only the native constructors are stand-ins.
+local buttons = {}
+package.loaded.UIKitNative = {
+	_idiom = function() return "phone" end,
+	_systemColor = function(color) return color end,
+	_button = function(title, action, style)
+		local button = {enabled = true, action = action, style = style}
+		buttons[title] = button
+		return button
+	end,
+}
+local ui = assert(loadfile("lua/embedded/UIKit.lua"))()
+local platform = setmetatable({platform = "UIKit", Button = ui.Button}, {
+	__index = function() return function(props) return props end end,
+})
+local app, calls = fixture()
+app.size = function(bytes) return ("%g GB"):format(bytes / 1e9) end
+local stills = Compression.batch(app, {
+	{id = "first", live = true, bytes = 10000000200},
+	{id = "second", live = true, bytes = 7000000300},
+	{id = "cloud", live = true, bytes = 1000},
+})
+calls.prepared[1].emit({stage = "done", bytes = 200, path = "first-still"})
+calls.prepared[2].emit({stage = "done", bytes = 300, path = "second-still"})
+calls.prepared[3].emit({stage = "loading", progress = 1})
+local preparingStills = template(stills, 'action="stop"')
+t.expect(not preparingStills:find("You can free up", 1, true) and not preparingStills:find('action="save"', 1, true))
+local progress = template(stills.progress, "Processed 2 of 3")
+t.expect(not progress:find("17 GB", 1, true), "even a completed iCloud download is not a ready batch")
+stills.data.actions.save()
+t.expect(not calls.save, "an unfinished batch cannot save a subset")
+calls.prepared[3].emit({stage = "error"})
+local function expectReady()
+	template(stills, "You can free up 17 GB")
+	buttons = {}
+	xml.renderFile("apps/photos/views/Batch.etlua", stills.data, platform)
+	local button = buttons["Save Copies (2)"]
+	t.expect(button and button.enabled and button.style == "borderedProminent" and button.action,
+		"the first render with savings has a prominent, enabled Save button")
+	return button.action
+end
+local tapSave = expectReady()
+tapSave()
+t.expect(calls.save and #calls.save.copies == 2, "the first tap saves both prepared copies immediately")
+local saving = template(stills, 'text="Saving to Photos…"')
+t.expect(saving:find('indeterminate="true"', 1, true) and saving:find("Saved 0 of 2", 1, true))
+t.expect(not saving:find('action="save"', 1, true) and not saving:find('action="delete"', 1, true),
+	"the pending transaction offers neither a second save nor deletion")
+t.expect(not saving:find("You can free up", 1, true) and not saving:find("Review quality before saving", 1, true),
+	"saving replaces the ready state")
+local pendingSave = calls.save
+tapSave()
+t.assertEqual(calls.save, pendingSave, "repeated taps do not start a second transaction")
+pendingSave.finish(nil, "full")
+expectReady()()
+calls.save.finish({"saved-first", "saved-second"})
+local complete = template(stills, "Copies Saved")
+t.expect(complete:find("Delete Originals (2)", 1, true) and not complete:find("Saving to Photos…", 1, true))
+stills:close()
+
+local restartApp, replay = fixture()
+local liveItems = {}
+for i = 1, 103 do
+	liveItems[i] = {id = "live" .. i, live = true, favorite = false, modified = i, bytes = 500}
+end
+local task = Compression.batch(restartApp, liveItems)
+for i = 1, 12 do replay.prepared[i].emit({stage = "done", bytes = 200, path = "still" .. i}) end
+task:close()
+t.expect(replay.prepared[13].cancelled and #replay.discarded == 0, "back retains prepared stills")
+task = Compression.resume(restartApp)
+t.assertEqual(replay.prepared[14].id, "live13", "resume starts at the first unprocessed file")
+for i = 13, 103 do replay.prepared[i + 1].emit({stage = "done", bytes = 200, path = "still" .. i}) end
+template(task, "Save Copies (103)")
+task.data.actions.save()
+local function successfulPart(first, last)
+	local ids = {}
+	t.assertEqual(replay.save.copies[1].id, "live" .. first)
+	for i = first, last do table.insert(ids, "saved" .. i) end
+	replay.save.finish(ids)
+end
+successfulPart(1, 50)
+template(task, "Saved 50 of 103")
+replay.save.finish(nil, "full")
+template(task, "Save Remaining (53)")
+t.expect(template(task, "Couldn’t save"):find('text="full"', 1, true) and not replay.alert,
+	"the error remains beside the active retry action without dimming the screen")
+t.expect(not task.data.saved and not task.data.saving and #replay.discarded == 50)
+task.data.actions.delete()
+t.expect(not replay.confirm, "partial saves cannot delete any originals")
+task:close()
+task = Compression.resume(restartApp)
+template(task, "Save Remaining (53)")
+t.assertEqual(#replay.prepared, 104, "relaunch after a failed save never prepares the stills again")
+task.data.actions.save()
+successfulPart(51, 100)
+successfulPart(101, 103)
+template(task, "Delete Originals (103)")
+task:close()
+t.expect(not restartApp.pendingConversion and not restartApp:liveBatch():exists())
+
 local model = require("apps.photos.models.Compression")
 t.expect(not model.savedMatches({{id = "original"}}, {""}), "empty identifiers cannot verify a save")
 t.expect(not model.savedMatches({{id = "a"}, {id = "b"}}, {"copy", "copy"}), "copies must have distinct identifiers")
 t.expect(not model.comparison(app, {{item = live, bytes = 40}}), "no estimates for unmeasured originals")
 t.expect(not model.comparison(app, {{item = photo, bytes = 550}}), "larger copies never show savings")
 
+for _, path in ipairs(tempFiles) do os.remove(path) end
 os.exit(t.summary() and 0 or 1)

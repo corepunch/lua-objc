@@ -1,0 +1,10 @@
+<HStack paddingHorizontal="14" paddingVertical="12" spacing="11" alignment="center" maxWidth="infinity"
+    background="secondarySystemGroupedBackground" accessibilityLabel="<%= a11y %>">
+  <PhotoThumbnail asset="<%= id %>" side="180" width="54" height="54" cornerRadius="10" clipsToBounds="true" />
+  <VStack spacing="4" alignment="leading" maxWidth="infinity">
+    <Label textStyle="headline" text="<%= size %>" size="17" weight="semibold" lines="0" />
+    <Label textStyle="caption" text="<%= metadata %>" color="secondary" lines="0" />
+  </VStack>
+  <% if percent then %><Label textStyle="subheadline" text="<%= percent %>" color="#117644|#6BE4A3" /><% end %>
+  <SystemImage name="chevron.right" color="tertiary" />
+</HStack>
