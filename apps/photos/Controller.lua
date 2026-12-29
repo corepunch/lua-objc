@@ -70,7 +70,7 @@ function Controller:refresh()
 	local allowed = access == "authorized" or access == "limited"
 	if allowed and self.pendingConversion == nil then
 		local journal = self:liveBatch()
-		self.pendingConversion = journal and journal:exists() or false
+		self.pendingConversion = journal and journal:recover() or false
 	end
 	self.opening = allowed
 	Dashboard.draw(self)

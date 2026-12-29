@@ -46,25 +46,34 @@ function LiveBatch:record(copy)
 	return ok, err
 end
 
-function LiveBatch:read()
-	local file = assert(io.open(self.path, "rb"))
+local function contents(file)
 	local data = file:read("a")
 	file:close()
+	return data
+end
+
+-- On launch we only need the staged filenames, not thousands of restored
+-- preview objects. Both paths use the same ordering and commit boundaries.
+local function decode(data, namesOnly)
 	local count, pos = string.unpack("<I4", data)
 	local items, copies = {}, {}
+	local processed, committed, uncertain = 0, {}, false
 	for i = 1, count do
 		local id, bytes, width, height, favorite, modified, at = string.unpack(sourceFormat, data, pos)
 		pos = at
-		items[i] = {id = id, live = true, width = width, height = height, favorite = favorite == 1,
-			bytes = bytes >= 0 and bytes or nil, modified = modified ~= -math.huge and modified or nil}
+		if not namesOnly then
+			items[i] = {id = id, live = true, width = width, height = height, favorite = favorite == 1,
+				bytes = bytes >= 0 and bytes or nil, modified = modified ~= -math.huge and modified or nil}
+		end
 	end
-	while self.processed < count and pos <= #data do
+	while processed < count and pos <= #data do
 		local size, name, at = string.unpack("<I8s2", data, pos)
 		pos = at
-		self.processed = self.processed + 1
+		processed = processed + 1
+		assert((size == 0) == (name == ""))
 		if size > 0 then
-			local item = items[self.processed]
-			table.insert(copies, {item = item, id = item.id, bytes = size, name = name})
+			local item = items[processed]
+			table.insert(copies, namesOnly and name or {item = item, id = item.id, bytes = size, name = name})
 		end
 	end
 	-- A write begun without a recorded outcome could already be in Photos.
@@ -73,20 +82,47 @@ function LiveBatch:read()
 		local tag, n
 		tag, pos = string.unpack("c1", data, pos)
 		if tag == "W" then
-			self.uncertain = true
+			assert(not uncertain)
+			uncertain = true
 		elseif tag == "F" then
-			self.uncertain = false
+			assert(uncertain)
+			uncertain = false
 		else
-			assert(tag == "C" and self.uncertain)
+			assert(tag == "C" and uncertain)
 			n, pos = string.unpack("<I2", data, pos)
+			assert(n > 0 and #committed + n <= #copies)
 			for _ = 1, n do
 				local id
 				id, pos = string.unpack("<s2", data, pos)
-				table.insert(self.committed, id)
+				assert(id ~= "")
+				table.insert(committed, id)
 			end
-			self.uncertain = false
+			uncertain = false
 		end
 	end
+	if namesOnly then
+		return table.move(copies, #committed + 1, #copies, 1, {})
+	end
+	return items, copies, processed, committed, uncertain
+end
+
+-- A process can exit after the commit is durable but before PhotoKit's
+-- callback releases its files. Keep every unconfirmed copy, including a
+-- transaction with no recorded outcome. Never prune on a read/parse error.
+function LiveBatch:recover()
+	local file, _, code = io.open(self.path, "rb")
+	if not file then
+		if code == 2 then self.photos.pruneStills({}) end -- ENOENT
+		return code ~= 2
+	end
+	local ok, keep = pcall(decode, contents(file), true)
+	if ok then self.photos.pruneStills(keep) end
+	return true
+end
+
+function LiveBatch:read()
+	local items, copies
+	items, copies, self.processed, self.committed, self.uncertain = decode(contents(assert(io.open(self.path, "rb"))))
 	for i, copy in ipairs(copies) do
 		if i > #self.committed then
 			copy.path = self.photos.restoreStill(copy.name, copy.id, copy.bytes)
