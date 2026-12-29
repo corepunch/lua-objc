@@ -1,5 +1,6 @@
 local xml = require("ui.xml")
 local Library = require("apps.photos.models.Library")
+local LiveBatch = require("apps.photos.models.LiveBatch")
 local Screen = require("apps.photos.controllers.Screen")
 local Dashboard = require("apps.photos.controllers.Dashboard")
 local Controller = {}
@@ -31,6 +32,7 @@ function Controller.new(photos, format, platform)
 end
 
 function Controller:push(...) return Screen.push(self, ...) end
+function Controller:liveBatch() return LiveBatch.new(self.photos) end
 
 function Controller:popTo(screen)
 	if not screen or screen.closed or self.stack[#self.stack] == screen then return end
@@ -52,6 +54,9 @@ function Controller:deleted(items)
 end
 
 function Controller:refresh()
+	-- PhotoKit notifies the library after each committed group of stills.
+	if self.savingBatch then self.refreshPending = true; return end
+	self.refreshPending = nil
 	local access = self.photos.status()
 	if self.cancelScan then self.cancelScan() end
 	self.cancelScan, self.results, self.cache = nil, nil, nil
@@ -63,6 +68,10 @@ function Controller:refresh()
 	local generation = {}
 	self.generation = generation
 	local allowed = access == "authorized" or access == "limited"
+	if allowed and self.pendingConversion == nil then
+		local journal = self:liveBatch()
+		self.pendingConversion = journal and journal:exists() or false
+	end
 	self.opening = allowed
 	Dashboard.draw(self)
 	if not allowed then return end
@@ -86,6 +95,9 @@ function Controller:createWindow()
 	local window = self.ns.Window(config)
 	self.navigation = refs.navigation
 	self.home = Screen.home(self, refs.home)
+	self.home.resume = function()
+		if self.home.dataPending ~= self.pendingConversion then Dashboard.draw(self) end
+	end
 	self.stack[1] = self.home
 	self.stopObserving = self.photos.observe(function() self:refresh() end)
 	self:refresh()

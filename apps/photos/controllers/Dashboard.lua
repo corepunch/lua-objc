@@ -72,6 +72,21 @@ function Dashboard.draw(app)
 	end
 	actions.manage = app.photos.manage
 	actions.refresh = function() app:refresh() end
+	home.dataPending = app.pendingConversion
+	if app.pendingConversion then
+		actions.resume = function() Compression.resume(app) end
+		actions.discard = function()
+			local label = t("Discard Prepared Copies")
+			app:confirm(label, t("This removes the temporary copies. Your originals and any copies already saved in Photos will stay there."), label, function()
+				local journal, err = app:liveBatch()
+				if not journal then return app:alert(label, err) end
+				local ok, message = journal:discard()
+				if not ok then return app:alert(label, message) end
+				app.pendingConversion = false
+				Dashboard.draw(app)
+			end)
+		end
+	end
 	local highlights = {}
 	for i, item in ipairs(library.highlights) do
 		local action = "highlight" .. i
@@ -118,7 +133,7 @@ function Dashboard.draw(app)
 	local showGroups = #sections > 0 and not previous.categories
 	if completed then app.ns.crossDissolve(previous.storageRail, 0.34) end
 	local refs = home:update({t = t, actions = actions, sections = sections, card = card, limited = app.access == "limited",
-		largeText = app.ns.accessibilityTextSize(), highlights = highlights,
+		largeText = app.ns.accessibilityTextSize(), highlights = highlights, pendingConversion = app.pendingConversion,
 		hasFiles = #library.items > 0, empty = not card.scanning and #library.items == 0})
 	animate(app.ns, refs, card, completed, showQuick, showGroups)
 end

@@ -93,7 +93,7 @@ function Compression.result(app, item, preset, event)
     return { id = item.id, item = item, path = event.path, bytes = event.bytes }
 end
 
-function Compression.progress(app, item, preset, index, count, savings)
+function Compression.progress(app, item, preset, index, count)
     local t = app.t
     local media = t(item.video and "Videos" or "Photos")
     local mode = Compression.presets[preset]
@@ -103,8 +103,7 @@ function Compression.progress(app, item, preset, index, count, savings)
         value = t("Preparing"),
         detail = item.bytes and app.size(item.bytes) .. "  →  " .. mode or mode,
         symbol = item.video and "video.fill" or "photo.fill",
-        batch = count > 1 and (t("Processed %1$@ of %2$@", index - 1, count)
-            .. (savings > 0 and "  ·  −" .. app.size(savings) or "")) or nil,
+        batch = count > 1 and t("Processed %1$@ of %2$@", index - 1, count) or nil,
         total = (index - 1) / count,
         media = media, index = index, count = count, still = preset == 0,
     }

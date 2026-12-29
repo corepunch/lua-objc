@@ -1,0 +1,36 @@
+<VStack paddingHorizontal="18" paddingTop="18" spacing="0" alignment="leading" maxWidth="infinity">
+      <% if saveError then %>
+      <VStack paddingBottom="16" alignment="leading" spacing="4" maxWidth="infinity">
+        <Label textStyle="headline" color="systemRed" text="<%= t('Couldn’t save') %>" lines="0" />
+        <Label textStyle="body" text="<%= saveError %>" lines="0" />
+      </VStack>
+      <% end %>
+      <% if card then %>
+      <VStack id="batchProgress" maxWidth="infinity" />
+      <% elseif stats then %>
+      <%- partial("Savings.etlua", {stats=stats,t=t}) %>
+      <Label textStyle="subheadline" text="<%= detail %>" color="secondary" lines="0" paddingTop="12" paddingHorizontal="6" />
+      <% else %>
+      <HStack padding="18" spacing="14" alignment="center" maxWidth="infinity" background="secondarySystemGroupedBackground" cornerRadius="20">
+        <% if choosing and not retry then %>
+        <PhotoThumbnail asset="<%= cover %>" side="200" width="64" height="64" cornerRadius="14" clipsToBounds="true" />
+        <% else %>
+        <SystemImage name="<%= symbol %>" size="25" width="27" height="27" color="accent" />
+        <% end %>
+        <VStack spacing="6" alignment="leading" maxWidth="infinity">
+          <Label isHeader="true" textStyle="title2" text="<%= title %>" size="22" weight="semibold" lines="0" />
+          <Label textStyle="subheadline" text="<%= detail %>" color="secondary" lines="0" />
+        </VStack>
+      </HStack>
+      <% end %>
+      <% if savingProgress then %>
+      <ProgressView value="<%= savingProgress %>" accessibilityLabel="<%= title %>" thickness="5" height="5"
+          duration="0.22" tint="accent" maxWidth="infinity" paddingTop="16" />
+      <% end %>
+      <% if reviewing and footer then %>
+      <Label textStyle="footnote" paddingTop="12" text="<%= footer %>" color="secondary" lines="0" paddingHorizontal="6" />
+      <% end %>
+      <% if heading then %>
+      <Label textStyle="headline" text="<%= heading %>" size="17" color="secondary" weight="semibold" lines="0" paddingTop="24" paddingBottom="10" paddingHorizontal="6" />
+      <% end %>
+</VStack>

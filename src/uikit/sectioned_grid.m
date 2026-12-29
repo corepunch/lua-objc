@@ -4,6 +4,28 @@ static NSString *const kSectionedGridCell = @"sectionedGridCell";
 static const NSInteger kSectionedGridColumns = 3;
 static const CGFloat kSectionedGridGap = 2;
 
+static UICollectionViewLayoutAttributes *sectioned_grid_fitting_attributes(
+		UIView *view, UICollectionViewLayoutAttributes *attributes) {
+	CGFloat width = attributes.size.width;
+	if (!view || width <= 0) return attributes;
+	CGFloat height = measure_size(view, CGSizeMake(width, CGFLOAT_MAX)).height;
+	if (!isfinite(height) || height <= 0) return attributes;
+	height = ceil(height);
+	if (height == attributes.size.height) return attributes;
+	UICollectionViewLayoutAttributes *fitted = [attributes copy];
+	fitted.size = CGSizeMake(width, height);
+	return fitted;
+}
+
+@interface LuaSectionedGridRow : LuaLazyCollectionCell
+@end
+
+@implementation LuaSectionedGridRow
+- (UICollectionViewLayoutAttributes *)preferredLayoutAttributesFittingAttributes:(UICollectionViewLayoutAttributes *)attributes {
+	return sectioned_grid_fitting_attributes(self.hostedView, attributes);
+}
+@end
+
 @interface LuaSectionedGridHeader : UICollectionReusableView
 @property(nonatomic, strong) UIView *hostedView;
 @end
@@ -16,12 +38,7 @@ static const CGFloat kSectionedGridGap = 2;
 	[self setNeedsLayout];
 }
 - (UICollectionViewLayoutAttributes *)preferredLayoutAttributesFittingAttributes:(UICollectionViewLayoutAttributes *)attributes {
-	if (!_hostedView || attributes.size.width <= 0) return attributes;
-	CGSize size = measure_size(_hostedView, CGSizeMake(attributes.size.width, CGFLOAT_MAX));
-	if (!isfinite(size.height) || size.height <= 0) return attributes;
-	UICollectionViewLayoutAttributes *fitted = [attributes copy];
-	fitted.size = CGSizeMake(attributes.size.width, ceil(size.height));
-	return fitted;
+	return sectioned_grid_fitting_attributes(_hostedView, attributes);
 }
 - (void)layoutSubviews {
 	[super layoutSubviews];
@@ -43,6 +60,7 @@ static const CGFloat kSectionedGridGap = 2;
 @property(nonatomic) CGFloat fadeDistance;
 @property(nonatomic) CGFloat headerHeight;
 @property(nonatomic) CGFloat firstHeaderHeight;
+@property(nonatomic) CGFloat estimatedRowHeight;
 @property(nonatomic, strong) LuaReg *itemFactory;
 @property(nonatomic, strong) LuaReg *headerFactory;
 @property(nonatomic, strong) LuaReg *activate;
@@ -223,7 +241,13 @@ static NSCollectionLayoutSection *sectioned_grid_section(LuaSectionedGrid *grid,
 	CGFloat width = MAX(kLazyMinimumItemWidth, size.width - 2 * grid.horizontalInset);
 	NSInteger remaining = grid.counts[index].integerValue;
 	NSCollectionLayoutGroup *group;
-	if (grid.balancesRows && remaining > 0) {
+	if (grid.estimatedRowHeight > 0) {
+		NSCollectionLayoutSize *rowSize = [NSCollectionLayoutSize
+			sizeWithWidthDimension:[NSCollectionLayoutDimension fractionalWidthDimension:1]
+			heightDimension:[NSCollectionLayoutDimension estimatedDimension:grid.estimatedRowHeight]];
+		group = [NSCollectionLayoutGroup horizontalGroupWithLayoutSize:rowSize
+			subitems:@[[NSCollectionLayoutItem itemWithLayoutSize:rowSize]]];
+	} else if (grid.balancesRows && remaining > 0) {
 		NSMutableArray<NSCollectionLayoutGroup *> *rows = [NSMutableArray new];
 		CGFloat height = 0;
 		while (remaining > 0) {
@@ -242,6 +266,7 @@ static NSCollectionLayoutSection *sectioned_grid_section(LuaSectionedGrid *grid,
 		group = sectioned_grid_row(columns, width, grid.gap);
 	}
 	NSCollectionLayoutSection *section = [NSCollectionLayoutSection sectionWithGroup:group];
+	if (grid.estimatedRowHeight > 0) section.interGroupSpacing = grid.gap;
 	section.contentInsets = NSDirectionalEdgeInsetsMake(0, grid.horizontalInset, grid.balancesRows ? grid.gap : 0, grid.horizontalInset);
 	section.supplementaryContentInsetsReference = UIContentInsetsReferenceNone;
 	CGFloat headerHeight = index == 0 ? grid.firstHeaderHeight : grid.headerHeight;
@@ -262,11 +287,17 @@ static int bridge_sectioned_grid(lua_State *L) {
 	CGFloat inset = luaL_optnumber(L, 3, 0);
 	BOOL paging = lua_toboolean(L, 4);
 	NSInteger startingPage = luaL_optinteger(L, 5, 1);
+	BOOL balancesRows = lua_toboolean(L, 6);
 	CGFloat headerHeight = luaL_optnumber(L, 7, 0);
 	CGFloat firstHeaderHeight = luaL_optnumber(L, 8, headerHeight);
+	CGFloat estimatedRowHeight = luaL_optnumber(L, 15, 0);
 	if (columns < 1 || startingPage < 1 || !isfinite(gap) || gap < 0 || !isfinite(inset) || inset < 0
-		|| !isfinite(headerHeight) || headerHeight < 0 || !isfinite(firstHeaderHeight) || firstHeaderHeight < 0) {
+		|| !isfinite(headerHeight) || headerHeight < 0 || !isfinite(firstHeaderHeight) || firstHeaderHeight < 0
+		|| !isfinite(estimatedRowHeight) || estimatedRowHeight < 0) {
 		return luaL_error(L, "invalid sectioned grid dimensions");
+	}
+	if (estimatedRowHeight > 0 && (columns != 1 || paging || balancesRows)) {
+		return luaL_argerror(L, 15, "estimatedRowHeight requires one column without paging or row balancing");
 	}
 	luaL_checktype(L, 9, LUA_TFUNCTION);
 	for (int index = 10; index <= 14; index++) {
@@ -292,9 +323,10 @@ static int bridge_sectioned_grid(lua_State *L) {
 	grid.horizontalInset = inset;
 	grid.pagingEnabled = paging;
 	grid.startingPage = startingPage;
-	grid.balancesRows = lua_toboolean(L, 6);
+	grid.balancesRows = balancesRows;
 	grid.headerHeight = headerHeight;
 	grid.firstHeaderHeight = firstHeaderHeight;
+	grid.estimatedRowHeight = estimatedRowHeight;
 	grid.itemFactory = lua_reg_opt(L, 9);
 	grid.headerFactory = lua_reg_opt(L, 10);
 	grid.activate = lua_reg_opt(L, 11);
@@ -308,7 +340,8 @@ static int bridge_sectioned_grid(lua_State *L) {
 	grid.prefetchingEnabled = NO;
 	grid.dataSource = grid;
 	grid.delegate = grid;
-	[grid registerClass:LuaLazyCollectionCell.class forCellWithReuseIdentifier:kSectionedGridCell];
+	Class cellClass = estimatedRowHeight > 0 ? LuaSectionedGridRow.class : LuaLazyCollectionCell.class;
+	[grid registerClass:cellClass forCellWithReuseIdentifier:kSectionedGridCell];
 	[grid registerClass:LuaSectionedGridHeader.class forSupplementaryViewOfKind:UICollectionElementKindSectionHeader
 		withReuseIdentifier:UICollectionElementKindSectionHeader];
 	if (grid.hold) {
