@@ -25,6 +25,7 @@ local function prepare(app, state, item, preset, progress, complete)
 end
 
 local function cancelPreparation(app, state)
+    if state.journal then state.journal:endWork(false) end
     local request = state.request
     state.request = nil
     if request and request.cancel then request.cancel() end
@@ -48,9 +49,10 @@ local function save(app, state, failureTitle, redraw)
     if state.closed or state.saving or state.saved or state.unverified or #state.copies == 0 then return end
     state.saving, state.saveError = true, nil
     redraw()
-    local function finish(ids, message)
+    local function finish(ids, message, interrupted)
         state.saving = false
         if state.journal then
+            state.journal:endWork(ids ~= nil)
             app.savingBatch = false
             if app.refreshPending then app:refresh() end
         end
@@ -61,16 +63,26 @@ local function save(app, state, failureTitle, redraw)
             -- A write may have succeeded. Neither repeat it nor offer deletion.
             state.unverified = true
             app:alert(app.t(verificationTitle), app.t(verificationNote))
-        elseif state.journal then
+        elseif state.journal and not interrupted then
             state.saveError = message or app.t("Couldn’t save the copy to your library.")
-        else
+        elseif not state.journal then
             app:alert(app.t(failureTitle), message or app.t("Couldn’t save the copy to your library."))
         end
         redraw()
     end
     if state.journal then
         app.savingBatch = true
-        state.journal:save(state.copies, redraw, finish)
+        local journal, interrupted = state.journal, false
+        journal:beginWork(app.t("Live Photos"), app.t("Saving to Photos…"), #journal.committed, #state.copies, function()
+            -- A submitted PhotoKit write may already have committed. Let it
+            -- report its identifiers before stopping at the batch boundary.
+            interrupted = true
+        end, redraw)
+        journal:save(state.copies, function(advance)
+            if interrupted then return finish(nil, nil, true) end
+            redraw()
+            journal:checkpoint(#journal.committed, advance)
+        end, finish)
     else
         app.photos.save(state.copies, finish)
     end
@@ -210,6 +222,7 @@ function Compression.detail(app, item, previewOnly)
 end
 
 function Compression.resume(app)
+    if app.savingBatch then return end
     local journal, err = app:liveBatch()
     if not journal then return app:alert(app.t("Couldn’t save progress"), err) end
     local ok, items, copies = pcall(journal.read, journal)
@@ -266,10 +279,12 @@ function Compression.batch(app, items, journal, restored)
     -- The savings summary and the first tap must use the same readiness check.
     local function primaryAction()
         if state.closed or card or state.saving or state.saved or state.unverified then return end
+        if state.paused then return "prepare" end
         return #state.copies > 0 and "save" or "prepare"
     end
     local function redraw()
         if state.closed then return end
+        if journal and journal.work and journal.work.background then return end
         if card and progress and not progress:isDisposed() then return progress:update({card = card}) end
         local action = primaryAction()
         local written = journal and #journal.committed or 0
@@ -290,6 +305,9 @@ function Compression.batch(app, items, journal, restored)
             else
                 detail = t(unavailableCopies)
             end
+        elseif state.paused then
+            summary, detail = t("Live Photos"), t("Processed %1$@ of %2$@", journal.processed, #items)
+            symbol, label, actionSymbol = "pause.circle", t("Resume Live Photo Conversion"), "play.fill"
         elseif action == "save" then
             stats = Model.comparison(app, state.copies)
             summary = t("Still Photos")
@@ -331,7 +349,7 @@ function Compression.batch(app, items, journal, restored)
         elseif choosing then
             footer = t("HEIC and HEVC reduce file size with some loss of quality. Edit history and albums aren’t transferred. iCloud requires an internet connection.\n\nWe’ll skip Live Photos, RAW, GIFs, bursts, and files with an unknown size or no space savings.")
         end
-        local reviewing = not card and not state.saving and #state.copies > 0
+        local reviewing = not card and not state.saving and not state.paused and #state.copies > 0
         local data = {
             actions = actions, t = t, card = card ~= nil, title = summary, detail = detail, symbol = symbol,
             media = media, cover = items[1].id, retry = state.attempted, reviewing = reviewing,
@@ -388,6 +406,7 @@ function Compression.batch(app, items, journal, restored)
                 index = index + 1
                 local item = items[index]
                 if not item then
+                    if journal then journal:endWork(#state.copies > 0) end
                     card, state.attempted = nil, true
                     redraw()
                     break
@@ -397,7 +416,7 @@ function Compression.batch(app, items, journal, restored)
                     if state.skipped > 0 then card.skipped = t("Skipped — %1$@", state.skipped) end
                     redraw()
                     prepare(app, state, item, state.preset, function(event)
-                        if Model.updateProgress(app, card, event) then progress:update({card = card}) end
+                        if Model.updateProgress(app, card, event) then redraw() end
                     end, function(copy, _, low)
                         if journal then
                             local ok, message = journal:record(copy)
@@ -413,7 +432,7 @@ function Compression.batch(app, items, journal, restored)
                             state.skipped = state.skipped + 1
                             if low then state.low = state.low + 1 end
                         end
-                        advance()
+                        if journal then journal:checkpoint(journal.processed, advance) else advance() end
                     end)
                 else
                     state.skipped = state.skipped + 1
@@ -421,7 +440,14 @@ function Compression.batch(app, items, journal, restored)
             end
             advancing = false
         end
-        state.cancelled = false
+        state.cancelled, state.paused = false, false
+        if journal then
+            journal:beginWork(t("Convert Live Photos"), t("Preparing still photos…"), index, #items, function()
+                state.cancelled, state.paused, card = true, true, nil
+                cancelPreparation(app, state)
+                redraw()
+            end, redraw)
+        end
         if not journal then state.skipped, state.low = 0, 0 end
         advance()
     end

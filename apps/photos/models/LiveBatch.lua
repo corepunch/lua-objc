@@ -148,6 +148,41 @@ function LiveBatch:discard()
 	return true
 end
 
+-- UIKit can suspend a batch when its time allowance expires. Finish the
+-- current checkpoint, then hold just the next step until the app is active.
+function LiveBatch:beginWork(title, subtitle, completed, total, cancel, redraw)
+	local work = {}
+	self.work = work
+	self.photos.beginLiveWork(title, subtitle, completed, total, function(event)
+		if self.work ~= work then return end
+		if event == "background" then
+			work.background = true
+		elseif event == "foreground" and work.background then
+			work.background = false
+			redraw()
+		elseif event == "suspend" then
+			work.suspended = true
+		elseif event == "resume" then
+			local nextStep = work.nextStep
+			work.nextStep, work.suspended = nil, false
+			if nextStep then nextStep() end
+		elseif event == "cancel" then
+			cancel()
+		end
+	end)
+end
+
+function LiveBatch:checkpoint(completed, nextStep)
+	self.photos.liveProgress(completed)
+	if self.work.suspended then self.work.nextStep = nextStep else nextStep() end
+end
+
+function LiveBatch:endWork(success)
+	if not self.work then return end
+	self.work = nil
+	self.photos.endLiveWork(success)
+end
+
 -- Keep PhotoKit transactions small. A definite failure retries only the
 -- remaining suffix. Commit its identifiers before releasing any staged files.
 function LiveBatch:save(copies, progress, finish)
@@ -180,8 +215,7 @@ function LiveBatch:save(copies, progress, finish)
 				part[i].path = nil
 			end
 			if #saved == #copies then return finish(saved) end
-			progress()
-			advance()
+			progress(advance)
 		end)
 	end
 	advance()

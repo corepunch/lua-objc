@@ -17,6 +17,8 @@
 @property(nonatomic, strong) LuaPhotosCore *core;
 @property(nonatomic, strong) NSMutableSet<LuaPhotosCallback *> *callbacks;
 @property(nonatomic, weak) LuaPhotosCallback *scanCallback;
+@property(nonatomic, strong) LuaLivePhotoWork *liveWork;
+@property(nonatomic, strong) LuaPhotosCallback *liveEvents;
 - (void)close;
 @end
 
@@ -106,6 +108,8 @@ static void push_value(lua_State *L, id value) {
 }
 
 - (void)close {
+	[self.liveWork finish:NO];
+	self.liveWork = nil;
 	for (LuaPhotosCallback *callback in self.callbacks.allObjects) [callback invalidate];
 	[self.core close];
 }
@@ -264,6 +268,35 @@ static int photos_supports(lua_State *L) {
 	return 1;
 }
 
+static int photos_begin_live_work(lua_State *L) {
+	LuaPhotosState *state = photos_state(L);
+	luaL_argcheck(L, !state.liveWork, 1, "Live Photo processing already active");
+	NSString *title = check_string(L, 1);
+	NSString *subtitle = check_string(L, 2);
+	NSInteger completed = luaL_checkinteger(L, 3);
+	NSInteger total = luaL_checkinteger(L, 4);
+	LuaPhotosCallback *callback = bind_callback(L, 5, state);
+	state.liveEvents = callback;
+	__weak LuaPhotosCallback *weakCallback = callback;
+	state.liveWork = [[LuaLivePhotoWork alloc] initWithTitle:title subtitle:subtitle completed:completed total:total
+		event:^(NSString *event) { [weakCallback emit:@[event] complete:NO]; }];
+	return 0;
+}
+
+static int photos_live_progress(lua_State *L) {
+	[photos_state(L).liveWork update:luaL_checkinteger(L, 1)];
+	return 0;
+}
+
+static int photos_end_live_work(lua_State *L) {
+	LuaPhotosState *state = photos_state(L);
+	[state.liveEvents invalidate];
+	state.liveEvents = nil;
+	[state.liveWork finish:lua_toboolean(L, 1)];
+	state.liveWork = nil;
+	return 0;
+}
+
 static int photos_live_directory(lua_State *L) {
 	NSError *error = nil;
 	NSString *path = [photos_state(L).core liveDirectoryAndReturnError:&error];
@@ -414,6 +447,8 @@ int luaopen_Photos(lua_State *L) {
 		{"status", photos_status}, {"authorize", photos_authorize}, {"manage", photos_manage},
 		{"observe", photos_observe}, {"scan", photos_scan}, {"similar", photos_similar},
 		{"supports", photos_supports}, {"prepare", photos_prepare}, {"save", photos_save},
+		{"beginLiveWork", photos_begin_live_work}, {"liveProgress", photos_live_progress},
+		{"endLiveWork", photos_end_live_work},
 		{"liveDirectory", photos_live_directory}, {"pruneStills", photos_prune_stills},
 		{"restoreStill", photos_restore_still},
 		{"available", photos_available}, {"delete", photos_delete}, {"discard", photos_discard},

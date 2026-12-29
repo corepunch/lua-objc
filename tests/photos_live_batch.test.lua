@@ -59,7 +59,7 @@ t.assertEqual(#copies, total)
 t.assertEqual(copies[total].bytes, 2000000 + total)
 local result, errorMessage, progress = nil, nil, 0
 local function save()
-	job:save(copies, function() progress = progress + 1 end, function(ids, err) result, errorMessage = ids, err end)
+	job:save(copies, function(advance) progress = progress + 1; advance() end, function(ids, err) result, errorMessage = ids, err end)
 end
 local function commit()
 	local ids = {}

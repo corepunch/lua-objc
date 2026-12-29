@@ -37,6 +37,18 @@ local function fixture()
     }
     app.photos.liveDirectory = function() return "/unused" end
     app.photos.restoreStill = function(name) return name end
+	function app.photos.beginLiveWork(title, subtitle, done, total, event)
+		assert(not calls.work)
+		calls.work = {title = title, subtitle = subtitle, done = done, total = total, event = event}
+	end
+	function app.photos.liveProgress(done)
+		assert(done > calls.work.done and done <= calls.work.total)
+		calls.work.done = done
+	end
+	function app.photos.endLiveWork(success)
+		assert(calls.work)
+		calls.work, calls.workSucceeded = nil, success
+	end
     function app:liveBatch()
         if not calls.path then
             calls.path = os.tmpname()
@@ -341,14 +353,20 @@ for i = 1, 103 do
 	liveItems[i] = {id = "live" .. i, live = true, favorite = false, modified = i, bytes = 500}
 end
 local task = Compression.batch(restartApp, liveItems)
+t.assertEqual(replay.work.total, 103)
 for i = 1, 12 do replay.prepared[i].emit({stage = "done", bytes = 200, path = "still" .. i}) end
+t.assertEqual(replay.work.done, 12)
 task:close()
+t.expect(not replay.work and replay.workSucceeded == false, "closing releases the background assertion")
 t.expect(replay.prepared[13].cancelled and #replay.discarded == 0, "back retains prepared stills")
 task = Compression.resume(restartApp)
+t.assertEqual(replay.work.done, 12)
 t.assertEqual(replay.prepared[14].id, "live13", "resume starts at the first unprocessed file")
 for i = 13, 103 do replay.prepared[i + 1].emit({stage = "done", bytes = 200, path = "still" .. i}) end
 template(task, "Save Copies (103)")
+t.expect(not replay.work and replay.workSucceeded, "no background task while the user reviews the estimate")
 task.data.actions.save()
+t.assertEqual(replay.work.subtitle, "Saving to Photos…")
 local function successfulPart(first, last)
 	local ids = {}
 	t.assertEqual(replay.save.copies[1].id, "live" .. first)
@@ -356,8 +374,10 @@ local function successfulPart(first, last)
 	replay.save.finish(ids)
 end
 successfulPart(1, 50)
+t.assertEqual(replay.work.done, 50)
 template(task, "Saved 50 of 103")
 replay.save.finish(nil, "full")
+t.expect(not replay.work and not replay.workSucceeded)
 template(task, "Save Remaining (53)")
 t.expect(template(task, "Couldn’t save"):find('text="full"', 1, true) and not replay.alert,
 	"the error remains beside the active retry action without dimming the screen")
@@ -369,11 +389,57 @@ task = Compression.resume(restartApp)
 template(task, "Save Remaining (53)")
 t.assertEqual(#replay.prepared, 104, "relaunch after a failed save never prepares the stills again")
 task.data.actions.save()
+t.assertEqual(replay.work.done, 50)
+local pending = replay.save
+local visible = task.data
+replay.work.event("background")
+replay.work.event("suspend")
 successfulPart(51, 100)
+t.assertEqual(replay.save, pending, "expiration keeps the confirmed chunk and waits before starting another")
+t.assertEqual(task.data, visible, "no hidden-screen updates while saving")
+replay.work.event("foreground")
+t.assertEqual(task.data.savingProgress, 100 / 103, "returning shows the last committed checkpoint")
+replay.work.event("resume")
+t.expect(replay.save ~= pending)
 successfulPart(101, 103)
+t.expect(not replay.work and replay.workSucceeded)
 template(task, "Delete Originals (103)")
 task:close()
 t.expect(not restartApp.pendingConversion and not restartApp:liveBatch():exists())
+
+local backgroundApp, background = fixture()
+local batch = Compression.batch(backgroundApp, liveItems)
+local firstWork = background.work
+firstWork.event("background")
+firstWork.event("suspend")
+background.prepared[1].emit({stage = "done", bytes = 200, path = "file1"})
+t.assertEqual(#background.prepared, 1, "do not start another asset after the UIKit allowance runs out")
+firstWork.event("foreground")
+firstWork.event("resume")
+firstWork.event("resume")
+t.assertEqual(#background.prepared, 2)
+firstWork.event("cancel")
+t.expect(background.prepared[2].cancelled and not background.work)
+template(batch, "Resume Live Photo Conversion")
+batch.data.actions.save()
+t.expect(not background.save, "an interrupted preparation cannot save a subset")
+batch.data.actions.prepare()
+t.assertEqual(background.prepared[3].id, "live2")
+firstWork.event("cancel")
+t.expect(not background.prepared[3].cancelled, "late cancellation cannot interrupt a resumed task")
+for i = 2, 103 do background.prepared[i + 1].emit({stage = "done", bytes = 200, path = "file" .. i}) end
+batch.data.actions.save()
+local inflight = background.save
+background.work.event("cancel")
+local ids = {}
+for i = 1, 50 do table.insert(ids, "committed" .. i) end
+inflight.finish(ids)
+t.expect(not background.work and not background.workSucceeded and background.save == inflight)
+template(batch, "Save Remaining (53)")
+batch.data.actions.save()
+t.assertEqual(background.save.copies[1].id, "live51", "cancellation never repeats a committed write")
+background.save.finish(nil, "unavailable")
+batch:close()
 
 local model = require("apps.photos.models.Compression")
 t.expect(not model.savedMatches({{id = "original"}}, {""}), "empty identifiers cannot verify a save")

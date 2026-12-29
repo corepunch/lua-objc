@@ -110,7 +110,7 @@ $(RUNTIME): $(OBJECTS) $(NATIVE_OBJECTS) $(PHOTOS_SWIFT_OBJECT) $(LIBGIT2) scrip
 ifeq ($(APP),photos)
 	xcrun --sdk $(SDK) swiftc -sdk $(SDK_PATH) -target $(SWIFT_TARGET) \
 		$(NATIVE_OBJECTS) $(PHOTOS_SWIFT_OBJECT) $(OBJECTS) $(LIBGIT2) $(FRAMEWORKS) \
-		-framework Photos $(SIM_LINK_FLAGS) -o $@
+		-framework Photos -framework BackgroundTasks $(SIM_LINK_FLAGS) -o $@
 else
 	xcrun --sdk $(SDK) clang $(FLAGS) $(NATIVE_OBJECTS) $(OBJECTS) $(LIBGIT2) $(FRAMEWORKS) $(SIM_LINK_FLAGS) -o $@
 endif

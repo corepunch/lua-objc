@@ -76,8 +76,10 @@ function Dashboard.draw(app)
 	if app.pendingConversion then
 		actions.resume = function() Compression.resume(app) end
 		actions.discard = function()
+			if app.savingBatch then return end
 			local label = t("Discard Prepared Copies")
 			app:confirm(label, t("This removes the temporary copies. Your originals and any copies already saved in Photos will stay there."), label, function()
+				if app.savingBatch then return end
 				local journal, err = app:liveBatch()
 				if not journal then return app:alert(label, err) end
 				local ok, message = journal:discard()
