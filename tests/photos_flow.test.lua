@@ -38,7 +38,10 @@ local photos = {
 	delete = function(ids, cb) deleted = ids; cb(true) end,
 }
 local app = Controller.new(photos, function(_, value) return tostring(value) end, ns)
-function app:liveBatch() return {exists = function() return false end} end
+local recoveries = 0
+function app:liveBatch()
+	return {recover = function() recoveries = recoveries + 1; return false end}
+end
 local function screen(name, cleanup)
 	local self = {name = name, page = {}}
 	function self:bar(title, items, actions)
@@ -81,6 +84,9 @@ app:refresh()
 t.expect(home.data.welcome and home.data.request)
 home.data.actions.request()
 t.expect(home.data.limited)
+t.assertEqual(recoveries, 1)
+app:refresh()
+t.assertEqual(recoveries, 1, "library updates must not prune a running conversion")
 t.assertEqual(home.data.largeText, false)
 local now = os.time()
 local function photo(id, bytes)

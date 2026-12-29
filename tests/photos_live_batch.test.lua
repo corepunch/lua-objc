@@ -3,8 +3,10 @@ local t = require("TestKit")
 local LiveBatch = require("apps.photos.models.LiveBatch")
 local path = os.tmpname()
 local part, finish, discarded, missing = nil, nil, 0, nil
+local retained
 local photos = {
 	liveDirectory = function() return "/unused" end,
+	pruneStills = function(keep) retained = keep end,
 	restoreStill = function(name, id)
 		if id ~= missing then return "/stills/" .. name end
 	end,
@@ -22,6 +24,10 @@ local function open()
 	batch.path = path
 	return batch
 end
+local function recover()
+	retained = nil
+	return open():recover()
+end
 local items, total = {}, 5276
 for i = 1, total do
 	items[i] = {id = "original" .. i, bytes = 5000000 + i, live = true, width = 4032, height = 3024,
@@ -36,6 +42,8 @@ end
 local job = open()
 assert(job:start(items))
 record(job, 1, 200)
+t.expect(recover())
+t.assertEqual(#retained, 200, "a partial conversion keeps all its prepared files")
 job = open()
 local restored, copies = job:read()
 t.assertEqual(#restored, total)
@@ -66,6 +74,10 @@ end
 save()
 while discarded < 1000 do commit() end
 t.assertEqual(progress, 20)
+t.expect(recover())
+t.assertEqual(#retained, total - 1000)
+t.assertEqual(retained[1], "1001.heic", "the in-flight chunk must survive a restart")
+t.assertEqual(retained[#retained], "5276.heic")
 local interrupted = open()
 interrupted:read()
 t.expect(interrupted.uncertain, "an interruption during PhotoKit's transaction blocks blind retries")
@@ -73,6 +85,8 @@ part = nil
 finish(nil, "disk full")
 t.assertEqual(errorMessage, "disk full")
 t.assertEqual(discarded, 1000)
+t.expect(recover())
+t.assertEqual(#retained, 4276, "only confirmed files may be removed after a failed write")
 missing = "original1001"
 local incomplete = open()
 incomplete:read()
@@ -88,10 +102,31 @@ while part do commit() end
 t.assertEqual(discarded, total)
 t.assertEqual(#result, total)
 t.assertEqual(result[total], "copy5276")
+t.expect(recover())
+t.assertEqual(#retained, 0, "a completed journal needs no staged files")
 local complete = open()
 complete:read()
 t.assertEqual(#complete.committed, total)
 t.expect(not complete.uncertain)
 assert(complete:clear())
 t.expect(not complete:exists())
+t.expect(not recover())
+t.assertEqual(#retained, 0, "a launch without a journal sweeps orphaned stills")
+
+-- A skipped source has no file and consumes no slot in a commit.
+job = open()
+assert(job:start({items[1], items[2], items[3]}))
+assert(job:record(nil))
+record(job, 2, 3)
+local function append(bytes)
+	local file = assert(io.open(path, "ab"))
+	assert(file:write(bytes))
+	assert(file:close())
+end
+append(string.pack("<c1c1I2s2", "W", "C", 1, "saved2"))
+t.expect(recover())
+t.assertEqual(table.concat(retained), "3.heic")
+append("WC")
+t.expect(recover() and retained == nil, "a torn commit must not trigger cleanup")
+assert(job:clear())
 os.exit(t.summary() and 0 or 1)

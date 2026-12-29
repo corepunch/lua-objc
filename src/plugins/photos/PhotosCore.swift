@@ -2,6 +2,7 @@ import AVKit
 import Photos
 import QuickLook
 import UIKit
+import UniformTypeIdentifiers
 
 private final class PreviewFile {
     let url: URL
@@ -204,12 +205,33 @@ public final class PhotosCore: NSObject {
         try Optimizer.liveDirectory().path
     }
 
-    @objc public func restoreStill(_ filename: String, id: String, bytes: Int) -> String? {
+    private nonisolated static func isStillName(_ filename: String) -> Bool {
         let name = filename as NSString
-        guard !id.isEmpty, name.lastPathComponent == filename,
-              UUID(uuidString: name.deletingPathExtension) != nil,
-              !name.pathExtension.isEmpty,
-              name.pathExtension.utf8.allSatisfy({ (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) }),
+        return name.lastPathComponent == filename && UUID(uuidString: name.deletingPathExtension) != nil
+            && !name.pathExtension.isEmpty
+            && name.pathExtension.utf8.allSatisfy { (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) }
+    }
+
+    @objc public func pruneStills(_ keeping: [String]) {
+        // Snapshot names before preparation can start. New stills always get
+        // fresh UUIDs, so background cleanup cannot race a new conversion.
+        guard prepared.isEmpty, let directory = try? Optimizer.liveDirectory(create: false),
+              let names = try? FileManager.default.contentsOfDirectory(atPath: directory.path),
+              !names.isEmpty else { return }
+        Task.detached(priority: .utility) {
+            let keep = Set(keeping)
+            for name in names where !keep.contains(name) && Self.isStillName(name) {
+                let url = directory.appendingPathComponent(name, isDirectory: false)
+                guard UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) == true,
+                      let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+                      values.isRegularFile == true, values.isSymbolicLink == false else { continue }
+                try? FileManager.default.removeItem(at: url)
+            }
+        }
+    }
+
+    @objc public func restoreStill(_ filename: String, id: String, bytes: Int) -> String? {
+        guard !id.isEmpty, Self.isStillName(filename),
               let directory = try? Optimizer.liveDirectory(create: false) else { return nil }
         let url = directory.appendingPathComponent(filename, isDirectory: false)
         guard (try? Optimizer.checkStill(url, bytes: bytes)) != nil else { return nil }
