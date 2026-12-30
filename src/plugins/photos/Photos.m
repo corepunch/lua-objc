@@ -306,6 +306,11 @@ static int photos_live_directory(lua_State *L) {
 	return 2;
 }
 
+static int photos_review_path(lua_State *L) {
+	push_value(L, [photos_state(L).core reviewPathAndReturnError:NULL]);
+	return 1;
+}
+
 static int photos_prune_stills(lua_State *L) {
 	[photos_state(L).core pruneStills:read_ids(L, 1)];
 	return 0;
@@ -446,6 +451,7 @@ int luaopen_Photos(lua_State *L) {
 	const luaL_Reg functions[] = {
 		{"status", photos_status}, {"authorize", photos_authorize}, {"manage", photos_manage},
 		{"observe", photos_observe}, {"scan", photos_scan}, {"similar", photos_similar},
+		{"reviewPath", photos_review_path},
 		{"supports", photos_supports}, {"prepare", photos_prepare}, {"save", photos_save},
 		{"beginLiveWork", photos_begin_live_work}, {"liveProgress", photos_live_progress},
 		{"endLiveWork", photos_end_live_work},

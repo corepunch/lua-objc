@@ -33,6 +33,17 @@ make ipad-simulator APP=photos BUNDLE_ID=org.luaobjc.diskmap.portcheck APP_BUNDL
 подготовку и очищает временные файлы. Если результат сохранения нельзя проверить,
 повторная запись и удаление оригиналов для этого набора недоступны.
 
+## Как продолжить разбор похожих кадров
+
+Снова откройте «Похожие кадры». После завершённого поиска Diskmap запоминает
+группы, место в списке и отметки для удаления даже после закрытия приложения.
+Если группа исчезла, разбор продолжается со следующей доступной группы.
+Удаление по-прежнему требует просмотра выбора и подтверждения.
+
+Чтобы включить в поиск новые фотографии, снимите отметки или завершите
+удаление и нажмите «Проверить снова» (круговая стрелка). Если выйти до
+окончания нового поиска, останутся предыдущие результаты.
+
 ## Конвертация Live Photos
 
 При конвертации Live Photos приложение сохраняет выбор и готовые снимки на
@@ -61,6 +72,8 @@ make ipad-simulator APP=photos BUNDLE_ID=org.luaobjc.diskmap.portcheck APP_BUNDL
 - `Controller.lua` и `controllers/` управляют навигацией, доступом, выбором
   файлов и обработкой копий. Разметка экранов находится в `views/`.
 - `models/Library.lua` задаёт группы, пороги и сортировку.
+  `models/SimilarReview.lua` сверяет результаты с доступными снимками.
+  `services/ReviewStore.lua` сохраняет их на устройстве без копий изображений.
   `models/Compression.lua` определяет состояния сравнения и экспорта.
 - [Модуль Photos](../../src/plugins/photos) подключается при сборке
   `APP=photos`. Он работает с PhotoKit, Vision, ImageIO и AVFoundation.
@@ -93,5 +106,5 @@ make ipad-simulator APP=photos BUNDLE_ID=org.luaobjc.diskmap.portcheck APP_BUNDL
 ## Тесты без медиатеки
 
 ```sh
-make test TEST_FILES="tests/photos_library.test.lua tests/photos_flow.test.lua tests/photos_compression.test.lua tests/photos_live_batch.test.lua tests/uikit_animation.headless.test.lua tests/uikit_sectioned_grid.headless.test.lua"
+make test TEST_FILES="tests/photos_library.test.lua tests/photos_flow.test.lua tests/photos_similar_review.test.lua tests/photos_compression.test.lua tests/photos_live_batch.test.lua tests/uikit_animation.headless.test.lua tests/uikit_sectioned_grid.headless.test.lua"
 ```

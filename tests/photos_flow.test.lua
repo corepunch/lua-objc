@@ -17,6 +17,15 @@ end
 function ns.setGridTitle(grid, page, title, offset, distance)
 	page.compact = {grid = grid, title = title, offset = offset, distance = distance}
 end
+function ns.gridPosition(grid)
+	if grid.visible then return table.unpack(grid.visible) end
+end
+function ns.reloadGrid(grid, counts, section, item, offset)
+	if section then
+		assert(counts[section] and item <= counts[section])
+		grid.visible = {section, item, offset}
+	end
+end
 function ns.animateLayer(view, property, options)
 	t.expect(view ~= nil, "one-shot effect requires a mounted view")
 	table.insert(effects, {property = property, options = options})
@@ -27,7 +36,9 @@ function ns.animateByteCount(view, bytes, prefix, suffix, duration)
 end
 function ns.crossDissolve(view, duration) dissolve = {view = view, duration = duration} end
 local pending, deleted, permission, updates
+local reviewPath = os.tmpname()
 local photos = {
+	reviewPath = function() return reviewPath end,
 	status = function() return permission end,
 	available = function() return true end,
 	supports = function() return true end,
@@ -198,11 +209,14 @@ pick:dispose()
 
 updates({reset = true, items = {}, done = true})
 t.expect(home.data.empty and not home.refs.optimize and not home.refs.highlights)
-updates({reset = true, items = {photo("s1", 1250000), photo("s2", 1250001)}, checked = 2, done = true})
+local function shots()
+	return {photo("s1", 1250000), photo("s2", 1250001), photo("s3", 1), photo("s4"), photo("s5", 3), photo("s6", 4)}
+end
+updates({reset = true, items = shots(), checked = 6, done = true})
 home.data.actions["category.similar"]()
-pending({checked = 2, total = 2, skipped = 0, groups = {{"s1", "s2"}}})
+pending({checked = 6, total = 6, skipped = 0, groups = {{"s1", "s2"}, {"s3", "s4"}, {"s5", "s6"}}})
 local similar = app.grid
-t.assertEqual(app.results.count, 2)
+t.assertEqual(app.results.count, 6)
 t.assertEqual(#similar.selected, 0)
 similar.screen.root.props.onSelect(1,2)
 similar.screen.root.props.onLongPress(1,1)
@@ -213,10 +227,25 @@ pager.root.props.onPage(1,2)
 pager.barActions.toggle()
 t.assertEqual(#similar.selected, 0)
 t.assertEqual(pager.title, "Frame 2 of 2")
+app:popTo(similar.screen)
+similar.screen.refs.grid.visible = {2, 1, -18.5}
+similar.screen.root.props.onSettled()
+similar.screen.root.props.onSelect(2, 2)
+t.expect(not similar.screen.barActions.search, "refresh cannot discard a selection")
 app:popTo(home)
 t.assertEqual(pending, nil)
+home.data.actions["category.similar"]()
+t.assertEqual(pending, nil, "returning from the dashboard doesn't compare the same shots")
+t.assertEqual(app.grid.selected[1].id, "s4")
+t.assertEqual(app.grid.screen.refs.grid.visible[1], 2)
+app:popTo(home)
+-- Simulate relaunch, with one earlier pair no longer accessible in Photos.
+app.similar = nil
 largeText = true
-updates({reset = true, items = {photo("s1", 1250000), photo("s2", 1250001)}, checked = 2, done = true})
+local remaining = shots()
+table.remove(remaining, 1)
+updates({reset = true, items = remaining, checked = 5, done = true})
+t.assertEqual(app.results.count, 4)
 t.assertEqual(home.data.largeText, true)
 t.assertEqual(home.refs.optimize.title, "Choose Files")
 t.expect(not home.refs.frontPrint and not home.refs.scanCheck, "accessibility sizes omit decorative artwork")
@@ -228,6 +257,38 @@ accessiblePicker.barActions.next()
 t.assertEqual(app.stack[#app.stack].name, "Detail")
 app:popTo(home)
 home.data.actions["category.similar"]()
+local restored = app.grid
+t.assertEqual(pending, nil, "relaunch restores a completed search")
+t.assertEqual(restored.groups[1][1].id, "s3")
+t.assertEqual(restored.selected[1].id, "s4")
+t.assertEqual(restored.screen.refs.grid.visible[1], 1)
+t.assertEqual(restored.screen.refs.grid.visible[3], -18.5)
+restored.screen.refs.grid.dragging = true
+updates({reset = true, items = remaining, checked = 5, done = true})
+t.expect(restored.pending, "a foreground inventory waits for the user's scroll")
+restored.screen.refs.grid.dragging = false
+restored.screen.root.props.onSettled()
+t.assertEqual(restored.selected[1].id, "s4")
+t.assertEqual(restored.screen.refs.grid.visible[3], -18.5)
+t.assertEqual(pending, nil)
+restored.screen.barActions.remove()
+app.stack[#app.stack].barActions.remove()
+app.confirmed()
+t.assertEqual(deleted[1], "s4")
+t.assertEqual(#restored.selected, 0)
+t.assertEqual(restored.groups[1][1].id, "s5", "a completed pair advances to the next group")
+t.assertEqual(restored.screen.refs.grid.visible[3], 0, "show the next group from its first row")
+app:popTo(home)
+app.similar = nil
+updates({reset = true, items = shots(), checked = 6, done = true})
+home.data.actions["category.similar"]()
+t.assertEqual(#app.grid.groups, 1, "a stale inventory can't bring back committed deletions")
+t.assertEqual(app.grid.groups[1][1].id, "s5")
+app.grid.screen.barActions.search()
+app:popTo(home)
+home.data.actions["category.similar"]()
+t.assertEqual(pending, nil, "leaving an unfinished recheck preserves the review")
+app.grid.screen.barActions.search()
 local empty = app.grid.screen
 t.expect(empty.root.props.loading)
 pending({checked = 2, total = 2, skipped = 0, groups = {}})
@@ -239,5 +300,6 @@ permission = "denied"
 app:refresh()
 t.expect(home.data.welcome and not home.data.request)
 t.assertEqual(#app.library.items, 0)
+t.expect(not io.open(reviewPath, "rb"))
 
 os.exit(t.summary() and 0 or 1)
