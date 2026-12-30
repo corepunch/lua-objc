@@ -1,6 +1,8 @@
 local xml = require("ui.xml")
 local Library = require("apps.photos.models.Library")
 local LiveBatch = require("apps.photos.models.LiveBatch")
+local SimilarReview = require("apps.photos.models.SimilarReview")
+local ReviewStore = require("apps.photos.services.ReviewStore")
 local Screen = require("apps.photos.controllers.Screen")
 local Dashboard = require("apps.photos.controllers.Dashboard")
 local Controller = {}
@@ -64,6 +66,10 @@ function Controller:refresh()
 		self.access = access
 		self:popTo(self.home)
 		self.library = Library.new()
+		if access == "denied" or access == "restricted" then
+			ReviewStore.new(self.photos.reviewPath()):clear()
+			self.similar = nil
+		end
 	end
 	local generation = {}
 	self.generation = generation
@@ -83,6 +89,16 @@ function Controller:refresh()
 			self.cache, self.opening = nil, false
 			if event.reset then self.library = Library.new() end
 			self.library:apply(event)
+			if event.reset then
+				self.similar = self.similar or SimilarReview.new(ReviewStore.new(self.photos.reviewPath()))
+				if not (self.grid and self.grid.session) then
+					self.similar:reconcile(self.library)
+					self.results = #self.similar.groups > 0 and self.similar:summary() or nil
+				end
+			elseif event.done and self.similar and not (self.grid and self.grid.session)
+				and self.similar:measure(self.library) then
+				self.results = self.similar:summary()
+			end
 			if self.grid then self.grid:refresh() end
 			if self.home.refs.scroll then self.ns.endRefreshing(self.home.refs.scroll) end
 		end

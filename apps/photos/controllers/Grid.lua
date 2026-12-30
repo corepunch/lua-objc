@@ -132,7 +132,14 @@ function Grid:bar()
 			end
 		elseif count > 0 then
 			items[1] = {id = "clear", label = t("Deselect All")}
-			actions.clear = function() self.picked = {}; self:reload() end
+			actions.clear = function()
+				self.session:deselect()
+				self.picked = self.session.picked
+				self:reload()
+			end
+		elseif #self.groups > 0 then
+			items[1] = {id = "search", label = t("Check Again"), icon = "arrow.clockwise"}
+			actions.search = function() self:search() end
 		end
 	end
 	if self.selecting or self.review or (self.similar and #self.groups > 0) then
@@ -156,14 +163,18 @@ function Grid:bar()
 	if not self.review and grid and #self.groups > 0 then app.ns.setGridTitle(grid, self.screen.page, title, 28, self.selecting and 0 or 22) end
 end
 
-function Grid:reload()
+function Grid:reload(anchor)
 	if self.closed then return end
 	self:collect()
 	if self.picking and self.pending and #self.selected == 0 then return self:refresh() end
 	self:bar()
 	local counts = {}
 	for i, group in ipairs(self.groups) do counts[i] = #group end
-	if self.screen.refs and self.screen.refs.grid then self.app.ns.reloadGrid(self.screen.refs.grid, counts) end
+	local grid = self.screen.refs and self.screen.refs.grid
+	if grid then
+		if anchor then self.app.ns.reloadGrid(grid, counts, table.unpack(anchor))
+		else self.app.ns.reloadGrid(grid, counts) end
+	end
 end
 
 function Grid:compare(section, initial)
@@ -201,8 +212,14 @@ function Grid:proceed()
 end
 
 function Grid:toggle(m)
-	self.picked[m.id] = not self.picked[m.id] or nil
+	if self.session then self.session:toggle(m)
+	else self.picked[m.id] = not self.picked[m.id] or nil end
 	self:reload()
+end
+
+function Grid:remember()
+	local grid = self.screen.refs and self.screen.refs.grid
+	if self.session and grid then self.session:scroll(self.app.ns.gridPosition(grid)) end
 end
 
 function Grid:show()
@@ -216,10 +233,13 @@ function Grid:show()
 		cell = function(...) return self:cell(...) end,
 		header = function(...) return self:header(...) end,
 		open = function(s,i) activate(s,i,false) end, hold = function(s,i) activate(s,i,true) end,
-		settled = function() if self.pending then self:refresh() end end,
+		settled = function()
+			self:remember()
+			if self.pending then self:refresh() end
+		end,
 	}
 	self.screen:update({similar = self.similar, review = self.review, actions = actions})
-	self:reload()
+	self:reload(self.session and self.session.anchor)
 end
 
 function Grid:refresh()
@@ -232,12 +252,13 @@ function Grid:refresh()
 	end
 	self.pending = false
 	if self.similar then
-		for _, group in ipairs(self.groups) do
-			for i, m in ipairs(group) do
-				local fresh = self.app.library:get(m.id)
-				if fresh and fresh.modified == m.modified and not m.bytes then group[i] = fresh end
-			end
+		if not self.session then return end
+		if self.inventory ~= self.app.library then
+			self.session:reconcile(self.app.library)
+			return self:displayResult(0)
 		end
+		if not self.session:measure(self.app.library) then return end
+		self.app.results = self.session:summary()
 	else
 		self:loadGroup()
 	end
@@ -247,6 +268,13 @@ end
 function Grid:remove(items)
 	local removed = {}
 	for _, m in ipairs(items) do removed[m.id] = true end
+	if self.similar then
+		if self.session then
+			self.session:reconcile(self.app.library, removed)
+			self:displayResult(0)
+		end
+		return
+	end
 	self.selecting, self.picked = self.picking, {}
 	if self.picking then
 		local source = {}
@@ -259,22 +287,23 @@ function Grid:remove(items)
 	for _, group in ipairs(self.groups) do
 		local row = {}
 		for _, m in ipairs(group) do if not removed[m.id] then row[#row + 1] = m end end
-		if not self.similar or #row > 1 then keep[#keep + 1] = row end
+		table.insert(keep, row)
 	end
 	self.groups = keep
-	if self.similar and #keep == 0 then self:displayResult(0, 0) else self:reload() end
+	self:reload()
 end
 
-function Grid:displayResult(examined, skipped)
+function Grid:displayResult(examined)
 	local app, t = self.app, self.app.t
-	if self.generation == app.generation then
-		local matches = {}
-		for _, group in ipairs(self.groups) do for _, item in ipairs(group) do matches[#matches + 1] = item end end
-		app.results = Library.summary(matches)
-		app.results.cover, app.results.skipped = matches[1], skipped
-		Dashboard.draw(app)
+	self.session, self.inventory = app.similar, app.library
+	self.groups, self.picked = self.session.groups, self.session.picked
+	local skipped = self.session.skipped
+	app.results = self.session:summary()
+	Dashboard.draw(app)
+	if #self.groups > 0 then
+		if self.screen.refs and self.screen.refs.grid then return self:reload(self.session.anchor) end
+		return self:show()
 	end
-	if #self.groups > 0 then return self:show() end
 	self:reload()
 	self.screen:update({message = t(examined > 0 and skipped == examined and "Couldn’t compare shots" or "No similar shots found"),
 		description = skipped == 0 and t("Comparing photos taken within 15 seconds. Videos and screenshots are skipped.")
@@ -283,8 +312,15 @@ end
 
 function Grid:search()
 	local app, t = self.app, self.app.t
+	if self.session then
+		self:remember()
+		self.session, self.inventory = nil, nil
+		self.groups, self.picked = {}, {}
+		self.screen:bar("", {}, {})
+	end
+	local inventory = app.library
 	local ids = {}
-	for _, m in ipairs(app.library:group("similar")) do ids[#ids + 1] = m.id end
+	for _, m in ipairs(inventory:group("similar")) do table.insert(ids, m.id) end
 	local function progress(e)
 		if self.closed then return end
 		if not e.groups then
@@ -296,12 +332,14 @@ function Grid:search()
 		for _, group in ipairs(e.groups) do
 			local matches = {}
 			for _, id in ipairs(group) do
-				local item = app.library:get(id)
+				local original = inventory:get(id)
+				local item = original and app.library:similarShot(original)
 				if item then table.insert(matches, item) end
 			end
 			if #matches >= 2 then table.insert(self.groups, matches) end
 		end
-		self:displayResult(e.checked, e.skipped)
+		app.similar:replace(self.groups, e.skipped)
+		self:displayResult(e.checked)
 	end
 	progress({total = 0})
 	self.cancel = app.photos.similar(ids, progress)
@@ -326,17 +364,22 @@ end
 local function open(app, rule, selection, picking)
 	local t = app.t
 	local self = setmetatable({app = app, rule = rule, review = selection ~= nil, similar = rule.id == "similar" and not selection,
-		picking = picking, selecting = picking, order = "size", picked = {}, selected = {}, groups = {}, generation = app.generation}, Grid)
+		picking = picking, selecting = picking, order = "size", picked = {}, selected = {}, groups = {}}, Grid)
 	self.title = picking and t("Choose Files") or rule.gb and t(rule.title, rule.gb) or t(rule.title)
 	self.short = (picking or rule.gb) and self.title or t(rule.short)
 	self.screen = app:push(self.review and t("To Delete") or self.similar and "" or self.short, "Grid", function()
+		self:remember()
 		self.closed = true
 		if self.cancel then self.cancel() end
 		if app.grid == self then app.grid = nil end
 	end)
 	if not selection then app.grid = self end
 	self.screen.resume = function() if self.pending then self:refresh() end end
-	if self.similar then self:search()
+	if self.similar then
+		if #app.similar.groups > 0 then
+			app.similar:measure(app.library)
+			self:displayResult(0)
+		else self:search() end
 	else
 		if selection then self.groups = {selection} else self:loadGroup() end
 		self:show()

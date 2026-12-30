@@ -260,6 +260,7 @@ static const luaL_Reg bridge_lib[] = {
 #endif
 	{"_sectionedGrid", bridge_sectioned_grid},
 	{"reloadGrid", bridge_reload_grid},
+	{"gridPosition", bridge_grid_position},
 	{"setGridTitle", bridge_set_grid_title},
 	{"_refreshControl", bridge_pull_to_refresh},
 	{"localizedFormat", bridge_localized_format},

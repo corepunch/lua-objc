@@ -61,6 +61,8 @@ static UICollectionViewLayoutAttributes *sectioned_grid_fitting_attributes(
 @property(nonatomic) CGFloat headerHeight;
 @property(nonatomic) CGFloat firstHeaderHeight;
 @property(nonatomic) CGFloat estimatedRowHeight;
+@property(nonatomic, strong) NSIndexPath *pendingAnchor;
+@property(nonatomic) CGFloat pendingAnchorOffset;
 @property(nonatomic, strong) LuaReg *itemFactory;
 @property(nonatomic, strong) LuaReg *headerFactory;
 @property(nonatomic, strong) LuaReg *activate;
@@ -68,7 +70,7 @@ static UICollectionViewLayoutAttributes *sectioned_grid_fitting_attributes(
 @property(nonatomic, strong) LuaReg *onPage;
 @property(nonatomic, strong) LuaReg *onSettled;
 - (void)longPress:(UILongPressGestureRecognizer *)gesture;
-- (void)replaceCounts:(NSArray<NSNumber *> *)counts;
+- (void)replaceCounts:(NSArray<NSNumber *> *)counts anchor:(NSIndexPath *)anchor offset:(CGFloat)offset;
 @end
 
 static UIView *sectioned_grid_content(LuaReg *factory, NSIndexPath *indexPath, BOOL *selected) {
@@ -100,6 +102,11 @@ static void sectioned_grid_notify(LuaReg *callback, NSIndexPath *indexPath, cons
 		lua_pushinteger(L, indexPath.item + 1);
 	}
 	lua_objc_pcall(L, indexPath ? 2 : 0, 0, context);
+}
+
+static CGFloat sectioned_grid_clamp_offset(CGFloat offset, CGFloat length, CGFloat viewport,
+		CGFloat leading, CGFloat trailing) {
+	return MIN(MAX(offset, -leading), MAX(-leading, length - viewport + trailing));
 }
 
 @implementation LuaSectionedGrid
@@ -168,6 +175,10 @@ static void sectioned_grid_notify(LuaReg *callback, NSIndexPath *indexPath, cons
 - (void)scrollViewDidEndScrollingAnimation:(__unused UIScrollView *)scrollView {
 	[self scrollSettled];
 }
+- (void)didMoveToWindow {
+	[super didMoveToWindow];
+	if (self.window && self.pendingAnchor) [self setNeedsLayout];
+}
 - (void)layoutSubviews {
 	if (!self.pagingEnabled) {
 		CGFloat bottomInset = uikit_scroll_bottom_inset(self);
@@ -177,7 +188,21 @@ static void sectioned_grid_notify(LuaReg *callback, NSIndexPath *indexPath, cons
 		}
 	}
 	[super layoutSubviews];
-	if (!self.pagingEnabled || self.startingPage < 1 || !self.window || self.bounds.size.width <= 0) return;
+	if (!self.window || self.bounds.size.width <= 0) return;
+	if (!self.pagingEnabled) {
+		NSIndexPath *anchor = self.pendingAnchor;
+		if (!anchor || self.bounds.size.height <= 0) return;
+		UICollectionViewLayoutAttributes *attributes = [self layoutAttributesForItemAtIndexPath:anchor];
+		if (!attributes) return;
+		UIEdgeInsets inset = self.adjustedContentInset;
+		CGPoint offset = self.contentOffset;
+		offset.y = sectioned_grid_clamp_offset(CGRectGetMinY(attributes.frame) - inset.top - self.pendingAnchorOffset,
+			self.contentSize.height, self.bounds.size.height, inset.top, inset.bottom);
+		self.pendingAnchor = nil;
+		if (!CGPointEqualToPoint(self.contentOffset, offset)) [self setContentOffset:offset animated:NO];
+		return;
+	}
+	if (self.startingPage < 1) return;
 	NSInteger page = self.startingPage;
 	NSIndexPath *last = nil;
 	for (NSUInteger section = 0; section < self.counts.count; section++) {
@@ -191,20 +216,28 @@ static void sectioned_grid_notify(LuaReg *callback, NSIndexPath *indexPath, cons
 	self.startingPage = 0;
 	[self scrollToItemAtIndexPath:last atScrollPosition:UICollectionViewScrollPositionLeft animated:NO];
 }
-- (void)replaceCounts:(NSArray<NSNumber *> *)counts {
+- (void)replaceCounts:(NSArray<NSNumber *> *)counts anchor:(NSIndexPath *)anchor offset:(CGFloat)anchorOffset {
 	CGPoint offset = self.contentOffset;
 	BOOL initialPagePending = self.pagingEnabled && self.startingPage > 0;
+	if (anchor) {
+		self.pendingAnchor = anchor;
+		self.pendingAnchorOffset = anchorOffset;
+	} else {
+		// A size-only reload can arrive before the first attached layout.
+		NSIndexPath *pending = self.pendingAnchor;
+		if (pending && ((NSUInteger)pending.section >= counts.count ||
+			pending.item >= counts[pending.section].integerValue)) self.pendingAnchor = nil;
+	}
+	BOOL anchorPending = self.pendingAnchor != nil;
 	self.counts = counts;
 	[self.collectionViewLayout invalidateLayout];
 	[self reloadData];
 	if (!self.window) return;
 	[self layoutIfNeeded];
-	if (initialPagePending) return;
+	if (initialPagePending || anchorPending) return;
 	UIEdgeInsets inset = self.adjustedContentInset;
-	offset.x = MIN(MAX(offset.x, -inset.left), MAX(-inset.left,
-		self.contentSize.width - self.bounds.size.width + inset.right));
-	offset.y = MIN(MAX(offset.y, -inset.top), MAX(-inset.top,
-		self.contentSize.height - self.bounds.size.height + inset.bottom));
+	offset.x = sectioned_grid_clamp_offset(offset.x, self.contentSize.width, self.bounds.size.width, inset.left, inset.right);
+	offset.y = sectioned_grid_clamp_offset(offset.y, self.contentSize.height, self.bounds.size.height, inset.top, inset.bottom);
 	if (!CGPointEqualToPoint(self.contentOffset, offset)) self.contentOffset = offset;
 }
 @end
@@ -394,6 +427,41 @@ static int bridge_reload_grid(lua_State *L) {
 		if (!valid || count < 0) return luaL_argerror(L, 2, "expected nonnegative integer section sizes");
 		[counts addObject:@(count)];
 	}
-	[grid replaceCounts:counts];
+	NSIndexPath *anchor = nil;
+	CGFloat offset = 0;
+	if (!lua_isnoneornil(L, 3) || !lua_isnoneornil(L, 4) || !lua_isnoneornil(L, 5)) {
+		lua_Integer section = luaL_checkinteger(L, 3);
+		lua_Integer item = luaL_checkinteger(L, 4);
+		offset = luaL_checknumber(L, 5);
+		luaL_argcheck(L, !grid.pagingEnabled, 1, "scroll anchors require a vertical grid");
+		luaL_argcheck(L, section > 0 && section <= sections, 3, "invalid anchor section");
+		luaL_argcheck(L, item > 0 && item <= counts[section - 1].integerValue, 4, "invalid anchor item");
+		luaL_argcheck(L, isfinite(offset), 5, "invalid anchor offset");
+		anchor = [NSIndexPath indexPathForItem:item - 1 inSection:section - 1];
+	}
+	[grid replaceCounts:counts anchor:anchor offset:offset];
 	return 0;
+}
+
+static int bridge_grid_position(lua_State *L) {
+	LuaSectionedGrid *grid = lua_objc_check_object(L, 1, LuaSectionedGrid.class, "SectionedGrid");
+	if (grid.pagingEnabled || !grid.window || grid.pendingAnchor) return 0;
+	CGRect viewport = UIEdgeInsetsInsetRect(grid.bounds, grid.adjustedContentInset);
+	if (CGRectIsEmpty(viewport)) return 0;
+	NSIndexPath *anchor = nil;
+	CGFloat anchorTop = 0;
+	for (NSIndexPath *indexPath in grid.indexPathsForVisibleItems) {
+		UICollectionViewLayoutAttributes *attributes = [grid layoutAttributesForItemAtIndexPath:indexPath];
+		if (!attributes || !CGRectIntersectsRect(viewport, attributes.frame)) continue;
+		CGFloat top = CGRectGetMinY(attributes.frame);
+		if (!anchor || top < anchorTop || (top == anchorTop && [indexPath compare:anchor] == NSOrderedAscending)) {
+			anchor = indexPath;
+			anchorTop = top;
+		}
+	}
+	if (!anchor) return 0;
+	lua_pushinteger(L, anchor.section + 1);
+	lua_pushinteger(L, anchor.item + 1);
+	lua_pushnumber(L, anchorTop - CGRectGetMinY(viewport));
+	return 3;
 }

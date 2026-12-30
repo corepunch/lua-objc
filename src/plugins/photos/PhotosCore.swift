@@ -205,6 +205,10 @@ public final class PhotosCore: NSObject {
         try Optimizer.liveDirectory().path
     }
 
+    @objc public func reviewPath() throws -> String {
+        try Optimizer.localDirectory("SimilarShots").appendingPathComponent("review").path
+    }
+
     private nonisolated static func isStillName(_ filename: String) -> Bool {
         let name = filename as NSString
         return name.lastPathComponent == filename && UUID(uuidString: name.deletingPathExtension) != nil

@@ -114,8 +114,8 @@ local function add(stats, m, delta)
 		stats.bytes = stats.bytes + delta * m.bytes
 	end
 end
-function Library.summary(items)
-	local s = summary()
+function Library.summary(items, s)
+	s = s or summary()
 	for _, m in ipairs(items) do add(s, m, 1) end
 	return s
 end
@@ -190,5 +190,12 @@ function Library:group(id, order)
 end
 
 function Library:get(id) return self.items[self.lookup[id]] end
+
+function Library:similarShot(original)
+	local m = self:get(original.id)
+	if m and self.byID.similar.matches(m) and m.modified == original.modified and m.date == original.date then
+		return m
+	end
+end
 
 return Library

@@ -157,10 +157,14 @@ enum Optimizer {
     }
 
     static func liveDirectory(create: Bool = true) throws -> URL {
+        try localDirectory("LivePhotoStills", create: create)
+    }
+
+    static func localDirectory(_ name: String, create: Bool = true) throws -> URL {
         let manager = FileManager.default
         var url = try manager.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                   appropriateFor: nil, create: create)
-            .appendingPathComponent("LivePhotoStills", isDirectory: true)
+            .appendingPathComponent(name, isDirectory: true)
         if create {
             try manager.createDirectory(at: url, withIntermediateDirectories: true,
                                         attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
