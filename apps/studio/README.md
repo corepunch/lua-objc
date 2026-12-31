@@ -135,15 +135,44 @@ make studio-smoke STUDIO_SMOKE_DEVICE=<simulator-UDID>
 # Limit scenarios while debugging:
 python3 scripts/ipad/studio_smoke.py --scenarios code,long --layouts standard
 python3 scripts/ipad/studio_smoke.py --scenarios code,long,settings --appearance dark
-# Opt-in live upload to the existing private verification repository. Uses the
-# narrow GitHub review token from STUDIO_REVIEW_GITHUB_TOKEN; never reads Keychain.
-python3 scripts/ipad/studio_smoke.py --device <simulator-UDID> \
+```
+
+Live GitHub publishing is a separate, opt-in check. It requires an explicitly
+selected, disposable private repository under `corepunch` with an unused
+branch, an explicitly selected disposable iPad simulator, and a narrow Contents
+write token in `STUDIO_REVIEW_GITHUB_TOKEN` scoped to that repository. Do not use
+a production repository. The harness never reads Keychain for this token.
+No permanent verification repository is needed by normal tests or CI.
+
+Set `STUDIO_TEST_DEVICE` to the simulator UDID, `STUDIO_TEST_REPOSITORY` to the
+private test repository's `corepunch/name`, and `STUDIO_TEST_BRANCH` to the
+unused branch. Prepare the local demo without publishing:
+
+```sh
+python3 scripts/ipad/studio_smoke.py --device "${STUDIO_TEST_DEVICE:?Select a disposable simulator}" \
   --identifier org.luaobjc.studio.workflowcheck \
   --runtime-root build/studio-verification/runtime \
   --layouts standard --scenarios github-prepare
-python3 scripts/ipad/studio_github_verify.py --device <simulator-UDID> \
-  --repository corepunch/lua-studio-git-verification-20261106
 ```
+
+Before publishing, review the prepared demo's committed files and destination.
+The simulator's `github-payload.json` records its `projectId` and `head`.
+Preserve the exact reviewed files under
+`build/studio-verification/prepared/<projectId>/` and the explicitly approved
+manifest at `build/studio-verification/prepared-payload.json`, containing
+`projectId`, `head`, `repository`, `branch` and `files` (each with `path` and
+`sha256`). The live harness checks these bytes, the destination and the remote
+commit; it will not substitute a different repo, branch or payload. Once approved,
+run against the same simulator:
+
+```sh
+python3 scripts/ipad/studio_github_verify.py --device "${STUDIO_TEST_DEVICE:?Select a disposable simulator}" \
+  --repository "${STUDIO_TEST_REPOSITORY:?Select a private verification repository}" \
+  --branch "${STUDIO_TEST_BRANCH:?Select an unused branch}"
+```
+
+The local-deletion scenario deliberately preserves the uploaded branch. Remove
+the disposable repository or test branch only after the check is complete.
 
 The optional smoke test requires Xcode and an installed iOS runtime. It uses local
 Apple tools, creates an approximately 2 GB temporary iPad simulator by default,
