@@ -24,6 +24,8 @@ static int bridge_window(lua_State *L) {
 												   defer:NO];
 	w.title = [NSString stringWithUTF8String:title];
 	w.releasedWhenClosed = NO;
+	/* Templates build fields long after the window opened; Tab reaches them too. */
+	w.autorecalculatesKeyViewLoop = YES;
 	w.hidesOnClose = lua_toboolean(L, 8);
 
 	if (transparent_titlebar) {

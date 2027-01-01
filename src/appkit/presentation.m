@@ -41,6 +41,7 @@ static int bridge_panel(lua_State *L) {
 	panel.titlebarAppearsTransparent = YES;
 	panel.movableByWindowBackground = YES;
 	panel.releasedWhenClosed = NO;
+	panel.autorecalculatesKeyViewLoop = YES;
 	panel.level = NSFloatingWindowLevel;
 	panel.hasShadow = YES;
 	panel.hidesOnDeactivate = NO;
@@ -66,6 +67,7 @@ static int bridge_sheet(lua_State *L) {
 	sheet.titleVisibility = NSWindowTitleHidden;
 	sheet.titlebarAppearsTransparent = YES;
 	sheet.releasedWhenClosed = NO;
+	sheet.autorecalculatesKeyViewLoop = YES;
 	sheet.backgroundColor = NSColor.controlBackgroundColor;
 	sheet.opaque = YES;
 	sheet.hasShadow = YES;
@@ -123,6 +125,21 @@ static int bridge_NSWindow_isFirstResponder(lua_State *L) {
 	lua_pushboolean(L, window.firstResponder == view
 		|| (editor && window.firstResponder == editor));
 	return 1;
+}
+
+/* Delivers the Tab key (Shift-Tab when `backward`) as a key press would, for
+ * tests of the order in which a window's fields take the keyboard. */
+static int bridge_window_test_tab(lua_State *L) {
+	id object = check_objc(L, 1);
+	if (![object isKindOfClass:[NSWindow class]]) return luaL_error(L, "windowTestTab requires a window");
+	NSWindow *window = object;
+	BOOL backward = lua_toboolean(L, 2);
+	NSString *characters = backward ? @"\x19" : @"\t";
+	[window sendEvent:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint
+		modifierFlags:backward ? NSEventModifierFlagShift : 0 timestamp:NSProcessInfo.processInfo.systemUptime
+		windowNumber:window.windowNumber context:nil characters:characters
+		charactersIgnoringModifiers:characters isARepeat:NO keyCode:48]];
+	return 0;
 }
 
 #pragma mark - Main Menu

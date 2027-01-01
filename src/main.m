@@ -517,6 +517,7 @@ static const luaL_Reg bridge_lib[] = {
 	{"_textFieldCallbacks", bridge_text_field_callbacks},
 	{"_textFieldTestInput", bridge_text_field_test_input},
 	{"_textFieldTestCommand", bridge_text_field_test_command},
+	{"_windowTestTab", bridge_window_test_tab},
 	{"_textFieldTestFocus", bridge_text_field_test_focus},
 	{"_textView", bridge_text_view},
 	{"_textEditorTestInput", bridge_text_editor_test_input},
