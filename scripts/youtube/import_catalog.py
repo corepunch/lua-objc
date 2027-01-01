@@ -25,14 +25,18 @@ def credentials():
     values = dict(os.environ)
     for line in (ROOT / ".env").read_text().splitlines():
         key, separator, value = line.removeprefix("export ").partition("=")
-        if separator and key.strip() in {"VIDEOBROWSER_APPWRITE_API_KEY", "YOUTUBE_API_KEY"}:
+        if separator and key.strip() in {"APPWRITE_API_KEY", "YOUTUBE_API_KEY"}:
             parts = shlex.split(value, comments=True)
             if len(parts) == 1:
-                values.setdefault(key.strip(), parts[0])
+                # The shell's Appwrite key may belong to another project.
+                if key.strip() == "APPWRITE_API_KEY":
+                    values[key.strip()] = parts[0]
+                else:
+                    values.setdefault(key.strip(), parts[0])
     if not values.get("YOUTUBE_API_KEY"):
         bundled = ROOT / "build/local/youtube/unsigned/VideoBrowser.app/Contents/Resources/youtube-api-key"
         values["YOUTUBE_API_KEY"] = bundled.read_text().strip()
-    if not values.get("VIDEOBROWSER_APPWRITE_API_KEY") or not values.get("YOUTUBE_API_KEY"):
+    if not values.get("APPWRITE_API_KEY") or not values.get("YOUTUBE_API_KEY"):
         raise ValueError("The Appwrite deployment key and YouTube API key are required.")
     return values
 
@@ -105,7 +109,7 @@ class Appwrite:
         config.mkdir(mode=0o700)
         preferences = config / "prefs.json"
         preferences.write_text(json.dumps({"current": "video-browser-import", "video-browser-import": {
-            "endpoint": ENDPOINT, "project": PROJECT, "key": values["VIDEOBROWSER_APPWRITE_API_KEY"]}}))
+            "endpoint": ENDPOINT, "project": PROJECT, "key": values["APPWRITE_API_KEY"]}}))
         preferences.chmod(0o600)
 
     def run(self, *arguments):
@@ -113,7 +117,7 @@ class Appwrite:
                                 capture_output=True, text=True, timeout=180)
         if result.returncode:
             output = result.stderr + result.stdout
-            for name in ("VIDEOBROWSER_APPWRITE_API_KEY", "YOUTUBE_API_KEY"):
+            for name in ("APPWRITE_API_KEY", "YOUTUBE_API_KEY"):
                 output = output.replace(self.values[name], "[redacted]")
             raise RuntimeError(output.strip())
         return json.loads(result.stdout)

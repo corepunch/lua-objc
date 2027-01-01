@@ -235,7 +235,8 @@ This compilation license does not grant rights to the underlying videos.
 
 Deploy both updated functions before importing, so the old 64-channel limit
 cannot remove the seed. With the Appwrite CLI installed and
-`VIDEOBROWSER_APPWRITE_API_KEY` in the repository's ignored `.env`:
+`APPWRITE_API_KEY` in the repository's ignored `.env` (which wins over the shell's, as
+that may belong to another project):
 
 ```sh
 python3 scripts/youtube/import_catalog.py --dry-run

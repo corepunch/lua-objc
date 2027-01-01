@@ -21,6 +21,14 @@ try:
 	raise AssertionError("an incomplete seed must not be reported as a successful import")
 except ValueError as error:
 	assert "expected 1000" in str(error)
+import os, pathlib, tempfile
+with tempfile.TemporaryDirectory() as root:
+	module.ROOT = pathlib.Path(root)
+	(module.ROOT / ".env").write_text("APPWRITE_API_KEY=project\nYOUTUBE_API_KEY=file\n")
+	os.environ.update(APPWRITE_API_KEY="another", YOUTUBE_API_KEY="shell")
+	values = module.credentials()
+	assert values["APPWRITE_API_KEY"] == "project", "the project's own key wins over the shell's"
+	assert values["YOUTUBE_API_KEY"] == "shell"
 print("Dataset uniqueness, exact size, availability, diversity and normalization regressions passed.")
 PY
 ]])
