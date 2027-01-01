@@ -103,8 +103,10 @@ own location, so Back returns to the one before. A reset emails a 6-digit code
 through Appwrite; entering it with a new password signs in. Create Account asks
 for a display name. Before creating an account, users
 review and accept the app’s terms and privacy notice; the accepted revision and
-time are saved with their Appwrite account. Signed-in users can view their
-account, open Discovery Settings, or sign out. Command-comma also opens Discovery Settings. The app
+time are saved with their Appwrite account. Signed in, the page is
+the person's library (`pages/account/Library.lua`): what synced, then shelves of
+new uploads, channels, Watch Later, playlists and videos watched on this Mac,
+with Discovery Settings, Sign Out and Delete Account. Command-comma also opens Discovery Settings. The app
 starts with an anonymous account; register it to keep subscriptions and ratings
 across devices, or sign in to an existing account. Choose Subscribe while watching a channel to add it to
 this app's Subscriptions feed. The app persists its Appwrite login in its native session-cookie store, not

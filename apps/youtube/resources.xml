@@ -66,6 +66,13 @@
 	<Number id="accountFormSpacing" value="8" />
 	<Number id="accountSectionSpacing" value="18" />
 	<Number id="accountTitleSize" value="24" />
+	<Number id="accountAvatarSize" value="56" />
+	<Number id="channelAvatarSize" value="72" />
+	<Number id="channelAvatarRadius" value="36" />
+	<Number id="channelCardWidth" value="96" />
+	<Number id="channelShelfHeight" value="112" />
+	<Number id="playlistCardWidth" value="200" />
+	<Number id="playlistShelfHeight" value="60" />
 	<Number id="accountBenefitIcon" value="20" />
 	<Number id="accountBenefitIconWidth" value="28" />
 	<Number id="formWidth" value="540" />

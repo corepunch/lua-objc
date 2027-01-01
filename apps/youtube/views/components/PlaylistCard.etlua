@@ -1,0 +1,11 @@
+<Button style="plain" pointerStyle="link" action="playlist-<%= playlist.id %>" help="<%= playlist.title %>"
+	accessibilityLabel="Open playlist: <%= playlist.title %>, <%= playlist.detail %>" width="@playlistCardWidth" height="@playlistShelfHeight">
+	<HStack spacing="@commentSpacing" padding="@contentPadding" alignment="center" maxWidth="infinity" maxHeight="infinity"
+		background="quaternaryLabel" cornerRadius="@aboutCornerRadius">
+		<SystemImage name="list.bullet" size="@accountBenefitIcon" width="@accountBenefitIconWidth" color="accent" accessibilityLabel="" />
+		<VStack spacing="@metadataSpacing" alignment="leading" maxWidth="infinity" flexShrink="1">
+			<Label text="<%= playlist.title %>" weight="semibold" size="@commentAuthorSize" lines="1" truncation="tail" maxWidth="infinity" />
+			<Label text="<%= playlist.detail %>" color="secondary" lines="1" maxWidth="infinity" />
+		</VStack>
+	</HStack>
+</Button>

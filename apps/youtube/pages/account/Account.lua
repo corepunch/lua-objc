@@ -3,8 +3,10 @@ local Model = require("data.model")
 local Accounts = require("data.account")
 local Subscriptions = require("apps.youtube.models.Subscriptions")
 local Playlists = require("apps.youtube.models.Playlists")
+local Library = require("apps.youtube.pages.account.Library")
 
--- The account page: a welcome that says what an account is for, then one
+-- The account page. Signed in, it is the person's library (Library.lua) with
+-- the account's own actions. Before that, a welcome that says what an account is for, then one
 -- short form at a time. Signing in, registering, resetting a password and
 -- signing out are the framework's (lua/data/account.lua); Video Browser adds
 -- what it asks at sign-up: a display name, and the Terms and Privacy Notice
@@ -36,6 +38,7 @@ end
 
 function Account:init()
 	self.step, self.attempt = "welcome", 0
+	self.library = Library.new(self.app)
 end
 
 -- The password and code typed so far are dropped; a new `attempt` makes the
@@ -50,7 +53,8 @@ function Account:start(step)
 	self.answered = Model.backend.account.recovery
 end
 
-function Account:focus(params)
+function Account:focus(params, restoring)
+	if not restoring then self.library:forget() end
 	local step = "welcome"
 	for name, location in pairs(LOCATIONS) do
 		if location.mode == params.mode and location.step == params.step then step = name end
@@ -99,6 +103,10 @@ function Account:data(state)
 	data.recoveryEmail = Model.backend.account.recovery and Model.backend.account.recovery.email or ""
 	data.attempt, data.code = self.attempt, self.code or ""
 	data.guestLibrary = data.anonymous and (#Subscriptions:all() > 0 or #Playlists:all() > 0)
+	if data.step == "profile" then
+		data.library = self.library:data()
+		data.handlers = data.library.handlers
+	end
 	if self.refocus then data.focus = FIRST_FIELD[data.step] end
 	self.refocus = nil
 	return data
@@ -134,7 +142,12 @@ end
 function Account:reviewPolicy() self.app.openPolicy() end
 function Account:openSettings() self.app.openSettings() end
 function Account:browse() self.app.show("home") end
-function Account:retry() self.app.reloadAccount() end
+function Account:retry()
+	self.library:forget()
+	self.app.reloadAccount()
+end
+-- Requests cut short by leaving the page are made again on return.
+function Account:deactivate() self.library:forget(true) end
 
 -- What is saved on the account before it is registered.
 function Account:profile()

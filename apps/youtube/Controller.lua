@@ -206,8 +206,8 @@ end
 
 local function accountProfile(user)
 	if not user then return nil end
-	local name = not user.anonymous and user.name or nil
-	return {name = name and name ~= "" and name or "Account"}
+	if user.anonymous then return {name = "Account"} end
+	return {name = user.name and user.name ~= "" and user.name or user.email or "Account"}
 end
 
 -- Another account, or none: its rows are loaded and the windows say who it is.

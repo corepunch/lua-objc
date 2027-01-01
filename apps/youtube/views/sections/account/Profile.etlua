@@ -1,11 +1,57 @@
-<%- partial("../../components/AccountHeading.etlua", {title = profileName ~= "" and profileName or "Your Account", detail = email}) %>
+<HStack id="accountProfile" spacing="@headingPadding" alignment="top" maxWidth="infinity">
+	<SystemImage name="person.crop.circle.fill" size="@accountAvatarSize" width="@accountAvatarSize" color="accent" accessibilityLabel="" />
+	<VStack spacing="@metadataSpacing" alignment="leading" maxWidth="infinity" flexShrink="1">
+		<Label id="accountTitle" text="<%= profileName ~= '' and profileName or email %>" size="@accountTitleSize" weight="bold" lines="1" truncation="tail" maxWidth="infinity" />
+		<% if profileName ~= "" then %><Label id="accountDetail" text="<%= email %>" color="secondary" lines="1" truncation="tail" maxWidth="infinity" /><% end %>
+		<% if library.summary and #library.sections > 0 then %>
+		<Label id="accountSummary" text="Synced: <%= library.summary %>" color="secondary" lines="0" maxWidth="infinity" />
+		<% elseif library.loading then %>
+		<Label id="accountSummary" text="Loading your library…" color="secondary" lines="1" maxWidth="infinity" />
+		<% end %>
+		<HStack spacing="@accountFormSpacing" alignment="center" paddingTop="@cardSpacing">
+			<Button id="accountSettings" title="Discovery Settings…" action="openSettings" />
+			<Button id="submitAccount" title="Sign Out" action="submit" disabled="<%= busy %>" />
+		</HStack>
+	</VStack>
+</HStack>
 <%- partial("../../components/AccountMessage.etlua", {message = message}) %>
-<VStack spacing="@accountFormSpacing" alignment="center" maxWidth="infinity">
-	<Button id="accountSettings" title="Discovery Settings…" action="openSettings" style="borderedProminent" controlSize="large" maxWidth="infinity" />
-	<Button id="submitAccount" title="Sign Out" action="submit" controlSize="large" disabled="<%= busy %>" maxWidth="infinity" />
+<% if library.message then %>
+<HStack spacing="@commentSpacing" alignment="center">
+	<Label id="libraryMessage" text="<%= library.message %>" color="systemRed" lines="0" />
+	<Button id="retryLibrary" title="Retry" action="retry" />
+</HStack>
+<% end %>
+<% if library.ready and #library.sections == 0 then %>
+<ContentUnavailable id="emptyLibrary" title="Your Library Is Empty" systemImage="play.rectangle.on.rectangle"
+	description="Subscribe to channels and save videos. They’ll appear here and on your other Macs." maxWidth="infinity">
+	<Button id="browseVideos" title="Browse Videos" action="browse" />
+</ContentUnavailable>
+<% end %>
+<% for _, section in ipairs(library.sections) do %>
+<VStack id="library-<%= section.slug %>" spacing="@commentSpacing" alignment="leading" maxWidth="infinity">
+	<%- partial("../../components/CategoryHeading.etlua", {section = section}) %>
+	<% if section.loading then %>
+	<ProgressView indeterminate="true" controlSize="small" accessibilityLabel="Loading <%= section.title %>" />
+	<% elseif section.message then %>
+	<Label text="<%= section.message %>" color="secondary" lines="0" maxWidth="infinity" />
+	<% elseif section.kind == "videos" then %>
+	<%- partial("../../components/VideoShelf.etlua", {section = {videos = section.rows}, index = section.slug, showDuration = true}) %>
+	<% else %>
+	<ScrollView id="shelf<%= section.slug %>" horizontal="true" vertical="false" maxWidth="infinity" <% if section.kind == "channels" then %>height="@channelShelfHeight"<% else %>height="@playlistShelfHeight"<% end %>>
+		<HStack spacing="@gridSpacing" alignment="top">
+			<% for _, row in ipairs(section.rows) do %>
+			<% if section.kind == "channels" then %>
+			<%- partial("../../components/ChannelCard.etlua", {channel = row}) %>
+			<% else %>
+			<%- partial("../../components/PlaylistCard.etlua", {playlist = row}) %>
+			<% end %>
+			<% end %>
+		</HStack>
+	</ScrollView>
+	<% end %>
 </VStack>
+<% end %>
 <HStack spacing="@pagePadding" alignment="center" maxWidth="infinity">
 	<Button id="reviewAccountPolicy" title="Terms &amp; Privacy" size="@footerFontSize" style="plain" foregroundStyle="secondary" action="reviewPolicy" />
-	<Spacer />
 	<Button id="deleteAccount" title="Delete Account…" size="@footerFontSize" style="plain" foregroundStyle="secondary" action="deleteAccount" disabled="<%= busy %>" />
 </HStack>

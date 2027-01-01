@@ -1,0 +1,10 @@
+<Button style="plain" pointerStyle="link" action="channel-<%= channel.id %>" help="<%= channel.title %>"
+	accessibilityLabel="Open channel: <%= channel.title %>" width="@channelCardWidth" height="@channelShelfHeight">
+	<VStack spacing="@cardSpacing" alignment="center" maxWidth="infinity">
+		<ZStack width="@channelAvatarSize" height="@channelAvatarSize" background="quaternaryLabel" cornerRadius="@channelAvatarRadius" clipsToBounds="true">
+			<SystemImage name="person.fill" size="@placeholderIconSize" color="secondaryLabel" accessibilityLabel="" />
+			<AsyncImage url="<%= channel.thumbnail %>" contentMode="fill" maxWidth="infinity" maxHeight="infinity" />
+		</ZStack>
+		<Label text="<%= channel.title %>" lines="1" truncation="tail" alignment="center" maxWidth="infinity" />
+	</VStack>
+</Button>
