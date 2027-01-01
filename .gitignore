@@ -30,3 +30,16 @@ promo-shots/
 # Selected source footage for the Elsewhere campaign renderer.
 !/reels/elsewhere/videos/*.mp4
 /.ui-qa
+
+# Original reference media restored by scripts/restore-media.py
+/References/ClipJoin/*.png
+/References/Screenshots/*.jpg
+/docs/issue100/*.png
+/docs/issue102/*.png
+/reels/elsewhere/videos/*.mp4
+
+# Local comparison runs, UX reviews and design references
+/comparison/iphone_swiftui/captures/
+/docs/research/diskmap-ux-review/screenshots/
+/References/Обзор-*.jpg
+/apps/adventure-arena/docs/app-icon-concepts.jpg

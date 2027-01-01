@@ -5,11 +5,25 @@ of storage. Dependencies a task needs are measured separately, and build growth
 stays visible. The limit does not cap iOS builds, simulator data or rendered
 media, which are task outputs.
 
+The source test reserves 20 MB of headroom, so keep tracked files below 80 MB.
+
+## Optional originals
+
+Run `python3 scripts/restore-media.py` to recover all 100 originals from Git history.
+Pass a directory such as `docs/issue100`, `docs/issue102`, `References/ClipJoin`,
+`References/Screenshots` or `reels/elsewhere/videos` to restore one set.
+The archive also includes the iPhone comparison baseline, Diskmap review screenshots,
+Clip Join overview sheets and Adventure Arena icon concepts. Use their original paths
+listed in the script to recover individual files or sets.
+Existing files are preserved. The Elsewhere campaign restores missing shots automatically.
+A shallow clone may need the fetch command printed by the script. Restored files are
+ignored locally. Keep new masters in durable storage before removing local copies.
+
 ## What a workspace costs
 
 | Part | Policy |
 | --- | --- |
-| Source checkout | Tracked files only, about 50 MB. `scripts/workspace-size.sh` measures it. |
+| Source checkout | Tracked files only, about 72 MB. `scripts/workspace-size.sh` measures it. |
 | Git's record | `.git/worktrees/<id>`: a few hundred KB. History and objects stay shared with the main repository; never copy the repository to make a workspace, use `git worktree add`. |
 | Submodules | Initialise only what the task needs, shallow: `git submodule update --init --depth 1 lua/vendor/etlua`. A Diskmap task does not need `apps/adventure-arena/zilscript` (about 41 MB); a task that does not touch the Git plugin does not need `vendor/libgit2` (about 61 MB). |
 | Build output | `build/` is mutable and per worktree, so concurrent workspaces never share half-built files. |

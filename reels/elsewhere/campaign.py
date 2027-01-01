@@ -913,6 +913,15 @@ def render(ffmpeg, clips, config, locale, output):
     print(target, flush=True)
 
 
+def ensure_footage(config):
+    root = HERE.parents[1]
+    clips = {HERE / 'videos' / shot['file'] for shot in config['shots'] if 'file' in shot}
+    missing = [str(path.relative_to(root)) for path in clips if not path.is_file()]
+    if missing:
+        import sys
+        subprocess.run([sys.executable, root / 'scripts/restore-media.py', *missing], check=True)
+
+
 def main():
     config = json.loads((HERE / 'campaign.json').read_text())
     parser = argparse.ArgumentParser(description=__doc__)
@@ -921,6 +930,7 @@ def main():
     parser.add_argument('--ffmpeg', default=os.getenv('FFMPEG') or shutil.which('ffmpeg') or 'ffmpeg')
     parser.add_argument('--stills', nargs='+', type=float, help='render proof stills at these output times instead of MP4s')
     args = parser.parse_args()
+    ensure_footage(config)
     for locale in args.locale or config['locales']:
         config['locales'][locale]['catalog'] = shelf(locale)
         if args.stills:

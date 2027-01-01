@@ -6,7 +6,7 @@ from PIL import Image, ImageChops, ImageDraw
 
 from campaign import (APP, BAR, BEAT, BORDER, COMPOSER, DEMO, DEMO_NEXT, FOCUS_HALF, FPS, HERE, LISTEN, OVERLAY,
                       OVERLAY_SHEET, OVERLAY_SHOTS, PAGE_SHEET, SIZE, SOLO, SOLO_NEXT, WALL, Line, column_covers, door_page,
-                      door_rows, entry, focus_mix, follow, footage_rows, footage_transcript, ink_center, load_catalog, paint_scene,
+                      door_rows, ensure_footage, entry, focus_mix, follow, footage_rows, footage_transcript, ink_center, load_catalog, paint_scene,
                       reader_boundary, shelf, sound_cues,
                       timeline, transcript_layer, wall_frame, wall_speed, wall_travel)
 from campaign_audio import section
@@ -24,6 +24,7 @@ def on_grid(seconds, step):
 
 class CampaignTest(unittest.TestCase):
     def test_thirty_second_edit_cuts_on_beats(self):
+        ensure_footage(CONFIG)
         starts, duration = timeline(CONFIG)
         self.assertEqual(round(duration * FPS), 30 * FPS)
         self.assertTrue(all(on_grid(start, BEAT) for start in starts.values()))

@@ -30,7 +30,9 @@ comparison/iphone_swiftui/capture.sh buttons
 comparison/iphone_swiftui/capture.sh tabs
 ```
 
-The generated image pairs and environment record live under
+Git ignores generated captures. To recover the original baseline, run
+`python3 scripts/restore-media.py comparison/iphone_swiftui/captures/ios-26.5-iphone-17`
+from the repository root. The image pairs and environment record live under
 `captures/ios-26.5-iphone-17/`. Set `DEVICE` to another installed iPhone name
 before capture; update the capture directory and contract metadata when making
 a new baseline on a different device or OS runtime.

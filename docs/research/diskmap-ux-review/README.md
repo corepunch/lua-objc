@@ -1,5 +1,11 @@
 # Diskmap UX review
 
+To open the local screenshot links, run the following from the repository root.
+
+```sh
+python3 scripts/restore-media.py docs/research/diskmap-ux-review/screenshots
+```
+
 Reviewed 5 October 2026 against `a16b27a3e586da28f0f562185db2852c622c6b01`.
 
 Tracking issue: [Diskmap UX review 127](https://github.com/corepunch/lua-objc/issues/127).
