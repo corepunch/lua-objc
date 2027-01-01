@@ -27,10 +27,21 @@ function Review:replace(groups, skipped)
 	self.store:save(self)
 end
 
+-- The shot to keep when the person does not choose: the largest file.
+local function keeper(group)
+	local best = group[1]
+	for _, m in ipairs(group) do if (m.bytes or -1) > (best.bytes or -1) then best = m end end
+	return best
+end
+
+-- `spare` is the most that deleting similar shots can free: every series
+-- keeps one.
 function Review:summary()
 	local stats = Library.summary(self.groups[1] or {})
 	for i = 2, #self.groups do Library.summary(self.groups[i], stats) end
 	stats.cover, stats.skipped = self.groups[1] and self.groups[1][1], self.skipped
+	stats.spare = stats.bytes
+	for _, group in ipairs(self.groups) do stats.spare = stats.spare - (keeper(group).bytes or 0) end
 	return stats
 end
 
@@ -61,6 +72,20 @@ function Review:toggle(item)
 	self.picked[item.id] = not self.picked[item.id] or nil
 	self.changes = self.changes + 1
 	self.store:pick(item, self.picked[item.id])
+end
+
+-- Picks every shot but one in each series. Favorites are never picked.
+function Review:pickExtras()
+	self.picked = {}
+	for _, group in ipairs(self.groups) do
+		local keep, favorite = keeper(group), false
+		for _, m in ipairs(group) do favorite = favorite or m.favorite end
+		for _, m in ipairs(group) do
+			if not m.favorite and (favorite or m ~= keep) then self.picked[m.id] = true end
+		end
+	end
+	self.changes = self.changes + 1
+	self.store:save(self)
 end
 
 function Review:deselect()

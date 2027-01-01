@@ -35,9 +35,9 @@ end
 function Files:data()
 	self:sync()
 	local t, rule, count = self.app.text.t, self.rule, #self.selected
-	local title = rule.gb and t(rule.title, rule.gb) or t(rule.title)
+	local title = t(rule.title)
 	self.title = title
-	local short = self.selecting and t("%1$@ Selected", count) or rule.gb and title or t(rule.short)
+	local short = self.selecting and t("%1$@ Selected", count) or t(rule.short)
 	local handlers = {}
 	local items = {{id = "select", label = t(self.selecting and "Cancel" or "Select"), disabled = #self.groups[1] == 0}}
 	if self.selecting then
@@ -83,7 +83,7 @@ end
 function Files:header(section)
 	local t, files = self.app.text.t, self.groups[section]
 	return self:heading(section, {heading = self.title, name = self:summary(files),
-		hint = self.rule.id == "live" and t("Select Live Photos to keep just the key photos, without motion or sound."),
+		hint = self.rule.hint and t(self.rule.hint),
 		button = t(allPicked(self, files) and "Deselect All" or "Select All")}, function() self:toggleAll(files) end)
 end
 

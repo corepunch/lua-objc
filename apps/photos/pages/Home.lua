@@ -22,27 +22,49 @@ local function highlights(self, handlers)
 	return rows
 end
 
--- The rows of one group of rules: those with enough files to be useful.
-local function rows(self, rules, handlers)
-	local text, session, list = self.app.text, self.session, {}
+-- One group as a row. Similar shots were not measured until they are
+-- compared, and then count what deleting them could free.
+local function row(self, rule, stats, handlers)
+	local text, session = self.app.text, self.session
 	local t, similar = text.t, session.similar
+	local id = "category." .. rule.id
+	local entry = {id = id, title = t(rule.title), icon = rule.symbol, cover = stats.cover.id, bytes = stats.bytes}
+	if rule.id ~= "similar" then
+		entry.size = stats.known == 0 and t("Size unknown") or text.size(stats.bytes) .. (stats.known < stats.count and "+" or "")
+	elseif not similar then entry.message, entry.bytes = t("Compare Photos"), 0
+	elseif similar.count == 0 then entry.message, entry.bytes = t(similar.skipped > 0 and "Check Again" or "No Matches"), 0
+	else
+		stats, entry.cover, entry.bytes = similar, similar.cover.id, similar.spare
+		entry.size = similar.spare > 0 and t("Up to %1$@", text.size(similar.spare)) or t("Size unknown")
+	end
+	entry.count = not entry.message and text.number(stats.count) or nil
+	handlers[id] = function() self.app.push(rule.id == "similar" and "similar" or "files", {rule = rule.id}) end
+	return entry
+end
+
+-- A section's rows for the menu, and those worth a place on the home screen:
+-- the biggest first, without groups under a thousandth of the library. While
+-- sizes are still coming in nothing is hidden or moved.
+local function rows(self, rules, handlers)
+	local library, list, shown = self.session.library, {}, {}
+	local settled = not self.session:reading()
 	for _, rule in ipairs(rules) do
-		local stats = session.library.stats[rule.id]
+		local stats = library.stats[rule.id]
 		if stats.count >= rule.minimum then
-			local message
-			if rule.id == "similar" then
-				if not similar then message = t("Compare Photos")
-				elseif similar.count == 0 then message = t(similar.skipped > 0 and "Check Again" or "No Matches")
-				else stats = similar end
-			end
-			local size = stats.known == 0 and t("Size unknown") or text.size(stats.bytes) .. (stats.known < stats.count and "+" or "")
-			local id = "category." .. rule.id
-			table.insert(list, {id = id, title = rule.gb and t(rule.title, rule.gb) or t(rule.title), icon = rule.symbol,
-				cover = stats.cover.id, count = not message and text.number(stats.count), subtitle = message or size})
-			handlers[id] = function() self.app.push(rule.id == "similar" and "similar" or "files", {rule = rule.id}) end
+			local entry = row(self, rule, stats, handlers)
+			entry.order = #list
+			list[#list + 1] = entry
+			local minor = stats.known == stats.count and stats.bytes * 1000 < library.stats.all.bytes
+			if not settled or rule.id == "similar" or not minor then shown[#shown + 1] = entry end
 		end
 	end
-	return list
+	if settled then
+		table.sort(shown, function(a, b)
+			if a.bytes ~= b.bytes then return a.bytes > b.bytes end
+			return a.order < b.order
+		end)
+	end
+	return list, shown
 end
 
 function Home:data()
@@ -53,12 +75,9 @@ function Home:data()
 	end
 	local handlers, sections, menu = {}, {}, {}
 	for _, section in ipairs(Library.sections) do
-		local list = rows(self, section[2], handlers)
-		if #list > 0 then
-			local group = {title = t(section[1]), rows = list}
-			if section[1] ~= "Entire Library" then table.insert(sections, group) end
-			table.insert(menu, 1, group)
-		end
+		local list, shown = rows(self, section[2], handlers)
+		if #list > 0 then table.insert(menu, 1, {title = t(section[1]), rows = list}) end
+		if #shown > 0 and not section.menuOnly then table.insert(sections, {title = t(section[1]), rows = shown}) end
 	end
 	local items = {{id = "info", icon = "info.circle", label = t("How We Calculate Size")}}
 	if #menu > 0 then table.insert(items, {id = "groups", icon = "square.grid.2x2", label = t("Go to Group"), menu = menu}) end

@@ -80,7 +80,8 @@ function Similar:data()
 	local first = #self.selected > 0 and {id = "clear", label = t("Deselect All")}
 		or {id = "search", label = t("Check Again"), icon = "arrow.clockwise"}
 	return {navigationTitle = t("Similar Shots"), similar = true, note = self:note(),
-		items = {first, {space = true}, self:removeItem(), {space = true}},
+		items = {first, {space = true}, #self.selected > 0 and self:removeItem()
+			or {id = "extras", bottom = true, label = t("Keep One of Each")}, {space = true}},
 		gridTitle = {grid = "grid", text = t("Similar Shots"), start = 28, distance = 22}}
 end
 
@@ -101,6 +102,8 @@ function Similar:hold(section, index)
 	if not self.deleting then self.app.push("compare", {section = section, index = index}) end
 end
 
+-- Only picks: the person looks through them and deletes, or taps to keep more.
+function Similar:extras() self.session.review:pickExtras() end
 function Similar:clear() self.session.review:deselect() end
 
 function Similar:settled()

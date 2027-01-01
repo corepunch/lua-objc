@@ -324,6 +324,29 @@ t.assertEqual(single.data.item.id, "clip")
 single:dispose()
 back()
 
+do -- the biggest groups come first and trifles stay in the menu
+	local function clip(id, bytes, duration)
+		local m = photo(id, bytes)
+		m.video, m.duration = true, duration
+		return m
+	end
+	local screenshot = photo("shot", 15000)
+	screenshot.screenshot = true
+	local items = {clip("big", 180000000, 60), clip("mid1", 90000000, 30), clip("mid2", 99000000, 30), clip("tiny", 97000000, 5), screenshot}
+	updates({reset = true, items = items, checked = 5})
+	t.assertEqual(home.data.sections[1].rows[1].id, "category.largeVideos", "rows stay put while sizes come in")
+	t.assertEqual(home.data.sections[2].rows[1].id, "category.screens")
+	updates({items = {}, checked = 5, done = true})
+	local order = {}
+	for _, row in ipairs(home.data.sections[1].rows) do order[#order + 1] = row.id end
+	t.assertEqual(table.concat(order, " "), "category.everydayVideos category.largeVideos category.clips")
+	t.assertEqual(home.data.sections[1].rows[1].size, "189000000")
+	t.assertEqual(#home.data.sections, 1, "a group under a thousandth of the library is not worth a row")
+	home.data.actions["category.screens"]()
+	t.assertEqual(pages:top().groups[1][1].id, "shot", "the menu still opens it")
+	back()
+end
+
 updates({reset = true, items = {}, done = true})
 t.expect(home.data.empty and not home.refs.optimize and not home.refs.highlights)
 local function shots()
@@ -338,6 +361,11 @@ t.assertEqual(similar.groups[3][1].id, "s5")
 t.assertEqual(similar.screen.root.props.columns, 4)
 t.assertEqual(app.session.similar.count, 6)
 t.assertEqual(#similar.selected, 0)
+local before = deleted
+similar.screen.barActions.extras()
+t.assertEqual(#similar.selected, 3, "one tap keeps one shot of each series")
+t.expect(deleted == before, "and deletes nothing")
+similar.screen.barActions.clear()
 similar.screen.root.props.onSelect(1,2)
 similar.screen.root.props.onLongPress(1,1)
 local pager = pages:top().screen

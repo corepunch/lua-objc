@@ -49,24 +49,14 @@ library:apply({items = {asset("A", {favorite = true, bytes = 500})}, done = true
 t.assertEqual(ids(library.highlights), "4K,C,D", "replacing a highlight brings the fourth candidate into view")
 
 local thresholds = snapshot({
-	video("under100", 99999999, 2.9), video("exact100", 100000000, 3),
-	video("exact1GB", 1000000000, 60), video("over1GB", 1000000001, 60.1),
-	video("exact3GB", 3000000000, 10), video("over3GB", 3000000001, 9.99),
-	video("exact5GB", 5000000000, 600), video("over5GB", 5000000001, 601),
-	video("shortFavorite", nil, 1, true), asset("exact10MB", {bytes = 10000000}),
-	asset("over10MB", {bytes = 10000001}),
+	video("everyday", 99999999, 10), video("large", 100000000, 3), video("clip", 99999999, 9.99),
+	video("unmeasured", nil, 40), video("unmeasuredClip", nil, 1), video("noDuration", 5, 0),
+	asset("recording", {video = true, duration = 4, bytes = 900000000, screenRecording = true}),
 })
-t.assertEqual(ids(thresholds:group("mediumVideos")), "exact100,exact1GB", "100 MB and 1 GB are inclusive")
-t.assertEqual(ids(thresholds:group("over1GB")), "over1GB,exact3GB,over3GB,exact5GB,over5GB", "1 GB cutoff is strict")
-t.assertEqual(ids(thresholds:group("over3GB")), "over3GB,exact5GB,over5GB", "3 GB cutoff is strict")
-t.assertEqual(ids(thresholds:group("over5GB")), "over5GB", "5 GB cutoff is strict")
-t.assertEqual(ids(thresholds:group("tinyClips")), "under100", "3 seconds is strict and favorites are excluded")
-t.assertEqual(ids(thresholds:group("clips")), "under100,exact100,over3GB,shortFavorite", "10 seconds is strict")
-t.assertEqual(ids(thresholds:group("longVideos")), "over1GB,exact5GB,over5GB", "60 seconds is strict")
-t.assertEqual(ids(thresholds:group("veryLong")), "over5GB", "600 seconds is strict")
-t.assertEqual(ids(thresholds:group("largePhotos")), "over10MB", "10 MB cutoff is strict")
-t.assertEqual(Library.byID.over3GB.minimum, 3, "large video categories have minimum membership")
-t.assertEqual(Library.byID.over5GB.minimum, 3, "largest video category has minimum membership")
+t.assertEqual(ids(thresholds:group("largeVideos")), "large", "100 MB is inclusive and recordings are apart")
+t.assertEqual(ids(thresholds:group("everydayVideos")), "everyday,unmeasured,noDuration", "every other video has a group")
+t.assertEqual(ids(thresholds:group("clips")), "clip,unmeasuredClip", "10 seconds is strict")
+t.assertEqual(ids(thresholds:group("recordings")), "recording")
 t.assertEqual(Library.byID.similar.minimum, 2, "similar shots category requires two candidates")
 local rules = {}
 for _, rule in ipairs(Library.rules) do
@@ -75,40 +65,28 @@ for _, rule in ipairs(Library.rules) do
 	t.assertEqual(#thresholds:group(rule.id), thresholds.stats[rule.id].count, "group matches count for " .. rule.id)
 end
 
-local function cutoff(year)
-	return os.time({year = year, month = 2, day = 28, hour = 12})
-end
-
 local dated = Library.new(now)
-local two, three, five = cutoff(2022), cutoff(2021), cutoff(2019)
+local two = os.time({year = 2022, month = 2, day = 28, hour = 12})
 t.assertEqual(dated.dates.two, two, "leap day clamps to February 28 in 2022")
-t.assertEqual(dated.dates.three, three, "leap day clamps to February 28 in 2021")
-t.assertEqual(dated.dates.five, five, "leap day clamps to February 28 in 2019")
-local ninetyDays = now - 90 * 86400
 dated:apply({done = true, items = {
-	asset("undated"), asset("newer", {date = two + 1}), asset("atTwo", {date = two, modified = two}),
-	asset("beforeThree", {date = three + 1}), asset("atThree", {date = three, modified = three}),
-	asset("beforeFive", {date = five + 1, modified = now}), asset("atFive", {date = five}),
-	asset("recentlyAdded", {date = five, modified = five, added = now}),
-	asset("oldFavorite", {date = five, modified = five, favorite = true}),
-	asset("at90", {date = ninetyDays, screenshot = true}),
-	asset("olderScreen", {date = ninetyDays - 1, screenshot = true}),
-	asset("archiveVideo", {date = two, video = true, duration = 60, bytes = 100000000}),
-	asset("oldRecording", {date = five, video = true, duration = 60, screenRecording = true}),
-	asset("starRecording", {date = five, video = true, duration = 60, screenRecording = true, favorite = true}),
-	asset("undatedRecording", {video = true, duration = 60, screenRecording = true}),
-	asset("live1", {live = true}), asset("live2", {live = true, bytes = 6000000}),
+	asset("undated"), asset("newer", {date = two + 1}), asset("atTwo", {date = two}), asset("older", {date = two - 1}),
+	asset("oldFavorite", {date = two, favorite = true}), asset("oldScreen", {date = two, screenshot = true}),
+	video("oldVideo", 5), asset("live1", {live = true, date = two}), asset("live2", {live = true, bytes = 6000000}),
 }})
-t.assertEqual(ids(dated:group("archive2")), "atTwo,beforeThree", "2–3 year interval boundaries")
-t.assertEqual(ids(dated:group("archive3")), "atThree,beforeFive", "3–5 year interval boundaries")
-t.assertEqual(ids(dated:group("archive5")), "atFive,recentlyAdded", "5+ years excludes favorites")
-t.assertEqual(ids(dated:group("unchanged")), "atThree", "unchanged uses capture, modification and added dates")
-t.assertEqual(ids(dated:group("oldScreens")), "olderScreen", "90 days is strict")
-t.assertEqual(ids(dated:group("oldRecordings")), "oldRecording", "recordings need a date and exclude favorites")
-t.assertEqual(ids(dated:group("archiveVideo")), "archiveVideo", "archive videos have inclusive dates and sizes")
+t.assertEqual(ids(dated:group("olderPhotos")), "atTwo,older", "older photos leave out favorites, screenshots and Live Photos")
 t.assertEqual(ids(dated:group("live", "size")), "live2,live1", "Live Photos sort by size")
-t.assertEqual(ids(dated:group("similar")), "newer,atTwo,beforeThree,atThree,beforeFive,atFive,recentlyAdded,oldFavorite",
-	"similar candidates are dated camera photos")
+t.assertEqual(ids(dated:group("similar")), "newer,atTwo,older,oldFavorite,live1", "similar candidates are dated camera photos")
+for _, library in ipairs({thresholds, dated}) do
+	for _, m in ipairs(library.items) do
+		local found = 0
+		for section = 1, 2 do
+			for _, rule in ipairs(Library.sections[section][2]) do
+				if rule.id ~= "similar" and rule.matches(m, library.dates) then found = found + 1 end
+			end
+		end
+		t.expect(found <= 1 and (found == 1 or not m.video), m.id .. " is counted once")
+	end
+end
 
 local incremental = Library.new(now)
 local pending = video("pending")
@@ -126,17 +104,17 @@ t.assertEqual(incremental:get("leader"), leader, "unchanged records retain ident
 t.assertEqual(incremental.stats.all.count, 3, "incremental measurements replace existing records")
 t.assertEqual(incremental.stats.all.known, 3)
 t.assertEqual(incremental.stats.all.bytes, 23000000000)
-t.assertEqual(incremental.stats.over5GB.count, 3, "a measurement can add an asset to a category")
+t.assertEqual(incremental.stats.largeVideos.count, 3, "a measurement can add an asset to a category")
 t.assertEqual(incremental.checked, 3)
 t.assertEqual(incremental.scanning, false)
-incremental:apply({items = {video("pending", 1000000000, 40, true)}, checked = 3, done = true})
+incremental:apply({items = {video("pending", 90000000, 40, true)}, checked = 3, done = true})
 t.assertEqual(incremental.highlights[1].id, "leader", "removed recommendation falls back to remaining eligible file")
 t.assertEqual(ids(incremental.highlights), "leader", "favorite replacement removes highlight")
-t.assertEqual(incremental.stats.over5GB.count, 2, "replacement can remove an asset from a category")
-t.assertEqual(incremental.stats.all.bytes, 16000000000, "replace measured bytes instead of double counting")
+t.assertEqual(incremental.stats.largeVideos.count, 2, "replacement can remove an asset from a category")
+t.assertEqual(incremental.stats.all.bytes, 15090000000, "replace measured bytes instead of double counting")
 
 local covers = snapshot({video("first", 6000000000), video("second", 7000000000)})
-covers:apply({items = {video("first", 1000000000)}, checked = 2, done = true})
-t.assertEqual(covers.stats.over3GB.cover.id, "second", "shared cover stays in its own category")
+covers:apply({items = {video("first", 90000000)}, checked = 2, done = true})
+t.assertEqual(covers.stats.largeVideos.cover.id, "second", "shared cover stays in its own category")
 
 os.exit(t.summary() and 0 or 1)

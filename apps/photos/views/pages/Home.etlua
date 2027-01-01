@@ -40,7 +40,7 @@
 				<VStack background="secondarySystemGroupedBackground" maxWidth="infinity" cornerRadius="22" spacing="0" clipsToBounds="true">
 					<% for i, tile in ipairs(section.rows) do %>
 					<% if i > 1 then %><Divider paddingLeading="82" /><% end %>
-					<%- partial("../components/Category.etlua", {tile=tile}) %>
+					<%- partial("../components/Category.etlua", {tile=tile, largeText=largeText}) %>
 					<% end %>
 				</VStack>
 			</VStack>

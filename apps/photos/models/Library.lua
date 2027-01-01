@@ -13,62 +13,41 @@ end
 local function category(id, title, symbol, matches, minimum, short)
 	return {id = id, title = title, symbol = symbol, matches = matches, minimum = minimum or 1, short = short or title}
 end
-local function videosOver(gb, minimum)
-	local rule = category("over" .. gb .. "GB", "Videos over %1$@ GB", "film", function(m)
-		return m.video and m.bytes and m.bytes > gb * 1000000000
-	end, minimum)
-	rule.gb = gb
-	return rule
-end
-local function archive(m) return not (m.video or m.screenshot or m.favorite) and m.date end
-local function oldScreen(m, d) return m.date and d.now - m.date > 90 * 86400 end
-local function shortClip(m, seconds) return m.video and m.duration > 0 and m.duration < seconds end
-local function photo(m) return not m.video end
+local large, short = 100000000, 10
+local compress = "Compressing keeps a video and frees part of its space. Select videos, then Compress."
 local function video(m) return m.video end
+local function camera(m) return m.video and not m.screenRecording end
+local function isLarge(m) return (m.bytes or 0) >= large end
+local function isShort(m) return m.duration > 0 and m.duration < short end
 
+-- The groups in plain words. A file is in at most one group of the first two
+-- sections, apart from Similar Shots, so their sizes can be compared and
+-- added. `hint` is shown above the files. A `menuOnly` section is not on the
+-- home screen.
 Library.sections = {
-	{"Large Files", {
-		videosOver(5, 3), videosOver(3, 3), videosOver(1),
-		category("mediumVideos", "Videos 100 MB – 1 GB", "film.stack", function(m)
-			return m.video and m.bytes and m.bytes >= 100000000 and m.bytes <= 1000000000
-		end, 1, "100 MB – 1 GB"),
-		category("veryLong", "Videos over 10 min", "clock.fill", function(m) return m.video and m.duration > 600 end, 2, "Videos > 10 min"),
-		category("longVideos", "Videos over 1 min", "clock", function(m) return m.video and m.duration > 60 end, 1, "Videos > 1 min"),
-		category("largePhotos", "Photos over 10 MB", "photo.stack", function(m) return not m.video and m.bytes and m.bytes > 10000000 end, 1, "Photos > 10 MB"),
+	{"Where Your Space Goes", {
+		category("largeVideos", "Large Videos", "film.stack", function(m) return camera(m) and isLarge(m) end),
+		category("everydayVideos", "Everyday Videos", "video", function(m) return camera(m) and not isLarge(m) and not isShort(m) end),
+		category("clips", "Short Clips", "timer", function(m) return camera(m) and not isLarge(m) and isShort(m) end),
+		category("olderPhotos", "Photos over 2 Years Old", "calendar", function(m, d)
+			return not (m.video or m.screenshot or m.live or m.favorite) and m.date and m.date <= d.two
+		end, 1, "Photos > 2 Years"),
+		category("live", "Live Photos", "livephoto", function(m) return m.live end),
 	}},
-	{"Quick Review", {
-		category("similar", "Similar Shots", "photo.stack", function(m) return not (m.video or m.screenshot) and m.date end, 2),
+	{"Quick Clean-Up", {
 		category("recordings", "Screen Recordings", "record.circle", function(m) return m.video and m.screenRecording end),
-		category("oldScreens", "Screenshots over 90 days old", "calendar", function(m,d) return m.screenshot and oldScreen(m,d) end, 1, "Screenshots > 90 d"),
-		category("oldRecordings", "Screen recordings over 90 days old", "record.circle.fill", function(m,d)
-			return m.video and m.screenRecording and not m.favorite and oldScreen(m,d)
-		end, 1, "Recordings > 90 d"),
-		category("tinyClips", "Videos under 3 sec", "stopwatch", function(m) return not m.favorite and shortClip(m, 3) end, 3, "Videos < 3 sec"),
-		category("clips", "Videos under 10 sec", "timer", function(m) return shortClip(m, 10) end, 1, "Videos < 10 sec"),
+		category("screens", "Screenshots", "viewfinder", function(m) return m.screenshot end),
+		category("similar", "Similar Shots", "photo.stack", function(m) return not (m.video or m.screenshot) and m.date end, 2),
 	}},
-	{"Archive Excluding Favorites", {
-		category("archive2", "Photos from 2–3 years ago", "calendar", function(m,d) return archive(m) and m.date <= d.two and m.date > d.three end, 1, "Photos 2–3 years old"),
-		category("archive3", "Photos from 3–5 years ago", "calendar", function(m,d) return archive(m) and m.date <= d.three and m.date > d.five end, 1, "Photos 3–5 years old"),
-		category("archive5", "Photos 5+ years old", "calendar", function(m,d) return archive(m) and m.date <= d.five end),
-		category("archiveVideo", "Videos 2+ years old and 100 MB+", "film", function(m,d)
-			return m.video and not m.favorite and m.date and m.date <= d.two and m.bytes and m.bytes >= 100000000
-		end, 1, "Videos 2+ years old"),
-		category("unchanged", "Photos unchanged for 3+ years", "clock.arrow.circlepath", function(m,d)
-			return archive(m) and m.date <= d.three and m.modified and m.modified <= d.three and (not m.added or m.added <= d.three)
-		end, 1, "Unchanged"),
-	}},
-	{"Capture Types", {
+	{"More Types", {
 		category("ultra", "4K Videos", "4k.tv", function(m) return m.is4K end),
 		category("slowMotion", "Slow-motion Videos", "slowmo", function(m) return m.slowMotion end, 1, "Slow-motion"),
-		category("live", "Live Photos", "livephoto", function(m) return m.live end),
 		category("panoramas", "Panoramas", "pano", function(m) return m.panorama end),
-		category("highRes", "Photos 24 MP+", "camera.aperture", function(m) return not m.video and m.width * m.height >= 24000000 end, 1, "Photos ≥ 24 MP"),
-		category("screens", "Screenshots", "viewfinder", function(m) return m.screenshot end),
-	}},
+	}, menuOnly = true},
 	{"Entire Library", {
-		category("videos", "Videos", "video", video), category("photos", "Photos", "photo", photo),
+		category("videos", "Videos", "video", video), category("photos", "Photos", "photo", function(m) return not m.video end),
 		category("all", "All Files", "photo.on.rectangle", function() return true end),
-	}},
+	}, menuOnly = true},
 }
 
 Library.rules, Library.byID = {}, {}
@@ -78,6 +57,9 @@ for _, section in ipairs(Library.sections) do
 		Library.byID[rule.id] = rule
 	end
 end
+for _, id in ipairs({"largeVideos", "everydayVideos", "clips"}) do Library.byID[id].hint = compress end
+Library.byID.olderPhotos.hint = "Favorites, Live Photos and screenshots are not included."
+Library.byID.live.hint = "Select Live Photos to keep just the key photos, without motion or sound."
 
 Library.orders = {{"size", "Largest First"}, {"newest", "Newest First"}, {"oldest", "Oldest First"}, {"duration", "By Duration"}}
 local function before(a, b, order)
@@ -123,7 +105,7 @@ end
 function Library.new(now)
 	now = now or os.time()
 	local self = setmetatable({stats = {}, items = {}, lookup = {}, highlights = {}, checked = 0, scanning = true,
-		dates = {now = now, two = yearsAgo(now, 2), three = yearsAgo(now, 3), five = yearsAgo(now, 5)}}, Library)
+		dates = {now = now, two = yearsAgo(now, 2)}}, Library)
 	for _, rule in ipairs(self.rules) do self.stats[rule.id] = summary() end
 	return self
 end
