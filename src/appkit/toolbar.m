@@ -33,6 +33,8 @@ static void toolbar_share_apply(LuaShareToolbarItem *item, NSDictionary *descrip
  * does in an AppKit app and as MenuItem's `validate` does for the menu bar.
  * Back is dimmed on the first page without anyone telling the toolbar. */
 @interface LuaToolbarItem : NSToolbarItem
+/* A web page the button opens in the default browser. */
+@property (nonatomic, copy) NSURL *linkURL;
 @property (nonatomic, copy) NSURL *avatarURL;
 @property (nonatomic, strong) NSImage *avatar;
 @property (nonatomic, strong) NSURLSessionDataTask *avatarTask;
@@ -48,6 +50,10 @@ static void toolbar_share_apply(LuaShareToolbarItem *item, NSDictionary *descrip
 @end
 @implementation LuaToolbarItem
 - (void)dealloc { [_avatarTask cancel]; }
+- (void)openLink:(id)sender {
+	(void)sender;
+	if (self.linkURL) [[NSWorkspace sharedWorkspace] openURL:self.linkURL];
+}
 - (void)validate {
 	LuaReg *reg = objc_getAssociatedObject(self, &kToolbarValidateKey);
 	lua_State *L = lua_reg_live_state(reg);
@@ -202,6 +208,8 @@ static void toolbar_button_apply(NSToolbarItem *ti, NSDictionary *item) {
 		: nil;
 	if ([ti isKindOfClass:LuaToolbarItem.class]) {
 		LuaToolbarItem *buttonItem = (LuaToolbarItem *)ti;
+		NSURLComponents *link = [item[@"url"] length] ? [NSURLComponents componentsWithString:item[@"url"]] : nil;
+		buttonItem.linkURL = [link.scheme.lowercaseString isEqualToString:@"https"] && link.host.length ? link.URL : nil;
 		toolbar_load_avatar(buttonItem, item[@"avatarURL"]);
 		img = buttonItem.avatar ?: img;
 	}
@@ -243,6 +251,15 @@ static void toolbar_menu_apply(NSMenuToolbarItem *toolbarItem, NSDictionary *ite
 
 static BOOL toolbar_item_is_plain(NSDictionary *item) {
 	return item[@"bordered"] && ![item[@"bordered"] boolValue];
+}
+
+static NSString *const kSidebarCollapsedPlacement = @"sidebarCollapsed";
+
+static BOOL toolbar_item_follows_sidebar(NSDictionary *item) {
+	if (item[@"borderedPlacement"]) return YES;
+	for (NSDictionary *member in item[@"subitems"])
+		if ([member[@"placement"] isEqualToString:kSidebarCollapsedPlacement]) return YES;
+	return NO;
 }
 
 static void toolbar_group_apply(LuaToolbarItemGroup *group, NSDictionary *description) {
@@ -303,6 +320,7 @@ static void toolbar_group_apply(LuaToolbarItemGroup *group, NSDictionary *descri
 									 sidebarItem:(NSSplitViewItem *)sidebarItem
 										  inToolbar:(NSToolbar *)toolbar;
 - (void)synchronizeToolbar:(NSToolbar *)toolbar;
+- (NSDictionary *)currentItem:(NSDictionary *)item;
 - (void)installTrackingSeparatorForSplitView:(NSSplitView *)splitView
 								dividerIndex:(NSInteger)dividerIndex
 								   inToolbar:(NSToolbar *)toolbar
@@ -318,10 +336,36 @@ static void toolbar_group_apply(LuaToolbarItemGroup *group, NSDictionary *descri
 - (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object
 					   change:(NSDictionary *)change context:(void *)context {
 	if (object == _sidebarItem && [keyPath isEqualToString:@"collapsed"]) {
+		/* AppKit decides an item's glass when it is inserted, so an item that
+		 * looks different beside a sidebar is inserted again. */
+		for (NSDictionary *item in _items) {
+			if (!toolbar_item_follows_sidebar(item)) continue;
+			NSString *identifier = toolbar_item_identifier(item[@"id"]);
+			for (NSInteger index = (NSInteger)_sidebarToolbar.items.count - 1; index >= 0; index--)
+				if ([_sidebarToolbar.items[index].itemIdentifier isEqualToString:identifier])
+					[_sidebarToolbar removeItemAtIndex:index];
+		}
 		[self synchronizeToolbar:_sidebarToolbar];
 		return;
 	}
 	[super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
+}
+
+/* The item as it is with the sidebar as it stands: with or without glass, and
+ * with the group members that belong there. */
+- (NSDictionary *)currentItem:(NSDictionary *)item {
+	if (!toolbar_item_follows_sidebar(item)) return item;
+	BOOL collapsed = _sidebarItem.isCollapsed;
+	NSMutableDictionary *current = [item mutableCopy];
+	if (item[@"borderedPlacement"])
+		current[@"bordered"] = @(collapsed && [item[@"borderedPlacement"] isEqualToString:kSidebarCollapsedPlacement]);
+	if (item[@"subitems"] && !collapsed) {
+		NSMutableArray *members = [NSMutableArray array];
+		for (NSDictionary *member in item[@"subitems"])
+			if (![member[@"placement"] isEqualToString:kSidebarCollapsedPlacement]) [members addObject:member];
+		current[@"subitems"] = members;
+	}
+	return current;
 }
 
 - (instancetype)initWithItems:(NSArray *)items {
@@ -377,7 +421,7 @@ static BOOL page_item_is_leading(NSDictionary *item) {
 	BOOL insertedTrackingSeparator = NO;
 	for (NSDictionary *item in _items) {
 		NSString *identifier = item[@"id"];
-		BOOL collapsedOnly = [item[@"placement"] isEqualToString:@"sidebarCollapsed"];
+		BOOL collapsedOnly = [item[@"placement"] isEqualToString:kSidebarCollapsedPlacement];
 		if (!collapsedOnly || _sidebarItem.isCollapsed)
 			[ids addObject:toolbar_item_identifier(identifier)];
 		if (++index == sidebarEnd) {
@@ -421,7 +465,8 @@ static BOOL page_item_is_leading(NSDictionary *item) {
 		return [[NSToolbarItem alloc] initWithItemIdentifier:identifier];
 	}
 
-	for (NSDictionary *item in [_items arrayByAddingObjectsFromArray:_pageItems ?: @[]]) {
+	for (NSDictionary *described in [_items arrayByAddingObjectsFromArray:_pageItems ?: @[]]) {
+		NSDictionary *item = [self currentItem:described];
 		if ([toolbar_item_identifier(item[@"id"]) isEqualToString:identifier]) {
 			if (item[@"shareURL"]) {
 				LuaShareToolbarItem *share = [[LuaShareToolbarItem alloc] initWithItemIdentifier:identifier];
@@ -535,6 +580,7 @@ static BOOL page_item_is_leading(NSDictionary *item) {
 
 			// ── Button / image item ───────────────────────────────────────
 			if (actionReg) ti.view = toolbar_button(toolbar_item_is_plain(item), [LuaButtonTarget shared], @selector(onAction:));
+			else if (item[@"url"]) ti.view = toolbar_button(toolbar_item_is_plain(item), ti, @selector(openLink:));
 			toolbar_button_apply(ti, item);
 			return ti;
 		}
@@ -616,7 +662,7 @@ static NSMutableArray<NSDictionary *> *toolbar_items_from_lua(lua_State *L, int 
 		lua_rawgeti(L, idx, i);
 		int item = lua_gettop(L);
 		NSMutableDictionary *dict = [NSMutableDictionary dictionary];
-		for (NSString *key in @[@"id", @"label", @"icon", @"avatarURL", @"shareURL", @"tooltip", @"type", @"value", @"placement"]) {
+		for (NSString *key in @[@"id", @"label", @"icon", @"avatarURL", @"shareURL", @"url", @"tooltip", @"type", @"value", @"placement", @"borderedPlacement"]) {
 			lua_getfield(L, item, key.UTF8String);
 			if (lua_type(L, -1) == LUA_TSTRING) dict[key] = @(lua_tostring(L, -1));
 			lua_pop(L, 1);
@@ -725,8 +771,9 @@ static int bridge_NSWindow_updateToolbar(lua_State *L) {
 	}
 	delegate.items = items;
 	[delegate synchronizeToolbar:window.toolbar];
-	for (NSDictionary *item in items) {
-		if (item[@"view"]) continue;
+	for (NSDictionary *description in items) {
+		if (description[@"view"]) continue;
+		NSDictionary *item = [delegate currentItem:description];
 		NSString *identifier = toolbar_item_identifier(item[@"id"]);
 		for (NSToolbarItem *installed in window.toolbar.items) {
 			if (![installed.itemIdentifier isEqualToString:identifier]) continue;

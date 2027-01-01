@@ -4,5 +4,5 @@
 </ToolbarItem>
 <% if preferences then %>
 <ToolbarSpacer />
-<ToolbarItem id="discoveryPreferences" bordered="false" label="Recommendation Preferences…" tooltip="Recommendation Preferences…" icon="slider.horizontal.3" action="openPreferences" />
+<ToolbarItem id="discoveryPreferences" borderedPlacement="sidebarCollapsed" label="Recommendation Preferences…" tooltip="Recommendation Preferences…" icon="slider.horizontal.3" action="openPreferences" />
 <% end %>

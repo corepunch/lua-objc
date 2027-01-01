@@ -1,2 +1,2 @@
 <ToolbarSpacer />
-<ToolbarItem id="clearHistory" bordered="false" label="Clear History…" tooltip="Clear History…" icon="trash" action="clearHistory" />
+<ToolbarItem id="clearHistory" borderedPlacement="sidebarCollapsed" label="Clear History…" tooltip="Clear History…" icon="trash" action="clearHistory" />

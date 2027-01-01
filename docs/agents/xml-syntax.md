@@ -304,7 +304,7 @@ poses every frame. See [SceneKit scenes and games](../scenekit.md).
 | `List` | Native table/list | `style`, `header`, `alternatingRows`, `bordered`, `gridLines`, plus layout attributes |
 | `Column` | Child column descriptor consumed by `List` | `id`, `title`, `width`, `minWidth`, `alignment`, `sortable`, `systemImage`; row keys `subtitleKey`, `imageKey`, `imageColorKey`, `badgeColorKey`, `appIconKey`, `fileIconKey`, `imageSize`, `loadingKey`, `badgeKey`, `helpKey`; `levelKey`, `levelColorKey`, `valueKey` make the cell a meter; `lines` wraps the text; `buttonSymbol`, `buttonMenu`, `controlSize`; `labelStyle="iconOnly"` shows only the row's symbol and keeps the text as tooltip and VoiceOver label. A column takes no child XML: cells are native kinds (see `docs/tableview_swiftui.md`) |
 | `Toolbar` | Toolbar item collection consumed by `Window` | No attributes |
-| `ToolbarItem` | Native toolbar descriptor; accepts at most one view child as its custom control | `id`, `label`, `icon`, `tooltip`, `action`, `bordered` (AppKit: `false` is a plain gray symbol without glass), `prominent` (UIKit: filled with `tint` on iOS 26) |
+| `ToolbarItem` | Native toolbar descriptor; accepts at most one view child as its custom control | `id`, `label`, `icon`, `tooltip`, `action`, `url` (AppKit: an https page the button opens in the browser), `bordered` (AppKit: `false` is a plain gray symbol without glass), `prominent` (UIKit: filled with `tint` on iOS 26) |
 | `NavigationStack` | UIKit navigation stack | `title`, `largeTitle`, `hidesNavigationBar`, `hidesTabBar` |
 | `NavigationLink` | Pushes a destination | `value`, `destination`, `title` |
 | `Sheet` | Sheet content (presented from the controller); omitted `height` fits its content on macOS | `width`, `height` |

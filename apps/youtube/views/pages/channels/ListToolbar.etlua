@@ -1,2 +1,2 @@
 <ToolbarSpacer />
-<ToolbarItem id="createLibraryItem" bordered="false" label="New Group…" icon="plus" action="newGroup" validate="canEditLibrary" />
+<ToolbarItem id="createLibraryItem" borderedPlacement="sidebarCollapsed" label="New Group…" icon="plus" action="newGroup" validate="canEditLibrary" />

@@ -866,6 +866,10 @@ do
 	t.expect(findLabel(browser.page.template.view, "ABC News") == nil, "no duplicate channel heading")
 	t.assertEqual(toolbarItem(browser, "channelSubscribe").label, "Subscribe")
 	t.assertEqual(toolbarItem(browser, "channelYouTube").view.accessibilityLabel, "Open on YouTube")
+	local link = toolbarItem(browser, "channelYouTube").linkURL
+	browser:show("channel", {channel = "other-channel", title = "Other"})
+	t.expect(link and toolbarItem(browser, "channelYouTube").linkURL.absoluteString ~= link.absoluteString,
+		"the button opens the channel now shown")
 	api.channels, api.uploads, api.withPlaybackDetails = originalChannels, originalUploads, originalDetails
 end
 browser.actions.history()

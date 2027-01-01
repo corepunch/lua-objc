@@ -1,8 +1,7 @@
 <ToolbarSpacer />
-<ToolbarItem id="channelSubscribe" bordered="false" label="<%= subscribed and 'Unsubscribe' or 'Subscribe' %>"
+<ToolbarItem id="channelSubscribe" borderedPlacement="sidebarCollapsed" label="<%= subscribed and 'Unsubscribe' or 'Subscribe' %>"
 	tooltip="<%= subscribed and 'Unsubscribe' or 'Subscribe' %>"
 	icon="<%= subscribed and 'bell.fill' or 'bell.badge' %>"
 	action="subscribeChannel" validate="canSubscribeChannel" />
-<ToolbarItem id="channelYouTube" bordered="false" label="Open on YouTube" tooltip="Open on YouTube">
-	<Link title="" systemImage="arrow.up.right.square" url="<%= url %>" accessibilityLabel="Open on YouTube" />
-</ToolbarItem>
+<ToolbarItem id="channelYouTube" borderedPlacement="sidebarCollapsed" label="Open on YouTube" tooltip="Open on YouTube"
+	icon="arrow.up.right.square" url="<%= url %>" />

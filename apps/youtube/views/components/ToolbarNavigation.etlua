@@ -1,7 +1,8 @@
-<ToolbarItemGroup id="navigation" bordered="false" label="Navigation">
+<ToolbarItemGroup id="navigation" borderedPlacement="sidebarCollapsed" label="Navigation">
 	<ToolbarItem id="toggleSidebar" />
 	<ToolbarItem id="back" label="Back" icon="chevron.left" tooltip="Go Back" action="back" validate="canGoBack" />
+	<ToolbarItem id="forward" label="Forward" icon="chevron.right" tooltip="Go Forward" placement="sidebarCollapsed" action="forward" validate="canGoForward" />
 </ToolbarItemGroup>
-<ToolbarItem id="homeShortcut" bordered="false" label="Home" icon="house" tooltip="Home" placement="sidebarCollapsed" action="home" />
-<ToolbarItem id="categoriesShortcut" bordered="false" label="Categories" icon="square.grid.2x2" tooltip="Categories" placement="sidebarCollapsed" action="categories" />
-<ToolbarItem id="accountShortcut" bordered="false" label="Account" icon="person.crop.circle" tooltip="Account" placement="sidebarCollapsed" action="account" />
+<ToolbarItem id="homeShortcut" borderedPlacement="sidebarCollapsed" label="Home" icon="house" tooltip="Home" placement="sidebarCollapsed" action="home" />
+<ToolbarItem id="categoriesShortcut" borderedPlacement="sidebarCollapsed" label="Categories" icon="square.grid.2x2" tooltip="Categories" placement="sidebarCollapsed" action="categories" />
+<ToolbarItem id="accountShortcut" borderedPlacement="sidebarCollapsed" label="Account" icon="person.crop.circle" tooltip="Account" placement="sidebarCollapsed" action="account" />

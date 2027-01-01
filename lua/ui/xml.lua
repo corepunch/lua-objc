@@ -1695,12 +1695,14 @@ local TAG_SCHEMA = {
             icon    = { default = "", type = "str" },
             avatarURL = "str",
             shareURL = "str",
+            url     = "str",
             tooltip = { default = "", type = "str" },
             action  = "str",
             validate = "str",
             placement = "str",
             systemItem = "str",
             bordered = "bool",
+            borderedPlacement = "str",
             visibilityPriority = "num",
             disabled = "bool",
             tint = "str",
@@ -1724,7 +1726,7 @@ local TAG_SCHEMA = {
     ToolbarItemGroup = {
         kind = "record",
         flag = "__toolbarItem",
-        props = {id = "str", label = "str", placement = "str", visibilityPriority = "num", bordered = "bool"},
+        props = {id = "str", label = "str", placement = "str", visibilityPriority = "num", bordered = "bool", borderedPlacement = "str"},
         collect = function(props, children)
             for _, item in ipairs(children) do
                 if type(item) ~= "table" or not item.__toolbarItem or item.view or item.subitems then

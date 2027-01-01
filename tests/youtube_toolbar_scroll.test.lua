@@ -144,6 +144,8 @@ local function expectCapsule(when)
 	t.assertEqual(back.itemIdentifier, "back")
 end
 expectCapsule("with the sidebar open")
+t.assertEqual(#item("navigation").subitems, 2, "Forward is not in the narrow sidebar")
+t.assertEqual(item("navigation").bordered, false, "beside the sidebar the symbols are plain")
 for _, id in ipairs({"homeShortcut", "categoriesShortcut", "accountShortcut", "quickSearch"}) do
 	t.expect(not item(id), id .. " is hidden while the sidebar is open")
 end
@@ -158,6 +160,10 @@ for _, id in ipairs({"homeShortcut", "categoriesShortcut", "accountShortcut", "q
 	t.expect(visible, id .. " remains visible with the sidebar closed")
 end
 expectCapsule("with the sidebar closed")
+t.assertEqual(item("navigation").bordered, true, "without the sidebar the symbols share a capsule")
+t.assertEqual(item("homeShortcut").bordered, true)
+local forward = assert(item("navigation").subitems[3], "Forward follows Back")
+t.assertEqual(forward.itemIdentifier, "forward")
 t.assertEqual(item("quickSearch").preferredWidthForSearchField, tonumber(app.resources.searchWidth),
 	"the field is narrow enough for the smallest window to keep the shortcuts")
 native._invokeAction(item("categoriesShortcut"))
@@ -166,6 +172,18 @@ native._invokeAction(item("accountShortcut"))
 t.assertEqual(tab.destination, "account", "Account shortcut opens its page")
 native._invokeAction(item("homeShortcut"))
 t.assertEqual(tab.destination, "home", "Home shortcut opens its page")
+window:validateToolbar()
+t.expect(not item("navigation").subitems[3].enabled, "Forward is dimmed on the newest page")
+tab.actions.back()
+window:validateToolbar()
+t.expect(item("navigation").subitems[3].enabled, "Forward is available after Back")
+native._invokeAction(item("navigation").subitems[3])
+t.assertEqual(tab.destination, "home", "Forward returns to the page")
+window:toggleSidebar()
+t.expect(#item("navigation").subitems == 2 and item("navigation").bordered == false,
+	"showing the sidebar makes the symbols plain again")
+window:toggleSidebar()
+t.expect(#item("navigation").subitems == 3 and item("navigation").bordered == true, "and hiding it restores the capsule")
 t.expect(item("youtubeSearch") and not item("quickSearch"), "Home has the one search field")
 tab:play({id = "M7lc1UVf-VE", title = "Video", channel = "Channel"}, {})
 native._appkitLayout(window)
@@ -173,8 +191,6 @@ native._appkitLayout(window)
 local watch = tab.player.refs.watchScroll
 local strip = assert(watch.titlebarStrip, "the toolbar has a strip of its own over the page")
 t.expect(strip.frameInWindow.origin.y >= window.contentLayoutRect.size.height, "the strip ends where the player starts")
-t.assertEqual(item("homeShortcut").view.bordered, false, "the symbols have no capsules")
-t.assertEqual(item("navigation").bordered, false)
 local items = window.toolbar.items
 t.assertEqual(items[#items].itemIdentifier, "quickSearch", "the search field is the last item, at the trailing edge")
 tab.actions.searchPage()
