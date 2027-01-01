@@ -358,6 +358,11 @@ static int bridge_UIKitNavigation_page_toolbar(lua_State *L) {
 			barItem.enabled = !lua_toboolean(L, -1);
 			lua_getfield(L, item, "tint");
 			if (lua_isstring(L, -1)) barItem.tintColor = lua_objc_uikit_system_color(lua_tostring(L, -1));
+			lua_getfield(L, item, "prominent");
+			// Filled glass keeps a label readable over photos. Earlier bars are opaque.
+			if (@available(iOS 26.0, *)) {
+				if (lua_toboolean(L, -1)) barItem.style = UIBarButtonItemStyleProminent;
+			}
 			lua_getfield(L, item, "menuItems");
 			if (lua_istable(L, -1)) {
 				barItem.target = nil;

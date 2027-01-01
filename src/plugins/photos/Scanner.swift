@@ -105,10 +105,44 @@ enum Scanner {
         }
     }
 
-    private static func size(of asset: PHAsset) async -> Int? {
-        let resources = PHAssetResource.assetResources(for: asset).filter {
+    private static func originals(of asset: PHAsset) -> [PHAssetResource] {
+        PHAssetResource.assetResources(for: asset).filter {
             [.photo, .video, .pairedVideo, .alternatePhoto, .audio].contains($0.type)
         }
+    }
+
+    /// Whether the whole original is stored on this device, or nil if PhotoKit can't tell.
+    static func isLocal(_ asset: PHAsset) async -> Bool? {
+        let resources = originals(of: asset)
+        guard !resources.isEmpty else { return nil }
+        for resource in resources {
+            guard let local = await isLocal(resource) else { return nil }
+            if !local { return false }
+        }
+        return true
+    }
+
+    // Stop at the first chunk. Reading the file to its end would only repeat its size.
+    private static func isLocal(_ resource: PHAssetResource) async -> Bool? {
+        let manager = PHAssetResourceManager.default()
+        let options = PHAssetResourceRequestOptions()
+        options.isNetworkAccessAllowed = false
+        let (stream, continuation) = AsyncStream<Bool>.makeStream()
+        let id = manager.requestData(for: resource, options: options) { _ in
+            continuation.yield(true)
+            continuation.finish()
+        } completionHandler: { error in
+            if let error = error as? PHPhotosError, error.code == .networkAccessRequired { continuation.yield(false) }
+            continuation.finish()
+        }
+        var iterator = stream.makeAsyncIterator()
+        let local = await iterator.next()
+        manager.cancelDataRequest(id)
+        return local
+    }
+
+    private static func size(of asset: PHAsset) async -> Int? {
+        let resources = originals(of: asset)
         guard !resources.isEmpty else { return nil }
         var bytes = 0
         for resource in resources {

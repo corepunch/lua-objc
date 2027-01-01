@@ -71,6 +71,7 @@ static UICollectionViewLayoutAttributes *sectioned_grid_fitting_attributes(
 @property(nonatomic, strong) LuaReg *onSettled;
 - (void)longPress:(UILongPressGestureRecognizer *)gesture;
 - (void)replaceCounts:(NSArray<NSNumber *> *)counts anchor:(NSIndexPath *)anchor offset:(CGFloat)offset;
+- (void)removeItems:(NSArray<NSIndexPath *> *)items sections:(NSIndexSet *)sections counts:(NSArray<NSNumber *> *)counts;
 @end
 
 static UIView *sectioned_grid_content(LuaReg *factory, NSIndexPath *indexPath, BOOL *selected) {
@@ -230,6 +231,8 @@ static CGFloat sectioned_grid_clamp_offset(CGFloat offset, CGFloat length, CGFlo
 	}
 	BOOL anchorPending = self.pendingAnchor != nil;
 	self.counts = counts;
+	// Keep the old cell content until its replacement has taken over its images.
+	__attribute__((objc_precise_lifetime)) NSArray *replaced = [self.visibleCells valueForKey:@"hostedView"];
 	[self.collectionViewLayout invalidateLayout];
 	[self reloadData];
 	if (!self.window) return;
@@ -239,6 +242,25 @@ static CGFloat sectioned_grid_clamp_offset(CGFloat offset, CGFloat length, CGFlo
 	offset.x = sectioned_grid_clamp_offset(offset.x, self.contentSize.width, self.bounds.size.width, inset.left, inset.right);
 	offset.y = sectioned_grid_clamp_offset(offset.y, self.contentSize.height, self.bounds.size.height, inset.top, inset.bottom);
 	if (!CGPointEqualToPoint(self.contentOffset, offset)) self.contentOffset = offset;
+}
+// UIKit fades the removed items and slides the rest into place. onSettled
+// reports the end, so the owner can hold other reloads until then.
+- (void)removeItems:(NSArray<NSIndexPath *> *)items sections:(NSIndexSet *)sections counts:(NSArray<NSNumber *> *)counts {
+	if (!self.window || CGRectIsEmpty(self.bounds)) {
+		[self replaceCounts:counts anchor:nil offset:0];
+		sectioned_grid_notify(self.onSettled, nil, "sectioned grid removal");
+		return;
+	}
+	self.pendingAnchor = nil;
+	[self layoutIfNeeded];
+	__weak LuaSectionedGrid *weakGrid = self;
+	[self performBatchUpdates:^{
+		self.counts = counts;
+		[self deleteItemsAtIndexPaths:items];
+		[self deleteSections:sections];
+	} completion:^(__unused BOOL finished) {
+		sectioned_grid_notify(weakGrid.onSettled, nil, "sectioned grid removal");
+	}];
 }
 @end
 
@@ -414,19 +436,25 @@ static int bridge_set_grid_title(lua_State *L) {
 	return 0;
 }
 
-static int bridge_reload_grid(lua_State *L) {
-	LuaSectionedGrid *grid = lua_objc_check_object(L, 1, LuaSectionedGrid.class, "SectionedGrid");
-	luaL_checktype(L, 2, LUA_TTABLE);
-	lua_Integer sections = lua_rawlen(L, 2);
+static NSArray<NSNumber *> *sectioned_grid_check_counts(lua_State *L, int index) {
+	luaL_checktype(L, index, LUA_TTABLE);
+	lua_Integer sections = lua_rawlen(L, index);
 	NSMutableArray<NSNumber *> *counts = [NSMutableArray arrayWithCapacity:sections];
 	for (lua_Integer section = 1; section <= sections; section++) {
-		lua_rawgeti(L, 2, section);
+		lua_rawgeti(L, index, section);
 		int valid;
 		lua_Integer count = lua_tointegerx(L, -1, &valid);
 		lua_pop(L, 1);
-		if (!valid || count < 0) return luaL_argerror(L, 2, "expected nonnegative integer section sizes");
+		if (!valid || count < 0) luaL_argerror(L, index, "expected nonnegative integer section sizes");
 		[counts addObject:@(count)];
 	}
+	return counts;
+}
+
+static int bridge_reload_grid(lua_State *L) {
+	LuaSectionedGrid *grid = lua_objc_check_object(L, 1, LuaSectionedGrid.class, "SectionedGrid");
+	NSArray<NSNumber *> *counts = sectioned_grid_check_counts(L, 2);
+	lua_Integer sections = counts.count;
 	NSIndexPath *anchor = nil;
 	CGFloat offset = 0;
 	if (!lua_isnoneornil(L, 3) || !lua_isnoneornil(L, 4) || !lua_isnoneornil(L, 5)) {
@@ -440,6 +468,43 @@ static int bridge_reload_grid(lua_State *L) {
 		anchor = [NSIndexPath indexPathForItem:item - 1 inSection:section - 1];
 	}
 	[grid replaceCounts:counts anchor:anchor offset:offset];
+	return 0;
+}
+
+// removeGridItems(grid, counts, removed) animates a removal. For every section
+// shown now, removed holds true to drop it or a list of its removed items.
+static int bridge_remove_grid_items(lua_State *L) {
+	LuaSectionedGrid *grid = lua_objc_check_object(L, 1, LuaSectionedGrid.class, "SectionedGrid");
+	NSArray<NSNumber *> *counts = sectioned_grid_check_counts(L, 2);
+	luaL_checktype(L, 3, LUA_TTABLE);
+	NSMutableArray<NSIndexPath *> *items = [NSMutableArray array];
+	NSMutableIndexSet *sections = [NSMutableIndexSet indexSet];
+	// UIKit raises an exception when a removal disagrees with the new sizes.
+	NSMutableArray<NSNumber *> *remaining = [NSMutableArray array];
+	luaL_argcheck(L, lua_rawlen(L, 3) == grid.counts.count, 3, "expected one entry per current section");
+	for (NSUInteger section = 0; section < grid.counts.count; section++) {
+		lua_rawgeti(L, 3, (lua_Integer)section + 1);
+		if (lua_istable(L, -1)) {
+			NSInteger count = grid.counts[section].integerValue;
+			NSMutableIndexSet *removed = [NSMutableIndexSet indexSet];
+			lua_Integer length = lua_rawlen(L, -1);
+			for (lua_Integer entry = 1; entry <= length; entry++) {
+				lua_rawgeti(L, -1, entry);
+				lua_Integer item = lua_tointeger(L, -1);
+				lua_pop(L, 1);
+				luaL_argcheck(L, item > 0 && item <= count && ![removed containsIndex:item - 1], 3, "invalid removed item");
+				[removed addIndex:item - 1];
+				[items addObject:[NSIndexPath indexPathForItem:item - 1 inSection:section]];
+			}
+			[remaining addObject:@(count - (NSInteger)removed.count)];
+		} else {
+			luaL_argcheck(L, lua_isboolean(L, -1) && lua_toboolean(L, -1), 3, "expected true or a list of items");
+			[sections addIndex:section];
+		}
+		lua_pop(L, 1);
+	}
+	luaL_argcheck(L, [remaining isEqualToArray:counts], 2, "section sizes disagree with the removed items");
+	[grid removeItems:items sections:sections counts:counts];
 	return 0;
 }
 

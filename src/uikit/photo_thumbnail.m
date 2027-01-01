@@ -12,7 +12,21 @@
 @property(nonatomic, strong) AVAssetImageGenerator *generator;
 @property(nonatomic, strong) LuaReg *onLoad;
 @property(nonatomic) NSUInteger generation;
+@property(nonatomic) BOOL reused;
 @end
+
+// Images of mounted thumbnails, held weakly. A grid that rebuilds its cells
+// starts from the picture already on screen instead of a placeholder.
+static NSMapTable<NSString *, UIImage *> *photo_thumbnail_images(void) {
+	static NSMapTable *images;
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{ images = [NSMapTable strongToWeakObjectsMapTable]; });
+	return images;
+}
+
+static NSString *photo_thumbnail_key(LuaPhotoThumbnail *view) {
+	return [NSString stringWithFormat:@"%@|%g", view.assetID, view.side];
+}
 
 @implementation LuaPhotoThumbnail
 - (void)cancel {
@@ -31,7 +45,8 @@
 - (void)didMoveToWindow {
 	[super didMoveToWindow];
 	if (!self.window) { [self cancel]; return; }
-	if (self.image && self.contentMode != UIViewContentModeCenter) return;
+	// A reused picture may predate an edit, so still ask PhotoKit once.
+	if (self.image && self.contentMode != UIViewContentModeCenter && !self.reused) return;
 	NSUInteger generation = ++self.generation;
 	__weak LuaPhotoThumbnail *weakView = self;
 	CGSize size = CGSizeMake(self.side, self.side);
@@ -41,6 +56,8 @@
 		if (image) {
 			view.contentMode = view.large ? UIViewContentModeScaleAspectFit : UIViewContentModeScaleAspectFill;
 			view.image = image;
+			view.reused = NO;
+			if (!view.large && view.assetID.length) [photo_thumbnail_images() setObject:image forKey:photo_thumbnail_key(view)];
 			if (view.large) view.backgroundColor = UIColor.blackColor;
 		}
 		// The first usable frame ends loading. PhotoKit may later refine it.
@@ -104,6 +121,12 @@ static int bridge_photo_thumbnail(lua_State *L) {
 	view.clipsToBounds = YES;
 	if (!view.onLoad) view.image = [UIImage systemImageNamed:@"icloud"];
 	view.contentMode = UIViewContentModeCenter;
+	UIImage *shown = view.large || !view.assetID.length ? nil : [photo_thumbnail_images() objectForKey:photo_thumbnail_key(view)];
+	if (shown) {
+		view.image = shown;
+		view.contentMode = UIViewContentModeScaleAspectFill;
+		view.reused = YES;
+	}
 	view.tintColor = UIColor.secondaryLabelColor;
 	view.backgroundColor = view.large ? UIColor.clearColor : UIColor.tertiarySystemFillColor;
 	push_objc(L, view, "uiview");

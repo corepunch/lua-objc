@@ -263,6 +263,22 @@ static int photos_similar(lua_State *L) {
 	return return_cancel(L, callback);
 }
 
+static int photos_locate(lua_State *L) {
+	NSArray *ids = read_ids(L, 1);
+	LuaPhotosState *state = photos_state(L);
+	LuaPhotosCallback *callback = bind_callback(L, 2, state);
+	__weak LuaPhotosCallback *weakCallback = callback;
+	callback.cancelWork = [state.core locate:ids callback:^(NSDictionary *located) {
+		[weakCallback emit:@[located] complete:YES];
+	}];
+	return return_cancel(L, callback);
+}
+
+static int photos_free_space(lua_State *L) {
+	push_value(L, [photos_state(L).core freeSpace]);
+	return 1;
+}
+
 static int photos_supports(lua_State *L) {
 	lua_pushboolean(L, [photos_state(L).core supports:check_string(L, 1)]);
 	return 1;
@@ -451,6 +467,7 @@ int luaopen_Photos(lua_State *L) {
 	const luaL_Reg functions[] = {
 		{"status", photos_status}, {"authorize", photos_authorize}, {"manage", photos_manage},
 		{"observe", photos_observe}, {"scan", photos_scan}, {"similar", photos_similar},
+		{"locate", photos_locate}, {"freeSpace", photos_free_space},
 		{"reviewPath", photos_review_path},
 		{"supports", photos_supports}, {"prepare", photos_prepare}, {"save", photos_save},
 		{"beginLiveWork", photos_begin_live_work}, {"liveProgress", photos_live_progress},

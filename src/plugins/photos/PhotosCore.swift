@@ -183,6 +183,28 @@ public final class PhotosCore: NSObject {
         return { task.cancel() }
     }
 
+    @objc public func locate(_ ids: [String], callback: @escaping Event) -> () -> Void {
+        let task = Task.detached {
+            let assets = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
+            var located = [String: Bool]()
+            for index in 0..<assets.count {
+                guard !Task.isCancelled else { return }
+                let asset = assets.object(at: index)
+                located[asset.localIdentifier] = await Scanner.isLocal(asset)
+            }
+            guard !Task.isCancelled else { return }
+            let result = located
+            await MainActor.run { if !Task.isCancelled { callback(result) } }
+        }
+        return { task.cancel() }
+    }
+
+    /// The space iOS can make available, including what it would purge for an important write.
+    @objc public func freeSpace() -> NSNumber? {
+        let values = try? URL.homeDirectory.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        return values?.volumeAvailableCapacityForImportantUsage.map { NSNumber(value: $0) }
+    }
+
     private nonisolated static func asset(_ id: String) -> PHAsset? {
         guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject,
               !asset.isHidden else { return nil }

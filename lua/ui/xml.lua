@@ -1703,6 +1703,7 @@ local TAG_SCHEMA = {
             visibilityPriority = "num",
             disabled = "bool",
             tint = "str",
+            prominent = "bool",
             badge = "num",
         },
         collect = function(rec, children)
