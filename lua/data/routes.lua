@@ -34,6 +34,7 @@
 --   before      runs before `data` and before every action (Lapis'
 --               before filter): look up what the params name
 --   queries     {name = true}: actions that only read; no request follows
+--   content     {name = true}: what a native grid asks for while it is drawn
 --   activate    runs when the page appears (start work: ask a service)
 --   deactivate  runs when it goes (cancel that work)
 --   rendered    runs after a draw with the view's refs

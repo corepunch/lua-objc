@@ -7,7 +7,12 @@ local Compression = require("apps.photos.helpers.Compression")
 --   library            the scanned files and their groups (models/Library.lua)
 --   opening            access is granted and no complete inventory has arrived
 --   cache              the last scan's totals, shown until then
---   similar            figures of the similar shots review, once there is one
+--   revision           counts the changes to the library
+--   gone, removals     ids deleted since the library was last read whole, and
+--                      how many times files were deleted
+--   review             the similar shots and the picks in them (models/SimilarReview.lua)
+--   similar            figures of that review, once shots were compared
+--   reviewing          its page is open and keeps it up to date itself
 --   pendingConversion  a Live Photo conversion waits; nil until looked for
 --   freeSpace          bytes iOS reports free
 --   saved              net bytes removed from the library since launch
@@ -23,11 +28,26 @@ function Session:reading() return self.opening or self.library.scanning end
 -- A scan starts. Another answer from PhotoKit means another library.
 function Session:open(access, freeSpace)
 	local changed = self.access ~= access
-	if changed then self.library = Library.new() end
-	self.access, self.freeSpace, self.similar, self.cache = access, freeSpace, nil, nil
+	if changed then
+		self:replaceLibrary()
+		self.review, self.similar = nil, nil
+	end
+	self.access, self.freeSpace, self.cache = access, freeSpace, nil
 	self.opening = self:allowed()
 	return changed
 end
+
+function Session:replaceLibrary()
+	self.library, self.gone, self.revision = Library.new(), {}, self.revision + 1
+end
+
+-- Until the next scan the library still lists deleted files.
+function Session:forget(items)
+	for _, m in ipairs(items) do self.gone[m.id] = true end
+	self.removals = self.removals + 1
+end
+
+function Session:reviewed() self.similar = self.review:summary() end
 
 function Session:scanned(event)
 	if event.cached then
@@ -35,8 +55,9 @@ function Session:scanned(event)
 		return
 	end
 	self.cache, self.opening = nil, false
-	if event.reset then self.library = Library.new() end
+	if event.reset then self:replaceLibrary() end
 	self.library:apply(event)
+	self.revision = self.revision + 1
 end
 
 function Session:changed(kind, bytes)
@@ -49,11 +70,13 @@ end
 -- Count only completed PhotoKit transactions. Library scans also include
 -- unrelated edits, iCloud downloads and copies whose originals were kept.
 function Session:removed(items)
+	self:forget(items)
 	local stats = Library.summary(items)
 	self:changed("removed", stats.known == stats.count and stats.bytes or nil)
 end
 
-function Session:replaced(copies)
+function Session:replaced(items, copies)
+	self:forget(items)
 	local original, compact = Compression.sizes(copies)
 	self:changed("replaced", original and original - compact)
 end

@@ -8,13 +8,15 @@ local LiveBatch = require("apps.photos.services.LiveBatch")
 local SimilarReview = require("apps.photos.models.SimilarReview")
 local ReviewStore = require("apps.photos.services.ReviewStore")
 local Screen = require("apps.photos.controllers.Screen")
-local Grid = require("apps.photos.controllers.Grid")
 local Compression = require("apps.photos.controllers.Compression")
+local Deletion = require("apps.photos.controllers.Deletion")
 local HomeMotion = require("apps.photos.services.HomeMotion")
+local GridView = require("apps.photos.services.GridView")
 
--- Navigation, access and scanning. The home screen is a route on the page
--- stack (pages/Home.lua). The screens over it are controllers that push
--- themselves (controllers/Screen.lua), so `stack` says what is in front.
+-- Navigation, access and scanning. The home screen and the grids are routes on
+-- the page stack (pages/). Compression pushes its own screens over them
+-- (controllers/Screen.lua): `stack` lists those, and while it is not empty
+-- the page below is covered.
 local Controller = {}
 Controller.__index = Controller
 
@@ -49,14 +51,23 @@ function Controller.new(photos, format, platform)
 end
 
 function Controller:push(...) return Screen.push(self, ...) end
--- Any screen whose work changes what the home screen shows asks for it here.
-function Controller:drawHome() if self.pages then self.pages:refresh() end end
+-- A covered page is asked again when it is uncovered.
+function Controller:redraw() if self.pages and #self.stack == 0 then self.pages:refresh() end end
 function Controller:liveBatch() return LiveBatch.new(self.photos) end
 
-function Controller:popTo(screen)
-	if not screen or screen.closed or self.stack[#self.stack] == screen then return end
-	while #self.stack > 1 and self.stack[#self.stack] ~= screen do self.stack[#self.stack]:dispose() end
-	self.ns.popToPage(self.navigation, screen.page)
+-- Draws the page again once no screen covers it.
+function Controller:uncovered()
+	if #self.stack == 0 then self.pages:uncovered() end
+end
+
+function Controller:popToRoot()
+	if not self.pages then return end
+	local covered = #self.stack > 0
+	while #self.stack > 0 do self.stack[#self.stack]:dispose() end
+	if #self.pages.entries > 1 then return self.pages:popToRoot() end
+	if not covered then return end
+	self.ns.popToPage(self.navigation, self.pages:top().screen)
+	self.pages:refresh()
 end
 
 function Controller:alert(title, message)
@@ -70,8 +81,7 @@ end
 function Controller:keptBoth() self.session:keptBoth() end
 
 function Controller:deleted(items, copies)
-	if copies then self.session:replaced(copies) else self.session:removed(items) end
-	if self.grid then self.grid:remove(items) end
+	if copies then self.session:replaced(items, copies) else self.session:removed(items) end
 	self:refresh()
 end
 
@@ -79,15 +89,16 @@ end
 function Controller:services()
 	local photos = self.photos
 	return {
-		text = self, motion = HomeMotion.new(self.ns), largeText = self.ns.accessibilityTextSize,
-		isFront = function() return self.stack[#self.stack] == self.home end,
+		text = self, motion = HomeMotion.new(self.ns), grid = GridView.new(self.ns), largeText = self.ns.accessibilityTextSize,
 		alert = function(title, message) self:alert(title, message) end,
 		authorize = function() photos.authorize(function() self:refresh() end) end,
 		manageAccess = photos.manage,
 		scan = function() self:refresh() end,
 		openItem = function(item) Compression.detail(self, item) end,
-		openGroup = function(rule) Grid.open(self, rule) end,
-		chooseFiles = function() Grid.choose(self) end,
+		compress = function(items) Compression.batch(self, items) end,
+		remove = function(owner, items, finished) Deletion.remove(self, owner, items, finished) end,
+		locate = photos.locate, compareShots = photos.similar,
+		previewHeight = function(fraction) return math.floor(self.ns.contentHeight(self.pages:top().screen) * fraction) end,
 		resumeConversion = function() Compression.resume(self) end,
 		discardConversion = function() self:discardConversion() end,
 	}
@@ -104,7 +115,7 @@ function Controller:discardConversion()
 		local ok, message = journal:discard()
 		if not ok then return self:alert(label, message) end
 		self.session.pendingConversion = false
-		self:drawHome()
+		self:redraw()
 	end)
 end
 
@@ -115,10 +126,9 @@ function Controller:refresh()
 	local session, access = self.session, self.photos.status()
 	if self.cancelScan then self.cancelScan() end
 	self.cancelScan = nil
-	if session.access ~= access then self:popTo(self.home) end
+	if session.access ~= access then self:popToRoot() end
 	if session:open(access, self.photos.freeSpace()) and (access == "denied" or access == "restricted") then
 		ReviewStore.new(self.photos.reviewPath()):clear()
-		self.similar = nil
 	end
 	local generation = {}
 	self.generation = generation
@@ -126,32 +136,30 @@ function Controller:refresh()
 		local journal = self:liveBatch()
 		session.pendingConversion = journal and journal:recover() or false
 	end
-	self:drawHome()
+	self:redraw()
 	if not session:allowed() then return end
 	self.cancelScan = self.photos.scan(function(event)
 		if self.generation ~= generation then return end
 		session:scanned(event)
-		if not event.cached then
-			self:reviewSimilar(event)
-			if self.grid then self.grid:refresh() end
-		end
-		self:drawHome()
+		if not event.cached then self:reviewSimilar(event) end
+		self:redraw()
 	end)
 end
 
--- Bring the saved review up to date, unless it is open: its screen does
--- that itself once the person stops scrolling.
+-- Bring the saved review up to date, unless it is open: its page does that
+-- itself once the person stops scrolling.
 function Controller:reviewSimilar(event)
-	local session, reviewing = self.session, self.grid and self.grid.session
-	if event.reset then
-		self.similar = self.similar or SimilarReview.new(ReviewStore.new(self.photos.reviewPath()))
-		if not reviewing then
-			self.similar:reconcile(session.library)
-			session.similar = #self.similar.groups > 0 and self.similar:summary() or nil
-		end
-	elseif event.done and self.similar and not reviewing and self.similar:measure(session.library) then
-		session.similar = self.similar:summary()
+	local session = self.session
+	if event.reset and not session.review then
+		session.review = SimilarReview.new(ReviewStore.new(self.photos.reviewPath()))
 	end
+	local review = session.review
+	if not review or session.reviewing then return end
+	if event.reset then
+		review:reconcile(session.library)
+		session.similar = nil
+		if #review.groups > 0 then session:reviewed() end
+	elseif event.done and review:measure(session.library) then session:reviewed() end
 end
 
 function Controller:createWindow()
@@ -162,8 +170,6 @@ function Controller:createWindow()
 	self.pages = PageStack.new({ns = self.ns, navigation = self.navigation, host = refs.home,
 		manifest = Manifest.load("apps/photos/app.xml"), routes = require("apps.photos.routes"),
 		module = "apps.photos", viewsDir = "apps/photos/views/", services = self:services(), store = self.store})
-	self.home = {page = self.pages:top().screen, resume = function() self:drawHome() end}
-	self.stack[1] = self.home
 	self.stopObserving = self.photos.observe(function() self:refresh() end)
 	return self.ns.Window(config)
 end

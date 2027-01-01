@@ -4,7 +4,7 @@ local xml = require("ui.xml")
 local Controller = require("apps.photos.Controller")
 local Model = require("data.model")
 local Routes = require("data.routes")
-local Home = require("apps.photos.routes").home
+local Photos = require("apps.photos.routes")
 local views = "apps/photos/views/"
 local ns = setmetatable({platform = "UIKit"}, {__index = function(_, key)
 	return function(props) return {kind = key, props = props} end
@@ -86,10 +86,10 @@ local function screen(name, cleanup)
 				if node.children then index(node.children) end
 			end
 		end
-		if name == "pages/Home" or name == "pages/Grid" then index(xml.parse(desc.source)) end
+		if name ~= "pages/Detail" and name ~= "pages/Batch" then index(xml.parse(desc.source)) end
 		-- The retained grid keeps its position when the note below it changes.
 		if refs.grid then
-			if self.refs and self.refs.grid then refs.grid.visible = self.refs.grid.visible end
+			if self.refs and self.refs.grid then refs.grid = self.refs.grid end
 			root = root.props[1]
 		end
 		if refs.scroll then
@@ -102,37 +102,77 @@ local function screen(name, cleanup)
 	function self:close() self:dispose() end
 	function self:previewHeight() return 480 end
 	function self:dispose()
+		if self.closed then return end
 		if cleanup then cleanup() end
 		self.closed = true
 		table.remove(app.stack)
+		app:uncovered()
 	end
 	app.stack[#app.stack + 1] = self
 	return self
 end
 function app:push(_, name, cleanup) return screen(name, cleanup) end
 function app:confirm(_, _, _, action) self.confirmed = action end
--- The home route, asked and drawn as the page stack does, so a test can read
--- the data and the references of its last draw.
-local home = screen(Home.view)
-app.home = home
-local page = Routes.page(Home, {id = "home"}, app:services(), "apps.photos")
-app.pages = {}
-function app.pages:refresh()
+-- The routes, asked and drawn as the page stack does, so a test can read the
+-- data and the references of the last draw. `page.screen` is what is on screen.
+local pages = {entries = {}}
+app.pages = pages
+function ns.popToPage() end
+function ns.contentHeight() return 640 end
+function pages:top() return self.entries[#self.entries] end
+function pages:draw(page)
+	local shown = page.screen
 	Model.bind(app.store)
-	page:before()
+	if page.before then page:before() end
 	local data = page:data({})
 	local handlers = data.handlers or {}
 	data.handlers = nil
 	data.actions = setmetatable({}, {__index = function(_, name)
-		local method = handlers[name] or page[name]
+		local method = page[name] or handlers[name]
 		return type(method) == "function" and function(...)
-			method(page, ...)
-			self:refresh()
+			if page.drawing and not (page.content and page.content[name]) then return end
+			local results = table.pack(method(page, ...))
+			if not (page.content and page.content[name]) then self:draw(page) end
+			return table.unpack(results, 1, results.n)
 		end or nil
 	end})
-	home:bar(data.navigationTitle, data.items, data.actions)
-	page:rendered(home:update(data))
+	page.drawing = true
+	page:rendered(shown:update(data))
+	page.drawing = false
+	shown:bar(data.navigationTitle, data.items, data.actions)
+	local title = data.gridTitle
+	if title and shown.refs.grid then
+		ns.setGridTitle(shown.refs.grid, shown.page, title.text, title.start, title.distance)
+	end
 end
+function pages:refresh() self:draw(self:top()) end
+pages.uncovered = pages.refresh
+function pages:push(id, params)
+	local route = Photos[id]
+	local page = Routes.page(route, {id = id, attrs = params}, self.app, "apps.photos")
+	page.screen = screen(route.view)
+	table.remove(app.stack)
+	self.entries[#self.entries + 1] = page
+	self:draw(page)
+	if page.activate then page:activate() end
+	return page
+end
+function pages:popToRoot() self:popTo(1) end
+function pages:popTo(depth)
+	while #self.entries > depth do
+		local page = table.remove(self.entries)
+		if page.deactivate then page:deactivate() end
+	end
+	self:refresh()
+end
+pages.app = setmetatable({
+	push = function(id, params) return pages:push(id, params) end,
+	pop = function() pages:popTo(#pages.entries - 1) end,
+	refresh = function() pages:refresh() end,
+}, {__index = app:services()})
+local home = pages:push("home").screen
+local function back() pages.app.pop() end
+local function toHome() app:popToRoot() end
 permission = "notDetermined"
 app:refresh()
 t.expect(home.data.welcome and home.data.request)
@@ -164,7 +204,7 @@ t.assertEqual(home.data.highlights[1].id, "a")
 t.assertEqual(home.refs.storageShare.duration, "0.56")
 t.expect(home.toolbarItems[2].menuItems[1].items[1].action ~= nil, "navigation menu opens a category")
 home.data.actions["category.photos"]()
-local grid = app.grid
+local grid = pages:top()
 local list = grid.screen
 t.assertEqual(list.root.kind, "SectionedGrid")
 t.assertEqual(list.page.compact.grid, list.refs.grid)
@@ -181,6 +221,9 @@ local _, picked = list.root.props.cell(1,1)
 t.expect(picked, "a selected cell announces its selection")
 local oldRail, before = home.refs.storageRail, #effects
 updates({items = {photo("c", 5200000)}, checked = 3, done = true})
+t.assertEqual(home.refs.storageRail, oldRail, "a covered home screen is not drawn")
+t.assertEqual(#effects, before, "its effects wait until it can be seen")
+pages:draw(pages.entries[1])
 t.expect(oldRail and dissolve.view == home.refs.storageRail, "the finished rail fades in")
 t.assertEqual(dissolve.duration, 0.34)
 t.assertEqual(#effects, before + 2, "the completion badge fades in and springs to rest")
@@ -189,6 +232,7 @@ t.expect(home.refs.backPrint.running == "false" and home.refs.frontPrint.running
 t.expect(home.refs.scanCheck and not home.refs.railSheen and not home.refs.scanLight)
 t.assertEqual(home.refs.storageShare.duration, "0")
 updates({items = {}, checked = 3, done = true})
+pages:draw(pages.entries[1])
 t.assertEqual(#effects, before + 2, "no repeat on an unchanged completed dashboard")
 t.assertEqual(home.data.card.track, "white")
 t.assertEqual(home.data.card.fraction, 0, "finished rail shows video share instead of progress")
@@ -212,24 +256,25 @@ t.assertEqual(#grid.selected, 2, "declining in iOS keeps the selection")
 t.assertEqual(removal, nil)
 defer = nil
 list.barActions.remove()
-t.assertEqual(app.stack[#app.stack], list, "deleting stays on the same screen")
+t.assertEqual(pages:top(), grid, "deleting stays on the same screen")
 t.assertEqual(removal.counts[1], 1)
 t.assertEqual(table.concat(removal.removed[1], ","), "1,2")
 t.expect(not grid.selecting, "selection ends after deleting, as in Photos")
 t.expect(list.data.note:find("Moved to Recently Deleted", 1, true))
-t.assertEqual(home.refs.sessionSavings.text, "Removed this session · 8410000")
-t.assertEqual(home.refs.lastChange.text, "Moved to Recently Deleted · 8410000")
-t.expect(home.refs.emptyTrash, "explain when the space is freed")
 t.assertEqual(#grid.groups[1], 1)
 updates({reset = true, items = {photo("b", 4000)}, checked = 1, total = 1, done = true})
-t.expect(grid.pending, "a library update cannot interrupt the removal")
+t.expect(grid.removing and grid.revision ~= app.session.revision, "a library update cannot interrupt the removal")
 list.root.props.onSettled()
-t.expect(not grid.pending and not grid.removing)
+t.expect(grid.revision == app.session.revision and not grid.removing)
 list.root.props.onLongPress(1,1)
 t.expect(not list.data.note, "a new selection replaces the last result")
 locating.finish({b = false})
 t.expect(list.data.note:find("only in iCloud", 1, true))
-list:dispose()
+back()
+t.assertEqual(app.scrolled[1], "top", "coming back shows what was freed")
+t.assertEqual(home.refs.sessionSavings.text, "Removed this session · 8410000")
+t.assertEqual(home.refs.lastChange.text, "Moved to Recently Deleted · 8410000")
+t.expect(home.refs.emptyTrash, "explain when the space is freed")
 
 local clip = photo("clip", 62000000)
 clip.video, clip.duration = true, 78
@@ -244,10 +289,10 @@ t.assertEqual(largest.data.item.id, "clip")
 t.expect(largest.data.canPrepare)
 largest:close()
 home.data.actions.optimize()
-local picker = app.grid
+local picker = pages:top()
 local pick = picker.screen
-t.expect(picker.picking and picker.selecting and picker.mixed)
-t.expect(not pick.barActions.remove, "the optimizer never offers to delete a selection")
+t.expect(picker.source and picker.selecting and picker.mixed)
+for _, item in ipairs(pick.data.items) do t.expect(item.id ~= "remove", "the optimizer never offers to delete a selection") end
 pick.root.props.header(1)
 pick.root.props.onSelect(1,1)
 t.expect(filterControl ~= nil, "the optimizer offers a media filter for mixed libraries")
@@ -270,14 +315,14 @@ pick.barActions.clear()
 t.assertEqual(#picker.source, 4, "clearing applies pending results")
 t.assertEqual(#picker.selected, 0)
 pick.barActions.next()
-t.assertEqual(app.stack[#app.stack], pick, "empty picks cannot start work")
+t.assertEqual(#app.stack, 0, "empty picks cannot start work")
 pick.root.props.onSelect(1,1)
 pick.barActions.next()
 local single = app.stack[#app.stack]
 t.assertEqual(single.name, "pages/Detail", "one file goes straight to the comparison")
 t.assertEqual(single.data.item.id, "clip")
 single:dispose()
-pick:dispose()
+back()
 
 updates({reset = true, items = {}, done = true})
 t.expect(home.data.empty and not home.refs.optimize and not home.refs.highlights)
@@ -287,7 +332,7 @@ end
 updates({reset = true, items = shots(), checked = 6, done = true})
 home.data.actions["category.similar"]()
 pending({checked = 6, total = 6, skipped = 0, groups = {{"s5", "s6"}, {"s1", "s2"}, {"s3", "s4"}}})
-local similar = app.grid
+local similar = pages:top()
 t.assertEqual(similar.groups[1][1].id, "s1", "the largest series comes first")
 t.assertEqual(similar.groups[3][1].id, "s5")
 t.assertEqual(similar.screen.root.props.columns, 4)
@@ -295,27 +340,27 @@ t.assertEqual(app.session.similar.count, 6)
 t.assertEqual(#similar.selected, 0)
 similar.screen.root.props.onSelect(1,2)
 similar.screen.root.props.onLongPress(1,1)
-local pager = app.stack[#app.stack]
+local pager = pages:top().screen
 t.assertEqual(pager.title, "Frame 1 of 2")
 pager.root.props.cell(1,1)
 pager.root.props.onPage(1,2)
 pager.barActions.toggle()
-t.assertEqual(#similar.selected, 0)
 t.assertEqual(pager.title, "Frame 2 of 2")
-app:popTo(similar.screen)
+back()
+t.assertEqual(#similar.selected, 0, "a pick changed in the comparison shows on return")
 similar.screen.refs.grid.visible = {2, 1, -18.5}
 similar.screen.root.props.onSettled()
 similar.screen.root.props.onSelect(2, 2)
-t.expect(not similar.screen.barActions.search, "refresh cannot discard a selection")
-app:popTo(home)
+t.assertEqual(similar.screen.data.items[1].id, "clear", "refresh cannot discard a selection")
+toHome()
 t.assertEqual(pending, nil)
 home.data.actions["category.similar"]()
 t.assertEqual(pending, nil, "returning from the dashboard doesn't compare the same shots")
-t.assertEqual(app.grid.selected[1].id, "s4")
-t.assertEqual(app.grid.screen.refs.grid.visible[1], 2)
-app:popTo(home)
+t.assertEqual(pages:top().selected[1].id, "s4")
+t.assertEqual(pages:top().screen.refs.grid.visible[1], 2)
+toHome()
 -- Simulate relaunch, with one earlier pair no longer accessible in Photos.
-app.similar = nil
+app.session.review = nil
 largeText = true
 local remaining = shots()
 table.remove(remaining, 1)
@@ -325,14 +370,14 @@ t.assertEqual(home.data.largeText, true)
 t.assertEqual(home.refs.optimize.title, "Choose Files")
 t.expect(not home.refs.frontPrint and not home.refs.scanCheck, "accessibility sizes omit decorative artwork")
 home.data.actions.optimize()
-local accessiblePicker = app.grid.screen
+local accessiblePicker = pages:top().screen
 t.assertEqual(accessiblePicker.root.props.header(1).kind, "VStack")
 accessiblePicker.root.props.onSelect(1,1)
 accessiblePicker.barActions.next()
 t.assertEqual(app.stack[#app.stack].name, "pages/Detail")
-app:popTo(home)
+toHome()
 home.data.actions["category.similar"]()
-local restored = app.grid
+local restored = pages:top()
 t.assertEqual(pending, nil, "relaunch restores a completed search")
 t.assertEqual(restored.groups[1][1].id, "s3")
 t.assertEqual(restored.selected[1].id, "s4")
@@ -340,16 +385,16 @@ t.assertEqual(restored.screen.refs.grid.visible[1], 1)
 t.assertEqual(restored.screen.refs.grid.visible[3], -18.5)
 restored.screen.refs.grid.dragging = true
 updates({reset = true, items = remaining, checked = 5, done = true})
-t.expect(restored.pending, "a foreground inventory waits for the user's scroll")
+t.expect(restored.revision ~= app.session.revision, "a foreground inventory waits for the user's scroll")
 restored.screen.refs.grid.dragging = false
 restored.screen.root.props.onSettled()
 t.assertEqual(restored.selected[1].id, "s4")
 t.assertEqual(restored.screen.refs.grid.visible[3], -18.5)
 t.assertEqual(pending, nil)
 restored.screen.root.props.onLongPress(1,2)
-t.assertEqual(app.stack[#app.stack].title, "Frame 2 of 2")
-app.stack[#app.stack].barActions.remove()
-t.assertEqual(app.stack[#app.stack], restored.screen, "deleting while comparing returns to the series")
+t.assertEqual(pages:top().screen.title, "Frame 2 of 2")
+pages:top().screen.barActions.remove()
+t.assertEqual(pages:top(), restored, "deleting while comparing returns to the series")
 t.assertEqual(removal.removed[1], true, "a series with one shot left goes away whole")
 t.assertEqual(#removal.removed[2], 0)
 t.assertEqual(removal.counts[1], 2)
@@ -357,24 +402,24 @@ t.assertEqual(deleted[1], "s4")
 t.assertEqual(#restored.selected, 0)
 t.assertEqual(restored.groups[1][1].id, "s5", "a completed pair advances to the next group")
 restored.screen.root.props.onSettled()
-app:popTo(home)
-app.similar = nil
+toHome()
+app.session.review = nil
 updates({reset = true, items = shots(), checked = 6, done = true})
 home.data.actions["category.similar"]()
-t.assertEqual(#app.grid.groups, 1, "a stale inventory can't bring back committed deletions")
-t.assertEqual(app.grid.groups[1][1].id, "s5")
-app.grid.screen.barActions.search()
-app:popTo(home)
+t.assertEqual(#pages:top().groups, 1, "a stale inventory can't bring back committed deletions")
+t.assertEqual(pages:top().groups[1][1].id, "s5")
+pages:top().screen.barActions.search()
+toHome()
 home.data.actions["category.similar"]()
 t.assertEqual(pending, nil, "leaving an unfinished recheck preserves the review")
-app.grid.screen.barActions.search()
-local empty = app.grid.screen
+pages:top().screen.barActions.search()
+local empty = pages:top().screen
 t.expect(empty.root.props.loading)
 pending({checked = 2, total = 2, skipped = 0, groups = {}})
 t.assertEqual(empty.title, "")
 t.assertEqual(empty.root.props.style, "system")
 t.assertEqual(empty.root.props.title, "No similar shots found")
-app:popTo(home)
+toHome()
 local original = photo("source", 9000000)
 app:deleted({original}, {{item = original, bytes = 1000000}})
 t.assertEqual(home.refs.sessionSavings.text, "Removed this session · 16410000")
@@ -399,23 +444,24 @@ t.expect(not io.open(reviewPath, "rb"))
 
 -- The comparison deletes the frame on screen, never picks made elsewhere.
 permission = "authorized"
-app.similar = nil
+app.session.review = nil
 app:refresh()
 updates({reset = true, items = {photo("p1", 40), photo("p2", 30), photo("p3", 20), photo("q1", 5), photo("q2", 5)}, checked = 5, done = true})
 home.data.actions["category.similar"]()
 pending({checked = 5, total = 5, skipped = 0, groups = {{"p1", "p2", "p3"}, {"q1", "q2"}}})
-local series = app.grid
+local series = pages:top()
 series.screen.root.props.onSelect(2, 1)
 series.screen.root.props.onLongPress(1, 3)
-local frames = app.stack[#app.stack]
+local comparison = pages:top()
+local frames = comparison.screen
 frames.barActions.remove()
 t.assertEqual(table.concat(deleted, ","), "p3")
-t.assertEqual(app.stack[#app.stack], frames, "the comparison stays open while shots remain")
+t.assertEqual(pages:top(), comparison, "the comparison stays open while shots remain")
 t.assertEqual(frames.title, "Frame 2 of 2", "deleting the last frame shows the one before it")
 t.assertEqual(series.selected[1].id, "q1", "picks in other series survive")
 frames.barActions.remove()
 t.assertEqual(deleted[1], "p2")
-t.assertEqual(app.stack[#app.stack], series.screen, "nothing is left to compare")
+t.assertEqual(pages:top(), series, "nothing is left to compare")
 t.assertEqual(series.groups[1][1].id, "q1")
 
 do

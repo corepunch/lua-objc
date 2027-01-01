@@ -5,5 +5,5 @@
 <Page title="<%= title %>" backButtonDisplayMode="minimal" onDisappear="left"
 	<% if attrs.titleDisplayMode then %>titleDisplayMode="<%= attrs.titleDisplayMode %>"<% end %>
 	<% if attrs.hidesTabBar then %>hidesTabBar="<%= attrs.hidesTabBar %>"<% end %>>
-	<VStack id="content" spacing="0" maxWidth="infinity" maxHeight="infinity" background="<%= attrs.background or 'background' %>" />
+	<VStack id="content" spacing="0" <% if attrs.tint then %>tint="<%= attrs.tint %>"<% end %> maxWidth="infinity" maxHeight="infinity" background="<%= attrs.background or 'background' %>" />
 </Page>

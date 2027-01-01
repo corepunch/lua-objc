@@ -96,10 +96,13 @@ make ipad-simulator APP=photos BUNDLE_ID=org.luaobjc.diskmap.portcheck APP_BUNDL
 
 ## Устройство приложения
 
-- Главный экран — страница `pages/Home.lua` на `data.pagestack`. Её данные
-  хранит `models/Session.lua`, а карточку размера считает `helpers/StorageCard.lua`.
-- `Controller.lua` и `controllers/` управляют навигацией, доступом, выбором
-  файлов и обработкой копий. Разметка экранов находится в `views/pages/`,
+- Главный экран и сетки — страницы в `pages/` на `data.pagestack`: `Home.lua`,
+  `Files.lua` (группа и выбор файлов для сжатия), `Similar.lua` (похожие снимки
+  и сравнение кадров). Общее для сеток лежит в `Grid.lua`. Данные страниц хранит
+  `models/Session.lua`, карточку размера считает `helpers/StorageCard.lua`.
+  Сеткой UIKit управляет `services/GridView.lua`.
+- `Controller.lua` отвечает за доступ и сканирование, `controllers/` — за
+  просмотр файла, обработку копий и удаление. Разметка экранов находится в `views/pages/`,
   её части — в `views/sections/` и `views/components/`.
 - `models/Library.lua` задаёт группы, пороги и сортировку.
   `models/SimilarReview.lua` сверяет результаты с доступными снимками.

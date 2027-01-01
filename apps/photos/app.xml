@@ -1,3 +1,7 @@
 <App name="Diskmap" startup="home" controller="Controller">
 	<Page id="home" title="Library" />
+	<Page id="files" title="Files" titleDisplayMode="inline" tint="#454FDE|#99A3FF" />
+	<Page id="choose" title="Choose Files" titleDisplayMode="inline" tint="#454FDE|#99A3FF" />
+	<Page id="similar" title="Similar Shots" titleDisplayMode="inline" tint="#454FDE|#99A3FF" />
+	<Page id="compare" title="Compare" titleDisplayMode="inline" tint="#454FDE|#99A3FF" background="systemGroupedBackground" />
 </App>

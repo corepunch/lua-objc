@@ -12,8 +12,10 @@ function Screen.push(app, title, name, onClose, background)
 		local page, refs = xml.renderFile(views .. "layouts/Page.etlua", {
 			title = title, background = background or "systemGroupedBackground",
 			actions = {leave = function()
+				local left = not self.closed
 				self:dispose()
 				ns.syncNavigation(app.navigation)
+				if left then app:uncovered() end
 			end}
 		}, ns)
 		self.template = Template.new(refs.content, views .. name .. ".etlua", ns)
@@ -33,19 +35,19 @@ function Screen:dispose()
 	for i, screen in ipairs(stack) do
 		if screen == self then table.remove(stack, i) break end
 	end
-	local previous = stack[#stack]
-	if previous and previous.resume then previous.resume() end
 end
 
 function Screen:close()
 	if self.closed then return end
 	local app = self.app
 	self:dispose()
-	app.ns.popToPage(app.navigation, app.stack[#app.stack].page)
+	local below = app.stack[#app.stack] or app.pages:top()
+	app.ns.popToPage(app.navigation, below.page or below.screen)
+	app:uncovered()
 end
 
 function Screen:closeToRoot()
-	self.app:popTo(self.app.home)
+	self.app:popToRoot()
 end
 
 function Screen:previewHeight(fraction)

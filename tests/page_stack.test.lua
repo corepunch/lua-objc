@@ -79,6 +79,35 @@ do -- pushing, drawing and the navigation bar
 	t.assertEqual(native.screens[2].backHidden, false)
 end
 
+do -- a grid's shorter title, a tint and screens of the app's own
+	local titles = {}
+	local pages, native, routes = stack()
+	function pages.ns.setGridTitle(grid, screen, text, start, distance)
+		table.insert(titles, {grid = grid, title = screen.title, text = text, start = start, distance = distance})
+	end
+	local text, answer = "Short", routes.album.data
+	routes.album.data = function(self, state)
+		local data = answer(self, state)
+		data.gridTitle = {grid = "plays", text = text, start = 28, distance = 22}
+		return data
+	end
+	pages:push("album", {album = "summer", tint = "systemPink"})
+	t.assertEqual(#titles, 1)
+	t.assertEqual(titles[1].title, "Summer", "the screen has its title first")
+	t.expect(titles[1].grid == pages:top().controller.refs.plays)
+	pages:refresh()
+	t.assertEqual(#titles, 1, "an unchanged title is left alone")
+	text = "Shorter"
+	pages:refresh()
+	t.assertEqual(titles[2].text, "Shorter")
+	pages:push("album", {album = "winter"})
+	pages:uncovered()
+	t.assertEqual(#pages.entries, 3, "pages still on the stack stay")
+	while #native.screens > 1 do table.remove(native.screens) end
+	pages:uncovered()
+	t.assertEqual(#pages.entries, 1, "pages dropped together with the app's own screens are released")
+end
+
 do -- one route twice, then a programmatic pop
 	local pages, native, routes = stack()
 	local events = log(routes, "album")

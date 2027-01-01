@@ -5,6 +5,8 @@ Review.__index = Review
 function Review.new(store)
 	local self = store:load() or {groups = {}, picked = {}, skipped = 0}
 	self.store = store
+	-- Counts the edits of groups and picks: a page shows the ones it has seen.
+	self.changes = 0
 	return setmetatable(self, Review)
 end
 
@@ -21,6 +23,7 @@ end
 
 function Review:replace(groups, skipped)
 	self.groups, self.skipped, self.picked, self.anchor = groups, skipped, {}, nil
+	self.changes = self.changes + 1
 	self.store:save(self)
 end
 
@@ -56,11 +59,13 @@ end
 
 function Review:toggle(item)
 	self.picked[item.id] = not self.picked[item.id] or nil
+	self.changes = self.changes + 1
 	self.store:pick(item, self.picked[item.id])
 end
 
 function Review:deselect()
 	self.picked = {}
+	self.changes = self.changes + 1
 	self.store:save(self)
 end
 

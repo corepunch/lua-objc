@@ -310,7 +310,14 @@ self.pages = PageStack.new({ns = ns, navigation = refs.navigation, host = refs.r
   with one `<Toolbar>`, rendered with the page's data and replaced only when its
   description changes. `data` may return `navigationTitle`, and `busy = true` to
   hide the back button and refuse the swipe while work must not be left.
-- **Screen.** `background`, `titleDisplayMode` and `hidesTabBar` of the manifest's
+  `gridTitle = {grid = "photos", text, start, distance}` fades a shorter title in
+  as the heading of that `SectionedGrid` scrolls away.
+- **Native grids.** A `SectionedGrid` asks for cells and headers while the page is
+  being drawn. List those methods in the route's `content = {cell = true}`: they
+  are answered then, and the page is not asked again after them.
+- **Screens of the app's own.** An app that pushes other screens over the pages
+  calls `pages:uncovered()` when they are gone.
+- **Screen.** `background`, `tint`, `titleDisplayMode` and `hidesTabBar` of the manifest's
   `<Page>` apply to the pushed screen.
 
 ## Template sandbox

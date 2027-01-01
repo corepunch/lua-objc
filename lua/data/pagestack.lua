@@ -25,12 +25,17 @@
 -- a template with one <Toolbar> in `toolbar`, rendered with the page's data
 -- and replaced only when its description changes. `data` may also return
 --   navigationTitle    the title, instead of the manifest's
+--   gridTitle          {grid = ref, text, start, distance}: a shorter title
+--                      that fades in as the heading of that grid scrolls away
 --   busy               true hides the back button while work must not be left
--- The manifest's `background`, `titleDisplayMode` and `hidesTabBar` of a
+-- The manifest's `background`, `tint`, `titleDisplayMode` and `hidesTabBar` of a
 -- <Page> apply to the pushed screen.
 --
 -- The person can leave by swiping or by holding the back button, which drops
 -- several pages and reports only the top one; `left` accounts for the rest.
+--
+-- An app may push screens of its own over the pages. When they are gone it
+-- calls `uncovered()`.
 local xml = require("ui.xml")
 local PageController = require("data.pagecontroller")
 local Routes = require("data.routes")
@@ -117,6 +122,16 @@ function PageStack:present(entry)
 	if entry.title ~= title then
 		entry.title = title
 		screen.title = title
+	end
+	local compact = data.gridTitle
+	local grid = compact and entry.controller.refs[compact.grid]
+	if grid then
+		local shown = entry.gridTitle
+		if not shown or shown.view ~= grid or shown.title ~= title or shown.text ~= compact.text
+			or shown.start ~= compact.start or shown.distance ~= compact.distance then
+			entry.gridTitle = {view = grid, title = title, text = compact.text, start = compact.start, distance = compact.distance}
+			ns.setGridTitle(grid, screen, compact.text, compact.start, compact.distance)
+		end
 	end
 	local busy = data.busy == true
 	if (entry.busy or false) ~= busy then
@@ -206,6 +221,14 @@ function PageStack:left(entry)
 		self:release(table.remove(self.entries, index))
 	end
 	self.ns.syncNavigation(self.navigation)
+	self:refresh()
+end
+
+-- The app's own screens over the pages are gone. Holding their back button can
+-- have dropped pages too.
+function PageStack:uncovered()
+	local depth = math.max(1, #self.ns.navigationPages(self.navigation))
+	while #self.entries > depth do self:release(table.remove(self.entries)) end
 	self:refresh()
 end
 

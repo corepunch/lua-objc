@@ -21,7 +21,9 @@
 -- view cannot name in advance (a button per row) are `handlers = {name =
 -- function}` in the data. A method that only reads (a row's menu, a reveal)
 -- lists itself in `queries = {name = true}` and the page is not drawn again
--- after it. A page with work to start when it appears (a service to ask)
+-- after it. What a native grid asks for while it is being drawn (its cells and
+-- headers) is listed in `content = {name = true}`: answered even then, and no
+-- request follows. A page with work to start when it appears (a service to ask)
 -- defines `activate()`, and `deactivate()` for work to cancel when it goes;
 -- work that finishes later says so by calling the app's `refresh()`. An
 -- action that refuses (`Routes.fail`) draws the page again with
@@ -64,7 +66,9 @@ function PageController:mount(host, state)
 		return function(...)
 			-- What drawing itself makes fire (a table reloading its selection)
 			-- is not the person acting.
-			if self.drawing then return end
+			local content = self.request.content
+			content = content and content[name]
+			if self.drawing and not content then return end
 			if context.store then Model.bind(context.store) end
 			local request = self.request
 			-- A bug keeps its traceback; a refusal stays the value it was raised as.
@@ -89,7 +93,7 @@ function PageController:mount(host, state)
 				end
 			end
 			-- The action may have left the page (a row that opens another).
-			if self.template and not (request.queries and request.queries[name]) then
+			if self.template and not content and not (request.queries and request.queries[name]) then
 				if self.request == request then self:load() end
 				self:update(self.state)
 			end

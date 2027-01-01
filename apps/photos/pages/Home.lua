@@ -39,7 +39,7 @@ local function rows(self, rules, handlers)
 			local id = "category." .. rule.id
 			table.insert(list, {id = id, title = rule.gb and t(rule.title, rule.gb) or t(rule.title), icon = rule.symbol,
 				cover = stats.cover.id, count = not message and text.number(stats.count), subtitle = message or size})
-			handlers[id] = function() self.app.openGroup(rule) end
+			handlers[id] = function() self.app.push(rule.id == "similar" and "similar" or "files", {rule = rule.id}) end
 		end
 	end
 	return list
@@ -79,7 +79,7 @@ function Home:rendered(refs)
 	end
 	self.shown = {scanning = card.scanning, highlights = #self.highlights > 0, groups = self.groups > 0}
 	if not self.session.opening then motion:endRefreshing(refs.scroll) end
-	if self.session.unseen and self.app.isFront() then
+	if self.session.unseen then
 		self.session.unseen = false
 		refs.scroll:scrollTo("top", false)
 	end
@@ -94,7 +94,7 @@ function Home:request()
 end
 function Home:manage() self.app.manageAccess() end
 function Home:scan() self.app.scan() end
-function Home:optimize() self.app.chooseFiles() end
+function Home:optimize() self.app.push("choose") end
 function Home:resume() self.app.resumeConversion() end
 function Home:discard() self.app.discardConversion() end
 function Home:info()
