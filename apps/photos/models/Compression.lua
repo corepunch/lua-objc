@@ -42,14 +42,19 @@ end
 
 -- Compare only originals with a completed copy. The library size and the
 -- bytes actually freed on an iCloud-optimized device are separate quantities.
-function Compression.comparison(app, copies)
+function Compression.sizes(copies)
     if #copies == 0 then return end
     local originals, compact = 0, 0
     for _, copy in ipairs(copies) do
         if not copy.item.bytes or copy.item.bytes <= 0 then return end
         originals, compact = originals + copy.item.bytes, compact + copy.bytes
     end
-    if compact >= originals then return end
+    return originals, compact
+end
+
+function Compression.comparison(app, copies)
+    local originals, compact = Compression.sizes(copies)
+    if not originals or compact >= originals then return end
     local percent = math.floor((originals - compact) * 100 / originals)
     return {
         original = app.size(originals), copy = app.size(compact), savings = app.size(originals - compact),

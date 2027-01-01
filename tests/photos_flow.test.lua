@@ -26,6 +26,11 @@ function ns.reloadGrid(grid, counts, section, item, offset)
 		grid.visible = {section, item, offset}
 	end
 end
+local removal
+function ns.removeGridItems(grid, counts, removed)
+	t.expect(grid ~= nil, "removal requires a mounted grid")
+	removal = {counts = counts, removed = removed}
+end
 function ns.animateLayer(view, property, options)
 	t.expect(view ~= nil, "one-shot effect requires a mounted view")
 	table.insert(effects, {property = property, options = options})
@@ -35,7 +40,7 @@ function ns.animateByteCount(view, bytes, prefix, suffix, duration)
 	counters[view] = {bytes = bytes, prefix = prefix, suffix = suffix, duration = duration}
 end
 function ns.crossDissolve(view, duration) dissolve = {view = view, duration = duration} end
-local pending, deleted, permission, updates
+local pending, deleted, permission, updates, defer, locating
 local reviewPath = os.tmpname()
 local photos = {
 	reviewPath = function() return reviewPath end,
@@ -46,9 +51,16 @@ local photos = {
 	manage = function() end,
 	scan = function(cb) updates = cb; return function() end end,
 	similar = function(ids, cb) pending = cb; return function() pending = nil end end,
-	delete = function(ids, cb) deleted = ids; cb(true) end,
+	delete = function(ids, cb)
+		deleted = ids
+		if defer then defer = cb else cb(true) end
+	end,
+	locate = function(ids, cb) locating = {ids = ids, finish = cb}; return function() locating = nil end end,
+	freeSpace = function() return 13400000000 end,
 }
 local app = Controller.new(photos, function(_, value) return tostring(value) end, ns)
+local localized = Controller.new(photos, function() return "52,5 МБ" end, ns)
+t.assertEqual(localized.size(52500000), "52,5\u{a0}МБ", "keep the unit with the amount when a label wraps")
 local recoveries = 0
 function app:liveBatch()
 	return {recover = function() recoveries = recoveries + 1; return false end}
@@ -72,6 +84,14 @@ local function screen(name, cleanup)
 			end
 		end
 		if name == "Dashboard" or name == "Grid" then index(xml.parse(desc.source)) end
+		-- The retained grid keeps its position when the note below it changes.
+		if refs.grid then
+			if self.refs and self.refs.grid then refs.grid.visible = self.refs.grid.visible end
+			root = root.props[1]
+		end
+		if refs.scroll then
+			function refs.scroll:scrollTo(target, animated) app.scrolled = {target, animated} end
+		end
 		self.data, self.refs, self.root = data, refs, root
 		return refs
 	end
@@ -95,6 +115,9 @@ app:refresh()
 t.expect(home.data.welcome and home.data.request)
 home.data.actions.request()
 t.expect(home.data.limited)
+t.assertEqual(home.refs.sessionSavings.text, "Removed this session · 0 bytes")
+t.assertEqual(home.refs.freeSpace.text, "Free on iPhone · 13400000000", "show the space iOS reports")
+t.expect(not home.refs.lastChange)
 t.assertEqual(recoveries, 1)
 app:refresh()
 t.assertEqual(recoveries, 1, "library updates must not prune a running conversion")
@@ -151,19 +174,45 @@ list.barActions.select()
 t.assertEqual(grid.groups[1][1].id, "c", "selection exit uses newest measurement")
 list.root.props.onLongPress(1,1)
 list.root.props.onSelect(1,2)
+local depth = #app.stack
+locating.finish({a = true, c = false})
+t.expect(list.data.note:find("about 3210000", 1, true), "only originals on this iPhone free its space")
+defer = true
 list.barActions.remove()
-local review = app.stack[#app.stack]
-t.assertEqual(review.title, "To Delete")
-review.barActions.remove()
-t.assertEqual(deleted, nil, "review and confirmation are separate")
-app.confirmed()
-t.assertEqual(#deleted, 2)
+t.assertEqual(#deleted, 2, "one tap goes straight to the iOS confirmation")
+t.assertEqual(app.confirmed, nil, "the app does not ask a second time")
+t.assertEqual(#app.stack, depth)
+list.root.props.onSelect(1, 3)
+t.assertEqual(#grid.selected, 2, "the selection is fixed while iOS asks")
+defer(false)
+t.assertEqual(#grid.selected, 2, "declining in iOS keeps the selection")
+t.assertEqual(removal, nil)
+defer = nil
+list.barActions.remove()
+t.assertEqual(app.stack[#app.stack], list, "deleting stays on the same screen")
+t.assertEqual(removal.counts[1], 1)
+t.assertEqual(table.concat(removal.removed[1], ","), "1,2")
+t.expect(not grid.selecting, "selection ends after deleting, as in Photos")
+t.expect(list.data.note:find("Moved to Recently Deleted", 1, true))
+t.assertEqual(home.refs.sessionSavings.text, "Removed this session · 8410000")
+t.assertEqual(home.refs.lastChange.text, "Moved to Recently Deleted · 8410000")
+t.expect(home.refs.emptyTrash, "explain when the space is freed")
 t.assertEqual(#grid.groups[1], 1)
+updates({reset = true, items = {photo("b", 4000)}, checked = 1, total = 1, done = true})
+t.expect(grid.pending, "a library update cannot interrupt the removal")
+list.root.props.onSettled()
+t.expect(not grid.pending and not grid.removing)
+list.root.props.onLongPress(1,1)
+t.expect(not list.data.note, "a new selection replaces the last result")
+locating.finish({b = false})
+t.expect(list.data.note:find("only in iCloud", 1, true))
 list:dispose()
 
 local clip = photo("clip", 62000000)
 clip.video, clip.duration = true, 78
 updates({reset = true, items = {photo("small", 9000), clip, photo("large", 14000)}, checked = 3, done = true})
+t.expect(app.scrolled[1] == "top" and not app.scrolled[2])
+t.assertEqual(home.refs.sessionSavings.text, "Removed this session · 8410000", "a rescan preserves the session")
 t.assertEqual(home.data.highlights[1].badge, "1:18")
 t.expect(home.refs.optimize and home.refs.highlight3 and home.refs["category.photos"] and home.refs["category.videos"])
 home.data.actions.highlight1()
@@ -210,12 +259,15 @@ pick:dispose()
 updates({reset = true, items = {}, done = true})
 t.expect(home.data.empty and not home.refs.optimize and not home.refs.highlights)
 local function shots()
-	return {photo("s1", 1250000), photo("s2", 1250001), photo("s3", 1), photo("s4"), photo("s5", 3), photo("s6", 4)}
+	return {photo("s1", 1250000), photo("s2", 1250001), photo("s3", 9), photo("s4"), photo("s5", 3), photo("s6", 4)}
 end
 updates({reset = true, items = shots(), checked = 6, done = true})
 home.data.actions["category.similar"]()
-pending({checked = 6, total = 6, skipped = 0, groups = {{"s1", "s2"}, {"s3", "s4"}, {"s5", "s6"}}})
+pending({checked = 6, total = 6, skipped = 0, groups = {{"s5", "s6"}, {"s1", "s2"}, {"s3", "s4"}}})
 local similar = app.grid
+t.assertEqual(similar.groups[1][1].id, "s1", "the largest series comes first")
+t.assertEqual(similar.groups[3][1].id, "s5")
+t.assertEqual(similar.screen.root.props.columns, 4)
 t.assertEqual(app.results.count, 6)
 t.assertEqual(#similar.selected, 0)
 similar.screen.root.props.onSelect(1,2)
@@ -271,13 +323,17 @@ restored.screen.root.props.onSettled()
 t.assertEqual(restored.selected[1].id, "s4")
 t.assertEqual(restored.screen.refs.grid.visible[3], -18.5)
 t.assertEqual(pending, nil)
-restored.screen.barActions.remove()
+restored.screen.root.props.onLongPress(1,2)
+t.assertEqual(app.stack[#app.stack].title, "Frame 2 of 2")
 app.stack[#app.stack].barActions.remove()
-app.confirmed()
+t.assertEqual(app.stack[#app.stack], restored.screen, "deleting while comparing returns to the series")
+t.assertEqual(removal.removed[1], true, "a series with one shot left goes away whole")
+t.assertEqual(#removal.removed[2], 0)
+t.assertEqual(removal.counts[1], 2)
 t.assertEqual(deleted[1], "s4")
 t.assertEqual(#restored.selected, 0)
 t.assertEqual(restored.groups[1][1].id, "s5", "a completed pair advances to the next group")
-t.assertEqual(restored.screen.refs.grid.visible[3], 0, "show the next group from its first row")
+restored.screen.root.props.onSettled()
 app:popTo(home)
 app.similar = nil
 updates({reset = true, items = shots(), checked = 6, done = true})
@@ -296,10 +352,47 @@ t.assertEqual(empty.title, "")
 t.assertEqual(empty.root.props.style, "system")
 t.assertEqual(empty.root.props.title, "No similar shots found")
 app:popTo(home)
+local original = photo("source", 9000000)
+app:deleted({original}, {{item = original, bytes = 1000000}})
+t.assertEqual(home.refs.sessionSavings.text, "Removed this session · 16410000")
+t.assertEqual(home.refs.lastChange.text, "Originals replaced · 8000000 saved")
+app:deleted({photo("unknown")}, {{item = photo("unknown"), bytes = 1000}})
+t.assertEqual(home.refs.lastChange.text, "Originals replaced")
+t.assertEqual(app.sessionSaved, 16410000, "unknown sizes do not produce estimated savings")
+app:keptBoth()
+app:refresh()
+t.assertEqual(home.refs.lastChange.text, "Both versions are still in Photos.")
+t.assertEqual(home.refs.sessionSavings.text, "Removed this session · 16410000")
+app:deleted({original}, {{item = original, bytes = 9200000}})
+t.assertEqual(app.sessionSaved, 16210000, "larger stills offset savings from earlier replacements")
+t.assertEqual(home.refs.lastChange.text, "Originals replaced")
+t.assertEqual(Controller.new(photos, tostring, ns).sessionSaved, 0)
 permission = "denied"
 app:refresh()
 t.expect(home.data.welcome and not home.data.request)
 t.assertEqual(#app.library.items, 0)
 t.expect(not io.open(reviewPath, "rb"))
+
+
+-- The comparison deletes the frame on screen, never picks made elsewhere.
+permission = "authorized"
+app.similar = nil
+app:refresh()
+updates({reset = true, items = {photo("p1", 40), photo("p2", 30), photo("p3", 20), photo("q1", 5), photo("q2", 5)}, checked = 5, done = true})
+home.data.actions["category.similar"]()
+pending({checked = 5, total = 5, skipped = 0, groups = {{"p1", "p2", "p3"}, {"q1", "q2"}}})
+local series = app.grid
+series.screen.root.props.onSelect(2, 1)
+series.screen.root.props.onLongPress(1, 3)
+local frames = app.stack[#app.stack]
+frames.barActions.remove()
+t.assertEqual(table.concat(deleted, ","), "p3")
+t.assertEqual(app.stack[#app.stack], frames, "the comparison stays open while shots remain")
+t.assertEqual(frames.title, "Frame 2 of 2", "deleting the last frame shows the one before it")
+t.assertEqual(series.selected[1].id, "q1", "picks in other series survive")
+frames.barActions.remove()
+t.assertEqual(deleted[1], "p2")
+t.assertEqual(app.stack[#app.stack], series.screen, "nothing is left to compare")
+t.assertEqual(series.groups[1][1].id, "q1")
 
 os.exit(t.summary() and 0 or 1)

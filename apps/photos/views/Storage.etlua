@@ -9,6 +9,21 @@
 			</VStack>
 			<% if not largeText then %><%- partial("ScanArtwork.etlua", {scanning=card.scanning}) %><% end %>
 		</HStack>
+		<VStack spacing="3" maxWidth="infinity" alignment="leading">
+			<HStack spacing="6" alignment="center" maxWidth="infinity">
+				<% if card.lastChange then %><SystemImage name="checkmark.circle.fill" color="#78FADB" /><% end %>
+				<Label id="sessionSavings" textStyle="headline" text="<%= card.session %>" color="#78FADB" lines="0" maxWidth="infinity" />
+			</HStack>
+			<% if card.lastChange then %>
+			<Label id="lastChange" textStyle="subheadline" text="<%= card.lastChange %>" color="white" lines="0" maxWidth="infinity" />
+			<% end %>
+			<% if card.emptyTrash then %>
+			<Label id="emptyTrash" textStyle="footnote" text="<%= card.emptyTrash %>" color="white" lines="0" maxWidth="infinity" />
+			<% end %>
+			<% if card.freeSpace then %>
+			<Label id="freeSpace" textStyle="subheadline" text="<%= card.freeSpace %>" color="white" lines="0" maxWidth="infinity" />
+			<% end %>
+		</VStack>
 		<HStack maxWidth="infinity" spacing="8" alignment="center">
 			<Label textStyle="footnote" text="<%= card.status %>" color="white" lines="2" maxWidth="infinity" />
 			<% if card.scanning then %><Label textStyle="footnote" text="<%= card.percent %>" size="14" weight="bold" color="#7AFFE0" /><% end %>

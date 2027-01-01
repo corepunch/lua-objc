@@ -15,7 +15,7 @@
 		<% else %>
 			<ToolbarItem id="<%= entry.identifier or entry.id %>" label="<%= entry.label %>" icon="<%= entry.icon or '' %>"
 				placement="<%= entry.bottom and 'bottomBar' or 'topBarTrailing' %>" disabled="<%= entry.disabled or false %>"
-				<% if entry.destructive then %>tint="systemRed"<% end %> action="<%= entry.id %>" />
+				<% if entry.destructive then %>tint="systemRed"<% end %> prominent="<%= entry.prominent or false %>" action="<%= entry.id %>" />
 		<% end %>
 	<% end %>
 </Toolbar>

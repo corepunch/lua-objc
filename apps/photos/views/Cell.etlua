@@ -1,25 +1,29 @@
-<ZStack maxWidth="infinity" maxHeight="infinity" clipsToBounds="true" cornerRadius="<%= comparing and 12 or 2 %>" accessibilityLabel="<%= label %>">
-	<PhotoThumbnail asset="<%= asset %>" side="<%= comparing and 680 or 420 %>" maxWidth="infinity" maxHeight="infinity" />
-	<LinearGradient topAlpha="0" middleAlpha="0" middleLocation="0.55" bottomAlpha="0.75" />
+<%
+local mark = function() %>
+<ZStack width="23" height="23" cornerRadius="11.5" background="#00000061">
+	<% if picked then %><VStack width="18" height="18" background="white" cornerRadius="9" /><% end %>
+	<SystemImage name="<%= picked and 'checkmark.circle.fill' or 'circle' %>" color="<%= picked and 'systemBlue' or 'white' %>" size="22" weight="medium" width="23" height="23" />
+</ZStack>
+<% end %>
+<ZStack maxWidth="infinity" maxHeight="infinity" clipsToBounds="true" cornerRadius="2" accessibilityLabel="<%= label %>">
+	<PhotoThumbnail asset="<%= asset %>" side="420" maxWidth="infinity" maxHeight="infinity" />
+	<LinearGradient topAlpha="0" middleAlpha="0" middleLocation="0.55" bottomAlpha="<%= comparing and 0.35 or 0.75 %>" />
 	<% if picked then %><VStack background="systemBlue" opacity="0.24" maxWidth="infinity" maxHeight="infinity" /><% end %>
-	<VStack maxWidth="infinity" maxHeight="infinity" spacing="0" padding="6">
+	<VStack maxWidth="infinity" maxHeight="infinity" spacing="0" padding="<%= comparing and 4 or 6 %>">
 		<HStack spacing="2" maxWidth="infinity" alignment="center">
-			<HStack cornerRadius="7" background="#0000008A" paddingHorizontal="5" paddingVertical="3" height="21">
-				<Label text="<%= size %>" color="white" weight="semibold" size="12" monospacedDigit="true" lines="1" minimumScaleFactor="0.65" />
+			<HStack cornerRadius="7" background="#0000008A" paddingHorizontal="5" paddingVertical="3" height="<%= comparing and 18 or 21 %>">
+				<Label text="<%= size %>" color="white" weight="semibold" size="<%= comparing and 11 or 12 %>" monospacedDigit="true" lines="1" minimumScaleFactor="0.65" />
 			</HStack>
 			<Spacer />
-			<% if editing then %>
-			<ZStack width="23" height="23" cornerRadius="11.5" background="#00000061">
-				<% if picked then %><VStack width="18" height="18" background="white" cornerRadius="9" /><% end %>
-				<SystemImage name="<%= picked and 'checkmark.circle.fill' or 'circle' %>" color="<%= picked and 'systemBlue' or 'white' %>" size="22" weight="medium" width="23" height="23" />
-			</ZStack>
-			<% end %>
+			<% if editing and not comparing then mark() end %>
 		</HStack>
 		<Spacer />
 		<HStack spacing="2" alignment="center" maxWidth="infinity">
 			<Label text="<%= badges %>" size="12" weight="semibold" color="white" minimumScaleFactor="0.65" lines="1" />
 			<Spacer />
+			<% if comparing then mark() else %>
 			<Label text="<%= time %>" size="12" weight="semibold" color="white" monospacedDigit="true" lines="1" minimumScaleFactor="0.65" />
+			<% end %>
 		</HStack>
 	</VStack>
 </ZStack>

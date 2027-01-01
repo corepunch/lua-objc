@@ -2,18 +2,18 @@
   <% if preparing then %>
   <Button id="stop" title="<%= t('Stop') %>" action="stop" style="bordered" controlSize="large" systemImage="stop.fill"
       imagePadding="8" maxWidth="infinity" minHeight="50" cornerRadius="25" />
-  <% elseif saving then %>
+  <% elseif saving or deleting then %>
   <HStack spacing="10" alignment="center" minHeight="52">
     <ProgressView indeterminate="true" />
-    <Label textStyle="headline" text="<%= t('Saving to Photos…') %>" lines="0" />
+    <Label textStyle="headline" text="<%= deleting and replacement.progress or t('Saving to Photos…') %>" lines="0" />
   </HStack>
-  <% elseif finished then %>
-  <Button id="done" title="<%= t('Done') %>" action="done" style="borderedProminent" controlSize="large"
+  <% elseif replacement and replacement.label then %>
+  <Label textStyle="footnote" text="<%= feedback or t('Go back to keep both versions.') %>" color="secondary" lines="0" />
+  <Button id="replace" title="<%= replacement.label %>" action="replace" style="borderedProminent" controlSize="large"
       tint="#454FDE" maxWidth="infinity" minHeight="52" cornerRadius="26" />
-  <% if deleteLabel then %>
-  <Button title="<%= deleteLabel %>" systemImage="trash" style="plain" foregroundStyle="systemRed" role="destructive"
-      action="delete" imagePadding="8" maxWidth="infinity" minHeight="44" />
-  <% end %>
+  <% elseif finished then %>
+  <Button id="library" title="<%= t('Back to Library') %>" action="library" style="borderedProminent" controlSize="large"
+      tint="#454FDE" maxWidth="infinity" minHeight="52" cornerRadius="26" />
   <% else %>
   <Button id="<%= identifier %>" title="<%= label %>" action="<%= action %>" systemImage="<%= symbol %>"
       style="borderedProminent" tint="#454FDE" controlSize="large" imagePadding="9" maxWidth="infinity" minHeight="52"

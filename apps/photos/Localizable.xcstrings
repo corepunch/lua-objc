@@ -1,6 +1,71 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%1$@ saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ gespart"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ saved"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahorro de %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ économisés"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Risparmio di %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@節約"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 절약"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Economia de %1$@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Экономия %1$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "节省了 %1$@"
+          }
+        }
+      }
+    },
     "%1$@ Selected": {
       "extractionState": "manual",
       "localizations": {
@@ -781,6 +846,71 @@
         }
       }
     },
+    "Back to Library": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zurück zur Mediathek"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to Library"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volver a la fototeca"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retour à la photothèque"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Torna alla libreria"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライブラリに戻る"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보관함으로 돌아가기"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voltar à Fototeca"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В медиатеку"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "返回图库"
+          }
+        }
+      }
+    },
     "Before-and-after comparison": {
       "extractionState": "manual",
       "localizations": {
@@ -842,6 +972,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "对比压缩前后"
+          }
+        }
+      }
+    },
+    "Both versions are still in Photos.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beide Versionen sind weiterhin in Fotos."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Both versions are still in Photos."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ambas versiones siguen en Fotos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les deux versions sont toujours dans Photos."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entrambe le versioni sono ancora in Foto."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "両方のバージョンが写真アプリに残っています。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "두 버전 모두 사진 앱에 남아 있습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As duas versões continuam no app Fotos."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обе версии по-прежнему в приложении «Фото»."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "两个版本仍在“照片”中。"
           }
         }
       }
@@ -1297,71 +1492,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "检查副本大小"
-          }
-        }
-      }
-    },
-    "Check it in Photos before deleting the original.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prüfe sie in Fotos, bevor du das Original löschst."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Check it in Photos before deleting the original."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Compruébala en Fotos antes de eliminar el original."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vérifiez-la dans Photos avant de supprimer l’original."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Controllala in Foto prima di eliminare l’originale."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "オリジナルを削除する前に、「写真」で確認してください。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "원본을 삭제하기 전에 ‘사진’에서 확인하세요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Confira em Fotos antes de apagar o original."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Проверьте её в «Фото», прежде чем удалять оригинал."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "删除原件前，请在“照片”中检查副本。"
           }
         }
       }
@@ -2601,67 +2731,67 @@
         }
       }
     },
-    "Copies ready — %1$@%2$@\nReview quality before saving. To save space, delete the originals.": {
+    "Copies ready · %1$@%2$@\nReview the copies before saving. You can replace the originals next.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kopien fertig — %1$@%2$@\nPrüfe die Qualität vor dem Sichern. Um Speicherplatz zu sparen, musst du die Originale löschen."
+            "value": "Kopien bereit · %1$@%2$@\nPrüfe die Kopien vor dem Sichern. Danach kannst du die Originale ersetzen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copies ready — %1$@%2$@\nReview quality before saving. To save space, delete the originals."
+            "value": "Copies ready · %1$@%2$@\nReview the copies before saving. You can replace the originals next."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copias listas: %1$@%2$@\nRevisa la calidad antes de guardar. Para ahorrar espacio, tendrás que eliminar los originales."
+            "value": "Copias listas · %1$@%2$@\nRevisa las copias antes de guardarlas. Después podrás reemplazar los originales."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copies prêtes — %1$@%2$@\nVérifiez la qualité avant l’enregistrement. Pour gagner de l’espace, supprimez les originaux."
+            "value": "Copies prêtes · %1$@%2$@\nVérifiez les copies avant de les enregistrer. Vous pourrez ensuite remplacer les originaux."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copie pronte: %1$@%2$@\nControlla la qualità prima di salvare. Per liberare spazio, dovrai eliminare gli originali."
+            "value": "Copie pronte · %1$@%2$@\nControlla le copie prima di salvarle. Poi potrai sostituire gli originali."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "コピー完了 — %1$@%2$@\n保存前に画質を確認してください。容量を節約するにはオリジナルを削除してください。"
+            "value": "コピーの準備完了 · %1$@%2$@\n保存前にコピーを確認してください。その後、オリジナルを置き換えられます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "복사본 완료 — %1$@%2$@\n저장하기 전에 화질을 확인하세요. 공간을 절약하려면 원본을 삭제해야 합니다."
+            "value": "복사본 준비됨 · %1$@%2$@\n저장하기 전에 복사본을 확인하세요. 그런 다음 원본을 대치할 수 있습니다."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cópias prontas: %1$@%2$@\nConfira a qualidade antes de salvar. Para liberar espaço, será preciso apagar os originais."
+            "value": "Cópias prontas · %1$@%2$@\nConfira as cópias antes de salvar. Depois, você pode substituir os originais."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Готово копий — %1$@%2$@\nПроверьте качество перед сохранением. Для экономии места нужно удалить оригиналы."
+            "value": "Копии готовы · %1$@%2$@\nПроверьте копии перед сохранением. Затем можно заменить оригиналы."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "副本已完成 — %1$@%2$@\n保存前请检查画质。要节省空间，需要删除原件。"
+            "value": "副本已就绪 · %1$@%2$@\n保存前请检查副本。之后可以替换原件。"
           }
         }
       }
@@ -2991,71 +3121,6 @@
         }
       }
     },
-    "Copy Unavailable": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kopie nicht verfügbar"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copy Unavailable"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copia no disponible"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copie indisponible"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copia non disponibile"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "コピーを利用できません"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "복사본을 사용할 수 없음"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cópia indisponível"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Копия недоступна"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "副本不可用"
-          }
-        }
-      }
-    },
     "Copy is smaller by %1$@": {
       "extractionState": "manual",
       "localizations": {
@@ -3117,71 +3182,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "副本缩小了 %1$@"
-          }
-        }
-      }
-    },
-    "Copy saved to Photos. You can keep both files or delete the original.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kopie in Fotos gesichert. Du kannst beide Dateien behalten oder das Original löschen."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copy saved to Photos. You can keep both files or delete the original."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La copia se ha guardado en Fotos. Puedes conservar ambos archivos o eliminar el original."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copie enregistrée dans Photos. Vous pouvez garder les deux fichiers ou supprimer l’original."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La copia è stata salvata in Foto. Puoi conservare entrambi i file o eliminare l’originale."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "コピーを「写真」に保存しました。両方残すか、オリジナルを削除できます。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "복사본이 ‘사진’에 저장되었습니다. 두 파일을 모두 보관하거나 원본을 삭제할 수 있습니다."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A cópia foi salva em Fotos. Você pode manter os dois arquivos ou apagar o original."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Копия сохранена в «Фото». Можно оставить оба файла или удалить оригинал."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "副本已保存到“照片”。可以保留两个文件，也可以删除原件。"
           }
         }
       }
@@ -4031,71 +4031,6 @@
         }
       }
     },
-    "Delete %1$@ from Photos?": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ aus Fotos löschen?"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delete %1$@ from Photos?"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Eliminar de Fotos: %1$@?"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Supprimer %1$@ de Photos ?"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eliminare da Foto: %1$@?"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「写真」から削除 — %1$@？"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "‘사진’에서 삭제 — %1$@?"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apagar de Fotos: %1$@?"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Удалить из «Фото» — %1$@?"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "从“照片”中删除 — %1$@？"
-          }
-        }
-      }
-    },
     "Delete Original": {
       "extractionState": "manual",
       "localizations": {
@@ -4161,67 +4096,67 @@
         }
       }
     },
-    "Delete Originals (%1$@)": {
+    "Deleting these frees about %1$@ on this iPhone. The other originals are only in iCloud.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Originale löschen (%1$@)"
+            "value": "Durch das Löschen werden auf diesem iPhone etwa %1$@ frei. Die übrigen Originale befinden sich nur in iCloud."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delete Originals (%1$@)"
+            "value": "Deleting these frees about %1$@ on this iPhone. The other originals are only in iCloud."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Eliminar originales (%1$@)"
+            "value": "Al eliminarlos se liberan unos %1$@ en este iPhone. Los demás originales solo están en iCloud."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Supprimer les originaux (%1$@)"
+            "value": "Leur suppression libère environ %1$@ sur cet iPhone. Les autres originaux se trouvent uniquement dans iCloud."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elimina originali (%1$@)"
+            "value": "Eliminandoli si liberano circa %1$@ su questo iPhone. Gli altri originali sono solo su iCloud."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "オリジナルを削除（%1$@）"
+            "value": "削除すると、このiPhoneで約%1$@の空き容量が増えます。ほかのオリジナルはiCloudにのみあります。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "원본 삭제 (%1$@)"
+            "value": "삭제하면 이 iPhone에서 약 %1$@가 확보됩니다. 나머지 원본은 iCloud에만 있습니다."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apagar originais (%1$@)"
+            "value": "Apagá-los libera cerca de %1$@ neste iPhone. Os outros originais estão apenas no iCloud."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Удалить оригиналы (%1$@)"
+            "value": "Удаление освободит около %1$@ на этом iPhone. Остальные оригиналы хранятся только в iCloud."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "删除原件（%1$@）"
+            "value": "删除它们可在此 iPhone 上释放约 %1$@。其他原件仅存储在 iCloud 中。"
           }
         }
       }
@@ -4482,71 +4417,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "丢弃已准备的副本"
-          }
-        }
-      }
-    },
-    "Done": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fertig"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Done"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OK"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Terminé"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fine"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "完了"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "완료"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OK"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Готово"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "完成"
           }
         }
       }
@@ -4941,71 +4811,6 @@
         }
       }
     },
-    "Files will be removed from all albums and devices synced with iCloud. You can recover them from Recently Deleted for 30 days.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dateien werden aus allen Alben und von allen mit iCloud synchronisierten Geräten entfernt. Unter „Zuletzt gelöscht“ kannst du sie innerhalb von 30 Tagen wiederherstellen."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Files will be removed from all albums and devices synced with iCloud. You can recover them from Recently Deleted for 30 days."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Los archivos desaparecerán de todos los álbumes y dispositivos sincronizados con iCloud. Puedes recuperarlos durante 30 días en «Eliminado recientemente»."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les fichiers seront supprimés de tous les albums et appareils synchronisés avec iCloud. Vous pouvez les récupérer dans « Supprimés récemment » pendant 30 jours."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "I file verranno rimossi da tutti gli album e dai dispositivi sincronizzati con iCloud. Potrai recuperarli per 30 giorni in «Eliminati di recente»."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ファイルはすべてのアルバムとiCloudで同期されたデバイスから削除されます。「最近削除した項目」から30日以内に復元できます。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "파일이 모든 앨범과 iCloud로 동기화된 기기에서 사라집니다. ‘최근 삭제된 항목’에서 30일 이내에 복구할 수 있습니다."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Os arquivos serão removidos de todos os álbuns e dispositivos sincronizados pelo iCloud. Você pode recuperá-los em “Apagados” por 30 dias."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Файлы исчезнут из всех альбомов и с устройств, синхронизированных через iCloud. В «Недавно удалённых» их можно восстановить в течение 30 дней."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "文件将从所有相簿和通过 iCloud 同步的设备中消失。可在“最近删除”中恢复，期限为 30 天。"
-          }
-        }
-      }
-    },
     "Files — %1$@": {
       "extractionState": "manual",
       "localizations": {
@@ -5331,6 +5136,71 @@
         }
       }
     },
+    "Free on iPhone · %1$@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf dem iPhone frei · %1$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free on iPhone · %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Libre en el iPhone · %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Libre sur l’iPhone · %1$@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liberi su iPhone · %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhoneの空き容量 · %1$@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone 여유 공간 · %1$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Livre no iPhone · %1$@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Свободно на iPhone · %1$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone 可用空间 · %1$@"
+          }
+        }
+      }
+    },
     "Full-resolution photos and up to 1080p video": {
       "extractionState": "manual",
       "localizations": {
@@ -5392,6 +5262,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "照片保留原始分辨率，视频最高 1080p"
+          }
+        }
+      }
+    },
+    "Go back to keep both versions.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gehe zurück, um beide Versionen zu behalten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Go back to keep both versions."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vuelve atrás para conservar ambas versiones."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revenez en arrière pour conserver les deux versions."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Torna indietro per conservare entrambe le versioni."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "両方のバージョンを残すには戻ってください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "두 버전을 모두 보관하려면 돌아가세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volte para manter as duas versões."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чтобы оставить обе версии, вернитесь назад."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "返回以保留两个版本。"
           }
         }
       }
@@ -6956,6 +6891,136 @@
         }
       }
     },
+    "Moved to Recently Deleted": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In „Zuletzt gelöscht“ verschoben"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moved to Recently Deleted"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Movido a Eliminado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déplacé dans Supprimés récemment"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spostato in Eliminati di recente"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「最近削除した項目」に移動しました"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‘최근 삭제된 항목’으로 이동됨"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Movido para Apagados"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перемещено в «Недавно удалённые»"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已移至“最近删除”"
+          }
+        }
+      }
+    },
+    "Moved to Recently Deleted. To free up space, empty it in Photos.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In „Zuletzt gelöscht“ verschoben. Leere das Album in Fotos, um Speicherplatz freizugeben."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moved to Recently Deleted. To free up space, empty it in Photos."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Movido a Eliminado. Para liberar espacio, vacía ese álbum en Fotos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déplacé dans Supprimés récemment. Pour libérer de l’espace, videz cet album dans Photos."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spostato in Eliminati di recente. Per liberare spazio, svuota l’album in Foto."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「最近削除した項目」に移動しました。空き容量を増やすには、「写真」で空にしてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‘최근 삭제된 항목’으로 이동했습니다. 공간을 확보하려면 ‘사진’에서 비우세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Movido para Apagados. Para liberar espaço, esvazie o álbum no app Fotos."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перемещено в «Недавно удалённые». Чтобы освободить место, очистите этот альбом в «Фото»."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已移至“最近删除”。若要释放空间，请在“照片”中将其清空。"
+          }
+        }
+      }
+    },
     "Newest First": {
       "extractionState": "manual",
       "localizations": {
@@ -8126,6 +8191,71 @@
         }
       }
     },
+    "Originals replaced": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Originale ersetzt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Originals replaced"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Originales reemplazados"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Originaux remplacés"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Originali sostituiti"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オリジナルを置き換えました"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "원본 대치됨"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Originais substituídos"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оригиналы заменены"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原件已替换"
+          }
+        }
+      }
+    },
     "Originals stay in Photos. To stop compressing, go back to the list.": {
       "extractionState": "manual",
       "localizations": {
@@ -8252,6 +8382,136 @@
           "stringUnit": {
             "state": "translated",
             "value": "原件会保留，直到你将其删除"
+          }
+        }
+      }
+    },
+    "Originals will move to Recently Deleted on all synced devices. You can recover them for 30 days.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Originale werden auf allen synchronisierten Geräten in „Zuletzt gelöscht“ verschoben. Du kannst sie 30 Tage lang wiederherstellen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Originals will move to Recently Deleted on all synced devices. You can recover them for 30 days."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los originales se moverán a «Eliminado recientemente» en todos los dispositivos sincronizados. Podrás recuperarlos durante 30 días."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les originaux seront déplacés dans « Supprimés récemment » sur tous les appareils synchronisés. Vous pourrez les récupérer pendant 30 jours."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gli originali verranno spostati in «Eliminati di recente» su tutti i dispositivi sincronizzati. Potrai recuperarli per 30 giorni."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オリジナルは同期中のすべてのデバイスで「最近削除した項目」に移動します。30日間は復元できます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "원본은 동기화된 모든 기기에서 최근 삭제된 항목으로 이동합니다. 30일 동안 복구할 수 있습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os originais serão movidos para Apagados recentemente em todos os dispositivos sincronizados. Você pode recuperá-los por 30 dias."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оригиналы будут перемещены в «Недавно удалённые» на всех синхронизированных устройствах. Их можно восстановить в течение 30 дней."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原件会在所有已同步设备上移至“最近删除”。你可以在 30 天内恢复。"
+          }
+        }
+      }
+    },
+    "Originals will stay in Photos.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Originale bleiben in Fotos."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Originals will stay in Photos."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los originales se quedarán en Fotos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les originaux resteront dans Photos."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gli originali rimarranno in Foto."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オリジナルは写真アプリに残ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "원본은 사진 앱에 남습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os originais ficarão no app Fotos."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оригиналы останутся в приложении «Фото»."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原件会保留在“照片”中。"
           }
         }
       }
@@ -10076,6 +10336,331 @@
         }
       }
     },
+    "Removed this session · %1$@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In dieser Sitzung entfernt · %1$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removed this session · %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminado en esta sesión · %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimé pendant cette session · %1$@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rimosso in questa sessione · %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このセッションで削除 · %1$@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이번 세션에서 제거됨 · %1$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removido nesta sessão · %1$@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалено за сеанс · %1$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本次会话已移除 · %1$@"
+          }
+        }
+      }
+    },
+    "Replace Original": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original ersetzen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replace Original"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reemplazar original"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remplacer l’original"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sostituisci originale"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オリジナルを置き換え"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "원본 대치"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Substituir original"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заменить оригинал"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "替换原件"
+          }
+        }
+      }
+    },
+    "Replace Originals (%1$@)": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Originale ersetzen (%1$@)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replace Originals (%1$@)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reemplazar originales (%1$@)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remplacer les originaux (%1$@)"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sostituisci originali (%1$@)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オリジナルを置き換え（%1$@）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "원본 대치 (%1$@)"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Substituir originais (%1$@)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заменить оригиналы (%1$@)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "替换原件（%1$@）"
+          }
+        }
+      }
+    },
+    "Replacing Originals…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Originale werden ersetzt …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replacing Originals…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reemplazando originales…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remplacement des originaux…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sostituzione degli originali…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オリジナルを置き換え中…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "원본 대치 중…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Substituindo originais…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Замена оригиналов…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在替换原件…"
+          }
+        }
+      }
+    },
+    "Replacing Original…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original wird ersetzt …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replacing Original…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reemplazando original…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remplacement de l’original…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sostituzione dell’originale…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オリジナルを置き換え中…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "원본 대치 중…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Substituindo original…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Замена оригинала…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在替换原件…"
+          }
+        }
+      }
+    },
     "Resume Live Photo Conversion": {
       "extractionState": "manual",
       "localizations": {
@@ -10202,201 +10787,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "检查所选内容"
-          }
-        }
-      }
-    },
-    "Review Selection Before Deleting": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auswahl vor dem Löschen prüfen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Review Selection Before Deleting"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Revisa la selección antes de eliminar"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vérifiez la sélection avant la suppression"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Controlla la selezione prima di eliminare"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "削除前に選択内容を確認"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "삭제하기 전에 선택 항목 확인"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Confira a seleção antes de apagar"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Проверьте выбор перед удалением"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "删除前请检查所选内容"
-          }
-        }
-      }
-    },
-    "Review copies": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kopien prüfen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Review copies"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Revisa las copias"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vérifier les copies"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Controlla le copie"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "コピーを確認"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "복사본 확인"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Confira as cópias"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Проверьте копии"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "检查副本"
-          }
-        }
-      }
-    },
-    "Review the copies before deleting the originals. To keep both versions, go back to the list.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prüfe die Kopien, bevor du die Originale löschst. Wenn du beide Versionen behalten möchtest, gehe zurück zur Liste."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Review the copies before deleting the originals. To keep both versions, go back to the list."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Revisa las copias antes de eliminar los originales. Para conservar ambas versiones, vuelve a la lista."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vérifiez les copies avant de supprimer les originaux. Pour garder les deux versions, revenez à la liste."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Controlla le copie prima di eliminare gli originali. Per conservare entrambe le versioni, torna all’elenco."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "オリジナルを削除する前にコピーを確認してください。両方残すにはリストに戻ってください。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "원본을 삭제하기 전에 복사본을 확인하세요. 둘 다 보관하려면 목록으로 돌아가세요."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Confira as cópias antes de apagar os originais. Para manter as duas versões, volte à lista."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Проверьте копии перед удалением оригиналов. Чтобы оставить оба варианта, вернитесь к списку."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "删除原件前请检查副本。要保留两者，请返回列表。"
           }
         }
       }
@@ -12351,6 +12741,71 @@
         }
       }
     },
+    "Still photos saved without motion or sound · %1$@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standbilder ohne Bewegung oder Ton gesichert · %1$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Still photos saved without motion or sound · %1$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotos fijas guardadas sin movimiento ni sonido · %1$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos fixes enregistrées sans mouvement ni son · %1$@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto statiche salvate senza movimento né audio · %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動きや音声なしで静止画を保存 · %1$@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "움직임과 소리 없이 스틸 사진 저장됨 · %1$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotos estáticas salvas sem movimento nem som · %1$@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранено фото без движения и звука — %1$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已存储静态照片（无动态或声音）· %1$@"
+          }
+        }
+      }
+    },
     "Stop": {
       "extractionState": "manual",
       "localizations": {
@@ -12542,6 +12997,201 @@
           "stringUnit": {
             "state": "translated",
             "value": "副本大小为 %1$@。无法节省空间，请保留原件。"
+          }
+        }
+      }
+    },
+    "The original will move to Recently Deleted on all synced devices. You can recover it for 30 days.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Original wird auf allen synchronisierten Geräten in „Zuletzt gelöscht“ verschoben. Du kannst es 30 Tage lang wiederherstellen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The original will move to Recently Deleted on all synced devices. You can recover it for 30 days."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El original se moverá a «Eliminado recientemente» en todos los dispositivos sincronizados. Podrás recuperarlo durante 30 días."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’original sera déplacé dans « Supprimés récemment » sur tous les appareils synchronisés. Vous pourrez le récupérer pendant 30 jours."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’originale verrà spostato in «Eliminati di recente» su tutti i dispositivi sincronizzati. Potrai recuperarlo per 30 giorni."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オリジナルは同期中のすべてのデバイスで「最近削除した項目」に移動します。30日間は復元できます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "원본은 동기화된 모든 기기에서 최근 삭제된 항목으로 이동합니다. 30일 동안 복구할 수 있습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O original será movido para Apagados recentemente em todos os dispositivos sincronizados. Você pode recuperá-lo por 30 dias."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оригинал будет перемещён в «Недавно удалённые» на всех синхронизированных устройствах. Его можно восстановить в течение 30 дней."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原件会在所有已同步设备上移至“最近删除”。你可以在 30 天内恢复。"
+          }
+        }
+      }
+    },
+    "The original will stay in Photos.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Original bleibt in Fotos."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The original will stay in Photos."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El original se quedará en Fotos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’original restera dans Photos."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’originale rimarrà in Foto."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オリジナルは写真アプリに残ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "원본은 사진 앱에 남습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O original ficará no app Fotos."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оригинал останется в приложении «Фото»."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原件会保留在“照片”中。"
+          }
+        }
+      }
+    },
+    "These originals are only in iCloud. Deleting them frees almost no space on this iPhone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Originale befinden sich nur in iCloud. Durch das Löschen wird auf diesem iPhone kaum Speicherplatz frei."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These originals are only in iCloud. Deleting them frees almost no space on this iPhone."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estos originales solo están en iCloud. Eliminarlos apenas libera espacio en este iPhone."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ces originaux se trouvent uniquement dans iCloud. Les supprimer ne libère presque pas d’espace sur cet iPhone."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questi originali sono solo su iCloud. Eliminarli non libera quasi spazio su questo iPhone."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これらのオリジナルはiCloudにのみあります。削除しても、このiPhoneの空き容量はほとんど増えません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 원본은 iCloud에만 있습니다. 삭제해도 이 iPhone의 공간은 거의 확보되지 않습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estes originais estão apenas no iCloud. Apagá-los quase não libera espaço neste iPhone."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эти оригиналы хранятся только в iCloud. Их удаление почти не освободит место на этом iPhone."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这些原件仅存储在 iCloud 中。删除它们几乎不会释放此 iPhone 的空间。"
           }
         }
       }
@@ -12806,67 +13456,67 @@
         }
       }
     },
-    "To Delete": {
+    "To free up space, empty Recently Deleted in Photos.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zum Löschen"
+            "value": "Leere „Zuletzt gelöscht“ in Fotos, um Speicherplatz freizugeben."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "To Delete"
+            "value": "To free up space, empty Recently Deleted in Photos."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Para eliminar"
+            "value": "Para liberar espacio, vacía Eliminado en Fotos."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "À supprimer"
+            "value": "Pour libérer de l’espace, videz Supprimés récemment dans Photos."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Da eliminare"
+            "value": "Per liberare spazio, svuota Eliminati di recente in Foto."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "削除対象"
+            "value": "空き容量を増やすには、「写真」で「最近削除した項目」を空にしてください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "삭제 예정"
+            "value": "공간을 확보하려면 ‘사진’에서 ‘최근 삭제된 항목’을 비우세요."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Para apagar"
+            "value": "Para liberar espaço, esvazie Apagados no app Fotos."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "К удалению"
+            "value": "Чтобы освободить место, очистите «Недавно удалённые» в «Фото»."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "待删除"
+            "value": "若要释放空间，请在“照片”中清空“最近删除”。"
           }
         }
       }

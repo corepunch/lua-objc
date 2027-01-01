@@ -8,6 +8,12 @@
       <% if card then %>
       <VStack id="batchProgress" maxWidth="infinity" />
       <% elseif stats then %>
+      <% if saved then %>
+      <HStack spacing="8" alignment="center" maxWidth="infinity" paddingBottom="12" paddingHorizontal="6">
+        <SystemImage name="checkmark.circle.fill" color="systemGreen" size="19" />
+        <Label textStyle="headline" text="<%= title %>" lines="0" maxWidth="infinity" />
+      </HStack>
+      <% end %>
       <%- partial("Savings.etlua", {stats=stats,t=t}) %>
       <Label textStyle="subheadline" text="<%= detail %>" color="secondary" lines="0" paddingTop="12" paddingHorizontal="6" />
       <% else %>

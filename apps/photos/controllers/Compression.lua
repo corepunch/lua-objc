@@ -1,5 +1,5 @@
 local xml = require("ui.xml")
-local delete = require("apps.photos.controllers.Deletion")
+local Deletion = require("apps.photos.controllers.Deletion")
 local Model = require("apps.photos.models.Compression")
 local Compression = {}
 
@@ -39,11 +39,23 @@ end
 local function cleanup(app, state)
     if state.closed then return end
     state.closed = true
+    if state.replacement and state.replacement.label and not state.replaced and not state.deleting then
+        app:keptBoth()
+    end
     if not state.saving then cancelPreparation(app, state) end
 end
 
 local verificationTitle = "Couldn’t verify saved copies"
 local verificationNote = "Check the copies in Photos. Your originals haven’t been deleted."
+
+local function savedCopies(app, state, ids)
+    if state.unverified or not Model.savedMatches(state.copies, ids) then
+        state.unverified = true
+        return
+    end
+    state.saved = ids
+    state.replacement = Deletion.review(app, state)
+end
 
 local function save(app, state, failureTitle, redraw)
     if state.closed or state.saving or state.saved or state.unverified or #state.copies == 0 then return end
@@ -57,12 +69,10 @@ local function save(app, state, failureTitle, redraw)
             if app.refreshPending then app:refresh() end
         end
         if state.closed then return cancelPreparation(app, state) end
-        if Model.savedMatches(state.copies, ids) then
-            state.saved = ids
-        elseif (state.journal and state.journal.uncertain) or (ids and #ids > 0) then
-            -- A write may have succeeded. Neither repeat it nor offer deletion.
+        if state.journal and state.journal.uncertain then
             state.unverified = true
-            app:alert(app.t(verificationTitle), app.t(verificationNote))
+        elseif ids and #ids > 0 then
+            savedCopies(app, state, ids)
         elseif state.journal and not interrupted then
             state.saveError = message or app.t("Couldn’t save the copy to your library.")
         elseif not state.journal then
@@ -111,12 +121,13 @@ function Compression.detail(app, item, previewOnly)
         local saved = state.saved ~= nil and not state.unverified
         local originalBytes = item.bytes and app.size(item.bytes) or t("Size unknown")
         if previewOnly and item.bytes and app.exactSize then originalBytes = app.exactSize(item.bytes) end
-        local stats = Model.comparison(app, state.copies)
+        local stats = not state.unverified and trash and (not saved or state.replacement.label)
+            and Model.comparison(app, state.copies) or nil
         screen:toolbar(nil, trash and not card and not copy and "trash" or nil, actions.delete, t("Delete Original"))
         screen:update({
             actions = actions, t = t, unavailable = unavailable, item = item, previewOnly = previewOnly,
             size = showingCopy and app.size(copy.bytes) or originalBytes,
-            height = screen:previewHeight(previewOnly and 0.75 or 0.39),
+            height = screen:previewHeight(previewOnly and 0.75 or saved and 0.24 or 0.39),
             attributes = not showingCopy and Model.details(app, item) or nil,
             stats = stats,
             result = saved and t("Copy Saved") or state.unverified and t(verificationTitle) or copy and not stats and t("Copy Ready") or state.result,
@@ -126,9 +137,10 @@ function Compression.detail(app, item, previewOnly)
             originalReady = state.originalReady, copyReady = state.copyReady,
             originalSegment = t("Original · %1$@", originalBytes),
             copySegment = copy and t("Copy · %1$@", app.size(copy.bytes)) or nil,
-            saving = state.saving, saved = saved, trash = trash,
+            saving = state.saving, saved = saved, replacement = state.replacement,
+            deleting = state.deleting, feedback = state.feedback,
             unverified = state.unverified,
-            explanation = state.unverified and t(verificationNote) or saved and t("Copy saved to Photos. You can keep both files or delete the original.")
+            explanation = state.unverified and t(verificationNote) or saved and state.replacement.notice
                 or copy and t("Compare both versions. The copy will be saved without albums or edit history.")
                 or normalExplanation,
         })
@@ -151,9 +163,10 @@ function Compression.detail(app, item, previewOnly)
         end
         redraw()
     end
-    function actions.done()
+    function actions.library()
         if (state.saved or state.unverified) and not state.closed then screen:closeToRoot() end
     end
+    function actions.replace() Deletion.replace(app, screen, state, redraw) end
     function actions.mode(index)
         if state.closed or state.saving or card or state.saved or state.unverified then return end
         for _, copy in ipairs(state.copies) do photo.discard(copy.path) end
@@ -207,15 +220,14 @@ function Compression.detail(app, item, previewOnly)
         redraw()
     end
     function actions.save()
-        save(app, state, "Copy Not Saved", redraw)
+        save(app, state, "Copy Not Saved", function()
+            redraw()
+            if state.saved or state.unverified then screen:scrollTo("detailScroll", "bottom") end
+        end)
     end
     function actions.delete()
-        if not trash or card or state.unverified or (state.copies[1] and not state.saved) then return end
-        local function verified()
-            if not state.saved or photo.available(state.saved) then return true end
-            app:alert(t("Copy Unavailable"), t("Check it in Photos before deleting the original."))
-        end
-        if verified() then delete(app, screen, state, { item }, verified, screen.close) end
+        if not trash or card or state.copies[1] then return end
+        Deletion.remove(app, screen, state, {item}, screen.close)
     end
     redraw()
     return screen
@@ -258,8 +270,7 @@ function Compression.batch(app, items, journal, restored)
         state.skipped = journal.processed - #state.copies
         state.unverified = journal.uncertain
         if #journal.committed > 0 and #journal.committed == #state.copies then
-            if Model.savedMatches(state.copies, journal.committed) then state.saved = journal.committed
-            else state.unverified = true end
+            savedCopies(app, state, journal.committed)
         end
     end
     local screen = app:push(t(converting and "Convert Live Photos" or "Compress selected"), "Batch",
@@ -272,10 +283,6 @@ function Compression.batch(app, items, journal, restored)
         end)
     local actions, card = {}, nil
     local progress
-    local unavailableCopies = "Some copies are no longer available. Originals will remain in your library."
-    local function verified()
-        return Model.savedMatches(state.copies, state.saved) and photo.available(state.saved, converting)
-    end
     -- The savings summary and the first tap must use the same readiness check.
     local function primaryAction()
         if state.closed or card or state.saving or state.saved or state.unverified then return end
@@ -298,13 +305,11 @@ function Compression.batch(app, items, journal, restored)
         elseif state.unverified then
             summary, detail, symbol = t(verificationTitle), t(verificationNote), "exclamationmark.triangle"
         elseif state.saved then
-            summary, symbol = t("Copies Saved"), "checkmark.circle.fill"
-            if verified() then
-                detail = t("Review the copies before deleting the originals. To keep both versions, go back to the list.")
-                label = t("Delete Originals (%1$@)", #state.saved)
-            else
-                detail = t(unavailableCopies)
-            end
+            summary = converting and t("Still photos saved without motion or sound · %1$@", #state.saved)
+                or t(#state.saved == 1 and "Copy Saved" or "Copies Saved")
+            symbol, detail = "checkmark.circle.fill", state.replacement.notice
+            if state.skipped > 0 then summary = summary .. " " .. t("· Skipped — %1$@", state.skipped) end
+            if state.replacement.label then stats = Model.comparison(app, state.copies) end
         elseif state.paused then
             summary, detail = t("Live Photos"), t("Processed %1$@ of %2$@", journal.processed, #items)
             symbol, label, actionSymbol = "pause.circle", t("Resume Live Photo Conversion"), "play.fill"
@@ -312,7 +317,7 @@ function Compression.batch(app, items, journal, restored)
             stats = Model.comparison(app, state.copies)
             summary = t("Still Photos")
             local skipped = state.skipped > 0 and " " .. t("· Skipped — %1$@", state.skipped) or ""
-            detail = t("Copies ready — %1$@%2$@\nReview quality before saving. To save space, delete the originals.", #state.copies, skipped)
+            detail = t("Copies ready · %1$@%2$@\nReview the copies before saving. You can replace the originals next.", #state.copies, skipped)
             symbol = "checkmark.circle.fill"
             if written > 0 then
                 detail = t("Saved %1$@ of %2$@", written, #state.copies) .. "\n" .. t("Originals stay until you delete them")
@@ -356,7 +361,7 @@ function Compression.batch(app, items, journal, restored)
             choosing = choosing, presets = Model.presets, preset = state.preset, savingProgress = savingProgress,
             heading = heading, footer = footer, label = label, primaryAction = action, actionSymbol = actionSymbol,
             saved = state.saved ~= nil, saving = state.saving, unverified = state.unverified, stats = stats,
-            saveError = state.saveError,
+            saveError = state.saveError, replacement = state.replacement, deleting = state.deleting, feedback = state.feedback,
         }
         actions.header = function()
             return xml.renderFile("apps/photos/views/BatchHeader.etlua", data, app.ns)
@@ -385,7 +390,7 @@ function Compression.batch(app, items, journal, restored)
     end
     function actions.open(_, index)
         local copy = state.copies[index]
-        if state.closed or card or state.saving or not copy then return end
+        if state.closed or card or state.saving or state.deleting or not copy then return end
         if copy.path then return previewCopy(photo, copy) end
         local id = journal.committed[index]
         if id then
@@ -451,7 +456,7 @@ function Compression.batch(app, items, journal, restored)
         if not journal then state.skipped, state.low = 0, 0 end
         advance()
     end
-    function actions.done()
+    function actions.library()
         if not state.closed and (state.saved or state.unverified) then screen:closeToRoot() end
     end
     function actions.stop()
@@ -471,18 +476,7 @@ function Compression.batch(app, items, journal, restored)
             end
         end
     end
-    function actions.delete()
-        if state.closed or state.deleting or not state.saved then return end
-        local function review()
-            if verified() then return true end
-            app:alert(t("Review copies"), t(unavailableCopies))
-            redraw()
-        end
-        if not review() then return end
-        local originals = {}
-        for index, copy in ipairs(state.copies) do originals[index] = copy.item end
-        delete(app, screen, state, originals, review, screen.closeToRoot)
-    end
+    function actions.replace() Deletion.replace(app, screen, state, redraw) end
     function actions.prepare()
         if primaryAction() == "prepare" then start() end
     end

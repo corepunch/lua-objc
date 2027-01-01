@@ -31,6 +31,9 @@ local function storage(app)
 	end
 	return {scanning = reading, title = t(reading and "Analyzing Library" or "Total Original Size"),
 		status = status, value = bytes > 0 and app.size(bytes) or (reading and t("Calculating…") or all.count == 0 and t("0 bytes") or "—"),
+		session = t("Removed this session · %1$@", app.sessionSaved > 0 and app.size(app.sessionSaved) or t("0 bytes")),
+		lastChange = app.lastChange, emptyTrash = app.emptyTrash and t("To free up space, empty Recently Deleted in Photos."),
+		freeSpace = app.freeSpace and t("Free on iPhone · %1$@", app.size(app.freeSpace)),
 		progressDuration = app.opening and 0.28 or (reading and 0.56 or 0),
 		track = (reading or all.known == 0) and "#FFFFFF38" or "white",
 		fraction = fraction, percent = math.floor(fraction * 100) .. "%",
@@ -137,6 +140,10 @@ function Dashboard.draw(app)
 	local refs = home:update({t = t, actions = actions, sections = sections, card = card, limited = app.access == "limited",
 		largeText = app.ns.accessibilityTextSize(), highlights = highlights, pendingConversion = app.pendingConversion,
 		hasFiles = #library.items > 0, empty = not card.scanning and #library.items == 0})
+	if app.showChange and app.stack[#app.stack] == home then
+		app.showChange = nil
+		refs.scroll:scrollTo("top", false)
+	end
 	animate(app.ns, refs, card, completed, showQuick, showGroups)
 end
 

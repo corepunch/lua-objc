@@ -1,5 +1,6 @@
 local xml = require("ui.xml")
 local Library = require("apps.photos.models.Library")
+local Compression = require("apps.photos.models.Compression")
 local LiveBatch = require("apps.photos.models.LiveBatch")
 local SimilarReview = require("apps.photos.models.SimilarReview")
 local ReviewStore = require("apps.photos.services.ReviewStore")
@@ -11,7 +12,8 @@ Controller.__index = Controller
 function Controller.new(photos, format, platform)
 	local ns = platform or require("ns")
 	format = format or ns.localizedFormat
-	local self = setmetatable({ns = ns, photos = photos or require("Photos"), library = Library.new(), stack = {}}, Controller)
+	local self = setmetatable({ns = ns, photos = photos or require("Photos"), library = Library.new(), stack = {},
+		sessionSaved = 0}, Controller)
 	local strings = {}
 	function self.number(value) return format("number", value) end
 	function self.t(key, ...)
@@ -23,7 +25,11 @@ function Controller.new(photos, format, platform)
 			return type(value) == "number" and self.number(value) or value
 		end))
 	end
-	function self.size(bytes) return bytes and format("size", bytes) or "—" end
+	function self.size(bytes)
+		if not bytes then return "—" end
+		-- Wrap the whole measurement together on narrow screens.
+		return (format("size", bytes):gsub(" ", "\u{a0}"))
+	end
 	function self.compareSize(bytes) return bytes and format("compare", bytes) or "—" end
 	function self.exactSize(bytes) return bytes and format("exact", bytes) or self.t("Size unknown") end
 	function self.day(epoch) return epoch and format("day", epoch) or "" end
@@ -50,7 +56,31 @@ function Controller:confirm(title, message, label, action)
 	self.ns.confirm({title = title, message = message, destructive = label, action = action, cancel = self.t("Cancel")})
 end
 
-function Controller:deleted(items)
+function Controller:keptBoth()
+	self.lastChange, self.showChange, self.emptyTrash = self.t("Both versions are still in Photos."), true, nil
+end
+
+function Controller:deleted(items, copies)
+	-- Count only completed PhotoKit transactions. Library scans also include
+	-- unrelated edits, iCloud downloads and copies whose originals were kept.
+	local delta
+	if copies then
+		local original, compact = Compression.sizes(copies)
+		if original then delta = original - compact end
+	else
+		local removed = Library.summary(items)
+		if removed.known == removed.count then delta = removed.bytes end
+	end
+	self.lastChange = self.t(copies and "Originals replaced" or "Moved to Recently Deleted")
+	if delta then
+		-- A still photo can be larger than its source. Keep the net change
+		-- so the session total never overstates the reduction in library size.
+		self.sessionSaved = self.sessionSaved + delta
+		if delta > 0 then
+			self.lastChange = self.lastChange .. " · " .. (copies and self.t("%1$@ saved", self.size(delta)) or self.size(delta))
+		end
+	end
+	self.showChange, self.emptyTrash = true, true
 	if self.grid then self.grid:remove(items) end
 	self:refresh()
 end
@@ -60,6 +90,7 @@ function Controller:refresh()
 	if self.savingBatch then self.refreshPending = true; return end
 	self.refreshPending = nil
 	local access = self.photos.status()
+	self.freeSpace = self.photos.freeSpace()
 	if self.cancelScan then self.cancelScan() end
 	self.cancelScan, self.results, self.cache = nil, nil, nil
 	if self.access ~= access then
@@ -112,7 +143,7 @@ function Controller:createWindow()
 	self.navigation = refs.navigation
 	self.home = Screen.home(self, refs.home)
 	self.home.resume = function()
-		if self.home.dataPending ~= self.pendingConversion then Dashboard.draw(self) end
+		if self.showChange or self.home.dataPending ~= self.pendingConversion then Dashboard.draw(self) end
 	end
 	self.stack[1] = self.home
 	self.stopObserving = self.photos.observe(function() self:refresh() end)

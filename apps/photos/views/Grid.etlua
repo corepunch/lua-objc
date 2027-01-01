@@ -2,8 +2,19 @@
 <ContentUnavailable style="system" loading="<%= searching or false %>" title="<%= message %>" systemImage="photo.stack"
 	description="<%= description %>" maxWidth="infinity" maxHeight="infinity" />
 <% else %>
-<SectionedGrid id="grid" columns="3" inset="<%= similar and 14 or 0 %>" spacing="<%= similar and 6 or 2 %>"
-	balancesRows="<%= similar or false %>" firstHeaderHeight="<%= review and 54 or similar and 126 or 98 %>" headerHeight="54"
-	cell="cell" header="header" onSelect="open" onSettled="settled" <% if not review then %>onLongPress="hold"<% end %>
-	maxWidth="infinity" maxHeight="infinity" background="background" />
+<ZStack maxWidth="infinity" maxHeight="infinity">
+	<SectionedGrid id="grid" columns="<%= similar and 4 or 3 %>" spacing="2"
+		firstHeaderHeight="<%= similar and 110 or 98 %>" headerHeight="<%= similar and 44 or 54 %>"
+		cell="cell" header="header" onSelect="open" onSettled="settled" onLongPress="hold"
+		maxWidth="infinity" maxHeight="infinity" background="background" />
+	<VStack id="notes" maxWidth="infinity" maxHeight="infinity" spacing="0" paddingHorizontal="16" paddingBottom="10"
+		safeAreaPadding="bottom" allowsHitTesting="false">
+		<Spacer />
+		<% if note then %>
+		<VStack maxWidth="infinity" paddingHorizontal="16" paddingVertical="12" cornerRadius="18" background="systemGray5">
+			<Label id="note" textStyle="footnote" text="<%= note %>" lines="0" maxWidth="infinity" />
+		</VStack>
+		<% end %>
+	</VStack>
+</ZStack>
 <% end %>

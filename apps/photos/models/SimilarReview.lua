@@ -8,6 +8,17 @@ function Review.new(store)
 	return setmetatable(self, Review)
 end
 
+function Review.largestFirst(groups)
+	local ranked = {}
+	for i, group in ipairs(groups) do ranked[i] = {group, Library.summary(group).bytes, i} end
+	table.sort(ranked, function(a, b)
+		if a[2] ~= b[2] then return a[2] > b[2] end
+		return a[3] < b[3]
+	end)
+	for i, entry in ipairs(ranked) do ranked[i] = entry[1] end
+	return ranked
+end
+
 function Review:replace(groups, skipped)
 	self.groups, self.skipped, self.picked, self.anchor = groups, skipped, {}, nil
 	self.store:save(self)

@@ -2,6 +2,7 @@ _G.__headless = true
 local t = require("TestKit")
 local xml = require("ui.xml")
 local Compression = require("apps.photos.controllers.Compression")
+local Controller = require("apps.photos.Controller")
 
 local LiveBatch = require("apps.photos.models.LiveBatch")
 local tempFiles = {}
@@ -28,7 +29,7 @@ local function fixture()
         save = function(copies, callback) calls.save = { copies = copies, finish = callback } end,
         delete = function(ids, callback, items, copies, requireStills)
             calls.deleted[#calls.deleted + 1] = { ids = ids, items = items, copies = copies, requireStills = requireStills }
-            callback(true)
+            if calls.defer then calls.complete = callback else callback(true) end
         end,
         discard = function(path) calls.discarded[#calls.discarded + 1] = path end,
         preview = function(path) calls.preview = path end,
@@ -79,7 +80,12 @@ local function fixture()
     end
     function app:alert(title, message) calls.alert = { title, message } end
     function app:confirm(title, message, label, action) calls.confirm = { title, message, label, action } end
-    function app:deleted(items) calls.removed = items end
+    app.sessionSaved, app.keptBoth = 0, Controller.keptBoth
+    function app:refresh() calls.refreshes = (calls.refreshes or 0) + 1 end
+    function app:deleted(items, copies)
+        calls.removed = items
+        Controller.deleted(self, items, copies)
+    end
     return app, calls
 end
 
@@ -153,14 +159,30 @@ t.assertEqual(calls.alert[1], "Copy Not Saved", "save failures use the original 
 screen.data.actions.save()
 calls.save.finish({ "copy-id" })
 t.expect(screen.data.saved, "successful save is shown separately")
-screen.data.actions.delete()
-t.expect(calls.confirm[2]:find("Favorites", 1, true) ~= nil, "favorites are noted before deletion")
-calls.missing = "copy-id"
-calls.confirm[4]()
-t.assertEqual(#calls.deleted, 0, "confirm rechecks the saved copy")
-calls.missing = nil
-screen.data.actions.delete()
-calls.confirm[4]()
+t.expect(screen.data.height < preparing.height, "the saved result makes room for the consequences of replacement")
+t.assertEqual(calls.scroll[2], "bottom", "reveal the replacement notice even below a tall preview")
+local result = template(screen, 'action="replace"')
+t.expect(result:find("Favorites", 1, true) and result:find("Recently Deleted", 1, true))
+t.expect(result:find("You can free up 30 B", 1, true) and result:find("Go back to keep both versions.", 1, true))
+t.expect(not result:find('action="done"', 1, true) and not result:find('action="delete"', 1, true))
+t.assertEqual(app.sessionSaved, 0, "saving a new copy alone frees no space")
+calls.defer = true
+screen.data.actions.replace()
+screen.data.actions.replace()
+t.assertEqual(#calls.deleted, 1, "only one replacement is submitted while Photos asks for confirmation")
+t.expect(not calls.confirm and not template(screen, "Replacing Original…"):find('action="replace"', 1, true))
+calls.complete(false)
+template(screen, "Both versions are still in Photos.")
+t.expect(not screen.closed and not calls.removed and app.sessionSaved == 0)
+screen.data.actions.replace()
+calls.complete(false, "Deletion unavailable")
+template(screen, "Deletion unavailable")
+t.assertEqual(app.sessionSaved, 0)
+screen.data.actions.replace()
+calls.complete(true)
+calls.complete(true)
+t.assertEqual(app.sessionSaved, 30, "a completed replacement counts only the difference and only once")
+t.assertEqual(calls.refreshes, 1)
 t.assertEqual(calls.deleted[1].copies[1], "copy-id", "PhotoKit rechecks the verified copy before deletion")
 t.assertEqual(calls.deleted[1].items[1], video, "deletion receives source metadata")
 t.assertEqual(calls.removed[1], video, "library is refreshed after deletion")
@@ -195,7 +217,7 @@ t.expect(not batch.data.reviewing and not calls.reviewCount, "preparation never 
 batch.data.actions.open(1, 1)
 t.assertEqual(calls.preview, nil, "prepared rows stay non-interactive until the batch finishes")
 calls.prepared[2].emit({ stage = "error", code = "insufficientSavings" })
-template(batch, "Copies ready — 1 · Skipped — 2")
+template(batch, "Copies ready · 1 · Skipped — 2")
 t.assertEqual(calls.reviewCount, 1, "the native review list gets only completed copies")
 batch.data.actions.open(1, 1)
 t.assertEqual(calls.preview, "photo-copy", "prepared batch row opens the copy")
@@ -218,12 +240,12 @@ t.assertEqual(verifiedBatch.data.stats.copy, "250 B", "batch exposes copy size")
 t.assertEqual(verifiedBatch.data.stats.savings, "250 B", "batch exposes savings")
 verifiedBatch.data.actions.save()
 calls.save.finish({ "new-photo" })
-template(verifiedBatch, 'action="done"')
-template(verifiedBatch, 'action="delete"')
-t.assertEqual(verifiedBatch.data.label, "Delete Originals (1)", "verified copies enable the batch delete action")
-verifiedBatch.data.actions.delete()
-t.expect(#calls.deleted == 0, "batch deletion waits for confirmation")
-calls.confirm[4]()
+template(verifiedBatch, 'action="replace"')
+template(verifiedBatch, "You can free up 250 B")
+t.assertEqual(verifiedBatch.data.replacement.label, "Replace Original")
+verifiedBatch.data.actions.replace()
+t.expect(not calls.confirm, "the inline warning precedes the system confirmation")
+t.assertEqual(app.sessionSaved, 250, "the new session counts only this batch")
 t.assertEqual(calls.deleted[1].copies[1], "new-photo", "saved batch identifiers reach the deletion transaction")
 t.assertEqual(calls.deleted[1].ids[1], "photo", "batch deletion uses only successfully saved originals")
 
@@ -262,7 +284,8 @@ t.assertEqual(calls.played, "ready")
 single.data.actions.save()
 calls.save.finish({"video"})
 t.expect(single.data.unverified and not single.data.saved)
-single.data.actions.delete()
+single.data.actions.replace()
+template(single, "Back to Library")
 t.assertEqual(calls.confirm, nil, "unverified save cannot lead to deletion")
 single:close()
 
@@ -343,9 +366,34 @@ t.assertEqual(calls.save, pendingSave, "repeated taps do not start a second tran
 pendingSave.finish(nil, "full")
 expectReady()()
 calls.save.finish({"saved-first", "saved-second"})
-local complete = template(stills, "Copies Saved")
-t.expect(complete:find("Delete Originals (2)", 1, true) and not complete:find("Saving to Photos…", 1, true))
-stills:close()
+local complete = template(stills, "Still photos saved without motion or sound · 2")
+t.expect(complete:find("You can free up 17 GB", 1, true) and complete:find("Skipped — 1", 1, true))
+t.expect(complete:find("Replace Originals (2)", 1, true) and not complete:find("Saving to Photos…", 1, true))
+buttons = {}
+xml.renderFile("apps/photos/views/Batch.etlua", stills.data, platform)
+local button = buttons["Replace Originals (2)"]
+t.expect(button and button.enabled and button.style == "borderedProminent" and not buttons.Done)
+button.action()
+t.assertEqual(#calls.deleted[1].ids, 2, "skipped Live Photos are never replaced")
+t.expect(calls.deleted[1].requireStills and stills.closed and not app.pendingConversion)
+t.assertEqual(app.sessionSaved, 17000000000)
+t.assertEqual(app.lastChange, "Originals replaced · 17 GB saved")
+
+do
+    local app, calls = fixture()
+    local batch = Compression.batch(app, {photo})
+    batch.data.actions.prepare()
+    calls.prepared[1].emit({stage = "done", bytes = 120, path = "ready"})
+    batch.data.actions.save()
+    calls.save.finish({"saved-copy"})
+    calls.missing = "saved-copy"
+    batch.data.actions.replace()
+    local blocked = template(batch, "Back to Library")
+    t.expect(not blocked:find('action="replace"', 1, true) and not blocked:find("You can free up", 1, true))
+    t.assertEqual(#calls.deleted, 0, "recheck the saved copy before replacing the original")
+    batch.data.actions.library()
+    t.expect(batch.closed and not app.lastChange)
+end
 
 local restartApp, replay = fixture()
 local liveItems = {}
@@ -382,8 +430,8 @@ template(task, "Save Remaining (53)")
 t.expect(template(task, "Couldn’t save"):find('text="full"', 1, true) and not replay.alert,
 	"the error remains beside the active retry action without dimming the screen")
 t.expect(not task.data.saved and not task.data.saving and #replay.discarded == 50)
-task.data.actions.delete()
-t.expect(not replay.confirm, "partial saves cannot delete any originals")
+task.data.actions.replace()
+t.expect(not replay.confirm and #replay.deleted == 0, "partial saves cannot delete any originals")
 task:close()
 task = Compression.resume(restartApp)
 template(task, "Save Remaining (53)")
@@ -403,8 +451,11 @@ replay.work.event("resume")
 t.expect(replay.save ~= pending)
 successfulPart(101, 103)
 t.expect(not replay.work and replay.workSucceeded)
-template(task, "Delete Originals (103)")
+template(task, "Replace Originals (103)")
 task:close()
+t.assertEqual(restartApp.sessionSaved, 0)
+t.assertEqual(restartApp.lastChange, "Both versions are still in Photos.")
+t.assertEqual(#replay.deleted, 0)
 t.expect(not restartApp.pendingConversion and not restartApp:liveBatch():exists())
 
 local backgroundApp, background = fixture()

@@ -1,4 +1,4 @@
-<VStack spacing="0" maxWidth="infinity" alignment="leading" paddingHorizontal="20" paddingTop="5" paddingBottom="8">
+<VStack spacing="0" maxWidth="infinity" alignment="leading" paddingHorizontal="20" paddingTop="<%= compact and 0 or 5 %>" paddingBottom="<%= compact and 0 or 8 %>">
 	<% if heading then %>
 	<Label textStyle="largeTitle" isHeader="true" text="<%= heading %>" paddingBottom="4" size="33" weight="bold" maxWidth="infinity" lines="0" />
 	<% end %>

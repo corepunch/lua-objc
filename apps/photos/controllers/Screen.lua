@@ -59,7 +59,9 @@ end
 
 function Screen:update(data)
 	if self.closed then return end
-	if data.saving ~= nil then self.page.navigationItem.hidesBackButton = data.saving end
+	if data.saving ~= nil or data.deleting ~= nil then
+		self.page.navigationItem.hidesBackButton = data.saving or data.deleting or false
+	end
 	local _, refs = self.template:update(data)
 	self.refs = refs
 	return refs

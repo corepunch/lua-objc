@@ -34,7 +34,8 @@
   </ScrollView>
   <% end %>
   <%- partial("ActionBar.etlua", {
-      t=t, preparing=card, saving=saving, finished=saved or unverified, deleteLabel=saved and label,
+      t=t, preparing=card, saving=saving, finished=saved or unverified,
+      replacement=replacement, deleting=deleting, feedback=feedback,
       identifier="batchNext", action=primaryAction, label=label, symbol=actionSymbol
   }) %>
 </VStack>
