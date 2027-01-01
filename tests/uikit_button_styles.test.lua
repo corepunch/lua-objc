@@ -18,6 +18,9 @@ t.expect(constructors:find('strcmp(style, "default") == 0', 1, true) ~= nil,
 	"UIKit default buttons use the system tint used by SwiftUI")
 t.expect(constructors:find('configuration.contentInsets = NSDirectionalEdgeInsetsZero', 1, true) ~= nil,
 	"UIKit text-only buttons use SwiftUI's zero vertical content insets")
+t.expect(constructors:find("configuration.baseForegroundColor = lua_objc_uikit_system_color(foregroundStyle)", 1, true) ~= nil
+	and not constructors:find("obj.tintColor", 1, true),
+	"UIKit accent buttons follow the tint of the screen they are placed on")
 t.expect(constructors:find("borderedProminentButtonConfiguration", 1, true) ~= nil,
 	"UIKit exposes bordered prominent button style")
 t.expect(constructors:find('configuration.baseBackgroundColor = UIColor.systemRedColor;\n\t\t\t\tconfiguration.baseForegroundColor = UIColor.whiteColor', 1, true) ~= nil,

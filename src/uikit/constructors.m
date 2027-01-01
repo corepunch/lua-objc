@@ -896,9 +896,9 @@ static int bridge_UIKitControls_button(lua_State *L) {
 			configuration.preferredSymbolConfigurationForImage =
 				[UIImageSymbolConfiguration configurationWithPointSize:symbolSize
 					weight:lua_objc_uikit_symbol_weight(weightName) scale:UIImageSymbolScaleMedium];
-		if (foregroundStyle[0]) configuration.baseForegroundColor =
-			strcmp(foregroundStyle, "accent") == 0
-				? obj.tintColor : lua_objc_uikit_system_color(foregroundStyle);
+		// "accent" stays dynamic: the button has no ancestor to take a tint from yet.
+		if (foregroundStyle[0])
+			configuration.baseForegroundColor = lua_objc_uikit_system_color(foregroundStyle);
 		if (controlSize[0]) configuration.buttonSize = buttonSize;
 		if (!lua_isnoneornil(L, 12)) configuration.imagePadding = luaL_checknumber(L, 12);
 		if (strcmp(role, "destructive") == 0) {
