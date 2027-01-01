@@ -9,6 +9,11 @@ typedef NS_ENUM(NSInteger, LuaScrollGestureTarget) {
  * trackpad scrolling stays continuous as it does in SwiftUI on macOS. */
 @property(nonatomic, copy) NSString *scrollTargetBehavior;
 @property(nonatomic) BOOL ignoresTitlebarWithSidebar;
+/* While the window's toolbar covers the top of this view, the strip under it
+ * is opaque, so content scrolls away beneath it and not behind the toolbar's
+ * symbols. It has the view's own background color. */
+@property(nonatomic) BOOL opaqueTitlebar;
+@property(nonatomic, strong) NSBox *titlebarStrip;
 @property(nonatomic) LuaScrollGestureTarget gestureTarget;
 @property(nonatomic, strong) NSEvent *pendingScrollBegin;
 /* Called when less than one more viewport is left below what is shown: once,
@@ -47,6 +52,7 @@ typedef NS_ENUM(NSInteger, LuaScrollGestureTarget) {
 	}
 	[super layout];
 	[self reportReachedEnd];
+	[self updateTitlebarStrip];
 	// AppKit can resolve the toolbar inset after a new document has already
 	// been measured. Reconcile its reading position in that native layout pass.
 	NSNumber *measuredInset = objc_getAssociatedObject(self, &kKeys[kScrollTopInsetKey]);
@@ -57,6 +63,43 @@ typedef NS_ENUM(NSInteger, LuaScrollGestureTarget) {
 		objc_setAssociatedObject(self, &kKeys[kScrollTopInsetKey], @(inset), OBJC_ASSOCIATION_RETAIN);
 		[self.contentView scrollToPoint:origin];
 	}
+}
+- (void)setOpaqueTitlebar:(BOOL)opaque {
+	_opaqueTitlebar = opaque;
+	[self updateTitlebarStrip];
+}
+- (void)updateTitlebarStrip {
+	if (!self.opaqueTitlebar && !self.titlebarStrip) return;
+	CGFloat height = self.contentInsets.top;
+	BOOL shown = self.opaqueTitlebar && self.window && !self.hiddenOrHasHiddenAncestor && height > 0;
+	if (shown && !self.titlebarStrip) {
+		NSBox *strip = [[NSBox alloc] initWithFrame:NSZeroRect];
+		strip.boxType = NSBoxCustom;
+		strip.borderWidth = 0;
+		self.titlebarStrip = strip;
+	}
+	NSBox *strip = self.titlebarStrip;
+	if (shown) {
+		strip.fillColor = self.backgroundColor;
+		NSRect bounds = self.bounds;
+		strip.frame = NSMakeRect(0, self.isFlipped ? 0 : NSMaxY(bounds) - height, NSWidth(bounds), height);
+		if (self.subviews.lastObject != strip) [self addSubview:strip positioned:NSWindowAbove relativeTo:nil];
+	} else if (strip) {
+		[strip removeFromSuperview];
+		self.titlebarStrip = nil;
+	}
+}
+- (void)viewDidMoveToWindow {
+	[super viewDidMoveToWindow];
+	[self updateTitlebarStrip];
+}
+- (void)viewDidHide {
+	[super viewDidHide];
+	[self updateTitlebarStrip];
+}
+- (void)viewDidUnhide {
+	[super viewDidUnhide];
+	[self updateTitlebarStrip];
 }
 - (void)dealloc {
 	[_reachEndReg dispose];

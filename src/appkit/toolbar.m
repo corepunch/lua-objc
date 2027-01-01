@@ -1,5 +1,9 @@
 #pragma mark - LuaToolbarFieldDelegate
 
+static const CGFloat kPlainToolbarSymbolSize = 15;
+static const CGFloat kPlainToolbarButtonWidth = 34;
+static const CGFloat kPlainToolbarButtonHeight = 28;
+
 static const char kToolbarFieldDelegateKey;
 static const char kToolbarContentKey;
 static const char kToolbarValidateKey;
@@ -61,6 +65,50 @@ static void toolbar_share_apply(LuaShareToolbarItem *item, NSDictionary *descrip
 	[super setView:view];
 }
 @end
+
+/* The button of an item with `bordered="false"`: a symbol without glass,
+ * gray until the pointer is over it. */
+@interface LuaPlainToolbarButton : NSButton
+@property (nonatomic) BOOL hovered;
+@end
+
+@implementation LuaPlainToolbarButton
+- (instancetype)initWithFrame:(NSRect)frame {
+	self = [super initWithFrame:frame];
+	if (self) {
+		self.bordered = NO;
+		[self setButtonType:NSButtonTypeMomentaryChange];
+		self.symbolConfiguration = [NSImageSymbolConfiguration configurationWithPointSize:kPlainToolbarSymbolSize
+			weight:NSFontWeightRegular];
+		self.contentTintColor = NSColor.secondaryLabelColor;
+		[self addTrackingArea:[[NSTrackingArea alloc] initWithRect:NSZeroRect
+			options:NSTrackingMouseEnteredAndExited | NSTrackingActiveInKeyWindow | NSTrackingInVisibleRect
+			owner:self userInfo:nil]];
+	}
+	return self;
+}
+- (void)sizeToFit { [self setFrameSize:self.intrinsicContentSize]; }
+- (NSSize)intrinsicContentSize { return NSMakeSize(kPlainToolbarButtonWidth, kPlainToolbarButtonHeight); }
+- (void)setHovered:(BOOL)hovered {
+	_hovered = hovered;
+	self.contentTintColor = hovered ? NSColor.labelColor : NSColor.secondaryLabelColor;
+}
+- (void)mouseEntered:(NSEvent *)event { (void)event; self.hovered = YES; }
+- (void)mouseExited:(NSEvent *)event { (void)event; self.hovered = NO; }
+- (void)viewDidMoveToWindow {
+	[super viewDidMoveToWindow];
+	self.hovered = NO;
+}
+@end
+
+static NSButton *toolbar_button(BOOL plain, id target, SEL action) {
+	NSButton *button = plain ? [[LuaPlainToolbarButton alloc] initWithFrame:NSZeroRect]
+		: [[NSButton alloc] initWithFrame:NSZeroRect];
+	if (!plain) button.bezelStyle = NSBezelStyleToolbar;
+	button.target = target;
+	button.action = action;
+	return button;
+}
 
 @interface LuaToolbarFieldDelegate : NSObject <NSTextFieldDelegate>
 @property (nonatomic, strong) LuaReg *submitReg;
@@ -193,7 +241,12 @@ static void toolbar_menu_apply(NSMenuToolbarItem *toolbarItem, NSDictionary *ite
 	toolbarItem.autovalidates = NO;
 }
 
+static BOOL toolbar_item_is_plain(NSDictionary *item) {
+	return item[@"bordered"] && ![item[@"bordered"] boolValue];
+}
+
 static void toolbar_group_apply(LuaToolbarItemGroup *group, NSDictionary *description) {
+	BOOL plain = toolbar_item_is_plain(description);
 	NSMutableDictionary<NSString *, NSToolbarItem *> *previous = [NSMutableDictionary dictionary];
 	for (NSToolbarItem *item in group.subitems) previous[item.itemIdentifier] = item;
 	NSMutableArray<NSToolbarItem *> *items = [NSMutableArray array];
@@ -220,6 +273,10 @@ static void toolbar_group_apply(LuaToolbarItemGroup *group, NSDictionary *descri
 			toggle[@"tooltip"] = [item[@"tooltip"] length] ? item[@"tooltip"] : toggle[@"label"];
 			item = toggle;
 			child.action = @selector(toggleSidebar:);
+		}
+		if (plain && !child.view) {
+			child.bordered = NO;
+			child.view = toolbar_button(YES, child.target, child.action);
 		}
 		toolbar_button_apply(child, item);
 		[items addObject:child];
@@ -405,7 +462,7 @@ static BOOL page_item_is_leading(NSDictionary *item) {
 			if ([ti isKindOfClass:LuaToolbarItemGroup.class]) {
 				LuaToolbarItemGroup *group = (LuaToolbarItemGroup *)ti;
 				group.controlRepresentation = NSToolbarItemGroupControlRepresentationExpanded;
-				group.bordered = YES;
+				group.bordered = !toolbar_item_is_plain(item);
 				toolbar_group_apply(group, item);
 				return group;
 			}
@@ -477,13 +534,7 @@ static BOOL page_item_is_leading(NSDictionary *item) {
 			}
 
 			// ── Button / image item ───────────────────────────────────────
-			if (actionReg) {
-				NSButton *btn = [[NSButton alloc] initWithFrame:NSZeroRect];
-				btn.bezelStyle = NSBezelStyleToolbar;
-				btn.target = [LuaButtonTarget shared];
-				btn.action = @selector(onAction:);
-				ti.view = btn;
-			}
+			if (actionReg) ti.view = toolbar_button(toolbar_item_is_plain(item), [LuaButtonTarget shared], @selector(onAction:));
 			toolbar_button_apply(ti, item);
 			return ti;
 		}

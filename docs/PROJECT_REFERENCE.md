@@ -705,6 +705,11 @@ bar and hidden title, the document reaches the top until the sidebar
 collapses or a native tab strip appears. Omit this option on pages with
 toolbar actions or a search field above the document.
 
+`opaqueTitlebar="true"` scrolls the document away beneath the toolbar, under a
+strip of the view's background color. Use it with toolbar items that have no
+glass (`bordered="false"`: a symbol that darkens under the pointer), which are
+unreadable over content.
+
 ```lua
 ns.ScrollView {
   content = ns.HStack { fixedWidth = 772, ... },

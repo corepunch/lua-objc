@@ -1,3 +1,3 @@
 <ToolbarSpacer />
-<ToolbarItem id="editLibraryItem" label="Rename Playlist…" icon="pencil" action="renamePlaylist" validate="canEditLibrary" />
-<ToolbarItem id="deleteLibraryItem" label="Delete Playlist…" icon="trash" action="deletePlaylist" validate="canEditLibrary" />
+<ToolbarItem id="editLibraryItem" bordered="false" label="Rename Playlist…" icon="pencil" action="renamePlaylist" validate="canEditLibrary" />
+<ToolbarItem id="deleteLibraryItem" bordered="false" label="Delete Playlist…" icon="trash" action="deletePlaylist" validate="canEditLibrary" />

@@ -1,5 +1,5 @@
 <ScrollView id="watchScroll" maxWidth="infinity" maxHeight="infinity" scrollOnKeyboard="true"
-	ignoresTitlebarWithSidebar="true" background="@contentBackground">
+	ignoresTitlebarWithSidebar="true" opaqueTitlebar="true" background="@contentBackground">
 	<VStack spacing="0" alignment="leading" maxWidth="infinity">
 		<VStack id="playerArea" alignment="center" maxWidth="infinity" containerRelativeMaxHeight="1"
 			flexGrow="0" clipsToBounds="true" paddingTop="<%= short and resources.pagePadding or 0 %>"

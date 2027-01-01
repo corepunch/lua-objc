@@ -827,6 +827,7 @@ end
 --- @prop content value optional. Rendered child content or the control’s text value.
 --- @prop contentHeight number optional. Scroll content height; zero lets the content size itself.
 --- @prop automaticallyAdjustsContentInsets boolean optional. Let AppKit inset the document beneath window chrome.
+--- @prop opaqueTitlebar boolean optional. AppKit: content scrolls away beneath the window's toolbar, in the view's background color, instead of showing behind it.
 --- @prop ignoresTitlebarWithSidebar boolean optional. Extend to the top when the sidebar holds all window controls.
 --- @prop contentWidth number optional. Scroll content width; zero lets the content size itself.
 --- @prop horizontal boolean optional. Component-specific setting passed to the native control.
@@ -856,6 +857,7 @@ function AppKit.ScrollView(props)
 	end
 	if props.scrollOnKeyboard then view.scrollOnKeyboard = true end
 	if props.onReachEnd then view:onReachEnd(props.onReachEnd) end
+	if props.opaqueTitlebar then view.opaqueTitlebar = true end
 	if props.ignoresTitlebarWithSidebar then view.ignoresTitlebarWithSidebar = true end
 	if props.automaticallyAdjustsContentInsets ~= nil then
 		view.automaticallyAdjustsContentInsets = props.automaticallyAdjustsContentInsets
