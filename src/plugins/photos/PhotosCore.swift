@@ -101,6 +101,18 @@ public final class PhotosCore: NSObject {
     private static let changed = String(localized: "Some files changed or are no longer available. Refresh your selection.")
     public typealias Event = ([String: Any]) -> Void
 
+    // Once per process: a reloaded app may still be showing copies from this run.
+    // List before any preparation starts, then delete away from the main thread.
+    private static let removeLeftovers: Void = {
+        let urls = TemporaryCopies.leftovers(in: FileManager.default.temporaryDirectory)
+        if !urls.isEmpty { Task.detached(priority: .utility) { TemporaryCopies.remove(urls) } }
+    }()
+
+    public override init() {
+        super.init()
+        Self.removeLeftovers
+    }
+
     @objc public func status() -> String {
         Self.statusName(PHPhotoLibrary.authorizationStatus(for: .readWrite))
     }
