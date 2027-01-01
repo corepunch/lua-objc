@@ -437,6 +437,7 @@ static const luaL_Reg bridge_lib[] = {
 	{"_linearGradientColors", bridge_AppKitControls_linearGradientColors},
 	LUA_OBJC_MESH_GRADIENT_FUNCTIONS
 	LUA_OBJC_SHADER_VIEW_FUNCTIONS
+	{"_testWebViewPress", bridge_test_webview_press},
 	{"_hitTestTarget", bridge_hit_test_target},
 	{"_hostingController", bridge_hosting_controller},
 	{"_navigationStack", bridge_navigation_stack},

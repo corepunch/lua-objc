@@ -215,6 +215,15 @@ expectBar("dark", DARK, "over the next video")
 window:toggleSidebar()
 native._appkitLayout(window)
 expectBar("system", LIGHT, "while the sidebar holds the window controls")
+-- The player is under the title bar now; the window still moves by it.
+local web = tab.player.refs.web
+local player = web.frameInWindow
+local x, titlebar = player.origin.x + player.size.width / 2, window.contentView.frame.size.height - 20
+t.expect(player.origin.y + player.size.height > window.contentLayoutRect.size.height, "the player reaches under the title bar")
+t.assertEqual(native._testWebViewPress(web, x, titlebar, 40), "window", "dragging the title bar moves the window")
+t.assertEqual(native._testWebViewPress(web, x, titlebar, 0), "page", "a click there is the page's")
+t.assertEqual(native._testWebViewPress(web, x, titlebar, 2), "page", "and so is one by an unsteady hand")
+t.assertEqual(native._testWebViewPress(web, x, window.contentLayoutRect.size.height - 20, 40), "page", "below it a drag is the page's")
 window:toggleSidebar()
 native._appkitLayout(window)
 expectBar("dark", DARK, "when the sidebar collapses again")

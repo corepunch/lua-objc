@@ -67,6 +67,37 @@ static void webview_open_external_url(NSURL *url) {
 		&& self.enclosingScrollView) return self;
 	return hit;
 }
+/* Whether `event` is in the strip of a full-size-content window that belongs
+ * to its title bar and toolbar. */
+- (BOOL)isInTitlebar:(NSEvent *)event {
+	NSWindow *window = self.window;
+	return window.movable && (window.styleMask & NSWindowStyleMaskFullSizeContentView)
+		&& !(window.styleMask & NSWindowStyleMaskFullScreen)
+		&& event.locationInWindow.y >= NSMaxY(window.contentLayoutRect);
+}
+/* A page takes every press, so a window could not be moved by a title bar with
+ * a web view under it. There a drag moves the window and a click is the page's:
+ * which one it is shows when the mouse moves or comes up. */
+- (void)mouseDown:(NSEvent *)event {
+	if (![self isInTitlebar:event]) { [super mouseDown:event]; return; }
+	const CGFloat slop = 3;
+	NSPoint start = event.locationInWindow;
+	for (;;) {
+		NSEvent *next = [self.window nextEventMatchingMask:NSEventMaskLeftMouseDragged | NSEventMaskLeftMouseUp
+			untilDate:NSDate.distantFuture inMode:NSEventTrackingRunLoopMode dequeue:YES];
+		if (!next) return;
+		if (next.type == NSEventTypeLeftMouseUp) {
+			[super mouseDown:event];
+			[NSApp postEvent:next atStart:YES];
+			return;
+		}
+		NSPoint point = next.locationInWindow;
+		if (hypot(point.x - start.x, point.y - start.y) >= slop) {
+			[self.window performWindowDragWithEvent:event];
+			return;
+		}
+	}
+}
 - (void)scrollWheel:(NSEvent *)event {
 	NSScrollView *parent = self.enclosingScrollView;
 	if (self.scrollDisabled && parent) [parent scrollWheel:event];
@@ -298,3 +329,39 @@ static int bridge_webview_action(lua_State *L) {
 #define LUA_OBJC_WEBVIEW_FUNCTIONS \
 	{"_webView", bridge_webview}, \
 	{"_webViewAction", bridge_webview_action},
+
+#if !TARGET_OS_IPHONE
+/* _testWebViewPress(view, x, y, dx): presses at a window point, moves by `dx`
+ * and releases. Returns who had it: "page", "window" or "none". Only the real
+ * mouse can move a window, so both ends are recorded and not performed. */
+static int bridge_test_webview_press(lua_State *L) {
+	NSView *view = check_view(L, 1);
+	NSPoint point = NSMakePoint(luaL_checknumber(L, 2), luaL_checknumber(L, 3));
+	CGFloat dx = luaL_checknumber(L, 4);
+	NSEvent *(^mouse)(NSEventType, CGFloat) = ^(NSEventType type, CGFloat offset) {
+		return [NSEvent mouseEventWithType:type location:NSMakePoint(point.x + offset, point.y) modifierFlags:0
+			timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:view.window.windowNumber context:nil
+			eventNumber:0 clickCount:1 pressure:1];
+	};
+	__block const char *receiver = "none";
+	Method page = class_getInstanceMethod(WKWebView.class, @selector(mouseDown:));
+	Method window = class_getInstanceMethod(NSWindow.class, @selector(performWindowDragWithEvent:));
+	IMP pageRecorder = imp_implementationWithBlock(^(id object, NSEvent *event) { receiver = "page"; });
+	IMP windowRecorder = imp_implementationWithBlock(^(id object, NSEvent *event) { receiver = "window"; });
+	IMP pageOriginal = method_setImplementation(page, pageRecorder);
+	IMP windowOriginal = method_setImplementation(window, windowRecorder);
+	@try {
+		if (dx != 0) [NSApp postEvent:mouse(NSEventTypeLeftMouseDragged, dx) atStart:NO];
+		[NSApp postEvent:mouse(NSEventTypeLeftMouseUp, dx) atStart:NO];
+		[view mouseDown:mouse(NSEventTypeLeftMouseDown, 0)];
+	} @finally {
+		method_setImplementation(page, pageOriginal);
+		method_setImplementation(window, windowOriginal);
+		imp_removeBlock(pageRecorder);
+		imp_removeBlock(windowRecorder);
+		[NSApp discardEventsMatchingMask:NSEventMaskLeftMouseDragged | NSEventMaskLeftMouseUp beforeEvent:nil];
+	}
+	lua_pushstring(L, receiver);
+	return 1;
+}
+#endif

@@ -1085,6 +1085,10 @@ loads and subframe navigation continue inside the WebView.
 page. On AppKit, `suspendsMediaWhenHidden="true"` suspends playback while the
 containing window or tab is hidden.
 
+A Mac web view that reaches under a transparent title bar leaves the title bar
+working: a drag that starts there moves the window, and a click is the page's.
+A page's own slider in that strip can be clicked but not dragged.
+
 ### `SectorChart{...}` and `Gauge{...}`
 
 `<SectorChart>` is SwiftUI Charts' `SectorMark`: a pie or donut composed from
