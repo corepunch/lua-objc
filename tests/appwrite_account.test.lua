@@ -144,6 +144,28 @@ t.expect(err.type == "user_invalid_credentials", "wrong credentials are reported
 t.expect(mock.client.credential.value == COOKIE .. "=mine77" and account.user.id == "u9",
 	"a refused sign-in keeps the current session")
 
+-- Reset a forgotten password with an emailed code.
+account:resetPassword("123456", "new-password", function(u, e) user, err = u, e end)
+t.expect(not user and err.type == "no_recovery", "a code answers a request made first")
+mock.answer({status = 201, body = {["$id"] = "token1", userId = "u9", secret = ""}})
+account:requestReset("me@example.com", function(v, e) user, err = v, e end)
+t.expect(mock.last().method == "POST" and mock.last().url:find("/account/recovery/otp$"), "the code is asked for by email")
+t.assertEqual(mock.last().headers.Cookie, nil, "without the current session")
+t.expect(user and account.recovery.id == "token1" and account.user.id == "u9", "asking changes no account")
+mock.answer({status = 401, body = {type = "user_invalid_token", message = "Invalid token passed in the request."}})
+account:resetPassword("000000", "new-password", function(u, e) user, err = u, e end)
+t.expect(not user and err.message:find("incorrect or has expired", 1, true) and account.recovery, "a wrong code says so and can be retried")
+mock.answer({status = 200, body = {["$id"] = "token1", userId = "u9"}})
+mock.answer({status = 201, headers = setCookie("reset88"), body = {["$id"] = "s3", userId = "u9", secret = ""}})
+mock.answer({status = 200, body = {["$id"] = "u9", email = "me@example.com", name = "Me"}})
+account:resetPassword("123456", "new-password", function(u, e) user, err = u, e end)
+local reset, signIn = mock.sent[#mock.sent - 2], mock.sent[#mock.sent - 1]
+local sent = ns.json_parse(reset.body)
+t.expect(reset.method == "PUT" and sent.tokenId == "token1" and sent.secret == "123456" and sent.password == "new-password",
+	"the code and the new password answer that request")
+t.assertEqual(ns.json_parse(signIn.body).password, "new-password", "the new password signs in")
+t.expect(user.id == "u9" and not account.recovery and secrets.value:find("reset88", 1, true), "and its session is kept")
+
 -- Sign out.
 mock.answer({status = 204})
 local ok

@@ -8,7 +8,8 @@
 -- The view reads `anonymous`, `email`, `busy` (an account request is out),
 -- `failure` (what the server refused) and `errors` (what the page refused
 -- before sending), and names the actions `setEmail`, `setPassword`,
--- `register`, `signIn` and `signOut`. The password lives in the page while
+-- `register`, `signIn`, `signOut`, and for a forgotten password
+-- `requestReset`, `setCode` and `resetPassword`. The password lives in the page while
 -- it is typed and is dropped once sent; it never reaches the store.
 --
 -- An app that asks for more at sign-up extends the route (`Routes.extend`)
@@ -28,14 +29,22 @@ local function backend()
 	return Model.backend or error("the account page needs an app with a <Backend>", 0)
 end
 
--- The email and password typed on `page`, or the refusal that says what is
--- wrong with them. The password stays on the page.
-function Account.check(page)
+-- The email typed on `page`, or the refusal that says what is wrong with it.
+function Account.checkEmail(page)
 	local email = (page.email or ""):match("^%s*(.-)%s*$")
 	Routes.assert(email:match("^[^@%s]+@[^@%s]+%.[^@%s]+$"), "Enter an email address.")
+	return email
+end
+
+local function checkPassword(page)
 	Routes.assert(#(page.password or "") >= Account.minimumPassword,
 		"A password has at least " .. Account.minimumPassword .. " characters.")
-	return email, page.password
+	return page.password
+end
+
+-- The email and password typed on `page`. The password stays on the page.
+function Account.check(page)
+	return Account.checkEmail(page), checkPassword(page)
 end
 
 -- The same, to send: the password leaves the page.
@@ -50,7 +59,7 @@ function Account.route(spec)
 	return {
 		view = spec.view,
 		-- Typing changes nothing on screen, so the page is not drawn again.
-		queries = {setEmail = true, setPassword = true},
+		queries = {setEmail = true, setPassword = true, setCode = true},
 		data = function(page, state)
 			local service = backend()
 			local user = service.account.user
@@ -74,6 +83,16 @@ function Account.route(spec)
 			backend():signIn(email, password)
 		end,
 		signOut = function() backend():signOut() end,
+		setCode = function(page, code) page.code = code end,
+		requestReset = function(page) backend():requestReset(Account.checkEmail(page)) end,
+		resetPassword = function(page)
+			-- A code pasted from an email may carry spaces.
+			local code = (page.code or ""):gsub("%s", "")
+			Routes.assert(code:match("^%d%d%d%d%d%d$"), "Enter the 6-digit code from the email.")
+			local password = checkPassword(page)
+			page.password = nil
+			backend():resetPassword(code, password)
+		end,
 	}
 end
 

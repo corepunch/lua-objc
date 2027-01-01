@@ -1,0 +1,11 @@
+<%- partial("../../components/AccountHeading.etlua", {title = profileName ~= "" and profileName or "Your Account", detail = email}) %>
+<%- partial("../../components/AccountMessage.etlua", {message = message}) %>
+<VStack spacing="@accountFormSpacing" alignment="center" maxWidth="infinity">
+	<Button id="accountSettings" title="Discovery Settings…" action="openSettings" style="borderedProminent" controlSize="large" maxWidth="infinity" />
+	<Button id="submitAccount" title="Sign Out" action="submit" controlSize="large" disabled="<%= busy %>" maxWidth="infinity" />
+</VStack>
+<HStack spacing="@pagePadding" alignment="center" maxWidth="infinity">
+	<Button id="reviewAccountPolicy" title="Terms &amp; Privacy" size="@footerFontSize" style="plain" foregroundStyle="secondary" action="reviewPolicy" />
+	<Spacer />
+	<Button id="deleteAccount" title="Delete Account…" size="@footerFontSize" style="plain" foregroundStyle="secondary" action="deleteAccount" disabled="<%= busy %>" />
+</HStack>

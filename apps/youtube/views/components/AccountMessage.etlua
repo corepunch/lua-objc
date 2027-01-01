@@ -1,0 +1,1 @@
+<% if message then %><Label id="accountMessage" text="<%= message %>" color="systemRed" lines="0" maxWidth="infinity" /><% end %>

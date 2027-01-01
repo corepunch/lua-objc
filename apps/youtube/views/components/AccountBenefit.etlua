@@ -1,0 +1,7 @@
+<HStack spacing="@commentSpacing" alignment="top" maxWidth="infinity">
+	<SystemImage name="<%= icon %>" size="@accountBenefitIcon" width="@accountBenefitIconWidth" color="accent" accessibilityLabel="" />
+	<VStack spacing="@metadataSpacing" alignment="leading" maxWidth="infinity">
+		<Label text="<%= title %>" size="@commentAuthorSize" weight="semibold" lines="0" maxWidth="infinity" />
+		<Label text="<%= detail %>" color="secondary" lines="0" maxWidth="infinity" />
+	</VStack>
+</HStack>

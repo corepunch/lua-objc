@@ -97,8 +97,11 @@ The catalog job has no user permissions. Bookmarks and local history remain on
 the Mac. The [public notice and support page](https://corepunch.github.io/lua-objc/video-browser/)
 is published from `web/video-browser/index.html`.
 
-The sidebar Account button opens a centered Sign In page. Create Account switches
-the form in place and asks for a display name. Before creating an account, users
+The sidebar Account button opens a welcome page that says what an account is for.
+Sign In, Create Account and Forgot Password are steps of that page, each with its
+own location, so Back returns to the one before. A reset emails a 6-digit code
+through Appwrite; entering it with a new password signs in. Create Account asks
+for a display name. Before creating an account, users
 review and accept the app’s terms and privacy notice; the accepted revision and
 time are saved with their Appwrite account. Signed-in users can view their
 account, open Discovery Settings, or sign out. Command-comma also opens Discovery Settings. The app

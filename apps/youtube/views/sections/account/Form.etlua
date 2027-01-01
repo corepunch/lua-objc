@@ -1,0 +1,60 @@
+<%
+local copy = ({
+	signin = {title = "Sign In", button = "Sign In",
+		detail = guestLibrary and "Your account’s library opens here. What you saved as a guest stays with the guest account. To keep it, create an account instead."},
+	register = {title = "Create an Account", detail = "What you saved as a guest comes with you.", button = "Continue"},
+	reset = {title = "Reset Password", detail = "We’ll email you a 6-digit code to choose a new password.", button = "Send Code"},
+	code = {title = "Check Your Email", button = "Change Password",
+		detail = "If " .. recoveryEmail .. " has an account, a 6-digit code is on its way. It works for 15 minutes."},
+})[step]
+local unavailable = step == "register" and not signedIn
+-- Return in the last field confirms the form.
+local lastField = step == "reset" and "email" or "password"
+%>
+<%- partial("../../components/AccountHeading.etlua", {title = copy.title,
+	detail = unavailable and "Connect to Video Browser before creating an account." or copy.detail}) %>
+<% if not unavailable then %>
+<VStack id="accountFields-<%= attempt %>" spacing="@accountFormSpacing" alignment="leading" maxWidth="infinity">
+	<% if step == "register" then %>
+	<TextField id="accountName" text="<%= name %>" placeholder="Display name" onChange="setName"
+		accessibilityLabel="Display name" style="roundedBorder" size="@accountFieldFont" disabled="<%= busy %>" maxWidth="infinity" />
+	<% end %>
+	<% if step == "code" then %>
+	<TextField id="accountCode" text="<%= code %>" placeholder="6-digit code" onChange="setCode"
+		accessibilityLabel="6-digit code" style="roundedBorder" size="@accountFieldFont" disabled="<%= busy %>" maxWidth="infinity" />
+	<% else %>
+	<TextField id="accountEmail" text="<%= draft %>" placeholder="Email" onChange="setEmail" <% if lastField == "email" then %>onCommand="submitField"<% end %>
+		accessibilityLabel="Email" style="roundedBorder" size="@accountFieldFont" disabled="<%= busy %>" maxWidth="infinity" />
+	<% end %>
+	<% if lastField == "password" then %>
+	<TextField id="accountPassword" secure="true" placeholder="<%= step == 'code' and 'New password' or 'Password' %>" onChange="setPassword" onCommand="submitField"
+		accessibilityLabel="<%= step == 'code' and 'New password' or 'Password' %>" style="roundedBorder" size="@accountFieldFont" disabled="<%= busy %>" maxWidth="infinity" />
+	<% end %>
+	<% if step == "signin" then %>
+	<Button id="forgotPassword" title="Forgot Password?" style="plain" foregroundStyle="accent" action="forgotPassword" disabled="<%= busy %>" />
+	<% elseif step ~= "reset" then %>
+	<Label text="Use at least 8 characters." size="@footerFontSize" color="secondary" maxWidth="infinity" />
+	<% end %>
+</VStack>
+<% end %>
+<%- partial("../../components/AccountMessage.etlua", {message = message}) %>
+<% if resent and not message then %><Label id="accountResent" text="We sent a new code. Earlier codes may no longer work." color="secondary" lines="0" maxWidth="infinity" /><% end %>
+<% if unavailable then %>
+<Button id="retryAccount" title="Retry" action="retry" style="borderedProminent" controlSize="large" disabled="<%= busy %>" maxWidth="infinity" />
+<% else %>
+<Button id="submitAccount" title="<%= copy.button %>" action="submit" style="borderedProminent" controlSize="large" disabled="<%= busy %>" maxWidth="infinity" />
+<% end %>
+<HStack spacing="@cardSpacing" alignment="center">
+	<% if step == "signin" then %>
+	<Label text="New to Video Browser?" color="secondary" />
+	<Button id="openRegistration" title="Create Account" style="plain" foregroundStyle="accent" action="createAccount" disabled="<%= busy %>" />
+	<% elseif step == "register" then %>
+	<Label text="Already have an account?" color="secondary" />
+	<Button id="openSignIn" title="Sign In" style="plain" foregroundStyle="accent" action="openSignIn" disabled="<%= busy %>" />
+	<% elseif step == "code" then %>
+	<Label text="No email? Check your junk folder or" color="secondary" />
+	<Button id="resendCode" title="Send Again" style="plain" foregroundStyle="accent" action="resendCode" disabled="<%= busy %>" />
+	<% else %>
+	<Button id="openSignIn" title="Back to Sign In" style="plain" foregroundStyle="accent" action="openSignIn" disabled="<%= busy %>" />
+	<% end %>
+</HStack>

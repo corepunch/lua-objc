@@ -116,8 +116,9 @@ controller class to coordinate it. The framework owns its route
 (`require("data.account").route({view = "pages/Account"})` in `routes.lua`);
 the app owns its view, as every page's view is the app's. The route checks the
 email and the password length (8, Appwrite's minimum) before sending, keeps the
-password only while it is typed, and calls the backend's `register`, `signIn`
-and `signOut`, which loads wait for like writes. Signing in or out moves to
+password only while it is typed, and calls the backend's `register`, `signIn`,
+`signOut`, `requestReset` (emails a 6-digit code) and `resetPassword` (sets the
+new password with it and signs in), which loads wait for like writes. Signing in or out moves to
 another account, so the remote rows leave the store and the pages load the new
 account's; signing out opens a new anonymous session so the app keeps saving.
 An app that never shows the page still works: its people stay anonymous on

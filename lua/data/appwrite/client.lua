@@ -53,10 +53,10 @@ local function failure(kind, message, status)
 end
 
 -- Sends `request` = {method, path, queries, body}; returns the cancel
--- function of the transport. A cancelled call answers nothing.
+-- function of the transport. `public = true` sends no session with it. A cancelled call answers nothing.
 function Client:call(request, done)
 	local headers = {["X-Appwrite-Project"] = self.project}
-	if self.credential then headers[self.credential.name] = self.credential.value end
+	if self.credential and not request.public then headers[self.credential.name] = self.credential.value end
 	local body
 	if request.body ~= nil then
 		headers["Content-Type"] = "application/json"

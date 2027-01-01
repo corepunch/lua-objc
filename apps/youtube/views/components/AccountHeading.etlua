@@ -1,0 +1,4 @@
+<VStack spacing="@cardSpacing" alignment="leading" maxWidth="infinity">
+	<Label id="accountTitle" text="<%= title %>" size="@accountTitleSize" weight="bold" lines="0" maxWidth="infinity" />
+	<% if detail then %><Label id="accountDetail" text="<%= detail %>" color="secondary" lines="0" maxWidth="infinity" /><% end %>
+</VStack>

@@ -5,6 +5,8 @@
 --   account:register(email, password, profile, done) -- keeps an anonymous account's rows
 --   account:signIn(email, password, done)
 --   account:signOut(done)
+--   account:requestReset(email, done)             -- emails a code
+--   account:resetPassword(code, password, done)   -- and signs in with the new one
 --
 -- Every app starts with an anonymous session (docs/backend.md), so rows save
 -- before anyone signs up. `register` turns that same account into an email
@@ -220,6 +222,44 @@ function Account:signIn(email, password, done)
 		function(session, err, response)
 			if err then self.client.credential = previous; done(nil, err); return end
 			self:adopt(session, response, done)
+		end)
+end
+
+-- Emails a six-digit code that lets its reader choose a new password, and
+-- keeps `recovery = {id, email}`, the request the code answers. The server
+-- answers alike whether or not anyone has that email.
+function Account:requestReset(email, done)
+	return self.client:call({method = "POST", path = "/account/recovery/otp", body = {email = email}, public = true},
+		function(token, err)
+			if err then done(nil, err); return end
+			if type(token) ~= "table" or not Client.validId(token["$id"]) then
+				done(nil, invalid("Could not start the password reset. Try again."))
+				return
+			end
+			self.recovery = {id = token["$id"], email = email}
+			done(true)
+		end)
+end
+
+-- Sets the new password with the emailed code, then signs in with it: the
+-- reset itself opens no session. A refused code keeps the request, to retry.
+function Account:resetPassword(code, password, done)
+	local recovery = self.recovery
+	if not recovery then
+		done(nil, {type = "no_recovery", message = "Request a new code to reset your password."})
+		return
+	end
+	return self.client:call({method = "PUT", path = "/account/recovery/otp", public = true,
+		body = {tokenId = recovery.id, secret = code, password = password}}, function(_, err)
+			if err then
+				if err.type == "user_invalid_token" then
+					err.message = "That code is incorrect or has expired. Check it, or send a new one."
+				end
+				done(nil, err)
+				return
+			end
+			self.recovery = nil
+			self:signIn(recovery.email, password, done)
 		end)
 end
 

@@ -239,6 +239,16 @@ function Backend:signIn(email, password)
 	self:accountStep(function(done) self.account:signIn(email, password, done) end, true)
 end
 
+-- Emails a code for a new password; the account and its rows stay as they are.
+function Backend:requestReset(email)
+	self:accountStep(function(done) self.account:requestReset(email, done) end, false)
+end
+
+-- Sets the new password and signs in with it.
+function Backend:resetPassword(code, password)
+	self:accountStep(function(done) self.account:resetPassword(code, password, done) end, true)
+end
+
 -- Ends the session and opens a new anonymous one, so the app keeps saving.
 function Backend:signOut()
 	self:accountStep(function(done)

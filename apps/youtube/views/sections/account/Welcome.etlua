@@ -1,0 +1,23 @@
+<%- partial("../../components/AccountHeading.etlua", {title = "Keep your library with you"}) %>
+<VStack spacing="@headingPadding" alignment="leading" maxWidth="infinity">
+	<%- partial("../../components/AccountBenefit.etlua", {icon = "arrow.triangle.2.circlepath", title = "Synced subscriptions", detail = "Follow the same channels on every Mac."}) %>
+	<%- partial("../../components/AccountBenefit.etlua", {icon = "list.bullet.rectangle", title = "Playlists that follow you", detail = "Save a video here, watch it there."}) %>
+	<%- partial("../../components/AccountBenefit.etlua", {icon = "lock.shield", title = "Separate from YouTube", detail = "You don’t need your Google password."}) %>
+</VStack>
+<%- partial("../../components/AccountMessage.etlua", {message = message}) %>
+<VStack spacing="@accountFormSpacing" alignment="center" maxWidth="infinity">
+	<% if signedIn then %>
+	<Button id="openRegistration" title="Create Account" action="createAccount" style="borderedProminent" controlSize="large" disabled="<%= busy %>" maxWidth="infinity" />
+	<% else %>
+	<Button id="retryAccount" title="Start Guest Session" action="retry" style="borderedProminent" controlSize="large" disabled="<%= busy %>" maxWidth="infinity" />
+	<% end %>
+	<Button id="openSignIn" title="Sign In" action="openSignIn" controlSize="large" disabled="<%= busy %>" maxWidth="infinity" />
+	<Button id="browseAsGuest" title="Keep browsing as a guest" action="browse" style="plain" foregroundStyle="accent" />
+</VStack>
+<HStack spacing="@pagePadding" alignment="center" maxWidth="infinity">
+	<Button id="reviewAccountPolicy" title="Terms &amp; Privacy" size="@footerFontSize" style="plain" foregroundStyle="secondary" action="reviewPolicy" />
+	<Spacer />
+	<% if signedIn then %>
+	<Button id="deleteAccount" title="Delete Guest Account…" size="@footerFontSize" style="plain" foregroundStyle="secondary" action="deleteAccount" disabled="<%= busy %>" />
+	<% end %>
+</HStack>

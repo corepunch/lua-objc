@@ -22,6 +22,15 @@ function account:register(email, _, profile, done)
 	t.expect(agreement.acceptedAt:match("^%d%d%d%d%-%d%d%-%d%dT") ~= nil, "and when it was accepted")
 	self.user = {id = self.user.id, email = email, name = profile.name, anonymous = false}; done(self.user)
 end
+function account:requestReset(email, done)
+	self.recovery = {id = "reset" .. #email, email = email}; done(true)
+end
+function account:resetPassword(code, _, done)
+	if code ~= "123456" then return done(nil, {message = "That code is incorrect or has expired."}) end
+	local email = self.recovery.email
+	self.recovery = nil
+	self:signIn(email, nil, done)
+end
 function account:signOut(done) self.user = nil; done(true) end
 function account:anonymous(done) self.user = {id = "guest", anonymous = true}; done(self.user) end
 local backend = require("tests.support.youtube").new({account = account, tables = rows}).backend
@@ -49,8 +58,13 @@ t.assertEqual(library.agreement, app.resources.accountAgreementVersion)
 tab.actions.account()
 t.expect(tab.page.refs.deleteAccount ~= nil, "guests can delete their account")
 local content = assert(tab.page.refs.accountPage)
-t.expect(shown(tab).mode == "login" and not tab.window.attachedSheet and not app.settings,
-	"account starts with an inline login page, not Settings or a sheet")
+t.expect(shown(tab).step == "welcome" and not tab.window.attachedSheet and not app.settings,
+	"account starts with a welcome page, not Settings or a sheet")
+t.expect(not tab.page.refs.accountEmail, "the welcome says what an account is for before asking for anything")
+native._invokeAction(tab.page.refs.openSignIn)
+t.assertEqual(shown(tab).step, "signin", "Sign In is a step of the page")
+t.expect(not tab.page.refs.deleteAccount, "no step beside the welcome offers to delete the account")
+t.expect(not tab.page.refs.accountDetail, "an empty guest library needs no warning")
 local emailField, passwordField = tab.page.refs.accountEmail, tab.page.refs.accountPassword
 t.assertEqual(emailField.frame.size.height, emailField.fittingSize.height, "the email field uses its natural height")
 t.assertEqual(passwordField.frame.size.height, passwordField.fittingSize.height, "the secure field uses its natural height")
@@ -66,7 +80,7 @@ tab.page.actions.setEmail("alice@example.com")
 tab.page.actions.setPassword("never-carry-this")
 tab.page.refs.accountPassword.text = "never-carry-this"
 native._invokeAction(tab.page.refs.openRegistration)
-t.expect(shown(tab).mode == "register" and tab.page.refs.accountPage == content and not tab.window.attachedSheet,
+t.expect(shown(tab).step == "register" and tab.page.refs.accountPage == content and not tab.window.attachedSheet,
 	"Create Account changes the form in the same page")
 t.assertEqual(tab.page.refs.accountEmail.text, "alice@example.com", "registration keeps the email")
 t.assertEqual(tab.page.refs.accountPassword.text, "", "registration never inherits the password")
@@ -78,12 +92,12 @@ tab.page.actions.setName("Alice")
 native._invokeAction(tab.page.refs.submitAccount)
 t.expect(tab.page.refs.accountMessage.text:find("8 characters", 1, true) ~= nil, "registration enforces the password length")
 tab.actions.back()
-t.expect(shown(tab).mode == "login" and tab.page.refs.accountPage == content,
-	"toolbar Back goes to login without leaving Account")
+t.expect(shown(tab).step == "signin" and tab.page.refs.accountPage == content,
+	"toolbar Back goes to sign-in without leaving Account")
 t.assertEqual(tab.page.refs.accountPassword.text, "", "returning to login clears the password")
 tab.page.actions.setPassword("password123")
 t.expect(native._textFieldTestCommand(tab.page.refs.accountPassword, "submit"), "Return signs in")
-t.assertEqual(shown(tab).mode, "profile", "successful sign-in displays the account profile")
+t.assertEqual(shown(tab).step, "profile", "successful sign-in displays the account profile")
 t.assertEqual(account.user.email, "alice@example.com")
 tab.actions.browse()
 app:play({id = "M7lc1UVf-VE", title = "Video", channelId = "UC-example"}, tab)
@@ -99,18 +113,57 @@ t.assertEqual(rows["video-ratings"][1].rating, "dislike")
 native._invokeAction(bar.refs.watchSubscribe)
 t.assertEqual(#rows.subscriptions, 0)
 tab.actions.account()
-t.assertEqual(shown(tab).mode, "profile")
+t.assertEqual(shown(tab).step, "profile")
 native._invokeAction(tab.page.refs.accountSettings)
 t.expect(app.settings and app.settings.template.refs.historyOptIn, "Account opens Discovery Settings after login")
 app.settings.window:close()
 native._invokeAction(tab.page.refs.submitAccount)
-t.expect(account.user.anonymous and shown(tab).mode == "login", "sign-out returns to inline sign-in")
+t.expect(account.user.anonymous and shown(tab).step == "welcome", "sign-out returns to the welcome")
+
+-- A forgotten password: a code by email, then a new password.
+rows.subscriptions = {{id = "guest-row", channelId = "UC-guest"}}
+app:loadAccount()
+native._invokeAction(tab.page.refs.openSignIn)
+t.expect(tab.page.refs.accountDetail.text:find("guest", 1, true) ~= nil, "a guest with a library is told it stays behind")
+tab.page.actions.setEmail("alice@example.com")
+native._invokeAction(tab.page.refs.forgotPassword)
+t.expect(shown(tab).step == "reset" and tab.page.refs.accountEmail.text == "alice@example.com", "the reset starts from the typed email")
+tab.page.actions.setEmail("nobody")
+native._textFieldTestCommand(tab.page.refs.accountEmail, "submit")
+t.expect(shown(tab).step == "reset" and not account.recovery
+	and tab.page.refs.accountMessage.text == "Enter an email address.", "Return with a malformed email says so and sends nothing")
+tab.page.actions.setEmail("alice@example.com")
+native._invokeAction(tab.page.refs.submitAccount)
+t.expect(shown(tab).step == "code" and tab.page.refs.accountDetail.text:find("If alice@example.com has an account", 1, true) ~= nil,
+	"the page does not reveal whether the account exists")
+local firstRequest = account.recovery
+native._invokeAction(tab.page.refs.resendCode)
+t.expect(account.recovery ~= firstRequest and tab.page.refs.accountResent, "Send Again asks for another code and says so")
+tab.page.actions.setCode("12345")
+tab.page.actions.setPassword("password456")
+native._invokeAction(tab.page.refs.submitAccount)
+t.expect(tab.page.refs.accountMessage.text:find("6-digit", 1, true) ~= nil, "an incomplete code is refused before sending")
+tab.page.actions.setCode("999999")
+tab.page.refs.accountPassword.text = "password456"
+native._invokeAction(tab.page.refs.submitAccount)
+t.expect(shown(tab).step == "code" and account.user.anonymous, "a wrong code can be corrected")
+t.assertEqual(tab.page.refs.accountCode.text, "999999", "the typed code stays")
+t.assertEqual(tab.page.refs.accountPassword.text, "", "the sent password leaves its field")
+tab.actions.back()
+t.assertEqual(shown(tab).step, "reset", "Back returns to the email")
+native._invokeAction(tab.page.refs.submitAccount)
+tab.page.actions.setCode("123 456")
+tab.page.actions.setPassword("password456")
+native._invokeAction(tab.page.refs.submitAccount)
+t.expect(shown(tab).step == "profile" and account.user.email == "alice@example.com", "the new password signs in at once")
+rows.subscriptions = {}
+native._invokeAction(tab.page.refs.submitAccount)
 native._invokeAction(tab.page.refs.openRegistration)
 tab.page.actions.setName("Visitor")
 tab.page.actions.setEmail("new@example.com")
 tab.page.actions.setPassword("password123")
 native._invokeAction(tab.page.refs.submitAccount)
-t.expect(shown(tab).review and not shown(tab).accepted and tab.page.refs.accountAgreement, "Continue shows an unchecked agreement")
+t.expect(shown(tab).step == "review" and not shown(tab).accepted and tab.page.refs.accountAgreement, "Continue shows an unchecked agreement")
 tab.page.actions.submit()
 t.assertEqual(registrationCount, 0, "registration cannot run until accepted")
 native._invokeAction(tab.page.refs.reviewAccountPolicy)
@@ -120,7 +173,7 @@ tab.page.actions.acceptAgreement(true)
 native._invokeAction(tab.page.refs.submitAccount)
 t.assertEqual(registrationCount, 1, "acceptance enables creation")
 t.assertEqual(account.user.email, "new@example.com", "register submits credentials from its own form")
-t.expect(shown(tab).mode == "profile" and tab.page.refs.profileName.text == "Visitor",
+t.expect(shown(tab).step == "profile" and tab.page.refs.accountTitle.text == "Visitor",
 	"successful registration shows the display name")
 t.assertEqual(tab.navigation.footer.refs.accountButton.accessibilityLabel, "Visitor", "the sidebar does not show the email")
 tab.app.confirm = function() return false end

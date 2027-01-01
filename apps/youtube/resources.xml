@@ -57,15 +57,17 @@
 	<Number id="replyIndent" value="12" />
 	<Number id="contentPadding" value="12" />
 	<Number id="accountWidth" value="440" />
-	<Number id="noticeIconSize" value="18" />
 	<Number id="policyWidth" value="600" />
 	<Number id="policyHeight" value="520" />
 	<Number id="policyMinimumWidth" value="380" />
 	<Number id="policyMinimumHeight" value="300" />
 	<Number id="accountFieldFont" value="15" />
 	<Number id="accountFormWidth" value="320" />
-	<Number id="accountFieldsWidth" value="260" />
-	<Number id="accountFormSpacing" value="9" />
+	<Number id="accountFormSpacing" value="8" />
+	<Number id="accountSectionSpacing" value="18" />
+	<Number id="accountTitleSize" value="24" />
+	<Number id="accountBenefitIcon" value="20" />
+	<Number id="accountBenefitIconWidth" value="28" />
 	<Number id="formWidth" value="540" />
 	<Number id="sheetWidth" value="380" />
 	<Number id="managementSheetWidth" value="480" />

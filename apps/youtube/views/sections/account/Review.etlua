@@ -1,0 +1,8 @@
+<%- partial("../../components/AccountHeading.etlua", {title = "Terms & Privacy",
+	detail = "Your account syncs your subscriptions and playlists. It doesn’t sign you in to YouTube."}) %>
+<VStack spacing="@headingPadding" alignment="leading" maxWidth="infinity">
+	<Button id="reviewAccountPolicy" title="Read the Terms and Privacy Notice…" style="plain" foregroundStyle="accent" action="reviewPolicy" />
+	<Toggle id="accountAgreement" label="I agree to the Terms and Privacy Notice" value="<%= accepted %>" onChange="acceptAgreement" disabled="<%= busy %>" />
+</VStack>
+<%- partial("../../components/AccountMessage.etlua", {message = message}) %>
+<Button id="submitAccount" title="Create Account" action="submit" style="borderedProminent" controlSize="large" disabled="<%= busy or not accepted %>" maxWidth="infinity" />
