@@ -4,7 +4,7 @@ local Channels = require("apps.youtube.models.Subscriptions")
 
 -- The recent uploads of the channels an account follows.
 local Subscriptions = Routes.extend(Videos, {regular = true})
-function Subscriptions:wanted() return self:libraryKey(table.concat(Channels:channelIds(), ",")) end
+function Subscriptions:wanted() return self:libraryKey(table.concat(Channels:channelIds(), ","), Channels) end
 function Subscriptions:fetch(done, early) return self.app.subscriptions:load(done, early) end
 function Subscriptions:data(state)
 	local data = Videos.data(self, state)

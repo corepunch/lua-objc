@@ -1,3 +1,4 @@
+local Verified = require("apps.youtube.services.Verified")
 local YouTube = {}
 YouTube.__index = YouTube
 
@@ -159,7 +160,7 @@ function YouTube:_videos(endpoint, parameters, idField, done, chart)
 end
 
 -- The channels of `ids`, asked fifty at a time as the API allows.
-function YouTube:channels(ids, done)
+function YouTube:channels(ids, done, early)
 	if #ids == 0 then return done({}) end
 	local cancelled, cancel, rows = false, nil, {}
 	local function batch(offset)
@@ -177,14 +178,16 @@ function YouTube:channels(ids, done)
 							uploads = details and details.relatedPlaylists and details.relatedPlaylists.uploads})
 					end
 				end
-				if offset + CHANNEL_PAGE_SIZE <= #ids then batch(offset + CHANNEL_PAGE_SIZE) else done(rows) end
+				if offset + CHANNEL_PAGE_SIZE > #ids then return done(rows) end
+				if early and #rows > 0 then early(table.move(rows, 1, #rows, 1, {})) end
+				if not cancelled then batch(offset + CHANNEL_PAGE_SIZE) end
 			end)
 	end
 	batch(1)
 	return function() cancelled = true; if cancel then cancel() end end
 end
 
-function YouTube:videos(ids, done)
+function YouTube:videos(ids, done, early)
 	if #ids == 0 then return done({}) end
 	local cancelled, cancel, rows = false, nil, {}
 	local function batch(offset)
@@ -194,7 +197,9 @@ function YouTube:videos(ids, done)
 			if cancelled then return end
 			if not videos then return done(nil, message) end
 			for _, video in ipairs(videos) do table.insert(rows, video) end
-			if offset + PAGE_SIZE <= #ids then batch(offset + PAGE_SIZE) else done(rows) end
+			if offset + PAGE_SIZE > #ids then return done(rows) end
+			if early and #rows > 0 then early(table.move(rows, 1, #rows, 1, {})) end
+			if not cancelled then batch(offset + PAGE_SIZE) end
 		end)
 	end
 	batch(1)
@@ -240,33 +245,36 @@ function YouTube:uploads(playlistID, done)
 		end)
 end
 
-function YouTube:_search(parameters, done)
-	local cancelled, cancelDetails
+function YouTube:_search(parameters, done, early)
+	local verified = Verified.new(self, done, early)
 	local cancelSearch = self:_videos("search", "&type=video" .. parameters, "id/videoId", function(rows, message)
-		if cancelled then return end
-		if not rows then return done(nil, message) end
-		cancelDetails = self:withPlaybackDetails(rows, function(...)
-			if not cancelled then done(...) end
-		end)
+		verified:offer(rows, true, message)
 	end)
 	return function()
-		cancelled = true
-		if cancelDetails then cancelDetails() elseif cancelSearch then cancelSearch() end
+		verified:cancel()
+		if cancelSearch then cancelSearch() end
 	end
 end
 
-function YouTube:search(query, done)
-	return self:_search("&q=" .. encode(query), done)
+function YouTube:search(query, done, early)
+	return self:_search("&q=" .. encode(query), done, early)
 end
 
-function YouTube:shorts(done)
+local function shortsOnly(rows)
+	local shorts = {}
+	for _, row in ipairs(rows) do if row.isShort then table.insert(shorts, row) end end
+	return shorts
+end
+
+function YouTube:shorts(done, early)
 	local since = os.date("!%Y-%m-%dT%H:%M:%SZ", os.time() - 30 * 24 * 60 * 60)
 	return self:_search("&q=%23shorts&videoDuration=short&videoEmbeddable=true&order=viewCount&publishedAfter=" .. encode(since),
 		function(rows, message)
 			if not rows then return done(nil, message) end
-			local shorts = {}
-			for _, row in ipairs(rows) do if row.isShort then table.insert(shorts, row) end end
-			done(shorts)
+			done(shortsOnly(rows))
+		end, early and function(rows)
+			local shorts = shortsOnly(rows)
+			if #shorts > 0 then early(shorts) end
 		end)
 end
 

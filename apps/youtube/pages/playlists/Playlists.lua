@@ -32,28 +32,28 @@ function Playlist:missing()
 	return missing
 end
 function Playlist:wanted()
-	if not self.params.playlist and self:library() and not self:playlist() then
+	if not self.params.playlist and self:library(Playlists) and not self:playlist() then
 		return nil, "error", "This playlist no longer exists."
 	end
-	return self:libraryKey(self:listId() .. ":" .. table.concat(self:missing(), ","))
+	return self:libraryKey(self:listId() .. ":" .. table.concat(self:missing(), ","), Items, not self.params.playlist and Playlists)
 end
-function Playlist:fetch(done)
+function Playlist:fetch(done, early)
 	local ids = self:missing()
 	return self.app.api:videos(ids, function(rows, message)
 		if rows then
 			for _, id in ipairs(ids) do self.known[id] = true end
-			for _, row in ipairs(rows) do self.videos[row.id] = row end
 		end
 		done(rows, message)
-	end)
+	end, early)
 end
-function Playlist:loaded(_, message)
+function Playlist:loaded(rows, message)
+	for _, row in ipairs(rows or {}) do self.videos[row.id] = row end
 	self.message = message
 	self.state = message and "error" or "results"
 end
 function Playlist:list()
 	local rows = {}
-	if self.state == "error" or not self:library() then return rows end
+	if self.state == "error" or not self:library(Items) then return rows end
 	for _, id in ipairs(Items:videoIds(self:listId())) do
 		if self.videos[id] then table.insert(rows, self.videos[id]) end
 	end
@@ -111,7 +111,7 @@ end
 -- The account's playlists, by name. Nothing is fetched.
 local PlaylistList = Routes.extend(Route, {view = "pages/shared/Library", queries = {canEditLibrary = true}})
 function PlaylistList:data(state)
-	local ready, waiting, message = self:library()
+	local ready, waiting, message = self:library(Playlists)
 	local playlists, handlers = {}, {}
 	for _, playlist in ipairs(ready and Playlists:named() or {}) do
 		table.insert(playlists, {id = playlist.id, name = playlist.name})

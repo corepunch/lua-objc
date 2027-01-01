@@ -7,29 +7,37 @@ local Shelves = require("apps.youtube.helpers.Shelves")
 
 local Shorts = Routes.extend(Shelved, {})
 function Shorts:wanted() return "shorts" end
-function Shorts:fetch(done) return self.app.shorts:load(done) end
+function Shorts:fetch(done, early) return self.app.shorts:load(done, early) end
 function Shorts:data(state)
 	local data = self:shelves(state, Shelves.shorts(self.rows), function(section)
 		self.app.show("shortsShelf", {shelf = section.slug})
 	end)
 	data.portrait = true
+	data.refreshing = self.pending ~= nil and data.state == "results"
 	return data
 end
 
 -- One shelf of the Shorts feed, as a grid.
 local ShortsShelf = Routes.extend(Videos, {view = "pages/shorts/ShortsGrid"})
 function ShortsShelf:wanted() return self.args.shelf end
-function ShortsShelf:fetch(done)
+function ShortsShelf:fetch(done, early)
 	local slug = self.args.shelf
-	return self.app.shorts:load(function(rows, message)
-		if not rows then return done(nil, message) end
+	local function select(rows)
+		if not rows then return end
 		for _, section in ipairs(Shelves.shorts(rows)) do
 			if section.slug == slug then
 				self.shelf = section.title
-				return done(section.videos)
+				return section.videos
 			end
 		end
-		done({})
+		return {}
+	end
+	return self.app.shorts:load(function(rows, message)
+		if not rows then return done(nil, message) end
+		done(select(rows))
+	end, function(rows, notice)
+		local selected = select(rows)
+		if selected then early(selected, notice) end
 	end)
 end
 function ShortsShelf:title() return self.shelf end

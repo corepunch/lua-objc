@@ -2,6 +2,7 @@
 	<% for _, item in ipairs(playlists) do %>
 	<%- partial("NavigationRow.etlua", {title = item.name, action = "playlist-" .. item.id, symbol = "list.bullet"}) %>
 	<% end %>
+	<% if shelves and #groups > 0 then %><VStack paddingHorizontal="@pagePadding" alignment="leading" maxWidth="infinity" spacing="@headingPadding"><% end %>
 	<% if #groups > 0 then %><Label text="Subscription Groups" weight="semibold" /><% end %>
 	<% for _, item in ipairs(groups) do %>
 	<HStack alignment="center" spacing="@cardSpacing" maxWidth="infinity">
@@ -11,8 +12,43 @@
 		</Menu>
 	</HStack>
 	<% end %>
-	<% if #channels > 0 then %><Label text="Subscribed Channels" weight="semibold" /><% end %>
-	<% for _, item in ipairs(channels) do %>
-	<%- partial("NavigationRow.etlua", {title = item.title, action = "channel-" .. item.id, symbol = "person.crop.circle"}) %>
+	<% if shelves and #groups > 0 then %></VStack><% end %>
+	<% for index, item in ipairs(channels) do %>
+	<% local videos = shelves[item.id] %>
+	<VStack paddingHorizontal="@pagePadding" alignment="leading" maxWidth="infinity">
+		<% if loadingShelves[item.id] or index <= lastShelf then %>
+		<Button style="plain" pointerStyle="link" action="channel-<%= item.id %>" accessibilityLabel="Open channel: <%= item.title %>">
+			<HStack alignment="center" spacing="@cardSpacing">
+				<ZStack width="32" height="32" cornerRadius="16" clipsToBounds="true" background="quaternaryLabel">
+					<AsyncImage url="<%= item.thumbnail or '' %>" contentMode="fill" maxWidth="infinity" maxHeight="infinity" />
+				</ZStack>
+				<Label text="<%= item.title %>" size="@headingSize" weight="semibold" lines="1" truncation="tail" flexShrink="1" />
+				<SystemImage name="chevron.right" size="@categoryChevronSize" color="secondaryLabel" accessibilityLabel="" />
+			</HStack>
+		</Button>
+		<% else %>
+		<%- partial("NavigationRow.etlua", {title = item.title, action = "channel-" .. item.id, symbol = "person.crop.circle"}) %>
+		<% end %>
+	</VStack>
+	<% if videos and #videos > 0 then %>
+	<%- partial("VideoShelf.etlua", {section = {videos = videos}, index = index}) %>
+	<% elseif not loadingShelves[item.id] and index < lastShelf then %>
+	<VStack height="@shelfCardHeight" alignment="center" maxWidth="infinity">
+		<Spacer />
+		<Label text="No recent videos" color="secondaryLabel" />
+		<Spacer />
+	</VStack>
+	<% elseif loadingShelves[item.id] then %>
+	<ScrollView horizontal="true" vertical="false" maxWidth="infinity" height="@shelfCardHeight">
+		<HStack spacing="@gridSpacing" paddingHorizontal="@pagePadding" alignment="top">
+			<% for i = 1, 6 do %>
+			<VStack width="@shelfCardWidth" height="@shelfCardHeight" alignment="leading" spacing="@cardSpacing">
+				<ZStack maxWidth="infinity" aspectRatio="@videoRatio" background="quaternaryLabel" cornerRadius="@thumbnailCornerRadius" />
+				<Spacer />
+			</VStack>
+			<% end %>
+		</HStack>
+	</ScrollView>
+	<% end %>
 	<% end %>
 </VStack>

@@ -27,7 +27,8 @@ end
 function Cards:cancel()
 	local pending = self.pending
 	self.pending = {}
-	for _, request in pairs(pending) do
+	for slug, request in pairs(pending) do
+		self.rows[slug] = nil
 		if request.cancel then request.cancel() end
 	end
 end
@@ -79,6 +80,10 @@ function Cards:ask(category)
 		if self.pending[slug] ~= request then return end
 		-- A topic YouTube does not answer for keeps its card, without pictures.
 		self.pending[slug], self.rows[slug] = nil, rows or {}
+		if not asking then self.app.refresh() end
+	end, function(rows)
+		if self.pending[slug] ~= request then return end
+		self.rows[slug] = rows
 		if not asking then self.app.refresh() end
 	end)
 	asking = false

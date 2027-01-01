@@ -1,8 +1,8 @@
 local Subscriptions = {}
 Subscriptions.__index = Subscriptions
+local Verified = require("apps.youtube.services.Verified")
 
 local PARALLEL_UPLOADS = 12
-local PREVIEW_PLAYLISTS = 3
 local PREVIEW_SIZE = 18
 local FEED_SIZE = 50
 local CACHE_SECONDS = 300
@@ -25,6 +25,7 @@ function Subscriptions:_cancel()
 	for slot in pairs(request.active) do
 		if slot.cancel then slot.cancel() end
 	end
+	if request.verified then request.verified:cancel() end
 end
 
 function Subscriptions:invalidate()
@@ -46,52 +47,31 @@ function Subscriptions:_finish(request, rows, message, notice)
 	self:_cancel()
 	if rows then
 		self.cache = {rows = rows, notice = notice, time = os.time()}
-	else
-		local available = self.cache or request.preview
-		if available then rows, message, notice = available.rows, nil, "Couldn’t finish updating subscriptions." end
 	end
 	for listener in pairs(request.listeners) do listener.done(rows, message, notice) end
-end
-
-function Subscriptions:_preview(request)
-	if (self.cache and #self.cache.rows > 0) or request.previewRequested
-		or request.checked < PREVIEW_PLAYLISTS or #request.rows == 0 then return end
-	request.previewRequested = true
-	table.sort(request.rows, newestFirst)
-	local first = table.move(request.rows, 1, math.min(#request.rows, PREVIEW_SIZE), 1, {})
-	self:_fetch(request, function(done) return self.api:withPlaybackDetails(first, done) end,
-		function(rows)
-			if not rows or #rows == 0 then return end
-			request.preview = {rows = rows}
-			for listener in pairs(request.listeners) do
-				if listener.preview then listener.preview(rows) end
-			end
-		end)
 end
 
 function Subscriptions:_loadChannels(request)
 	local channels, index = request.channels, 1
 	local function nextBatch()
 		if index > #channels then
-			table.sort(request.rows, newestFirst)
-			for i = #request.rows, FEED_SIZE + 1, -1 do table.remove(request.rows, i) end
-			if request.failed and #request.rows == 0 then return self:_finish(request, nil, request.failed) end
-			local notice = request.failed and "Some subscribed channels could not be loaded."
-			return self:_fetch(request, function(done) return self.api:withPlaybackDetails(request.rows, done) end,
-				function(rows, detailsMessage) self:_finish(request, rows, detailsMessage, notice) end)
+			request.verified.limit = FEED_SIZE
+			return request.verified:offer(request.rows, true, request.failed)
 		end
 		local batch = {}
 		for i = index, math.min(index + 49, #channels) do table.insert(batch, channels[i]) end
 		index = index + #batch
 		self:_fetch(request, function(done) return self.api:uploadPlaylists(batch, done) end,
 			function(playlists, err)
-				if not playlists then return self:_finish(request, nil, err) end
+				if not playlists then return request.verified:offer(request.rows, true, err) end
 				self:_loadUploads(request, playlists, nextBatch)
 			end)
 	end
 	nextBatch()
 end
 
+-- Uploads are only candidates.  Publish them in small, verified batches so a
+-- missing/deleted video can never appear in a preview or replace a good cache.
 function Subscriptions:_loadUploads(request, playlists, done)
 	local nextIndex, running, filling = 1, 0, false
 	local function fill()
@@ -109,9 +89,22 @@ function Subscriptions:_loadUploads(request, playlists, done)
 							table.insert(request.rows, row)
 						end
 					end
-					request.checked = request.checked + 1
 					running = running - 1
-					if running > 0 or nextIndex <= #playlists then self:_preview(request) end
+					-- Keep the newest candidates bounded. Allow a second upload
+					-- in case the latest one is a Short or unavailable.
+					table.sort(request.rows, newestFirst)
+					local counts, kept = {}, 0
+					for _, row in ipairs(request.rows) do
+						local id = row.channelId
+						if not request.distinct or (id and not request.shown[id] and (counts[id] or 0) < 2) then
+							if id then counts[id] = (counts[id] or 0) + 1 end
+							kept = kept + 1
+							request.rows[kept] = row
+							if kept == FEED_SIZE * 2 then break end
+						end
+					end
+					for i = #request.rows, kept + 1, -1 do request.rows[i] = nil end
+					request.verified:offer(request.rows, false)
 					fill()
 				end)
 		end
@@ -137,12 +130,26 @@ function Subscriptions:load(done, preview)
 	local listener = {done = done, preview = preview}
 	if request then
 		request.listeners[listener] = true
-		local available = request.preview or cache
+		local available = request.preview
 		if available and #available.rows > 0 and preview then preview(available.rows, available.notice) end
 	else
-		request = {active = {}, listeners = {[listener] = true}, rows = {}, videos = {}, checked = 0, channels = channels}
+		request = {active = {}, listeners = {[listener] = true}, rows = {}, videos = {}, channels = channels,
+			distinct = #channels >= FEED_SIZE, shown = {}}
+		request.verified = Verified.new(self.api, function(rows, message, failure)
+			self:_finish(request, rows, message, failure and "Some subscribed channels could not be loaded.")
+		end, function(rows)
+			request.preview = {rows = rows}
+			for listener in pairs(request.listeners) do
+				if listener.preview then listener.preview(rows) end
+			end
+		end, PREVIEW_SIZE, function(row)
+			if row.isShort then return false end
+			if not request.distinct then return true end
+			if not row.channelId or request.shown[row.channelId] then return false end
+			request.shown[row.channelId] = true
+			return true
+		end)
 		self.request = request
-		if cache and #cache.rows > 0 and preview then preview(cache.rows, cache.notice) end
 		self:_loadChannels(request)
 	end
 	return function()

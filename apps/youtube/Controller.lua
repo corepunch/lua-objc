@@ -6,6 +6,7 @@ local App = require("data.app")
 local Manifest = require("data.manifest")
 local Store = require("apps.youtube.Store")
 local Tab = require("apps.youtube.controllers.Tab")
+local Verified = require("apps.youtube.services.Verified")
 local YouTube = require("apps.youtube.services.YouTube")
 local Library = require("apps.youtube.services.Library")
 local Shorts = require("apps.youtube.services.Shorts")
@@ -78,6 +79,7 @@ function Controller.new(api, backend, library)
 	-- What every page reads as `self.app`, beside what its window adds.
 	self.services = {
 		documents = library, shorts = Shorts.new(self.api),
+		verifyVideos = function(done, early, limit) return Verified.new(self.api, done, early, limit) end,
 		feeds = ChannelFeeds.new(function(request, done)
 			if self.api.http then return self.api.http(request, done) end
 			done(nil)
@@ -87,7 +89,7 @@ function Controller.new(api, backend, library)
 			return ns.Scope.withScope(self.feedScope, function() return self.subscriptions:load(done, early) end)
 		end},
 		feed = function(channels) return Subscriptions.new(self.api, function() return channels end) end,
-		uploads = function(channel, done) return ChannelUploads.load(self.api, channel, done) end,
+		uploads = function(channel, done, early) return ChannelUploads.load(self.api, channel, done, early) end,
 		homeFeed = function(followed, done, early) return HomeFeed.load(self.services, followed, done, early) end,
 		channelURL = YouTube.channelURL,
 		account = function() return self.sync end,
@@ -174,7 +176,7 @@ end
 function Controller:loadAccount()
 	local sync = self.sync
 	sync.generation = sync.generation + 1
-	sync.ready, sync.error = false, nil
+	sync.ready, sync.error, sync.loaded = false, nil, {}
 	if self.cancelLoad then self.cancelLoad() end
 	self.cancelLoad = nil
 	self.backend:forgetRows()
@@ -187,7 +189,19 @@ function Controller:loadAccount()
 		self:libraryChanged()
 	end
 	if not self.account.user then return loaded("Connect to Appwrite to use your synced library.") end
-	self.cancelLoad = AccountRows.load(self.backend, self.store, MODELS, Model.bound(self.store, loaded))
+	local function available(model, last)
+		if generation ~= sync.generation then return end
+		sync.loaded[model] = true
+		if last then return end
+		for _, tab in ipairs(self.tabs) do
+			if tab.app.waiting[model] then
+				tab.app.waiting[model] = nil
+				tab:refresh()
+			end
+		end
+	end
+	self.cancelLoad = AccountRows.load(self.backend, self.store, MODELS, Model.bound(self.store, loaded),
+		Model.bound(self.store, available))
 end
 
 -- Retry: reach the server again when no account is known, then its rows.

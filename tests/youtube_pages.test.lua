@@ -19,9 +19,9 @@ end
 local searches, pending = {}, {}
 local api = {
 	popular = function(_, done) done({{id = "newsvideo01", title = "News", category = "News"}}) end,
-	search = function(_, query, done)
+	search = function(_, query, done, early)
 		table.insert(searches, query)
-		local request = {done = done}
+		local request = {done = done, early = early}
 		table.insert(pending, request)
 		return function() request.cancelled = true end
 	end,
@@ -59,9 +59,28 @@ fake.hold = true
 app:createWindow()
 local tab = app.tabs[1]
 t.assertEqual(location(tab), "/home", "a window starts on the manifest's startup page")
+local function releaseTable(name)
+	for index, request in ipairs(fake.sent) do
+		if request.url:find("/tables/" .. name .. "/rows", 1, true) then
+			fake.held[index]()
+			fake.held[index] = function() end
+			return
+		end
+	end
+	error("Missing table " .. name)
+end
+releaseTable("preferences")
+t.expect(not app.sync.ready and shown(tab).sections[1].slug == "news", "Home appears before unrelated tables arrive")
 tab:show("playlists")
 t.assertEqual(shown(tab).state, "loading", "a library page waits for the account's rows")
 t.expect(tab.page.refs.pageStatus ~= nil and tab.page.refs.libraryRows == nil)
+releaseTable("video-dismissals")
+releaseTable("playlists")
+t.expect(not app.sync.ready and shown(tab).state == "results", "playlist names need no playlist items or history")
+releaseTable("subscriptions")
+tab:show("subscriptions")
+t.expect(not app.sync.ready and shown(tab).rows[1].id == "upload-UC-one", "subscriptions need only channel IDs")
+tab:show("playlists")
 fake.release()
 t.assertEqual(shown(tab).state, "results", "and is drawn when they are in, without being asked")
 t.expect(tab.page.refs.libraryRows ~= nil and tab.page.actions["playlist-p1"] ~= nil)
@@ -104,6 +123,12 @@ other:show("search", {query = "go"})
 t.expect(shown(other).state == "loading" and shown(tab).rows[1].id == "rust-one",
 	"a search in one window leaves the other's alone")
 t.expect(tab:request("search") ~= other:request("search"), "the windows build their pages apart")
+local search = pending[#pending]
+search.early({{id = "partial", title = "First match"}})
+t.expect(other.page.refs.videos and shown(other).rows[1].id == "partial", "preview renders a usable grid")
+search.done(nil, "Metadata unavailable")
+t.expect(shown(other).state == "results" and shown(other).notice == "Metadata unavailable",
+	"a late failure keeps the visible results and reports the error")
 app:closeTab(other)
 
 -- A search that fails is named Search, not after the words searched for.
@@ -114,7 +139,16 @@ t.expect(shown(tab).state == "error" and hasText(tab.page.refs.pageStatus, "Sear
 t.expect(not hasText(tab.page.refs.pageStatus, "broken Unavailable"))
 
 -- A playlist's page: the saved items are the model's, YouTube names them.
+local videos, finish = api.videos
+api.videos = function(self, ids, done, early)
+	if #ids == 0 then return done({}) end
+	finish = function() videos(self, ids, done) end
+	early({{id = ids[1], title = "First saved video"}})
+end
 tab:show("playlist", {playlist = "p1"})
+t.expect(tab.page.refs.videos and shown(tab).rows[1].title == "First saved video", "saved videos appear before completion")
+api.videos = videos
+finish()
 t.expect(tab.window.title == "Lessons" and shown(tab).rows[1].id == "savedvideo1")
 t.assertEqual(tab.navigation.selected, "playlists", "a playlist belongs to Playlists in the sidebar")
 tab:show("playlist", {playlist = "gone"})
@@ -141,5 +175,22 @@ tab:show("channels")
 fake.refuse = nil
 tab.page.actions.retry()
 t.expect(shown(tab).state == "results" and tab.page.actions["channel-UC-one"] ~= nil, "Retry loads the account's rows again")
+-- Each subscribed channel gets its own shelf, fetched in scroll-sized batches.
+local feeds = {}
+app.services.feeds = {load = function(_, ids, done)
+	feeds[ids[1]] = done
+end}
+for i = 1, 5 do
+	table.insert(fake.tables.subscriptions, {id = "extra" .. i, channelId = "UC-" .. i})
+end
+app:loadAccount()
+t.expect(#shown(tab).rows == 4 and feeds["UC-1"] and not feeds["UC-5"], "only visible channels request uploads")
+feeds["UC-1"]({{id = "firstupload", title = "First", channel = "Channel", thumbnail = ""}})
+t.expect(tab.page.refs.shelf1 and tab.page.actions["play-firstupload"], "the first playable shelf precedes slower channels")
+local first = shown(tab).rows
+tab.page.actions.more()
+t.expect(#first == 4 and #shown(tab).rows == 6 and feeds["UC-5"], "scrolling appends a new batch without changing the prior snapshot")
+feeds["UC-5"]({{id = "laterupload", title = "Later", channel = "Channel", thumbnail = ""}})
+t.expect(tab.page.refs.shelf1 and tab.page.refs.shelf5, "earlier shelves remain visible after paging")
 app:closeTab(tab)
 os.exit(t.summary() and 0 or 1)

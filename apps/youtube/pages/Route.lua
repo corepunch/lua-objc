@@ -36,16 +36,23 @@ end
 -- The generation of the account's rows once they are in the store. While
 -- they are not, nil and what the page shows meanwhile: loading, or the
 -- message of the load that failed.
-function Route:library()
+function Route:library(first, second)
 	local account = self.app.account()
 	if account.ready then return account.generation end
+	-- A list can read its own complete tables while the rest are syncing.
+	if first and account.loaded then
+		local missing = first
+		if account.loaded[first] then missing = second end
+		if not missing or account.loaded[missing] then return account.generation end
+		if not account.error then self.app.waiting[missing] = true end
+	end
 	return nil, account.error and "error" or "loading", account.error
 end
 
 -- The key of a page that waits for the account's rows: nil and the state to
 -- show until they are in.
-function Route:libraryKey(rest)
-	local generation, state, message = self:library()
+function Route:libraryKey(rest, first, second)
+	local generation, state, message = self:library(first, second)
 	if not generation then return nil, state, message end
 	return generation .. ":" .. rest
 end

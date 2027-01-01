@@ -89,8 +89,13 @@ function Videos:before()
 	pending.cancel = self:fetch(function(rows, failure, notice)
 		if self.pending ~= pending then return end
 		self.pending = nil
-		self:loaded(rows, failure, notice)
-		if not failure then self:keep() end
+		if failure and self.state == "results" and #self:list() > 0 then
+			-- A later batch or metadata lookup failed. Keep the usable cards.
+			self.notice = failure
+		else
+			self:loaded(rows, failure, notice)
+			if not failure then self:keep() end
+		end
 		if not asking then self.app.refresh() end
 	end, function(rows, notice)
 		if self.pending ~= pending then return end
@@ -113,7 +118,8 @@ function Videos:data(state)
 		handlers["play-" .. row.id] = function(_, _, commandClick) self.app.play(row, rows, commandClick) end
 	end
 	local shown = self.state
-	if shown == "results" and #rows == 0 then shown = "empty" end
+	if self.pending and #rows == 0 then shown = "loading"
+	elseif shown == "results" and #rows == 0 then shown = "empty" end
 	return {
 		state = shown, rows = rows, message = self.message, notice = self.notice,
 		title = self.title and self:title() or nil, failure = state.error, handlers = handlers,

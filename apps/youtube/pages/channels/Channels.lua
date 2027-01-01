@@ -1,5 +1,6 @@
 local Routes = require("data.routes")
 local Videos = require("apps.youtube.pages.VideoRoute")
+local Topics = require("apps.youtube.pages.TopicRoute")
 local Channels = require("apps.youtube.models.Subscriptions")
 local Groups = require("apps.youtube.models.SubscriptionGroups")
 
@@ -8,13 +9,80 @@ local Groups = require("apps.youtube.models.SubscriptionGroups")
 -- The subscribed channels and the groups they are sorted into. The groups
 -- are the model's; YouTube names the channels.
 local ChannelList = Routes.extend(Videos, {view = "pages/shared/Library"})
-function ChannelList:wanted() return self:libraryKey(table.concat(Channels:channelIds(), ",")) end
-function ChannelList:fetch(done) return self.app.api:channels(Channels:channelIds(), done) end
+local STEP = 4
+function ChannelList:init()
+	Videos.init(self)
+	self.shelves = Routes.extend(Topics, {app = self.app, topics = {}})
+	self.shelves:init()
+	self.limit = STEP
+end
+function ChannelList:focus(params, restoring)
+	Videos.focus(self, params, restoring)
+	if not restoring then self.limit = STEP end
+	self.shelves:focus(params, restoring)
+end
+function ChannelList:deactivate()
+	Videos.deactivate(self)
+	self.shelves:deactivate()
+end
+function ChannelList:more()
+	if not self.pending and self.limit < #self.ids then
+		self.limit = self.limit + STEP
+	end
+end
+function ChannelList:wanted()
+	self.ids = Channels:channelIds()
+	local key, state, message = self:libraryKey(table.concat(self.ids, ","), Channels)
+	if key ~= self.source then
+		self.shelves:forget()
+		self.source, self.names, self.limit = key, {}, STEP
+	end
+	if not key then return nil, state, message end
+	return key .. ":" .. self.limit
+end
+function ChannelList:fetch(done, early)
+	local rows, missing = {}, {}
+	for i = 1, math.min(self.limit, #self.ids) do
+		local id = self.ids[i]
+		if self.names[id] then table.insert(rows, self.names[id])
+		else table.insert(missing, id) end
+	end
+	if #missing == 0 then return done(rows) end
+	if #rows > 0 then early(table.move(rows, 1, #rows, 1, {})) end
+	local names = self.names
+	return self.app.api:channels(missing, function(found, message)
+		if not found then return done(nil, message) end
+		for _, row in ipairs(found) do names[row.id] = row end
+		for _, id in ipairs(missing) do
+			table.insert(rows, names[id] or {id = id, title = id})
+		end
+		done(rows)
+	end)
+end
+function ChannelList:before()
+	Videos.before(self)
+	local shelves = self.shelves
+	if shelves.source ~= self.rows then
+		shelves.source, shelves.topics = self.rows, {}
+		for i, row in ipairs(self.rows) do
+			shelves.topics[i] = {slug = row.id, channels = {row.id}}
+		end
+	end
+	shelves.shown = #self.rows
+	shelves:before()
+end
 function ChannelList:data(state)
 	local data = Videos.data(self, state)
 	data.groups, data.playlists, data.toolbar = {}, {}, {view = "pages/channels/ListToolbar"}
 	local handlers = {}
-	if self:library() then
+	data.shelves = self.shelves.rows
+	data.loadingShelves = self.shelves.pending
+	data.lastShelf = 0
+	for index, row in ipairs(data.rows) do
+		local videos = data.shelves[row.id]
+		if videos and #videos > 0 then data.lastShelf = index end
+	end
+	if self:library(Groups) then
 		for _, group in ipairs(Groups:named()) do
 			table.insert(data.groups, {id = group.id, name = group.name})
 			handlers["group-" .. group.id] = function() self.app.show("group", {group = group.id}) end
@@ -22,10 +90,14 @@ function ChannelList:data(state)
 		end
 	end
 	for _, row in ipairs(data.rows) do
+		local videos = data.shelves[row.id]
+		for _, video in ipairs(videos or {}) do
+			handlers["play-" .. video.id] = function(_, _, commandClick) self.app.play(video, videos, commandClick) end
+		end
 		handlers["channel-" .. row.id] = function() self.app.show("channel", {channel = row.id, title = row.title}) end
 	end
 	data.handlers = handlers
-	if data.state == "empty" and #data.groups > 0 then data.state = "results" end
+	if (data.state == "empty" or data.state == "loading") and #data.groups > 0 then data.state = "results" end
 	return data
 end
 function ChannelList:newGroup()
@@ -51,11 +123,14 @@ function Channel:focus(params, restoring)
 	Videos.focus(self, {channel = params.channel}, restoring)
 end
 function Channel:wanted() return self.args.channel end
-function Channel:fetch(done)
+function Channel:fetch(done, early)
 	local id = self.args.channel
 	return self.app.uploads(id, function(rows, message, channel)
 		if channel then self.titles[id], self.description = channel.title, channel.description end
 		done(rows, message)
+	end, function(rows, notice, channel)
+		if channel then self.titles[id], self.description = channel.title, channel.description end
+		if early then early(rows, notice) end
 	end)
 end
 function Channel:title() return self.titles[self.args.channel] end
@@ -78,20 +153,20 @@ end
 local Group = Routes.extend(Videos, {regular = true})
 function Group:group() return Groups:find(self.args.group) end
 function Group:wanted()
-	local group = self:library() and self:group()
-	if self:library() and not group then return nil, "error", "This subscription group no longer exists." end
-	return self:libraryKey(group and (group.id .. ":" .. table.concat(group.channelIds, ",")) or "")
+	local group = self:library(Groups) and self:group()
+	if self:library(Groups) and not group then return nil, "error", "This subscription group no longer exists." end
+	return self:libraryKey(group and (group.id .. ":" .. table.concat(group.channelIds, ",")) or "", Groups)
 end
-function Group:fetch(done)
-	return self.app.feed(self:group().channelIds):load(done)
+function Group:fetch(done, early)
+	return self.app.feed(self:group().channelIds):load(done, early)
 end
 function Group:title()
-	local group = self:library() and self:group()
+	local group = self:library(Groups) and self:group()
 	return group and group.name or nil
 end
 function Group:data(state)
 	local data = Videos.data(self, state)
-	if self:library() and self:group() then data.toolbar = {view = "pages/channels/GroupToolbar"} end
+	if self:library(Groups) and self:group() then data.toolbar = {view = "pages/channels/GroupToolbar"} end
 	return data
 end
 function Group:editGroup()

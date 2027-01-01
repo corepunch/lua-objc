@@ -63,9 +63,10 @@ end
 
 -- The charts need no account, so they are there when its server is not.
 function Home:wanted()
-	local generation, state, message = self:library()
+	local generation, state, message = self:library(Preferences)
+	if generation and not self:personal() then return CHARTS end
+	if generation then generation, state, message = self:library(Dismissals) end
 	if generation then
-		if not self:personal() then return CHARTS end
 		return generation .. ":recommendations:" .. table.concat(Preferences:current().interests, ",")
 	end
 	if state == "error" and not self:signedIn() then return CHARTS end
@@ -90,7 +91,7 @@ end
 function Home:data(state)
 	local data
 	if self.asked == CHARTS then
-		data = self.pending and #self.rows == 0 and {state = "loading", sections = {}, handlers = {}} or self.guest:data()
+		data = self.pending and #self.rows == 0 and {state = "loading", sections = {}, handlers = {}} or self.guest:data(state, self.pending ~= nil)
 		if data.state == "empty" and self.message then
 			data.state, data.message = "error", self.message
 		end

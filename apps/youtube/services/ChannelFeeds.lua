@@ -66,7 +66,7 @@ end
 -- `done(rows)` with the videos of `channels`, newest first, once every feed
 -- has answered; a feed that fails is left out, and when all do it is
 -- `done(nil, message)`. Returns the cancel function.
-function ChannelFeeds:load(channels, done)
+function ChannelFeeds:load(channels, done, early)
 	local pending, combined, succeeded, cancels, stopped = #channels, {}, false, {}, false
 	for _, channel in ipairs(channels) do
 		local answered = false
@@ -76,12 +76,13 @@ function ChannelFeeds:load(channels, done)
 				for _, row in ipairs(rows) do table.insert(combined, row) end
 			end
 			pending = pending - 1
-			if pending > 0 then return end
+			if pending > 0 and (not early or not rows or #rows == 0) then return end
 			if not succeeded then return done(nil, "Couldn’t reach YouTube. Check your connection and try again.") end
 			table.sort(combined, function(a, b)
 				if a.publishedAt ~= b.publishedAt then return a.publishedAt > b.publishedAt end
 				return a.id < b.id
 			end)
+			if pending > 0 then return early(table.move(combined, 1, #combined, 1, {})) end
 			done(combined)
 		end
 		local known = self.answers[channel]

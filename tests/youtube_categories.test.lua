@@ -26,15 +26,16 @@ end
 
 -- The feeds of a topic's channels are one list, newest first.
 local rows, failure
+local preview
 local function load()
 	requests, rows, failure, feeds = {}, nil, nil, ChannelFeeds.new(http)
-	return feeds:load({"UC-science", "UC-news"}, function(result, message) rows, failure = result, message end)
+	return feeds:load({"UC-science", "UC-news"}, function(result, message) rows, failure = result, message end, function(part) preview = part end)
 end
 load()
 t.assertEqual(#requests, 2, "each channel's public feed is asked")
 t.expect(requests[1].request.url:find("channel_id=UC%-science") ~= nil)
 requests[2].done(atom(entry("jNQXAC9IVRw", "Older", "2026-12-01")))
-t.expect(rows == nil, "the list waits for every channel, so it is not reordered under the pointer")
+t.expect(rows == nil and preview[1].title == "Older", "the first channel is visible while another is pending")
 requests[1].done(atom(entry("M7lc1UVf-VE", "Science &amp; space", "2026-12-03"),
 	entry("aqz-KE-bpKQ", "A Short", "2026-12-04", "shorts/")))
 t.expect(failure == nil and #rows == 2, "Shorts are left out")
@@ -98,6 +99,25 @@ for _, row in ipairs(tab.navigation.rows) do
 	t.expect(row.id ~= "search" and row.id ~= "forYou", "Search and For You are not pages of their own")
 end
 
+-- The signed-in feed starts while history and the other tables are pending.
+fake.hold = true
+local sent = #fake.sent
+app:loadAccount()
+local waiting = fake.held
+fake.held, fake.hold = {}, false
+for index, reply in ipairs(waiting) do
+	local url = fake.sent[sent + index].url
+	if url:find("/preferences/", 1, true) or url:find("/video-dismissals/", 1, true) then
+		reply()
+	else
+		table.insert(fake.held, reply)
+	end
+end
+t.expect(not app.sync.ready and shown(tab).rows[1].id == "recommended", "signed-in Home precedes unrelated account data")
+local executions = fake.executions
+fake.release()
+t.expect(app.sync.ready and fake.executions == executions, "completing sync leaves the feed in place")
+
 -- Searching is part of Home.
 local field = tab.toolbarRefs.query
 native._textFieldTestInput(field, "hello")
@@ -144,7 +164,7 @@ t.expect(tab.window.title == "Space" and tab.page.refs.pageHeading.text == "Spac
 t.expect(shown(tab).rows[1].title == "A launch" and tab.page.actions["play-M7lc1UVf-VE"], "whose videos play")
 t.assertEqual(shown(tab).rows[1].cardStats, "221K · 4w ago", "the opened category also requests statistics")
 t.assertEqual(tab.navigation.selected, "categories")
--- A shelf on its way holds its place, one that fails goes, and leaving cancels.
+-- A failed shelf keeps its space above visible videos, and leaving cancels requests.
 local asked = {}
 app.services.feeds = {load = function(_, _, done)
 	local request = {done = done}
@@ -160,7 +180,7 @@ songs[6] = {id = "songsong006", title = "Song", channel = "COLORS"}
 asked[2].done(songs)
 t.assertEqual(#shown(tab).sections[2].videos, 4, "one busy channel does not fill a shelf")
 asked[1].done(nil, "Offline")
-t.expect(#shown(tab).sections == 3 and tab.page.refs.shelfmusic, "each is drawn as it answers")
+t.expect(shown(tab).sections[2].slug == "music" and tab.page.refs.shelfmusic, "a failure above Music keeps its position")
 tab.actions.home()
 t.expect(asked[3].cancelled and asked[4].cancelled, "leaving cancels the rest")
 tab.actions.back()
@@ -199,6 +219,33 @@ tab, app = window(guest, {preferences = {{id = "p", historyEnabled = false, inte
 t.assertEqual(shown(tab).rows[1].id, "recommended", "a guest who chose interests is recommended videos")
 app:closeTab(tab)
 
+-- Playback verification can omit unavailable IDs and identify Shorts. Only
+-- eligible cards enter the grid, even when a later batch fails.
+do
+	local candidates, lookups = {}, {}
+	for i = 1, 10 do candidates[i] = {id = "video-" .. i, title = "Video " .. i, channelId = "UC-example"} end
+	local user = {user = {id = "viewer", anonymous = false}}
+	local page, controller = window(user, {}, function() return candidates end)
+	controller.api.withPlaybackDetails = function(_, batch, reply)
+		table.insert(lookups, {batch = batch, reply = reply})
+	end
+	page:show("home")
+	t.expect(#shown(page).rows == 0 and #lookups[1].batch == 6, "the first batch is verified before display")
+	lookups[1].reply({candidates[1], {id = candidates[2].id, isShort = true}, candidates[5]})
+	local initial = shown(page).rows
+	t.expect(#initial == 2 and initial[2].id == "video-5", "missing videos and Shorts never enter Home")
+	t.expect(#lookups[2].batch == 4 and lookups[2].batch[1].id == "video-7", "verification skips already checked IDs")
+	lookups[2].reply({candidates[8], candidates[10]})
+	local final = shown(page).rows
+	t.expect(#initial == 2 and #final == 4 and final[1] == initial[1] and final[2] == initial[2],
+		"verified additions preserve the visible cards in place")
+	page:show("home")
+	lookups[3].reply({candidates[3]})
+	lookups[4].reply(nil, "Offline")
+	t.expect(shown(page).rows[1].id == "video-3" and shown(page).notice == "Offline", "a failed later batch keeps verified cards")
+	controller:closeTab(page)
+end
+
 -- Following a topic puts its videos on Home, for a guest too.
 local tables = {preferences = {{id = "p", historyEnabled = false, interests = {"Science & Technology"}}}}
 tab, app, fake = window(guest, tables, recommend)
@@ -212,10 +259,14 @@ do
 	local enrich = api.withPlaybackDetails
 	api.withPlaybackDetails = function(_, rows, done) details = function() enrich(api, rows, done) end end
 	tab:show("home")
-	t.assertEqual(shown(tab).rows[1].title, "A launch", "topics appear before recommendations")
-	finish(recommend())
-	t.assertEqual(shown(tab).rows[1].id, "recommended", "recommendations appear before playback details")
+	t.assertEqual(#shown(tab).rows, 0, "topics wait for verification")
 	details()
+	t.assertEqual(shown(tab).rows[1].title, "A launch", "verified topics appear before recommendations")
+	finish(recommend())
+	t.assertEqual(#shown(tab).rows, 1, "raw recommendations stay hidden")
+	details()
+	t.assertEqual(shown(tab).rows[1].title, "A launch", "the first card stays in place")
+	t.assertEqual(shown(tab).rows[2].id, "recommended", "verified recommendations append")
 	t.assertEqual(shown(tab).rows[1].duration, "21:23", "playback details update the mix")
 	api.withPlaybackDetails, app.services.recommendations = enrich, original
 end

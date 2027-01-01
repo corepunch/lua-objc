@@ -49,6 +49,7 @@ function Tab.new(root)
 	-- Every page's `self.app`: the app's services, and what only this
 	-- window can do.
 	self.app = setmetatable({
+		waiting = {},
 		show = function(id, params) self:show(id, params) end,
 		back = function() self:back() end,
 		play = function(row, queue, commandClick) self:openVideo(row, queue, commandClick) end,
@@ -122,6 +123,7 @@ function Tab:show(id, params, restoring)
 	local request, entry = self:request(id)
 	self:hideVideo()
 	self.restoring = restoring
+	self.app.waiting = {}
 	if request.focus then request:focus(params or {}, restoring) end
 	if self.destination == id and self.page then
 		self:refresh()

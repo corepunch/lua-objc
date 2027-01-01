@@ -1,3 +1,4 @@
+local Verified = require("apps.youtube.services.Verified")
 -- Home's videos: those recommended to the account, and between them the
 -- newest of the topics it follows, a turn for each topic.
 local HomeFeed = {}
@@ -30,31 +31,18 @@ end
 function HomeFeed.load(app, followed, done, early)
 	local cancels, topics, recommended, failure, stopped = {}, {}, {}, nil, false
 	local pending = #followed + 1
+	local verified = Verified.new(app.api, done, early, VIDEOS * 2)
 	for index = 1, #followed do topics[index] = {} end
-	local function answered(added)
-		pending = pending - 1
+	local function answered(added, partial)
+		if not partial then pending = pending - 1 end
 		if stopped or (pending > 0 and (not early or #added == 0)) then return end
 		local newest = alternate(topics)
 		local rows = alternate({recommended, table.move(newest, 1, math.min(#newest, VIDEOS), 1, {})})
-		-- Show the mix while other topics and playback details are in flight.
-		if early and #added > 0 then early(rows) end
-		if pending > 0 or stopped then return end
-		if #rows == 0 and failure then return done(nil, failure) end
-		cancels = {app.api:withPlaybackDetails(rows, done)}
+		verified:offer(rows, pending == 0, failure)
 	end
 	local function start(load)
 		local cancel = load()
 		if cancel then table.insert(cancels, cancel) end
-	end
-	for index, category in ipairs(followed) do
-		start(function()
-			local channels = table.move(category.channels, 1, math.min(#category.channels, share(CHANNELS, #followed)), 1, {})
-			return app.feeds:load(channels, function(rows)
-				rows = rows or {}
-				topics[index] = table.move(rows, 1, math.min(#rows, share(VIDEOS, #followed)), 1, {})
-				answered(topics[index])
-			end)
-		end)
 	end
 	start(function()
 		return app.recommendations:load(function(rows, message)
@@ -62,8 +50,22 @@ function HomeFeed.load(app, followed, done, early)
 			answered(recommended)
 		end)
 	end)
+	for index, category in ipairs(followed) do
+		start(function()
+			local channels = table.move(category.channels, 1, math.min(#category.channels, share(CHANNELS, #followed)), 1, {})
+			local function update(rows, partial)
+				if stopped then return end
+				rows = rows or {}
+				topics[index] = table.move(rows, 1, math.min(#rows, share(VIDEOS, #followed)), 1, {})
+				answered(topics[index], partial)
+			end
+			return app.feeds:load(channels, function(rows) update(rows, false) end,
+				early and function(rows) update(rows, true) end)
+		end)
+	end
 	return function()
 		stopped = true
+		verified:cancel()
 		for _, cancel in ipairs(cancels) do cancel() end
 	end
 end

@@ -10,7 +10,7 @@ function Category:wanted()
 	if not category then return nil, "error", "There is no such category." end
 	return category.slug
 end
-function Category:fetch(done) return List.loadVideos(self.app, Categories.find(self.args.slug), false, done) end
+function Category:fetch(done, early) return List.loadVideos(self.app, Categories.find(self.args.slug), false, done, early) end
 function Category:title()
 	local category = Categories.find(self.args.slug)
 	return category and category.title

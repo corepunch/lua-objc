@@ -1,9 +1,9 @@
 <% if state == "results" then %>
-<ContentPage>
+<ContentPage <% if shelves then %>edgeToEdge="true" onReachEnd="more"<% end %>>
 	<% if failure or errors then %>
 	<Label id="pageFailure" text="<%= failure or errors[1] %>" color="systemRed" lines="0" maxWidth="infinity" />
 	<% end %>
-	<%- partial("../../components/LibraryRows.etlua", {playlists = playlists, groups = groups, channels = rows}) %>
+	<%- partial("../../components/LibraryRows.etlua", {playlists = playlists, groups = groups, channels = rows, shelves = shelves, loadingShelves = loadingShelves, lastShelf = lastShelf}) %>
 </ContentPage>
 <% else %>
 <%- partial("../../components/PageState.etlua", {state = state, page = page, title = title, message = message,

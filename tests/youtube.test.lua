@@ -666,8 +666,10 @@ local filteredAPI = YouTube.new(function(request, done)
 		done({status = 200, body = [[{"items":[{"id":{"videoId":"M7lc1UVf-VE"},"snippet":{"title":"First result"}}]}]]})
 	end
 end, ns.json_parse, "test")
-local published = false
-local cancelFilteredSearch = filteredAPI:search("cancel metadata", function() published = true end)
+local published, snippet = false, nil
+local cancelFilteredSearch = filteredAPI:search("cancel metadata", function() published = true end,
+	function(rows) snippet = rows[1] end)
+t.expect(not snippet and not published, "search waits for verified results")
 cancelFilteredSearch()
 t.expect(detailsCancelled, "cancelling search also cancels the metadata request")
 pendingDetails({status = 200, body = [[{"items":[{"id":"M7lc1UVf-VE","contentDetails":{"duration":"PT10M"}}]}]]})

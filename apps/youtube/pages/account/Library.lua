@@ -102,40 +102,45 @@ function Library:data()
 		end
 	end
 	local summary
-	if generation then
-		local channels, saved, playlists = Subscriptions:channelIds(), Items:videoIds(Items.watchLater), Playlists:named()
+	local channelKey = self:library(Subscriptions)
+	local savedKey = self:library(Items)
+	local listKey = self:library(Playlists)
+	local channels = channelKey and Subscriptions:channelIds() or {}
+	local saved = savedKey and Items:videoIds(Items.watchLater) or {}
+	local playlists = listKey and Playlists:named() or {}
+	if channelKey and savedKey and listKey then
 		summary = table.concat({counted(#channels, "channel", "channels"), counted(#playlists, "playlist", "playlists"),
 			counted(#saved, "video in Watch Later", "videos in Watch Later")}, " · ")
-		if #channels > 0 then
-			local uploads = self:ask("uploads", generation .. ":" .. table.concat(channels, ","), function(done, early)
-				return app.subscriptions:load(function(rows, failure) done(rows and first(VideoFormat.regular(rows)), failure) end,
-					function(rows) early(first(VideoFormat.regular(rows))) end)
-			end)
-			section("subscriptions", "New from Your Channels", "videos", uploads, function() app.show("subscriptions") end)
-			local ids = followed()
-			local pictures = self:ask("channels", generation .. ":" .. table.concat(ids, ","), function(done)
-				return api:channels(ids, function(rows, failure) done(rows and ordered(rows, ids), failure) end)
-			end)
-			section("channels", "Channels", "channels", pictures, function() app.show("channels") end)
-			for _, row in ipairs(pictures.rows) do
-				handlers["channel-" .. row.id] = function() app.show("channel", {channel = row.id, title = row.title}) end
-			end
-		end
-		if #saved > 0 then
-			local ids = newest(saved)
-			local later = self:ask("later", generation .. ":" .. table.concat(ids, ","), function(done)
-				return api:videos(ids, function(rows, failure) done(rows and ordered(rows, ids), failure) end)
-			end)
-			section("watchLater", "Watch Later", "videos", later, function() app.show("watchLater") end)
-		end
-		local lists = {}
-		for _, playlist in ipairs(playlists) do
-			table.insert(lists, {id = playlist.id, title = playlist.name,
-				detail = counted(#Items:videoIds(playlist.id), "video", "videos")})
-			handlers["playlist-" .. playlist.id] = function() app.show("playlist", {playlist = playlist.id}) end
-		end
-		section("playlists", "Playlists", "playlists", {rows = lists}, function() app.show("playlists") end)
 	end
+	if #channels > 0 then
+		local uploads = self:ask("uploads", channelKey .. ":" .. table.concat(channels, ","), function(done, early)
+			return app.subscriptions:load(function(rows, failure) done(rows and first(VideoFormat.regular(rows)), failure) end,
+				function(rows) early(first(VideoFormat.regular(rows))) end)
+		end)
+		section("subscriptions", "New from Your Channels", "videos", uploads, function() app.show("subscriptions") end)
+		local ids = followed()
+		local pictures = self:ask("channels", channelKey .. ":" .. table.concat(ids, ","), function(done)
+			return api:channels(ids, function(rows, failure) done(rows and ordered(rows, ids), failure) end)
+		end)
+		section("channels", "Channels", "channels", pictures, function() app.show("channels") end)
+		for _, row in ipairs(pictures.rows) do
+			handlers["channel-" .. row.id] = function() app.show("channel", {channel = row.id, title = row.title}) end
+		end
+	end
+	if #saved > 0 then
+		local ids = newest(saved)
+		local later = self:ask("later", savedKey .. ":" .. table.concat(ids, ","), function(done)
+			return api:videos(ids, function(rows, failure) done(rows and ordered(rows, ids), failure) end)
+		end)
+		section("watchLater", "Watch Later", "videos", later, function() app.show("watchLater") end)
+	end
+	local lists = {}
+	for _, playlist in ipairs(playlists) do
+		table.insert(lists, {id = playlist.id, title = playlist.name,
+			detail = savedKey and counted(#Items:videoIds(playlist.id), "video", "videos") or ""})
+		handlers["playlist-" .. playlist.id] = function() app.show("playlist", {playlist = playlist.id}) end
+	end
+	section("playlists", "Playlists", "playlists", {rows = lists}, function() app.show("playlists") end)
 	section("history", "Recently Watched on This Mac", "videos", {rows = VideoFormat.localCards(first(History:recent()))}, function() app.show("history") end)
 	return {ready = generation ~= nil, loading = state == "loading", message = message, summary = summary,
 		sections = sections, handlers = handlers}

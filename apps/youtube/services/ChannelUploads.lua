@@ -1,6 +1,7 @@
+local Verified = require("apps.youtube.services.Verified")
 local ChannelUploads = {}
 
-function ChannelUploads.load(api, id, done)
+function ChannelUploads.load(api, id, done, early)
 	local active
 	local function request(start, receive)
 		local stage = {}
@@ -19,9 +20,12 @@ function ChannelUploads.load(api, id, done)
 		end
 		request(function(reply) return api:uploads(channel.uploads, reply) end, function(rows, uploadError)
 			if not rows then return done(nil, uploadError, channel) end
-			request(function(reply) return api:withPlaybackDetails(rows, reply) end, function(videos, detailsError)
+			local verified = Verified.new(api, function(videos, detailsError)
+				active = nil
 				done(videos, detailsError, channel)
-			end)
+			end, early and function(videos) early(videos, nil, channel) end)
+			active = {cancel = function() verified:cancel() end}
+			verified:offer(rows, true)
 		end)
 	end)
 

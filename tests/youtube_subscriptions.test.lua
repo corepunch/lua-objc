@@ -31,6 +31,15 @@ httpCalls[2].done({status = 200, body = [[
 t.assertEqual(table.concat(playlists, ","), "first-uploads,second-uploads",
 	"upload requests preserve the order of the subscriptions")
 
+local ids = {}
+for i = 1, 51 do ids[i] = "channel" .. i end
+local partial, complete
+api:channels(ids, function(rows) complete = rows end, function(rows) partial = rows end)
+httpCalls[3].done({status = 200, body = '{"items":[{"id":"channel1","snippet":{"title":"First"}}]}'})
+t.expect(partial and not complete and httpCalls[4].request.url:find("id=channel51", 1, true), "channel pages advance by 50")
+httpCalls[4].done({status = 200, body = '{"items":[{"id":"channel51","snippet":{"title":"Last"}}]}'})
+t.expect(#partial == 1 and #complete == 2, "the preview stays stable as channels arrive")
+
 local channels = {"one", "two", "three", "four", "five", "six", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "seven"}
 local function subscribed() return channels end
 local lookups = 0
@@ -64,8 +73,10 @@ for index, request in ipairs(uploadRequests) do
 		local id = request.playlist == "seven" and 7 or index
 		request.done({{id = string.format("%011d", id), publishedAt = ("2026-12-%02dT10:00:00Z"):format(id)}})
 	end
-	if index == 3 then
-		t.assertEqual(preview[1].id, "00000000003", "the preview sorts the available videos newest first")
+	if index == 1 then
+		t.expect(preview and #preview == 1 and not rows, "the first upload is shown immediately")
+	elseif index == 3 then
+		t.assertEqual(preview[1].id, "00000000001", "newer replies never displace a visible upload")
 		t.expect(rows == nil, "the preview arrives before the full refresh")
 		local stop = feed:load(function() error("cancelled subscriber received the final feed") end,
 			function(current) t.assertEqual(current, preview, "new tabs share the preview in flight") end)
@@ -73,14 +84,14 @@ for index, request in ipairs(uploadRequests) do
 	end
 end
 t.assertEqual(#rows, 13, "the feed includes subscribed channels")
-t.assertEqual(rows[1].id, "00000000013")
+t.assertEqual(rows[1].id, "00000000001")
 t.expect(notice ~= nil and not second, "partial failures are reported and cancelled listeners stay cancelled")
 feed:load(function(cached) t.assertEqual(cached, rows, "tabs share a single cached feed") end)
 t.assertEqual(lookups, 1, "the channels' playlists are looked up once for every listener")
 feed.cache.time = feed.cache.time - 301
 local refreshed = false
 local stopRefresh = feed:load(function() refreshed = true end,
-	function(current) t.assertEqual(current, rows, "expired results stay visible while the feed updates") end)
+	function() error("expired rows must be verified before redisplay") end)
 t.expect(not refreshed, "a stale cache still starts the refresh")
 stopRefresh()
 t.assertEqual(feed.cache.rows, rows, "cancelling the refresh preserves the recent feed")
@@ -90,6 +101,35 @@ local abandon = feed:load(function() error("cancelled request published results"
 abandon()
 t.expect(uploadRequests[old + 1].cancelled, "closing the last listener cancels the HTTP requests")
 t.assertEqual(lookups, lookedUp + 1, "a feed asked for other channels drops what it kept and asks again")
+
+-- A prolific channel cannot fill the preview before other channels answer.
+do
+	local uploads, checked, latest = {}, {}, {}
+	local mixed = Subscriptions.new({
+		uploadPlaylists = function(_, batch, reply) reply(batch) end,
+		uploads = function(_, id, reply)
+			local function video(n)
+				return {id = id .. "-" .. n, channelId = id, publishedAt = tostring(n), isShort = n == 3}
+			end
+			reply({video(3), video(2), video(1)})
+		end,
+		withPlaybackDetails = function(_, batch, reply)
+			for _, video in ipairs(batch) do checked[video.id] = true end
+			reply(batch)
+		end,
+	}, function() return ids end)
+	local function check(rows)
+		local seen = {}
+		for i, row in ipairs(rows) do
+			assert(checked[row.id] and not row.isShort and not seen[row.channelId])
+			assert(not latest[i] or latest[i] == row)
+			seen[row.channelId] = true
+		end
+		latest = rows
+	end
+	mixed:load(function(rows) check(rows); uploads = rows end, check)
+	t.expect(#uploads == 50 and uploads[1].id == "channel1-2", "50 distinct channels, falling back past Shorts")
+end
 
 local backend = Fake.new({tables = {subscriptions = {{id = "one", channelId = "subscribed-channel"}}}}).backend
 local browseAPI = {

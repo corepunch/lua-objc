@@ -13,7 +13,8 @@ local FRESH = 1800
 local List = Routes.extend(Route, {view = "pages/shared/Topics"})
 
 -- The newest videos, without letting one busy channel fill the shelf.
-local function shelf(rows)
+local function shelf(rows, single)
+	if single then return table.move(rows, 1, math.min(6, #rows), 1, {}) end
 	local videos, counts = {}, {}
 	for _, row in ipairs(rows) do
 		local count = (counts[row.channel] or 0) + 1
@@ -26,34 +27,33 @@ end
 
 -- Feeds supply the order and publication dates. Ask for statistics and
 -- duration only for the videos that will actually appear on this page.
-local function loadVideos(app, category, onShelf, done)
-	local stopped, cancelDetails
+local function loadVideos(app, category, onShelf, done, early)
+	local stopped
+	local verified = app.verifyVideos(function(videos, message)
+		if stopped then return end
+		videos = videos and VideoFormat.regular(videos)
+		done(videos and (onShelf and shelf(videos, #category.channels == 1) or videos), message)
+	end, early and function(videos)
+		if stopped then return end
+		videos = VideoFormat.regular(videos)
+		if #videos > 0 then early(onShelf and shelf(videos, #category.channels == 1) or videos) end
+	end, onShelf and #category.channels == 1 and 6 or nil)
 	local cancelFeed = app.feeds:load(category.channels, function(rows, message)
 		if stopped then return end
-		if not rows or #rows == 0 then return done(rows, message) end
-		local selected = onShelf and shelf(rows) or rows
-		cancelDetails = app.api:withPlaybackDetails(selected, function(videos)
-			if stopped then return end
-			if videos then return done(videos) end
-			-- Keep the public feed usable during quota or network failures.
-			local fallback, today = {}, os.date("!*t")
-			for i, row in ipairs(selected) do
-				local copy = {}
-				for key, value in pairs(row) do copy[key] = value end
-				VideoFormat.cardMetadata(copy, today)
-				fallback[i] = copy
-			end
-			done(fallback)
-		end)
+		verified:offer(rows, true, message)
+	end, early and function(rows)
+		if not stopped then verified:offer(rows, false) end
 	end)
 	return function()
 		stopped = true
-		if cancelDetails then cancelDetails() elseif cancelFeed then cancelFeed() end
+		verified:cancel()
+		if cancelFeed then cancelFeed() end
 	end
 end
 
 function List:init()
 	self.topics = self.topics or Categories
+	self.reserved = {}
 	-- By slug: a shelf's rows, or the message of its failure.
 	self.rows, self.failures, self.pending, self.shown, self.since = {}, {}, {}, STEP, os.time()
 end
@@ -66,6 +66,7 @@ end
 function List:forget()
 	self:deactivate()
 	self.rows, self.failures, self.since = {}, {}, os.time()
+	self.reserved = {}
 end
 
 function List:retry()
@@ -79,7 +80,8 @@ end
 function List:deactivate()
 	local pending = self.pending
 	self.pending = {}
-	for _, request in pairs(pending) do
+	for slug, request in pairs(pending) do
+		self.rows[slug] = nil
 		if request.cancel then request.cancel() end
 	end
 end
@@ -98,22 +100,35 @@ function List:before()
 				self.failures[slug] = message
 				-- An answer given at once is drawn by the request being made now.
 				if not asking then self.app.refresh() end
+			end, function(rows)
+				if self.pending[slug] ~= request then return end
+				self.rows[slug] = rows
+				if not asking then self.app.refresh() end
 			end)
 			asking = false
 		end
 	end
 end
 
-function List:data()
+function List:data(_, waitingForCharts)
 	local sections, handlers, failure = {}, {}, nil
+	-- Preserve space above a shelf that is already on screen, even if an
+	-- earlier topic turns out to have no playable uploads.
+	local last = 0
+	for i = self.shown, 1, -1 do
+		local rows = self.rows[self.topics[i].slug]
+		if rows and #rows > 0 then last = i; break end
+	end
 	for index = 1, self.shown do
 		local category = self.topics[index]
 		local slug = category.slug
 		local rows = self.rows[slug]
 		failure = failure or self.failures[slug]
-		-- A shelf on its way holds its place; one that failed or is empty goes.
-		if self.pending[slug] or rows and #rows > 0 then
-			table.insert(sections, {slug = slug, title = category.title, videos = rows})
+		local loading = self.pending[slug] or waitingForCharts
+		if loading or (rows and #rows > 0) or (index < last and self.reserved[slug]) then
+			if loading then self.reserved[slug] = true end
+			table.insert(sections, {slug = slug, title = category.title, videos = rows,
+				empty = not loading and (not rows or #rows == 0)})
 			handlers["category-" .. slug] = function() self.app.show("category", {slug = slug}) end
 			for _, row in ipairs(rows or {}) do
 				handlers["play-" .. row.id] = function(_, _, commandClick) self.app.play(row, rows, commandClick) end
