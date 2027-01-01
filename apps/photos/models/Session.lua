@@ -47,7 +47,10 @@ function Session:forget(items)
 	self.removals = self.removals + 1
 end
 
-function Session:reviewed() self.similar = self.review:summary() end
+-- Nothing found yet says nothing while shots are still being compared.
+function Session:reviewed()
+	self.similar = not (self.review.before and #self.review.groups == 0) and self.review:summary() or nil
+end
 
 function Session:scanned(event)
 	if event.cached then

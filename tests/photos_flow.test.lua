@@ -29,6 +29,11 @@ function ns.reloadGrid(grid, counts, section, item, offset)
 		grid.visible = {section, item, offset}
 	end
 end
+local appended
+function ns.appendGridSections(grid, counts)
+	t.expect(grid ~= nil, "new series need a mounted grid")
+	appended = counts
+end
 local removal
 function ns.removeGridItems(grid, counts, removed)
 	t.expect(grid ~= nil, "removal requires a mounted grid")
@@ -354,10 +359,28 @@ local function shots()
 end
 updates({reset = true, items = shots(), checked = 6, done = true})
 home.data.actions["category.similar"]()
-pending({checked = 6, total = 6, skipped = 0, groups = {{"s5", "s6"}, {"s1", "s2"}, {"s3", "s4"}}})
 local similar = pages:top()
-t.assertEqual(similar.groups[1][1].id, "s1", "the largest series comes first")
+pending({checked = 0, total = 6, skipped = 0, groups = {}})
+t.expect(similar.screen.root.props.loading, "nothing to go through yet")
+pending({checked = 2, total = 6, skipped = 0, groups = {{"s1", "s2"}}, before = 1700000000})
+t.assertEqual(similar.groups[1][1].id, "s1", "the first series can be used at once")
+t.assertEqual(similar.screen.data.note, "Finding similar shots · 2 of 6")
+similar.screen.root.props.onSelect(1, 2)
+local finish = pending
+finish({checked = 4, total = 6, skipped = 0, groups = {{"s3", "s4"}}, before = 1600000000})
+t.assertEqual(#appended, 2, "a later series is added below")
+t.assertEqual(similar.selected[1].id, "s2", "and leaves the selection alone")
+-- While two frames are compared, the list waits and then shows everything.
+similar.screen.root.props.onLongPress(1, 1)
+appended = nil
+finish({checked = 6, total = 6, skipped = 0, groups = {{"s5", "s6"}}, done = true})
+t.assertEqual(appended, nil)
+back()
+t.assertEqual(#appended, 3)
 t.assertEqual(similar.groups[3][1].id, "s5")
+t.assertEqual(similar.screen.data.note, nil)
+similar.screen.barActions.clear()
+t.assertEqual(similar.screen.data.items[1].id, "search")
 t.assertEqual(similar.screen.root.props.columns, 4)
 t.assertEqual(app.session.similar.count, 6)
 t.assertEqual(#similar.selected, 0)
@@ -437,13 +460,17 @@ home.data.actions["category.similar"]()
 t.assertEqual(#pages:top().groups, 1, "a stale inventory can't bring back committed deletions")
 t.assertEqual(pages:top().groups[1][1].id, "s5")
 pages:top().screen.barActions.search()
+pending({checked = 2, total = 4, skipped = 0, groups = {{"s5", "s6"}}, before = 1})
 toHome()
+t.expect(app.session.similar.count == 2, "what was found so far shows on the home screen")
 home.data.actions["category.similar"]()
-t.assertEqual(pending, nil, "leaving an unfinished recheck preserves the review")
+t.expect(pending, "leaving partway continues on return")
+t.assertEqual(pages:top().groups[1][1].id, "s5", "with the series found before")
+pending({checked = 2, total = 2, skipped = 0, groups = {}, done = true})
 pages:top().screen.barActions.search()
 local empty = pages:top().screen
 t.expect(empty.root.props.loading)
-pending({checked = 2, total = 2, skipped = 0, groups = {}})
+pending({checked = 2, total = 2, skipped = 0, groups = {}, done = true})
 t.assertEqual(empty.title, "")
 t.assertEqual(empty.root.props.style, "system")
 t.assertEqual(empty.root.props.title, "No similar shots found")
@@ -476,7 +503,7 @@ app.session.review = nil
 app:refresh()
 updates({reset = true, items = {photo("p1", 40), photo("p2", 30), photo("p3", 20), photo("q1", 5), photo("q2", 5)}, checked = 5, done = true})
 home.data.actions["category.similar"]()
-pending({checked = 5, total = 5, skipped = 0, groups = {{"p1", "p2", "p3"}, {"q1", "q2"}}})
+pending({checked = 5, total = 5, skipped = 0, done = true, groups = {{"p1", "p2", "p3"}, {"q1", "q2"}}})
 local series = pages:top()
 series.screen.root.props.onSelect(2, 1)
 series.screen.root.props.onLongPress(1, 3)
@@ -491,6 +518,26 @@ frames.barActions.remove()
 t.assertEqual(deleted[1], "p2")
 t.assertEqual(pages:top(), series, "nothing is left to compare")
 t.assertEqual(series.groups[1][1].id, "q1")
+series.screen.root.props.onSettled()
+
+do -- deleting does not wait for the comparison
+	updates({reset = true, items = {photo("p1", 40), photo("p2", 30), photo("q1", 5), photo("q2", 5), photo("r1", 5), photo("r2", 5)}, checked = 6, done = true})
+	series.screen.barActions.clear()
+	series.screen.barActions.search()
+	local report = pending
+	report({checked = 2, total = 6, skipped = 0, groups = {{"p1", "p2"}, {"q1", "q2"}}, before = 2})
+	series.screen.root.props.onSelect(1, 2)
+	removal, appended = nil, nil
+	series.screen.barActions.remove()
+	t.assertEqual(deleted[1], "p2")
+	t.assertEqual(removal.removed[1], true)
+	report({checked = 6, total = 6, skipped = 0, groups = {{"r1", "r2"}}, done = true})
+	t.assertEqual(appended, nil, "new series wait for the removal on screen")
+	t.assertEqual(#series.groups, 1)
+	series.screen.root.props.onSettled()
+	t.assertEqual(#series.groups, 2)
+	t.assertEqual(series.groups[2][1].id, "r1")
+end
 
 do
 	local Screen = require("apps.photos.controllers.Screen")

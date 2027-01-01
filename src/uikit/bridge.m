@@ -261,6 +261,7 @@ static const luaL_Reg bridge_lib[] = {
 	{"_sectionedGrid", bridge_sectioned_grid},
 	{"reloadGrid", bridge_reload_grid},
 	{"removeGridItems", bridge_remove_grid_items},
+	{"appendGridSections", bridge_append_grid_sections},
 	{"gridPosition", bridge_grid_position},
 	{"setGridTitle", bridge_set_grid_title},
 	{"_refreshControl", bridge_pull_to_refresh},

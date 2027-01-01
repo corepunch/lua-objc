@@ -72,6 +72,7 @@ static UICollectionViewLayoutAttributes *sectioned_grid_fitting_attributes(
 - (void)longPress:(UILongPressGestureRecognizer *)gesture;
 - (void)replaceCounts:(NSArray<NSNumber *> *)counts anchor:(NSIndexPath *)anchor offset:(CGFloat)offset;
 - (void)removeItems:(NSArray<NSIndexPath *> *)items sections:(NSIndexSet *)sections counts:(NSArray<NSNumber *> *)counts;
+- (void)appendSections:(NSArray<NSNumber *> *)counts;
 @end
 
 static UIView *sectioned_grid_content(LuaReg *factory, NSIndexPath *indexPath, BOOL *selected) {
@@ -260,6 +261,22 @@ static CGFloat sectioned_grid_clamp_offset(CGFloat offset, CGFloat length, CGFlo
 		[self deleteSections:sections];
 	} completion:^(__unused BOOL finished) {
 		sectioned_grid_notify(weakGrid.onSettled, nil, "sectioned grid removal");
+	}];
+}
+// Cells on screen, a scroll and a touch in progress are left alone.
+- (void)appendSections:(NSArray<NSNumber *> *)counts {
+	if (!self.window || CGRectIsEmpty(self.bounds)) {
+		[self replaceCounts:counts anchor:nil offset:0];
+		return;
+	}
+	[self layoutIfNeeded];
+	NSIndexSet *added = [NSIndexSet indexSetWithIndexesInRange:
+		NSMakeRange(self.counts.count, counts.count - self.counts.count)];
+	[UIView performWithoutAnimation:^{
+		[self performBatchUpdates:^{
+			self.counts = counts;
+			[self insertSections:added];
+		} completion:nil];
 	}];
 }
 @end
@@ -505,6 +522,18 @@ static int bridge_remove_grid_items(lua_State *L) {
 	}
 	luaL_argcheck(L, [remaining isEqualToArray:counts], 2, "section sizes disagree with the removed items");
 	[grid removeItems:items sections:sections counts:counts];
+	return 0;
+}
+
+// appendGridSections(grid, counts) adds sections after the ones shown now.
+static int bridge_append_grid_sections(lua_State *L) {
+	LuaSectionedGrid *grid = lua_objc_check_object(L, 1, LuaSectionedGrid.class, "SectionedGrid");
+	NSArray<NSNumber *> *counts = sectioned_grid_check_counts(L, 2);
+	NSUInteger shown = grid.counts.count;
+	// UIKit raises an exception when the sections shown now have other sizes.
+	luaL_argcheck(L, counts.count >= shown && [[counts subarrayWithRange:NSMakeRange(0, shown)] isEqualToArray:grid.counts],
+		2, "expected the current section sizes followed by the added ones");
+	if (counts.count > shown) [grid appendSections:counts];
 	return 0;
 }
 

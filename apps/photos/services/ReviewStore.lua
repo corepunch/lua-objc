@@ -1,4 +1,4 @@
--- The ordered groups only change after a search or a library edit. A scroll
+-- The ordered groups only change during a search or after a library edit. A scroll
 -- updates the fixed-size header and a tap updates one byte in its own record.
 local Store = {}
 Store.__index = Store
@@ -40,6 +40,8 @@ function Store:save(review)
 			ok = ok and append(string.pack(member, flags(m, review.picked[m.id]), m.id, m.date, m.modified or -math.huge))
 		end
 	end
+	-- Only an unfinished search ends with how far it got.
+	if review.before then ok = ok and append(string.pack("<d", review.before)) end
 	if file:close() and ok and os.rename(temp, self.path) then
 		self.offsets = offsets
 	else
@@ -67,12 +69,14 @@ local function decode(data)
 		end
 		groups[i] = group
 	end
+	local before
+	if pos <= #data then before, pos = string.unpack("<d", data, pos) end
 	assert(pos == #data + 1)
 	local anchor
 	if groups[section] and groups[section][item] and math.abs(offset) < math.huge then
 		anchor = {section, item, offset}
 	end
-	return {groups = groups, picked = picked, anchor = anchor, skipped = skipped}, offsets
+	return {groups = groups, picked = picked, anchor = anchor, skipped = skipped, before = before}, offsets
 end
 
 function Store:load()

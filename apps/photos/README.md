@@ -122,7 +122,9 @@ make ipad-simulator APP=photos BUNDLE_ID=org.luaobjc.diskmap.portcheck APP_BUNDL
   просмотр файла, обработку копий и удаление. Разметка экранов находится в `views/pages/`,
   её части — в `views/sections/` и `views/components/`.
 - `models/Library.lua` задаёт группы, пороги и сортировку.
-  `models/SimilarReview.lua` сверяет результаты с доступными снимками.
+  `models/SimilarReview.lua` сверяет результаты с доступными снимками. Серии
+  появляются внизу списка по мере поиска, от новых снимков к старым. Если выйти
+  раньше, поиск продолжится с того же места при следующем открытии.
   `services/ReviewStore.lua` сохраняет их на устройстве без копий изображений.
   `services/LiveBatch.lua` ведёт журнал конвертации Live Photos.
   `helpers/Compression.lua` считает экономию и готовит тексты сравнения и экспорта.

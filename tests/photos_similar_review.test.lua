@@ -24,7 +24,14 @@ for i = 1, 5 do
 end
 focus[4].modified = nil
 local review = open()
-review:replace(groups, 3)
+review:start()
+review:found({table.unpack(groups, 1, 300)}, 1, 1700000000.5)
+t.assertEqual(open().before, 1700000000.5, "an unfinished search continues where it stopped")
+review:toggle(groups[1][1])
+review:found({table.unpack(groups, 301)}, 2)
+t.expect(review.picked.a1, "picks survive the series found later")
+t.assertEqual(open().before, nil)
+review:toggle(groups[1][1])
 review:toggle(groups[1][1])
 review:toggle(focus[1])
 review:toggle(focus[4])
@@ -68,7 +75,8 @@ t.assertEqual(last.anchor[1], 498, "removing the last pair returns to the last s
 t.assertEqual(last.groups[498][1].id, "a499")
 local best, star = photo("best"), photo("star")
 best.bytes, star.favorite = 900, true
-last:replace({{photo("x"), best, photo("y")}, {star, photo("z")}, {photo("same1"), photo("same2")}}, 0)
+last:start()
+last:found({{photo("x"), best, photo("y")}, {star, photo("z")}, {photo("same1"), photo("same2")}}, 0)
 t.assertEqual(last:summary().spare, 400 * 4, "one shot of every series stays")
 last:pickExtras()
 local extras = open().picked

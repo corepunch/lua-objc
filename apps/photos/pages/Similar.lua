@@ -1,17 +1,19 @@
 local Routes = require("data.routes")
 local Grid = require("apps.photos.pages.Grid")
 local Sessions = require("apps.photos.models.Session")
-local SimilarReview = require("apps.photos.models.SimilarReview")
 local Compression = require("apps.photos.helpers.Compression")
 
 -- Series of similar shots. The groups, the picks and the place in the list
 -- are the saved review's (models/SimilarReview.lua). `progress` is set while
--- shots are being compared.
+-- shots are being compared. Series show up at the bottom as they are found,
+-- and leaving keeps them: the next visit compares the rest.
 local Similar = Routes.extend(Grid, {similar = true})
 
 function Similar:init()
 	Grid.init(self)
-	if #self.session.review.groups == 0 then self.progress = {checked = 0, total = 0} end
+	local review = self.session.review
+	if #review.groups == 0 then review:start() end
+	if review.before then self.progress = {checked = 0, total = 0} end
 end
 
 function Similar:activate()
@@ -29,17 +31,29 @@ function Similar:deactivate()
 end
 
 function Similar:remember()
-	if self.grid and not self.progress then self.session.review:scroll(self.app.grid:position(self.grid)) end
+	if self.grid then self.session.review:scroll(self.app.grid:position(self.grid)) end
 end
 
 function Similar:anchor() return self.session.review.anchor end
-function Similar:frozen() return self.progress ~= nil end
+function Similar:frozen() return self.progress ~= nil and #self.session.review.groups == 0 end
 
 function Similar:show(change)
 	local review = self.session.review
-	self.groups, self.picked, self.changes = review.groups, review.picked, review.changes
+	self.groups, self.picked, self.changes, self.batches = review.groups, review.picked, review.changes, review.batches
 	self.session:reviewed()
 	self:changed(change)
+end
+
+-- Takes over what changed in the review since the last draw. A removal on
+-- screen is finished first: the grid can only show one change at a time.
+function Similar:catchUp()
+	local review = self.session.review
+	if self.removing then return end
+	if self.changes ~= review.changes then return self:show() end
+	if self.batches == review.batches then return end
+	self.groups, self.batches = review.groups, review.batches
+	self.session:reviewed()
+	self.change = self.change or {append = true}
 end
 
 function Similar:load()
@@ -52,24 +66,23 @@ function Similar:load()
 end
 
 function Similar:drop(gone)
-	if self.progress then return end
-	local previous = self.groups
-	self.session.review:reconcile(self.session.library, gone)
+	local review, previous = self.session.review, self.groups
+	review:reconcile(self.session.library, gone)
 	self.removed = true
-	self:show({previous = previous})
+	-- Series the grid has not shown yet can't be part of an animated removal.
+	self:show(self.batches == review.batches and {previous = previous} or {anchor = review.anchor})
 end
 
 function Similar:data()
 	self:sync()
 	local review, t = self.session.review, self.app.text.t
 	local progress = self.progress
-	if progress then
+	if progress and #review.groups == 0 then
 		local counter = progress.total > 0 and t("%1$@ of %2$@", progress.checked, progress.total) .. "\n" or ""
 		return {navigationTitle = "", items = {}, searching = true, message = t("Finding similar shots"),
 			description = counter .. t("Comparing shots taken within 15 seconds on your iPhone. Nothing is downloaded from iCloud.")}
 	end
-	-- Shots were picked in the comparison.
-	if self.changes ~= review.changes then self:show() end
+	self:catchUp()
 	if #self.groups == 0 then
 		local skipped = review.skipped
 		return {navigationTitle = "", items = {},
@@ -77,11 +90,14 @@ function Similar:data()
 			description = skipped == 0 and t("Comparing photos taken within 15 seconds. Videos and screenshots are skipped.")
 				or t("Photos skipped — %1$@. Originals are not downloaded from iCloud.", skipped)}
 	end
-	local first = #self.selected > 0 and {id = "clear", label = t("Deselect All")}
-		or {id = "search", label = t("Check Again"), icon = "arrow.clockwise"}
-	return {navigationTitle = t("Similar Shots"), similar = true, note = self:note(),
-		items = {first, {space = true}, #self.selected > 0 and self:removeItem()
-			or {id = "extras", bottom = true, label = t("Keep One of Each")}, {space = true}},
+	local picking = #self.selected > 0
+	local items = {{space = true}, picking and self:removeItem()
+		or {id = "extras", bottom = true, label = t("Keep One of Each")}, {space = true}}
+	if picking then table.insert(items, 1, {id = "clear", label = t("Deselect All")})
+	elseif not progress then table.insert(items, 1, {id = "search", label = t("Check Again"), icon = "arrow.clockwise"}) end
+	local comparing = progress and progress.total > 0
+		and t("Finding similar shots") .. " · " .. t("%1$@ of %2$@", progress.checked, progress.total) or nil
+	return {navigationTitle = t("Similar Shots"), similar = true, note = self:note() or comparing, items = items,
 		gridTitle = {grid = "grid", text = t("Similar Shots"), start = 28, distance = 22}}
 end
 
@@ -112,36 +128,34 @@ function Similar:settled()
 end
 
 function Similar:search()
-	self:remember()
-	self.progress = {checked = 0, total = 0}
-	self.groups, self.picked = {}, {}
-	self:changed()
+	self.session.review:start()
+	self.progress, self.removed = {checked = 0, total = 0}, nil
+	self:show()
 	self:ask()
 end
 
 function Similar:ask()
-	local session, library, ids, found = self.session, self.session.library, {}, {}
-	for _, m in ipairs(library:group("similar")) do table.insert(ids, m.id) end
+	local session, review, ids = self.session, self.session.review, {}
+	for _, m in ipairs(session.library:group("similar")) do
+		if m.date < review.before then ids[#ids + 1] = m.id end
+	end
 	self.cancel = self.app.compareShots(ids, function(event)
 		if self.closed then return end
-		if not event.groups then
-			self.progress = event
-			return self.app.refresh()
-		end
+		local found, library = {}, session.library
 		for _, group in ipairs(event.groups) do
 			local matches = {}
 			for _, id in ipairs(group) do
-				local original = library:get(id)
-				local item = original and session.library:similarShot(original)
-				if item then table.insert(matches, item) end
+				local original = not session.gone[id] and library:get(id)
+				matches[#matches + 1] = original and library:similarShot(original) or nil
 			end
-			if #matches >= 2 then table.insert(found, matches) end
+			if #matches >= 2 then found[#found + 1] = matches end
 		end
-		-- Start with the series that take up the most space.
-		session.review:replace(SimilarReview.largestFirst(found), event.skipped)
-		self.progress, self.examined = nil, event.checked > 0 and event.checked or nil
-		self.library, self.revision = session.library, session.revision
-		self:show()
+		self.progress = not event.done and event or nil
+		self.examined = event.checked > 0 and event.checked or nil
+		if event.done or event.before then
+			review:found(found, event.skipped, not event.done and event.before or nil)
+		end
+		if event.done then session:reviewed() end
 		self.app.refresh()
 	end)
 end

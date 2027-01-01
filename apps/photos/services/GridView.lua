@@ -23,6 +23,9 @@ function GridView:reload(grid, groups, anchor)
 	self.ns.reloadGrid(grid, counts(groups))
 end
 
+-- New groups after the ones shown, which stay as they are.
+function GridView:append(grid, groups) self.ns.appendGridSections(grid, counts(groups)) end
+
 -- Take files out of the visible grid. The remaining groups keep their order,
 -- so each old group either matches the next new one or, when `dropsEmpty`, is gone.
 function GridView:remove(grid, previous, groups, dropsEmpty)

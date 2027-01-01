@@ -6,7 +6,7 @@ local GridText = require("apps.photos.helpers.GridText")
 -- pages/Similar.lua extend it). `groups` is what the grid shows: a snapshot,
 -- because a scan must not move files under the person's finger.
 --   picked      ids chosen, as a set; `selected` the files among `groups`
---   change      what the next draw tells the grid: {anchor} or {previous}
+--   change      what the next draw tells the grid: {anchor}, {previous} or {append}
 --   removing    a removal is being animated
 --   deleting    iOS is asking; its files are already fixed
 local Grid = {view = "pages/Grid", toolbar = "layouts/Toolbar", content = {cell = true, header = true}}
@@ -63,6 +63,8 @@ function Grid:rendered(refs)
 	elseif change and change.previous then
 		self.removing = true
 		view:remove(grid, change.previous, self.groups, self.similar)
+	elseif change and change.append then
+		view:append(grid, self.groups)
 	elseif change then
 		view:reload(grid, self.groups, change.anchor)
 	end

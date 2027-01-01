@@ -182,14 +182,12 @@ public final class PhotosCore: NSObject {
                 let asset = assets.object(at: index)
                 if !asset.isHidden { items.append(Media(asset)) }
             }
-            let result = await FrameSearch.run(items) { checked, total in
-                if !Task.isCancelled { callback(["checked": checked, "total": total]) }
-            }
-            guard !Task.isCancelled else { return }
-            await MainActor.run {
+            await FrameSearch.run(items) { progress in
                 guard !Task.isCancelled else { return }
-                callback(["checked": result.examined, "total": result.examined,
-                          "groups": result.groups.map { $0.map(\.id) }, "skipped": result.skipped, "done": true])
+                var event: [String: Any] = ["checked": progress.checked, "total": progress.total, "done": progress.done,
+                                            "groups": progress.groups.map { $0.map(\.id) }, "skipped": progress.skipped]
+                event["before"] = progress.before?.timeIntervalSince1970
+                callback(event)
             }
         }
         return { task.cancel() }

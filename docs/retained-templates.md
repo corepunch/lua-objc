@@ -11,7 +11,7 @@ view's own business:
 | The welcome tour slides its pages | `ns._pushTransition(view, edge)` in `src/shared/view_tree.m`: Core Animation's own `CATransition`, played by the system |
 | Scrolling to an item | native: `NSAnimationContext` on macOS, `setContentOffset:animated:` on iOS |
 | Table rows, navigation pushes, sheets | the platform's own animated APIs |
-| Items leaving a `SectionedGrid` | `ns.removeGridItems(grid, counts, removed)`: `UICollectionView` batch updates; `onSettled` reports the end |
+| Items leaving a `SectionedGrid` | `ns.removeGridItems(grid, counts, removed)`: `UICollectionView` batch updates; `onSettled` reports the end. `ns.appendGridSections(grid, counts)` adds sections at the end without motion |
 
 Everything else applies at once. A feature that would add motion beyond this
 needs an "are you sure?" first (see AGENTS.md).

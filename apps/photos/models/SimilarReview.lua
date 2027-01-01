@@ -7,23 +7,26 @@ function Review.new(store)
 	self.store = store
 	-- Counts the edits of groups and picks: a page shows the ones it has seen.
 	self.changes = 0
+	-- Counts the series added by `found`, which change nothing above them.
+	self.batches = 0
 	return setmetatable(self, Review)
 end
 
-function Review.largestFirst(groups)
-	local ranked = {}
-	for i, group in ipairs(groups) do ranked[i] = {group, Library.summary(group).bytes, i} end
-	table.sort(ranked, function(a, b)
-		if a[2] ~= b[2] then return a[2] > b[2] end
-		return a[3] < b[3]
-	end)
-	for i, entry in ipairs(ranked) do ranked[i] = entry[1] end
-	return ranked
+-- Compares everything again. `before` is set until all shots are compared:
+-- those taken earlier are still to do, newest first.
+function Review:start()
+	self.groups, self.skipped, self.picked, self.anchor = {}, 0, {}, nil
+	self.before = math.huge
+	self.changes = self.changes + 1
+	self.store:save(self)
 end
 
-function Review:replace(groups, skipped)
-	self.groups, self.skipped, self.picked, self.anchor = groups, skipped, {}, nil
-	self.changes = self.changes + 1
+-- Adds series after the ones already there. Picks and order stay.
+function Review:found(groups, skipped, before)
+	local all = table.move(self.groups, 1, #self.groups, 1, {})
+	self.groups = table.move(groups, 1, #groups, #all + 1, all)
+	self.skipped, self.before = self.skipped + skipped, before
+	if #groups > 0 then self.batches = self.batches + 1 end
 	self.store:save(self)
 end
 

@@ -9,42 +9,49 @@ enum FrameSearch {
         let colors: [UInt8]
     }
 
-    struct Result {
+    /// What was found since the last report. Every photo from `before` on is done.
+    struct Progress {
         var groups = [[Media]]()
         var skipped = 0
-        var examined = 0
+        var checked = 0
+        let total: Int
+        var before: Date?
+        var done = false
     }
 
-    static func run(_ items: [Media], progress: @escaping @MainActor (Int, Int) -> Void) async -> Result {
+    /// Newest photos first. Groups are reported as they are found, so the
+    /// person can go through them while the rest is compared.
+    static func run(_ items: [Media], report: @escaping @MainActor (Progress) -> Void) async {
         let windows = FrameSeries.candidates(items)
-        let total = windows.reduce(0) { $0 + $1.count }
         let options = PHImageRequestOptions()
         options.isSynchronous = true
         options.deliveryMode = .highQualityFormat
         options.resizeMode = .fast
         options.isNetworkAccessAllowed = false
-        var result = Result()
-        var processed = 0
-        var lastUpdate = ContinuousClock.now
-        await progress(0, total)
-        for window in windows {
+        var progress = Progress(total: windows.reduce(0) { $0 + $1.count })
+        var lastReport = ContinuousClock.now
+        await report(progress)
+        for window in windows.reversed() {
             var frames = [(Media, Appearance)]()
             for item in window {
-                guard !Task.isCancelled else { return Result() }
+                guard !Task.isCancelled else { return }
                 let observation = autoreleasepool { feature(for: item, options: options) }
                 if let observation { frames.append((item, observation)) }
-                else { result.skipped += 1 }
-                processed += 1
-                result.examined = processed
-                if ContinuousClock.now - lastUpdate > .milliseconds(300) {
-                    await progress(processed, total)
-                    lastUpdate = .now
-                }
+                else { progress.skipped += 1 }
+                progress.checked += 1
             }
-            result.groups.append(contentsOf: FrameSeries.groups(frames, match: similar))
+            progress.groups.append(contentsOf: FrameSeries.groups(frames, match: similar).reversed())
+            progress.before = window.first?.date
+            if ContinuousClock.now - lastReport > .milliseconds(500) {
+                await report(progress)
+                progress.groups.removeAll()
+                progress.skipped = 0
+                lastReport = .now
+            }
         }
-        result.groups.reverse()
-        return result
+        guard !Task.isCancelled else { return }
+        progress.done = true
+        await report(progress)
     }
 
     // Runs off the main actor. Decode only a local preview and retain no pixels between calls.
