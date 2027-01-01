@@ -5,7 +5,7 @@ local Model = require("data.model")
 local YouTube = require("apps.youtube.services.YouTube")
 local ChannelUploads = require("apps.youtube.services.ChannelUploads")
 local VideoFormat = require("apps.youtube.helpers.VideoFormat")
-local WatchDetails = require("apps.youtube.controllers.WatchDetails")
+local WatchDetails = require("apps.youtube.controllers.watch.WatchDetails")
 local LocalLibrary = require("apps.youtube.flows.LocalLibrary")
 local Marks = require("apps.youtube.models.VideoMarks")
 local Channels = require("apps.youtube.models.Subscriptions")
@@ -45,7 +45,7 @@ function Player.new(tab)
 end
 
 local function shelfTemplate(host, resources)
-	return Template.new(host, VIEWS .. "sections/WatchShelf.etlua", ns, resources)
+	return Template.new(host, VIEWS .. "pages/watch/WatchShelf.etlua", ns, resources)
 end
 
 -- The watch page's own layout: a regular video, a Short, or a Short between
@@ -61,14 +61,14 @@ function Player:mount(video, pager, actions)
 	local tab = self.origin
 	local resources = function() return self.root.resources end
 	ns.Scope.withScope(self.scope, function()
-		self.content = Template.new(tab.watchHost, VIEWS .. "pages/Watch.etlua", ns, resources)
+		self.content = Template.new(tab.watchHost, VIEWS .. "pages/watch/Watch.etlua", ns, resources)
 		self:arrange(video, pager, actions)
 		local refs = self.refs
-		self.bar = Template.new(refs.watchBar, VIEWS .. "sections/WatchBar.etlua", ns, resources)
-		self.footer = Template.new(refs.footer, VIEWS .. "pages/PlayerFooter.etlua", ns, resources)
+		self.bar = Template.new(refs.watchBar, VIEWS .. "pages/watch/WatchBar.etlua", ns, resources)
+		self.footer = Template.new(refs.footer, VIEWS .. "pages/watch/PlayerFooter.etlua", ns, resources)
 		self.suggestions = shelfTemplate(refs.suggestions, resources)
 		self.channelShelf = shelfTemplate(refs.moreFromChannel, resources)
-		local details = Template.new(refs.watchDetails, VIEWS .. "pages/WatchDetails.etlua", ns, resources)
+		local details = Template.new(refs.watchDetails, VIEWS .. "pages/watch/WatchDetails.etlua", ns, resources)
 		self.details = WatchDetails.new(self.root.api, details, self.scope, ns.Scope.withScope, function(id, title)
 			tab:show("channel", {channel = id, title = title})
 		end)

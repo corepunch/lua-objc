@@ -1,0 +1,2 @@
+<ToolbarSpacer />
+<ToolbarItem id="discoveryPreferences" label="Discovery Preferences…" icon="slider.horizontal.3" action="openPreferences" />

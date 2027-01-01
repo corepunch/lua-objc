@@ -1,0 +1,2 @@
+<ToolbarSpacer />
+<ToolbarItem id="createLibraryItem" label="New Group…" icon="plus" action="newGroup" validate="canEditLibrary" />

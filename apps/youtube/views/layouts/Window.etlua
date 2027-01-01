@@ -5,13 +5,8 @@
 	<Toolbar>
 		<ToolbarItem id="toggleSidebar" />
 		<%- partial("../components/ToolbarNavigation.etlua", {toolbar = toolbar}) %>
-		<% if toolbar.search then %>
-		<ToolbarItem id="youtubeSearch" placement="principal" label="Search YouTube">
-			<SearchField id="query" placeholder="Search YouTube" accessibilityLabel="Search YouTube"
-				width="@searchWidth" onCommand="search" />
-		</ToolbarItem>
-		<% else %>
-		<%- partial("../components/PageToolbar.etlua", {toolbar = toolbar}) %>
+		<% if toolbar.view then %>
+		<%- partial("../" .. toolbar.view .. ".etlua", toolbar) %>
 		<% end %>
 	</Toolbar>
 	<TabView id="pages" style="notabs" maxWidth="infinity" maxHeight="infinity" ignoresSafeArea="top">

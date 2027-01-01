@@ -13,7 +13,7 @@
 					<% end %>
 					<Label text="<%= email %>" alignment="center" color="secondaryLabel" lines="0" maxWidth="infinity" />
 					<% elseif review then %>
-					<%- partial("../components/AccountPrivacyNotice.etlua", {}) %>
+					<%- partial("../../components/AccountPrivacyNotice.etlua", {}) %>
 					<Toggle id="accountAgreement" label="I agree to the Terms and Privacy Notice" value="<%= accepted %>"
 						onChange="acceptAgreement" disabled="<%= busy %>" />
 					<% elseif creating and not canRegister then %>
@@ -50,7 +50,7 @@
 					<% else %>
 					<Button id="submitAccount" title="Sign In" action="submit" style="borderedProminent" disabled="<%= busy %>" />
 					<Button id="openRegistration" title="Create Account…" style="plain" foregroundStyle="accent" action="createAccount" disabled="<%= busy %>" />
-					<%- partial("../components/AccountPrivacyNotice.etlua", {}) %>
+					<%- partial("../../components/AccountPrivacyNotice.etlua", {}) %>
 					<% end %>
 					<% if not signedIn and not creating then %>
 					<Button id="retryAccount" title="Start Guest Session" action="retry" disabled="<%= busy %>" />

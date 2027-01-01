@@ -10,7 +10,7 @@ local Accounts = require("data.account")
 --   /account                              sign in, or the signed-in profile
 --   /account?mode=register                the sign-up form
 --   /account?mode=register&step=review    the agreement
-local Base = Accounts.route({view = "pages/Account"})
+local Base = Accounts.route({view = "pages/account/Account"})
 
 local Account = Routes.extend(Base, {
 	queries = {setEmail = true, setPassword = true, setName = true, reviewPolicy = true, openSettings = true},

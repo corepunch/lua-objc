@@ -149,8 +149,8 @@ native._invokeAction(item("homeShortcut"))
 t.assertEqual(tab.destination, "home", "Home shortcut opens its page")
 native._invokeAction(item("searchShortcut"))
 t.assertEqual(tab.destination, "search", "Search shortcut opens the search page")
-t.expect(tab.searchField ~= nil and not item("searchShortcut"), "the search field replaces the search shortcut")
-local searchField = tab.searchField
+t.expect(item("youtubeSearch") ~= nil and not item("searchShortcut"), "the search field replaces the search shortcut")
+local searchField = tab.toolbarRefs.query
 window:toggleSidebar()
 native._appkitLayout(window)
 t.assertEqual(item("youtubeSearch").searchField, searchField, "reopening the sidebar keeps the search field")

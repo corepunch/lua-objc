@@ -1,0 +1,3 @@
+<ToolbarSpacer />
+<ToolbarItem id="editLibraryItem" label="Edit Group…" icon="pencil" action="editGroup" validate="canEditLibrary" />
+<ToolbarItem id="deleteLibraryItem" label="Delete Group…" icon="trash" action="deleteGroup" validate="canEditLibrary" />

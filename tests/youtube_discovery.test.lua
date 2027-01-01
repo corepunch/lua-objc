@@ -79,8 +79,8 @@ t.expect(tab.page.refs.shelf1 and tab.page.refs.shelf2 and tab.page.refs.shelf3 
 	"the topic feeds render as native video shelves")
 t.assertEqual(data.rows[1].title, "A recent video")
 t.expect(tab.page.actions["play-M7lc1UVf-VE"] ~= nil, "feed videos have the normal playback action")
-native._textFieldTestInput(tab.searchField, "hello")
-t.expect(native._textFieldTestCommand(tab.searchField, "submit"), "the search field submits on Return")
+native._textFieldTestInput(tab.toolbarRefs.query, "hello")
+t.expect(native._textFieldTestCommand(tab.toolbarRefs.query, "submit"), "the search field submits on Return")
 t.expect(tab.page.refs.videos ~= nil and tab.page.request:data({}).rows[1].title == "Search result",
 	"submitting replaces the suggestions with search results")
 app:closeTab(tab)

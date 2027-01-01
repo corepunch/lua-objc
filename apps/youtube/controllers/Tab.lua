@@ -5,7 +5,7 @@ local Routes = require("data.routes")
 local Location = require("data.location")
 local PageController = require("data.pagecontroller")
 local Navigation = require("apps.youtube.controllers.Navigation")
-local Player = require("apps.youtube.controllers.Player")
+local Player = require("apps.youtube.controllers.watch.Player")
 local Sheets = require("apps.youtube.controllers.Sheets")
 local VideoFormat = require("apps.youtube.helpers.VideoFormat")
 
@@ -76,11 +76,6 @@ function Tab.new(root)
 		canGoForward = function() return self.position < #self.history end,
 		browse = function() self:show(root.manifest.startup) end,
 		searchPage = function() self:searchPage() end,
-		search = function(command, field)
-			if command ~= "submit" then return false end
-			self:show("search", {query = field.stringValue:match("^%s*(.-)%s*$")})
-			return true
-		end,
 	}, {__index = function(_, name)
 		if root.manifest.pages[name] then return function() self:show(name) end end
 		return self.page and self.page.actions[name]
@@ -94,7 +89,7 @@ function Tab:configuration()
 	local config, refs = xml.renderFile(LAYOUT, {resources = root.resources, actions = self.actions, toolbar = {}}, ns)
 	self.pages, self.host, self.watchHost = refs.pages, refs.results, refs.watch
 	self.navigation = Navigation.new(root.manifest, root.resources, function(id)
-		if id == "search" then self:searchPage(true) else self:show(id) end
+		if id == "search" then self:searchPage() else self:show(id) end
 	end, self.actions.account)
 	config.sidebar = self.navigation.view
 	self.sheets = Sheets.new(function() return self.window end, root.resources, root.store)
@@ -208,52 +203,43 @@ function Tab:presented(entry, data)
 	window:validateToolbar()
 end
 
--- `data.toolbar` names what the page offers beside Back: `search`,
--- `clearHistory`, `channel`, `create`, `edit`, `discovery`. The search
--- field holds what a person typed, so its items are made once and kept;
--- the others are described again when the description changes.
+-- `data.toolbar` is the page's own toolbar beside Back: `view`, its template,
+-- and what that template reads. `replaces` names the collapsed sidebar's
+-- shortcut it stands in for. It is made again only when it changes, so a
+-- field keeps what a person is typing; `data.fields` is the text of its
+-- fields by id, set when the page's text changes.
 function Tab:updateToolbar(data)
-	local root, toolbar = self.root, data.toolbar or {}
+	local toolbar, fields = data.toolbar or {}, data.fields or {}
 	local key = describe(toolbar)
-	if toolbar.search then
-		if not self.searchItems then
-			local items, refs = ns.Scope.withScope(self.scope, xml.toolbarFile, LAYOUT,
-				{resources = root.resources, actions = self.actions, toolbar = toolbar}, ns)
-			self.searchItems, self.searchField = items, refs.query
-		end
-		if key ~= self.toolbarKey then
-			if self.toolbarScope then self.toolbarScope:dispose() end
-			self.toolbarScope = nil
-			self.window:updateToolbar(self.searchItems)
-		end
-		if self.searchQuery ~= data.query then self.searchField.stringValue = data.query end
-		self.toolbarKey, self.searchQuery = key, data.query
-		return
+	if key ~= self.toolbarKey then
+		self.toolbarKey, self.toolbarFields = key, {}
+		if self.toolbarScope then self.toolbarScope:dispose() end
+		self.toolbarScope = ns.Scope.new()
+		ns.Scope.withScope(self.toolbarScope, function()
+			local items, refs = xml.toolbarFile(LAYOUT,
+				{resources = self.root.resources, actions = self.actions, toolbar = toolbar}, ns)
+			self.toolbarRefs = refs
+			self.window:updateToolbar(items)
+		end)
 	end
-	self.searchQuery = nil
-	if key == self.toolbarKey then return end
-	self.toolbarKey = key
-	if self.toolbarScope then self.toolbarScope:dispose() end
-	self.toolbarScope = ns.Scope.new()
-	ns.Scope.withScope(self.toolbarScope, function()
-		self.window:updateToolbar(xml.toolbarFile(LAYOUT,
-			{resources = root.resources, actions = self.actions, toolbar = toolbar}, ns))
-	end)
+	for id, text in pairs(fields) do
+		if self.toolbarFields[id] ~= text then
+			self.toolbarRefs[id].stringValue = text
+			self.toolbarFields[id] = text
+		end
+	end
 end
 
--- Search focuses the field on the search page or the current video.
-function Tab:searchPage(openPage)
-	if self.watching and not openPage then
-		self.window:focus(self.searchField)
-		return
-	end
+-- Opens the search page, leaving a playing video, and focuses its field. A
+-- search already open under the video keeps its results.
+function Tab:searchPage()
 	if self.destination ~= "search" then
 		self:show("search", {query = ""})
 	elseif self.watching then
 		self:hideVideo()
 		self:refresh()
 	end
-	self.window:focus(self.searchField)
+	self.window:focus(self.toolbarRefs.query)
 end
 
 -- Plays `video`, opened from the list `queue` (the rows of the page being
@@ -277,7 +263,8 @@ function Tab:watch(id, restoring)
 	self.watching = true
 	-- Keep the document title for native tabs and the Window menu.
 	self.window.title = played.video.title
-	if arriving then self:updateToolbar({toolbar = {search = true}, query = self.searchQuery or ""}) end
+	-- The page underneath keeps its toolbar to itself.
+	if arriving then self:updateToolbar({}) end
 	self.player:display(played.video, played.queue, restoring)
 	if arriving then
 		self.pages:selectTab(1)

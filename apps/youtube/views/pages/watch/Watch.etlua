@@ -11,7 +11,7 @@
 				<% elseif short then %>maxWidth="@shortPlayerWidth"
 				<% else %>maxWidth="infinity" aspectRatio="<%= playerRatio or resources.videoRatio %>"<% end %>>
 				<% if pager then %>
-				<%- partial("../components/ShortNeighbor.etlua", {side = "previous", video = pager.previous}) %>
+				<%- partial("../../components/ShortNeighbor.etlua", {side = "previous", video = pager.previous}) %>
 				<% end %>
 				<ZStack key="player" maxWidth="infinity" maxHeight="infinity" flexGrow="1" flexBasis="0">
 					<VStack id="playerViewport" spacing="0" background="black" clipsToBounds="true"
@@ -23,7 +23,7 @@
 					</VStack>
 				</ZStack>
 				<% if pager then %>
-				<%- partial("../components/ShortNeighbor.etlua", {side = "next", video = pager.next}) %>
+				<%- partial("../../components/ShortNeighbor.etlua", {side = "next", video = pager.next}) %>
 				<% end %>
 			</HStack>
 		</VStack>
@@ -34,6 +34,6 @@
 			<VStack id="moreFromChannel" hidden="true" maxWidth="infinity" />
 			<VStack id="watchDetails" maxWidth="infinity" />
 		</VStack>
-		<%- partial("../components/SourceFooter.etlua", {}) %>
+		<%- partial("../../components/SourceFooter.etlua", {}) %>
 	</VStack>
 </ScrollView>

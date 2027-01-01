@@ -22,6 +22,19 @@ function Route:library()
 	return nil, account.error and "error" or "loading", account.error
 end
 
+-- The key of a page that waits for the account's rows: nil and the state to
+-- show until they are in.
+function Route:libraryKey(rest)
+	local generation, state, message = self:library()
+	if not generation then return nil, state, message end
+	return generation .. ":" .. rest
+end
+
+-- A row's "More" menu with one item, which runs the page's action `name`.
+function Route:menu(title, name)
+	return function() return {{title = title, action = function() self.app.perform(name) end}} end
+end
+
 function Route:canEditLibrary()
 	return self.app.account().ready
 end

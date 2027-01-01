@@ -17,7 +17,7 @@ local VideoFormat = require("apps.youtube.helpers.VideoFormat")
 --                        for rows worth showing before the rest
 --   title()              the window's title, when it is not the page's own
 --   regular = true       leaves Shorts out of the rows
-local Videos = Routes.extend(Route, {view = "pages/Videos", queries = {canEditLibrary = true}})
+local Videos = Routes.extend(Route, {view = "pages/shared/Videos", queries = {canEditLibrary = true}})
 
 function Videos:init()
 	self.rows, self.state, self.args, self.answers = {}, "loading", {}, {}

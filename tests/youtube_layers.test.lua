@@ -96,6 +96,28 @@ for path in io.popen("find " .. ROOT .. "views -maxdepth 1 -type f"):lines() do
 	t.expect(false, path .. " is a loose file in views/")
 end
 
+-- Pages are independent: each has a folder in pages/ and views/pages/, and
+-- takes nothing from another page's. What several share is a base route
+-- (pages/*.lua), views/pages/shared/ or views/components/.
+for _, path in ipairs(files("pages")) do
+	local folder = path:match("/pages/([^/]+)/[^/]+$")
+	for other in code(path):gmatch('"apps%.youtube%.pages%.([%w_]+)%.') do
+		t.expect(folder == other, path .. " does not require the page " .. other)
+	end
+	for other in code(path):gmatch('"pages/([%w_]+)/') do
+		t.expect(other == folder or other == "shared", path .. " does not draw a view of the page " .. other)
+	end
+end
+for path in io.popen("find " .. ROOT .. "views -name '*.etlua'"):lines() do
+	local file = assert(io.open(path)); local text = file:read("*a"); file:close()
+	local folder = path:match("/views/pages/([^/]+)/")
+	t.expect(not path:match("/views/pages/[^/]+$"), path .. " is in its page's folder")
+	for other in text:gmatch('partial%("%.%./([%w_]+)/') do
+		t.expect(not folder or other == "shared", path .. " does not include the page " .. other)
+	end
+	t.expect(folder == "search" or not text:find("<SearchField"), path .. " leaves the search field to the Search page")
+end
+
 -- An interest is saved by the name the catalog files a video under: the
 -- server's categories (backend/categories.json) and the app's interests
 -- (resources.xml) are the same words.

@@ -4,10 +4,10 @@
 		itemAspectRatio="@shortRatio" itemFooterHeight="0" spacing="@shortsGridSpacing"
 		drawsBackground="false" scrollDisabled="true" maxWidth="infinity">
 		<% for _, video in ipairs(rows) do -%>
-		<%- partial("../components/ShortCard.etlua", {video = video}) %>
+		<%- partial("../../components/ShortCard.etlua", {video = video}) %>
 		<% end -%>
 	</LazyVGrid>
 </ContentPage>
 <% else %>
-<%- partial("../components/PageState.etlua", {state = state, page = page, title = title, message = message}) %>
+<%- partial("../../components/PageState.etlua", {state = state, page = page, title = title, message = message}) %>
 <% end %>

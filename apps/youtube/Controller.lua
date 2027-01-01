@@ -287,7 +287,7 @@ function Controller:openSettings()
 		local config, refs = xml.renderFile(VIEWS .. "layouts/SettingsWindow.etlua",
 			{resources = self.resources, actions = settings.actions}, ns)
 		settings.window = ns.Window(config)
-		settings.template = Template.new(refs.settingsBody, VIEWS .. "pages/Settings.etlua", ns, function() return self.resources end)
+		settings.template = Template.new(refs.settingsBody, VIEWS .. "pages/settings/Settings.etlua", ns, function() return self.resources end)
 	end)
 	self:renderSettings(true)
 	if not _G.__headless then settings.window:show() end

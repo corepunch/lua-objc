@@ -1,0 +1,2 @@
+<ToolbarSpacer />
+<ToolbarItem id="createLibraryItem" label="New Playlist…" icon="plus" action="newPlaylist" validate="canEditLibrary" />

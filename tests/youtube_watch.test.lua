@@ -1,7 +1,7 @@
 local t = require("TestKit")
 local ns = require("AppKit")
 local YouTube = require("apps.youtube.services.YouTube")
-local WatchDetails = require("apps.youtube.controllers.WatchDetails")
+local WatchDetails = require("apps.youtube.controllers.watch.WatchDetails")
 
 local requests = {}
 local api = YouTube.new(function(request, done)

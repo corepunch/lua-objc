@@ -55,18 +55,26 @@ Video Browser is a manifest app with a root controller
 ```text
 apps/youtube/
   app.xml        the pages, the sidebar's order and the Appwrite project
-  routes.lua     pages/Browse, pages/Library, pages/Collections, pages/Account
+  routes.lua     gathers the route file of every page
   Controller.lua the app: services, account, menu bar, Settings, the windows
-  controllers/   Tab (one window: page host, history, toolbar), Player
-                 (the watch page), Navigation (sidebar), Sheets, WatchDetails
-  pages/         routes: what a page asks for, its data and its actions
+  controllers/   Tab (one window: page host, history, toolbar),
+                 Navigation (sidebar), Sheets, watch/ (Player, WatchDetails)
+  pages/         a folder per page (home/ search/ channels/ …): its route, with
+                 its data and actions; loose files are the bases they share
   flows/         Groups (editing a group), LocalLibrary (history, bookmarks)
   models/        what an account keeps online, and what stays on this Mac
   helpers/       Categories, Shelves, VideoFormat, CommentAge
   services/      YouTube, the Subscriptions feed, Shorts, ChannelUploads,
                  AccountRows, Recommendations, Library (local documents)
-  views/         layouts/ pages/ sections/ sheets/ components/
+  views/         layouts/ sections/ sheets/ components/, and pages/ with the
+                 same folder per page: its view and its toolbar; pages/shared/
+                 holds the views several pages draw
 ```
+
+Pages are independent: none requires another's files, which
+`tests/youtube_layers.test.lua` checks. A page names its toolbar in its data
+(`toolbar = {view = "pages/search/Toolbar"}`) and the window shows it only
+while that page is on screen, so the search field exists on Search alone.
 
 Every page is a route: the window asks it for `data(state)` and draws its
 view; an action is a method of the route, followed by the same request. A

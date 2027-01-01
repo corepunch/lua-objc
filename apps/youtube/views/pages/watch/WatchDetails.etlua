@@ -35,7 +35,7 @@
 		</HStack>
 		<% for _, row in ipairs(comments.rows) do %>
 		<VStack id="comment-<%= row.id %>" alignment="leading" spacing="@cardSpacing" maxWidth="infinity">
-			<%- partial("../components/Comment.etlua", {row = row}) %>
+			<%- partial("../../components/Comment.etlua", {row = row}) %>
 			<% local replies = comments.replies[row.id]
 			local expanded = replies and replies.expanded
 			local replyLabel = row.replyCount == 1 and '1 reply' or (row.replyCount .. ' replies') %>
@@ -55,7 +55,7 @@
 				<Divider id="replyLine-<%= row.id %>" orientation="vertical" />
 				<VStack alignment="leading" spacing="@headingPadding" maxWidth="infinity">
 					<% for _, reply in ipairs(replies.rows) do %>
-					<%- partial("../components/Comment.etlua", {row = reply}) %>
+					<%- partial("../../components/Comment.etlua", {row = reply}) %>
 					<% end %>
 					<% if replies.request then %>
 					<Label text="Loading replies…" color="secondary" />

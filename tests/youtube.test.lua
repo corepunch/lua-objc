@@ -193,7 +193,7 @@ t.expect(not first.window.tabGroup.tabBarVisible, "the native tab bar is hidden 
 selectSidebar(first, "search")
 t.assertEqual(shown(first).state, "empty", "Search shows its discovery state before a query")
 t.assertEqual(#queued, 0, "opening Search alone does not spend quota")
-local queryField = first.searchField
+local queryField = first.toolbarRefs.query
 t.expect(first.window:workspaceState().hasSidebarToggle, "the native sidebar toggle survives Search toolbar changes")
 t.assertEqual(toolbarItem(first, "youtubeSearch").searchField, queryField, "Search is hosted in a native search toolbar item")
 t.expect(not native._textFieldTestCommand(queryField, "moveDown"), "native search keeps other key commands")
@@ -296,7 +296,7 @@ navigations = {}
 first.page.actions["play-M7lc1UVf-VE"]()
 local player = assert(first.player)
 t.assertEqual(player.window, first.window, "clicking a result plays it in the current window")
-t.assertEqual(toolbarItem(first, "youtubeSearch").searchField, queryField, "playback keeps the expanded search field")
+t.expect(not toolbarItem(first, "youtubeSearch", true), "the search field stays on the Search page, not on the video")
 t.assertEqual(#app.tabs, 1, "watching keeps one document open")
 t.expect(not first.window.tabGroup.tabBarVisible, "watching keeps the single document tab bar hidden")
 t.expect(isInside(player.refs.sourceFooter, player.refs.watchScroll.documentView), "the watch footer scrolls with the video page")
@@ -330,11 +330,10 @@ t.assertEqual(controls.watchChannel.accessibilityLabel, "Open Channel")
 t.assertEqual(controls.watchSubscribe.accessibilityLabel, "Subscribe")
 t.expect(player.footer.refs.watchLink == nil, "the embedded player provides its own YouTube link")
 t.assertEqual(accountButton(first).accessibilityLabel, "Account")
-local previousSearchText = first.searchField.stringValue
 native._invokeAction(accountButton(first))
 t.expect(first.destination == "account" and first.page.refs.accountPage and not app.settings,
 	"the sidebar opens the dedicated account page")
-t.assertEqual(first.searchField.stringValue, previousSearchText, "account keeps the existing search field")
+t.expect(not toolbarItem(first, "youtubeSearch", true), "Account has no search field")
 first.actions.back()
 local function checkPlayerFit(refs, ratio)
 	local scroll, video = refs.watchScroll, refs.web.frameInWindow
@@ -390,7 +389,7 @@ t.expect(web.mediaSuspended, "returning to results suspends the retained player"
 t.assertEqual(first.window.title, "new query")
 t.expect(first.window.titleVisibility == 1 and first.window.titlebarAppearsTransparent,
 	"Back from playback keeps the title bar hidden")
-t.assertEqual(toolbarItem(first, "youtubeSearch").searchField, queryField, "Back restores the search field")
+t.assertEqual(toolbarItem(first, "youtubeSearch").searchField.stringValue, "new query", "Back to Search shows its field and query")
 t.expect(first.page.refs.pageScroll.automaticallyAdjustsContentInsets,
 	"the restored results still clear Search after leaving playback")
 t.expect(toolbarItem(first, "forward").enabled, "Forward enables after going back")
@@ -506,14 +505,13 @@ t.assertEqual(watched[1].id, "fixture0002", "the currently playing video is excl
 app:play(previousVideo, first)
 
 first.actions.searchPage()
-t.expect(first.watching, "focusing Search keeps playback open")
-first:hideVideo()
-first:refresh()
+t.expect(not first.watching and first.destination == "search", "Search leaves the video for the Search page")
+t.assertEqual(toolbarItem(first, "youtubeSearch").searchField, first.toolbarRefs.query, "the Search page brings its field")
 local fromVideo = app:newTab(first, "sound design")
 t.expect(not fromVideo.actions.canGoForward(), "unrelated results do not forward to the video")
 t.assertEqual(#queued, 7, "video search goes straight to the query")
 t.expect(queued[7].request.url:find("q=sound%20design", 1, true) ~= nil)
-t.assertEqual(fromVideo.searchField.stringValue, "sound design", "Search displays the submitted query")
+t.assertEqual(fromVideo.toolbarRefs.query.stringValue, "sound design", "Search displays the submitted query")
 t.assertEqual(#fromVideo.window.tabbedWindows, 2, "the search opens in the same window group")
 queued[7].done({status = 200, body = '{"items":[]}'})
 t.assertEqual(shown(fromVideo).state, "empty")
@@ -816,8 +814,6 @@ do
 	browser.actions.forward()
 	t.expect(not browser.watching and browser.destination == "home", "Forward returns to the newer Home")
 	browser.actions.back()
-	browser.actions.searchPage()
-	t.expect(browser.watching and browser.actions.canGoForward(), "focusing Search leaves playback and its history intact")
 	selectSidebar(browser, "search")
 	t.expect(browser.destination == "search" and not browser.actions.canGoForward(), "new sidebar navigation clears the old forward branch")
 	WebPage.loadURL = loadURL
@@ -1068,19 +1064,20 @@ api.search = function(_, _, done) done({}) end
 WebPage.loadURL = function() end
 local searchFromVideo = app:newTab()
 app:play({id = "M7lc1UVf-VE", title = "Watch while searching"}, searchFromVideo)
-local field = assert(searchFromVideo.searchField)
-t.assertEqual(toolbarItem(searchFromVideo, "youtubeSearch").searchField, field, "a video from Home shows the expanded search")
+t.expect(not toolbarItem(searchFromVideo, "youtubeSearch", true), "a video from Home has no search field")
+searchFromVideo.actions.searchPage()
+t.expect(not searchFromVideo.watching and searchFromVideo.destination == "search", "the Search command opens the Search page")
+local field = toolbarItem(searchFromVideo, "youtubeSearch").searchField
+t.assertEqual(field.stringValue, "", "a new search starts empty")
 native._textFieldTestInput(field, "  music from playback  ")
-t.expect(searchFromVideo.watching, "typing in Search leaves the video visible")
-t.expect(native._textFieldTestCommand(field, "submit"), "Return submits a search from playback")
-t.expect(not searchFromVideo.watching and searchFromVideo.destination == "search", "search results open on the Search page")
+t.expect(native._textFieldTestCommand(field, "submit"), "Return submits the search")
 t.assertEqual(searchFromVideo.page.request.args.query, "music from playback", "the submitted search is trimmed")
 searchFromVideo.actions.back()
+searchFromVideo.actions.back()
 t.expect(searchFromVideo.watching and searchFromVideo.player.video.id == "M7lc1UVf-VE", "Back restores the video")
+t.expect(not toolbarItem(searchFromVideo, "youtubeSearch", true), "Back to the video takes the search field away")
 searchFromVideo.actions.shorts()
-app:play({id = "M7lc1UVf-VE", title = "Video from another page"}, searchFromVideo)
-t.assertEqual(toolbarItem(searchFromVideo, "youtubeSearch").searchField, field, "videos from other pages also show Search")
-t.assertEqual(field.stringValue, "", "a video from another page starts with an empty search")
+t.expect(not toolbarItem(searchFromVideo, "youtubeSearch", true), "Shorts has no search field")
 app:closeTab(searchFromVideo)
 api.search, WebPage.loadURL = savedSearch, savedLoad
 WebPage.loadURL = originalLoad

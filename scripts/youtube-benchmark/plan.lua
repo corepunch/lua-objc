@@ -11,7 +11,7 @@ local queries = {
 
 local function submit(tab, query)
 	tab.actions.searchPage()
-	local field = tab.searchField
+	local field = tab.toolbarRefs.query
 	native._textFieldTestInput(field, query)
 	assert(native._textFieldTestCommand(field, "submit"))
 end
