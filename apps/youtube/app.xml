@@ -1,19 +1,12 @@
 <App name="Video Browser" startup="home" controller="Controller">
 	<Backend provider="appwrite" endpoint="https://fra.cloud.appwrite.io/v1" project="6b1aac3600236f2fda21"
 		database="video-browser" />
-	<Page id="search" arg="query" title="Search" icon="magnifyingglass"
-		emptyTitle="No Videos Found" emptySymbol="magnifyingglass" emptyDescription="Try a different search term."
-		errorTitle="Search Unavailable" loading="Loading videos"
-		discoveryTitle="Browse" discoveryEmptyTitle="No Suggestions" discoveryEmptySymbol="play.rectangle"
-		discoveryEmptyDescription="No recent videos are available right now." discoveryErrorTitle="Suggestions Unavailable"
-		discoveryLoading="Loading suggestions" />
 	<Page id="home" title="Home" icon="house"
-		emptyTitle="No Popular Videos" emptySymbol="film" emptyDescription="YouTube has no videos in these charts right now."
-		errorTitle="YouTube Unavailable" loading="Loading videos" />
+		emptyTitle="No Videos" emptySymbol="play.rectangle" emptyDescription="Search for something to watch, or try again later."
+		errorTitle="Videos Unavailable" loading="Loading videos" />
+	<Page id="categories" title="Categories" icon="square.grid.2x2" />
 	<Page id="shorts" title="Shorts" icon="play.rectangle"
 		emptyTitle="No Shorts Found" emptySymbol="play.rectangle" emptyDescription="Try opening Shorts again later." />
-	<Page id="forYou" title="For You" icon="sparkles"
-		emptyTitle="No Videos" emptySymbol="play.rectangle" emptyDescription="Choose your interests to discover videos." />
 	<Page id="subscriptions" title="Subscriptions" icon="play.rectangle.on.rectangle"
 		emptyTitle="No Subscription Uploads" emptySymbol="play.rectangle.on.rectangle"
 		emptyDescription="New videos from channels you subscribe to will appear here." />
@@ -31,8 +24,11 @@
 		<Page id="bookmarks" route="collection" collection="bookmarks" title="Bookmarks" icon="bookmark"
 			emptyTitle="No Bookmarks" emptySymbol="bookmark" emptyDescription="Choose Bookmark in the Video menu while watching." />
 	</Section>
-	<Page id="category" arg="slug" within="home" title="Chart" listed="false"
-		emptyTitle="No Videos" emptySymbol="film" emptyDescription="YouTube has no videos in this chart right now."
+	<Page id="search" arg="query" title="Search" listed="false"
+		emptyTitle="No Videos Found" emptySymbol="magnifyingglass" emptyDescription="Try a different search term."
+		errorTitle="Search Unavailable" loading="Loading videos" />
+	<Page id="category" arg="slug" within="categories" title="Category" listed="false"
+		emptyTitle="No Videos" emptySymbol="play.rectangle" emptyDescription="There are no recent videos in this category."
 		errorTitle="YouTube Unavailable" loading="Loading videos" />
 	<Page id="shortsShelf" arg="shelf" within="shorts" title="Shorts" listed="false"
 		emptyTitle="No Shorts Found" emptySymbol="play.rectangle" emptyDescription="Try opening Shorts again later." />

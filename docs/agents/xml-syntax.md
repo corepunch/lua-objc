@@ -113,7 +113,7 @@ XML vocabulary. `Window` and `Column` retain their own dimension properties.
 | `LazyVGrid` | Virtualized native grid collection | `columns`, `rowHeight`, `spacing`, `reorderable`, `reorderContainer`, plus layout attributes |
 | `Grid` / `FlowStack` | Eager grid / wrapping layout | `spacing`, `reorderable`, `reorderContainer`, plus layout attributes |
 | `HSplit` | Horizontal split container | Same layout attributes as `VStack`; use `Window sidebar/content` for a window-level sidebar |
-| `ScrollView` | Native scroll container for one content child | `contentWidth`, `contentHeight`, `horizontal`, `vertical`, plus layout attributes |
+| `ScrollView` | Native scroll container for one content child | `contentWidth`, `contentHeight`, `horizontal`, `vertical`, `onReachEnd` (AppKit: less than one viewport is left below; add the next part of a long page), plus layout attributes |
 | `SafeAreaInset` | Pins a child to a safe-area edge (composer, CTA) | `edge` (`bottom`), `minimumBottomInset`, `overlay` (scrolls content beneath the accessory while reserving clearance) |
 | `ZStack` | Layers children in one rectangle | `alignment`, plus layout attributes |
 | `Spacer` | Flexible spacing view | Layout attributes |

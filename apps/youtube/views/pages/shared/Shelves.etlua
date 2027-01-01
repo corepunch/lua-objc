@@ -1,5 +1,5 @@
 <% if state == "results" then %>
-<ContentPage edgeToEdge="true" ignoresTitlebarWithSidebar="true">
+<ContentPage edgeToEdge="true" ignoresTitlebarWithSidebar="<%= not toolbar %>">
 	<% if notice then %>
 	<Label text="<%= notice %>" color="secondaryLabel" lines="0" paddingHorizontal="@pagePadding" maxWidth="infinity" />
 	<% end %>

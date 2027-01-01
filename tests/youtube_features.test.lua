@@ -49,10 +49,8 @@ local app = Controller.new(api, fake.backend, library)
 app:createWindow()
 local tab = app.tabs[1]
 t.expect(app.sync.ready, "the account's rows load with the account")
-t.assertEqual(fake.executions, 0, "launch does not ask the server for recommendations")
-for _, request in ipairs(fake.sent) do t.assertEqual(request.method, "GET", "launch only reads the account's rows") end
-tab.actions.forYou()
-t.assertEqual(fake.executions, 1, "For You is the one request to the app's own function")
+t.assertEqual(tab.destination, "home", "the window starts on Home")
+t.assertEqual(fake.executions, 1, "Home is the one request to the app's own function")
 t.assertEqual(tab.page.request.state, "results")
 t.assertEqual(shown(tab).rows[1].id, sample.id)
 t.expect(tab.page.refs.videos ~= nil, "discovery renders the grid")
@@ -85,7 +83,7 @@ for _, width in ipairs({620, 1000, 1500}) do
 		and buttonFrame.origin.y + buttonFrame.size.height <= imageFrame.origin.y,
 		"More sits in the metadata row, below the thumbnail")
 end
-t.assertEqual(tab.navigation.selected, "forYou")
+t.assertEqual(tab.navigation.selected, "home")
 tab.actions.watchLater()
 t.assertEqual(shown(tab).rows[1].id, sample.id)
 t.assertEqual(videoRequests[1][1], sample.id, "saved IDs are hydrated with current YouTube data")
@@ -162,7 +160,7 @@ for _, width in ipairs({620, 1000, 1500}) do
 	tab.actions.playlists()
 	native._appkitLayout(tab.window)
 	t.expect(tab.page.refs.libraryRows ~= nil and tab.sheets.sheet == nil, "library management stays inline")
-	tab:show("forYou")
+	tab:show("home")
 	tab.page.request.state = "loading"
 	tab:refresh()
 	native._appkitLayout(tab.window)
@@ -208,9 +206,9 @@ tab.sheets.actions["membership-" .. sample.channelId](false)
 tab.sheets.actions.confirm()
 t.assertEqual(#remote["subscription-groups"][1].channelIds, 0, "group toggles update membership")
 
--- For You: a dismissed video leaves at once. A change the server refuses is
+-- Home: a dismissed video leaves at once. A change the server refuses is
 -- undone in the store, and the page says why.
-tab.actions.forYou()
+tab.actions.home()
 local asked = fake.executions
 tab.page.actions["context-" .. sample.id]()[1].action()
 t.expect(#shown(tab).rows == 0 and #Fake.rows(fake, "video-dismissals", {videoId = sample.id}) == 1,
@@ -218,7 +216,7 @@ t.expect(#shown(tab).rows == 0 and #Fake.rows(fake, "video-dismissals", {videoId
 t.assertEqual(fake.executions, asked, "a dismissal does not ask the server to rank again")
 remote["video-dismissals"] = {}
 app:loadAccount()
-tab.actions.forYou()
+tab.actions.home()
 fake.refuse = function(request, path)
 	if request.method ~= "GET" and path:find("/rows", 1, true) then return "The server is unavailable." end
 end
@@ -239,7 +237,7 @@ tab.page.actions.subscribeChannel()
 t.expect(#remote.subscriptions == 0 and #remote["subscription-groups"][1].channelIds == 0,
 	"a group lists subscribed channels only")
 tab.actions.searchPage()
-t.assertEqual(tab.destination, "search", "ordinary Search replaces library pages")
+t.assertEqual(tab.destination, "home", "Search opens Home's field from a library page")
 app:closeTab(tab)
 WebPage.loadURL = originalLoad
 os.exit(t.summary() and 0 or 1)

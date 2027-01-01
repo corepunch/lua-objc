@@ -1,4 +1,4 @@
 <ToolbarItem id="quickSearch" label="Search YouTube" placement="sidebarCollapsed">
 	<SearchField id="quickQuery" placeholder="Search YouTube" accessibilityLabel="Search YouTube"
-		width="@toolbarSearchWidth" onCommand="submitQuickSearch" />
+		width="@searchWidth" onCommand="submitQuickSearch" />
 </ToolbarItem>

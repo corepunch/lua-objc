@@ -1,0 +1,20 @@
+<% if state == "results" then %>
+<ContentPage edgeToEdge="true" ignoresTitlebarWithSidebar="true" onReachEnd="more">
+	<% for _, section in ipairs(sections) do %>
+	<VStack paddingHorizontal="@pagePadding" alignment="leading" maxWidth="infinity">
+		<%- partial("../../components/CategoryHeading.etlua", {section = section}) %>
+	</VStack>
+	<% if section.videos then %>
+	<%- partial("../../components/VideoShelf.etlua", {section = section, index = section.slug}) %>
+	<% else %>
+	<VStack height="@shelfCardHeight" alignment="center" maxWidth="infinity">
+		<Spacer />
+		<ProgressView indeterminate="true" controlSize="small" accessibilityLabel="Loading <%= section.title %>" />
+		<Spacer />
+	</VStack>
+	<% end %>
+	<% end %>
+</ContentPage>
+<% else %>
+<%- partial("../../components/PageState.etlua", {state = state, page = page, message = message}) %>
+<% end %>

@@ -10,10 +10,10 @@ local SHORTS = {
 	{slug = "more", title = "More Shorts"},
 }
 
--- Home: a shelf per chart, in the charts' order.
+-- Home, signed out: a shelf per chart, in the charts' order.
 function Shelves.charts(rows)
 	local sections = {}
-	for _, category in ipairs(Categories) do
+	for _, category in ipairs(Categories.charts()) do
 		local section = {slug = category.slug, title = category.title, videos = {}}
 		for _, video in ipairs(rows) do
 			if video.category == category.title then table.insert(section.videos, video) end

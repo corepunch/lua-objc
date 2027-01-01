@@ -35,15 +35,20 @@ coalition for each sample. Report the median of those sums in decimal MB.
 The result describes that run only, including the watch page in Safari and
 the embedded player in Video Browser.
 
-Choose **Search** in the sidebar, enter a query in the top bar, and press Return.
-Use Command-T to open a new tab. Click a Home shelf heading to open its full category, such as `/filter/gaming`; Back returns to the shelves.
+**Home** is for searching and for recommendations. Enter a query in the field at its top and press
+Return; clearing the field and pressing Return goes back. Signed in, Home shows the videos recommended
+to the account. A guest sees popular News, Music and Gaming shelves until they choose interests in Settings.
+**Categories** has a shelf of videos for each of 24 topics, loaded as you scroll down to it; its heading
+opens the topic's page. A topic shows the newest uploads of a few channels, listed in
+`helpers/Categories.lua`, without Shorts. It reads the channels' public feeds, which spend no
+Data API quota; a search costs 100 units. Use Command-T to open a new tab in the search field.
 **Shorts** uses horizontal shelves of portrait thumbnails, with no visible labels.
 Click a shelf heading to open its portrait grid. Shorts have a separate portrait
 watch layout.
 Its feed uses recent embeddable YouTube search results tagged #shorts, not YouTube’s
 personalized Shorts feed. The public Data API does not expose a Shorts flag; the app
 uses duration, the player aspect ratio and the publish date to identify the format.
-Regular watch shelves, Home charts, channel grids, For You and Subscriptions skip those matches, but keep
+Regular watch shelves, Home charts, channel grids, recommendations and Subscriptions skip those matches, but keep
 short landscape clips and videos with unknown dimensions. Search, History and saved
 lists still let users open a specific Short.
 
@@ -59,12 +64,12 @@ apps/youtube/
   Controller.lua the app: services, account, menu bar, Settings, the windows
   controllers/   Tab (one window: page host, history, toolbar),
                  Navigation (sidebar), Sheets, watch/ (Player, WatchDetails)
-  pages/         a folder per page (home/ search/ channels/ …): its route, with
+  pages/         a folder per page (home/ search/ categories/ …): its route, with
                  its data and actions; loose files are the bases they share
   flows/         Groups (editing a group), LocalLibrary (history, bookmarks)
   models/        what an account keeps online, and what stays on this Mac
   helpers/       Categories, Shelves, VideoFormat, CommentAge
-  services/      YouTube, the Subscriptions feed, Shorts, ChannelUploads,
+  services/      YouTube, the Subscriptions feed, Shorts, ChannelFeeds, ChannelUploads,
                  AccountRows, Recommendations, Library (local documents)
   views/         layouts/ sections/ sheets/ components/, and pages/ with the
                  same folder per page: its view and its toolbar; pages/shared/
@@ -73,8 +78,9 @@ apps/youtube/
 
 Pages are independent: none requires another's files, which
 `tests/youtube_layers.test.lua` checks. A page names its toolbar in its data
-(`toolbar = {view = "pages/search/Toolbar"}`) and the window shows it only
-while that page is on screen, so the search field exists on Search alone.
+(`toolbar = {view = "pages/shared/SearchToolbar"}`) and the window shows it only
+while that page is on screen. Home and its search results name the same one, so
+the field stays as one replaces the other.
 
 Every page is a route: the window asks it for `data(state)` and draws its
 view; an action is a method of the route, followed by the same request. A
@@ -113,8 +119,7 @@ this app's Subscriptions feed. The app persists its Appwrite login in its native
 Keychain. An older Keychain session is not imported; sign in once to restore the
 existing Appwrite library. These subscriptions and ratings are independent of
 YouTube's own account; they are not imported from or synchronized to YouTube.
-The feed shows up to 50 recent uploads, newest first. Home shows popular News,
-Music and Gaming videos. Search and public metadata use the YouTube Data API key.
+The feed shows up to 50 recent uploads, newest first. Search and public metadata use the YouTube Data API key.
 Pages showing YouTube content share a source footer at the end of their scrollable content.
 The clickable [official YouTube attribution](https://developers.google.com/youtube/terms/branding-guidelines)
 opens Home. Its two artwork variants keep the original logo pixels and clear
@@ -133,7 +138,7 @@ takes its items; turning history personalization off deletes the synced
 watch events. Watch Later is a list of items under a fixed ID, with no
 playlist row. The app does not include an Appwrite server API key.
 
-The signed-in function in `backend/` serves For You and account deletion. YouTube's API has no
+The signed-in function in `backend/` serves Home's recommendations and account deletion. YouTube's API has no
 recommendations, so the `video-browser-data` function ranks a shared catalog.
 It reads the caller's rows with the caller's own Appwrite JWT, so row
 security answers only that person's rows, and it writes nothing but the
@@ -175,7 +180,7 @@ The feature set serves four simple user stories:
 - **Curious explorer:** discover videos with an explanation of why each was suggested.
 - **Privacy-conscious viewer:** choose interests without enabling synced watch history.
 
-**For You** requests recommendations from the authenticated `video-browser-data`
+**Home** requests recommendations from the authenticated `video-browser-data`
 Appwrite function. The server ranks the shared catalog using subscriptions,
 liked channels, selected interests and, only with consent, watched channels.
 It excludes dismissed and disliked videos; with history
@@ -185,7 +190,7 @@ Liked-channel inference requires the rated video's metadata to be in the catalog
 This is explainable discovery, not YouTube's recommendation algorithm.
 
 The trial catalog has a rolling limit of **1,000 videos and 1,000 channels**.
-A For You request only brings its own channels up to date: eight curated
+A request for recommendations only brings its own channels up to date: eight curated
 channels and up to sixteen subscribed or consented-history channels, each
 when its metadata is older than 24 hours. It asks Appwrite for those channels
 alone, removes nothing, and still answers from the stored catalog when
@@ -199,7 +204,7 @@ limit. The categories both functions and the importer file a video under are
 one list, `backend/categories.json`; the app's interests use the same names
 (`tests/youtube_layers.test.lua` checks it).
 New uploads from a followed or consented-history channel can therefore appear
-in For You without following a Google account.
+in the recommendations without following a Google account.
 It is not a whole-YouTube crawler.
 `VIDEOBROWSER_CURATED_CHANNELS` can supply a comma-separated server-side
 channel list.
@@ -264,7 +269,7 @@ Click a thumbnail to play it in the current tab. Back returns to the source grid
 and Forward restores the same player. Use **File → New Search Tab** to open another tab.
 Page headings and video grids scroll together on one native scrolling surface.
 The player reaches the top of the window. With the sidebar hidden, the toolbar
-offers Home, For You and Account, with a search field at the right: typing leaves the page
+offers Home, Categories and Account, with a search field at the right: typing leaves the page
 or video alone, and Return opens the results. Back shares one capsule with the sidebar toggle;
 **Go → Back** (⌘[) and **Go → Forward** (⌘]) follow the window's history.
 It uses 4:3 when YouTube reports that format and defaults to 16:9 otherwise.

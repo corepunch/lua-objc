@@ -15,7 +15,6 @@ local app = Controller.new({popular = function(_, done) done({}) end,
 	videoDetails = function(_, _, done) done({}) end,
 	comments = function(_, _, _, _, done) done({}) end,
 	search = function(_, _, done) done(rows) end,
-	popularCategory = function(_, _, done) done(rows) end,
 	withPlaybackDetails = function(_, videos, done) done(videos) end}, backend, {
 	load = function() return {} end, save = function() return true end, saveHistory = function() return true end,
 	accepted = function() return true end, loadHistory = function() return {} end,
@@ -28,8 +27,8 @@ local function topClearance()
 	local clip = feed.contentView.bounds
 	return clip.origin.y + clip.size.height - feed.documentView.frame.size.height
 end
--- A chart's page is a grid long enough to scroll.
-tab:show("category", {slug = "news"})
+-- A page of results is a grid long enough to scroll.
+tab:show("search", {query = "news"})
 local scroll = tab.page.refs.pageScroll
 scroll:layout(scroll.frame.size.width)
 t.assertEqual(tab.pages.frame.size.height, window.contentView.frame.size.height,
@@ -145,12 +144,12 @@ local function expectCapsule(when)
 	t.assertEqual(back.itemIdentifier, "back")
 end
 expectCapsule("with the sidebar open")
-for _, id in ipairs({"homeShortcut", "forYouShortcut", "accountShortcut", "quickSearch"}) do
+for _, id in ipairs({"homeShortcut", "categoriesShortcut", "accountShortcut", "quickSearch"}) do
 	t.expect(not item(id), id .. " is hidden while the sidebar is open")
 end
 window:toggleSidebar()
 native._appkitLayout(window)
-for _, id in ipairs({"homeShortcut", "forYouShortcut", "accountShortcut", "quickSearch"}) do
+for _, id in ipairs({"homeShortcut", "categoriesShortcut", "accountShortcut", "quickSearch"}) do
 	local found = assert(item(id), "missing toolbar item " .. id)
 	local visible = false
 	for _, entry in ipairs(window.toolbar.visibleItems) do
@@ -159,17 +158,19 @@ for _, id in ipairs({"homeShortcut", "forYouShortcut", "accountShortcut", "quick
 	t.expect(visible, id .. " remains visible with the sidebar closed")
 end
 expectCapsule("with the sidebar closed")
-t.assertEqual(item("quickSearch").preferredWidthForSearchField, tonumber(app.resources.toolbarSearchWidth),
+t.assertEqual(item("quickSearch").preferredWidthForSearchField, tonumber(app.resources.searchWidth),
 	"the field is narrow enough for the smallest window to keep the shortcuts")
-native._invokeAction(item("forYouShortcut"))
-t.assertEqual(tab.destination, "forYou", "For You shortcut opens its page")
+native._invokeAction(item("categoriesShortcut"))
+t.assertEqual(tab.destination, "categories", "Categories shortcut opens its page")
 native._invokeAction(item("accountShortcut"))
 t.assertEqual(tab.destination, "account", "Account shortcut opens its page")
 native._invokeAction(item("homeShortcut"))
 t.assertEqual(tab.destination, "home", "Home shortcut opens its page")
+t.expect(item("youtubeSearch") and not item("quickSearch"), "Home has the one search field")
+tab:play({id = "M7lc1UVf-VE", title = "Video", channel = "Channel"}, {})
+native._appkitLayout(window)
 local items = window.toolbar.items
 t.assertEqual(items[#items].itemIdentifier, "quickSearch", "the search field is the last item, at the trailing edge")
-tab:play({id = "M7lc1UVf-VE", title = "Video", channel = "Channel"}, {})
 tab.actions.searchPage()
 local quick = item("quickSearch").searchField
 t.expect(window:isFirstResponder(quick), "Find focuses the toolbar's field")
@@ -186,8 +187,8 @@ t.assertEqual(tab.toolbarRefs.query.stringValue, "ironheart", "with the query")
 tab.actions.back()
 t.expect(tab.watching and item("quickSearch"), "Back returns to the video")
 -- The field the window kept from another page still works.
-tab.actions.home()
-tab.actions.forYou()
+tab.actions.history()
+tab.actions.categories()
 native._textFieldTestInput(item("quickSearch").searchField, "again")
 native._textFieldTestCommand(item("quickSearch").searchField, "submit")
 t.assertEqual(tab.page.request.args.query, "again", "a field carried across pages still searches")
@@ -195,7 +196,7 @@ local searchField = tab.toolbarRefs.query
 window:toggleSidebar()
 native._appkitLayout(window)
 t.assertEqual(item("youtubeSearch").searchField, searchField, "reopening the sidebar keeps the search field")
-for _, id in ipairs({"homeShortcut", "forYouShortcut", "accountShortcut", "quickSearch"}) do
+for _, id in ipairs({"homeShortcut", "categoriesShortcut", "accountShortcut", "quickSearch"}) do
 	t.expect(not item(id), id .. " disappears when the sidebar reopens")
 end
 expectCapsule("after the sidebar reopens")

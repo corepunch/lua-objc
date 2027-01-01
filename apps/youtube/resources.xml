@@ -20,9 +20,8 @@
 	<Number id="headingPadding" value="14" />
 	<Number id="headingSize" value="18" />
 	<Number id="categoryChevronSize" value="12" />
-	<Number id="searchWidth" value="330" />
 	<!-- Narrow enough that the smallest window keeps every shortcut beside it. -->
-	<Number id="toolbarSearchWidth" value="240" />
+	<Number id="searchWidth" value="240" />
 	<Number id="videoRatio" value="1.7777777777777777" />
 	<Number id="shortRatio" value="0.5625" />
 	<Number id="shortPlayerWidth" value="288" />
@@ -83,14 +82,6 @@
 	<Number id="sheetContentMaxHeight" value="480" />
 	<Number id="navigationIconWidth" value="24" />
 	<Number id="navigationIndicatorWidth" value="12" />
-	<String id="discoveryNewsTitle" value="News · BBC News" />
-	<String id="discoveryNewsChannel" value="UC16niRr50-MSBwiO3YDb3RA" />
-	<String id="discoveryScienceTitle" value="Science · NASA" />
-	<String id="discoveryScienceChannel" value="UCLA_DiR1FfKNvjuUpBHmylQ" />
-	<String id="discoveryIdeasTitle" value="Ideas · TED" />
-	<String id="discoveryIdeasChannel" value="UCAuUUnT6oDeKwE6v1NGQxug" />
-	<String id="discoveryGamesTitle" value="Games · IGN" />
-	<String id="discoveryGamesChannel" value="UCKy1dAqELo0zrOtPkf0eTMw" />
 	<Number id="watchTitleSize" value="15" />
 	<Number id="watchActionSize" value="34" />
 	<Number id="watchActionRadius" value="17" />

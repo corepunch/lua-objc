@@ -1,6 +1,6 @@
 local Model = require("data.model")
 
--- The watched videos an account syncs for For You, only while its
+-- The watched videos an account syncs for its recommendations, only while its
 -- preferences say so. History on this Mac is models/WatchHistory.lua.
 local History = Model:extend("watch-events", {
 	remote = "private",

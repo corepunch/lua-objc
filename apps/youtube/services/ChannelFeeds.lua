@@ -1,11 +1,14 @@
 local xml = require("ui.xml")
 
-local Discovery = {}
-Discovery.__index = Discovery
+-- The newest uploads of a few channels, from the public feed YouTube keeps
+-- for each. A feed spends none of the Data API's quota; it names a video's
+-- title, channel and date, not its duration.
+local ChannelFeeds = {}
+ChannelFeeds.__index = ChannelFeeds
 
 local FEED = "https://www.youtube.com/feeds/videos.xml?channel_id="
 local TIMEOUT = 15
-local FEED_LIMIT = 6
+local FEED_LIMIT = 8
 
 local function child(node, tag)
 	for _, item in ipairs(node.children or {}) do
@@ -22,7 +25,13 @@ local function text(node, tag)
 	return table.concat(parts)
 end
 
-local function videos(body, topic)
+-- A feed links to a Short at /shorts/.
+local function isShort(entry)
+	local link = child(entry, "link")
+	return link ~= nil and (link.attrs.href or ""):find("/shorts/", 1, true) ~= nil
+end
+
+local function videos(body)
 	local nodes = xml.parse(body)
 	local feed
 	for _, node in ipairs(nodes) do if node.tag == "feed" then feed = node; break end end
@@ -31,7 +40,7 @@ local function videos(body, topic)
 	for _, entry in ipairs(feed.children) do
 		if entry.tag == "entry" then
 			local id, title = text(entry, "yt:videoId"), text(entry, "title")
-			if #id == 11 and id:match("^[%w_%-]+$") and title ~= "" and not seen[id] then
+			if #id == 11 and id:match("^[%w_%-]+$") and title ~= "" and not seen[id] and not isShort(entry) then
 				seen[id] = true
 				local author = child(entry, "author")
 				local media = child(entry, "media:group")
@@ -40,7 +49,7 @@ local function videos(body, topic)
 				if not thumbnail:match("^https://") then thumbnail = "" end
 				table.insert(rows, {id = id, title = title, channel = text(author, "name"),
 					channelId = text(entry, "yt:channelId"), thumbnail = thumbnail,
-					publishedAt = text(entry, "published"), topic = topic})
+					publishedAt = text(entry, "published")})
 				if #rows == FEED_LIMIT then break end
 			end
 		end
@@ -48,40 +57,35 @@ local function videos(body, topic)
 	return rows
 end
 
-function Discovery.new(http, topics)
-	return setmetatable({http = http, topics = topics}, Discovery)
+function ChannelFeeds.new(http)
+	return setmetatable({http = http}, ChannelFeeds)
 end
 
-function Discovery:load(done, early)
-	local pending, answers, cancels, stopped = #self.topics, {}, {}, false
-	if pending == 0 then done({}); return end
-	local function collected()
-		local combined, succeeded = {}, false
-		for i = 1, #self.topics do
-			if answers[i] then
-				succeeded = true
-				for _, row in ipairs(answers[i]) do table.insert(combined, row) end
-			end
-		end
-		return combined, succeeded
-	end
-	for index, topic in ipairs(self.topics) do
+-- `done(rows)` with the videos of `channels`, newest first, once every feed
+-- has answered; a feed that fails is left out, and when all do it is
+-- `done(nil, message)`. Returns the cancel function.
+function ChannelFeeds:load(channels, done)
+	local pending, combined, succeeded, cancels, stopped = #channels, {}, false, {}, false
+	for _, channel in ipairs(channels) do
 		local answered = false
-		local cancel = self.http({url = FEED .. topic.channel, timeout = TIMEOUT}, function(response)
+		local cancel = self.http({url = FEED .. channel, timeout = TIMEOUT}, function(response)
 			if stopped or answered then return end
 			answered = true
-			local ok, rows = false, nil
 			if response and response.status == 200 and type(response.body) == "string" then
-				ok, rows = pcall(videos, response.body, topic.title)
+				local ok, rows = pcall(videos, response.body)
+				if ok then
+					succeeded = true
+					for _, row in ipairs(rows) do table.insert(combined, row) end
+				end
 			end
-			answers[index] = ok and rows or false
 			pending = pending - 1
-			local combined, succeeded = collected()
-			if pending ~= 0 then
-				if early and #combined > 0 then early(combined) end
-				return
-			end
-			if succeeded then done(combined) else done(nil, "Couldn’t load the suggested videos.") end
+			if pending > 0 then return end
+			if not succeeded then return done(nil, "Couldn’t reach YouTube. Check your connection and try again.") end
+			table.sort(combined, function(a, b)
+				if a.publishedAt ~= b.publishedAt then return a.publishedAt > b.publishedAt end
+				return a.id < b.id
+			end)
+			done(combined)
 		end)
 		if cancel then table.insert(cancels, cancel) end
 	end
@@ -91,4 +95,4 @@ function Discovery:load(done, early)
 	end
 end
 
-return Discovery
+return ChannelFeeds

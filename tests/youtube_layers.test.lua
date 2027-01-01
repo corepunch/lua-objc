@@ -115,8 +115,8 @@ for path in io.popen("find " .. ROOT .. "views -name '*.etlua'"):lines() do
 	for other in text:gmatch('partial%("%.%./([%w_]+)/') do
 		t.expect(not folder or other == "shared", path .. " does not include the page " .. other)
 	end
-	t.expect(folder == "search" or path:match("/components/ToolbarSearch%.etlua$") or not text:find("<SearchField"),
-		path .. " leaves the search field to the Search page and the toolbar")
+	t.expect(path:match("/shared/SearchToolbar%.etlua$") or path:match("/components/ToolbarSearch%.etlua$") or not text:find("<SearchField"),
+		path .. " leaves the search field to the toolbar")
 end
 
 -- An interest is saved by the name the catalog files a video under: the
@@ -132,6 +132,20 @@ for _, name in pairs(categories) do names[name] = true end
 local resources = xml.loadResources(ROOT .. "resources.xml")
 for _, id in ipairs({"interestNews", "interestMusic", "interestGaming", "interestEducation", "interestScience", "interestFilm"}) do
 	t.expect(names[resources[id]], "interest " .. tostring(resources[id]) .. " is a category of the catalog")
+end
+
+-- Every category has a page to fill: its own slug
+-- and a few channels, each asked once.
+local Categories = require("apps.youtube.helpers.Categories")
+t.expect(#Categories > 20, "there are more than twenty categories")
+local seen = {}
+for _, category in ipairs(Categories) do
+	t.expect(Categories.find(category.slug) == category, category.slug .. " has a slug of its own")
+	t.expect(#category.channels > 0 and #category.channels <= 4, category.slug .. " asks a few channels")
+	for _, channel in ipairs(category.channels) do
+		t.expect(#channel == 24 and channel:find("^UC[%w_%-]+$") and not seen[channel], "channel " .. channel .. " is in one category")
+		seen[channel] = true
+	end
 end
 
 os.exit(t.summary() and 0 or 1)

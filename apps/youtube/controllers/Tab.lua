@@ -96,9 +96,7 @@ function Tab:configuration()
 	local root = self.root
 	local config, refs = xml.renderFile(LAYOUT, {resources = root.resources, actions = self.actions, toolbar = {}}, ns)
 	self.pages, self.host, self.watchHost = refs.pages, refs.results, refs.watch
-	self.navigation = Navigation.new(root.manifest, root.resources, function(id)
-		if id == "search" then self:searchPage() else self:show(id) end
-	end, self.actions.account)
+	self.navigation = Navigation.new(root.manifest, root.resources, function(id) self:show(id) end, self.actions.account)
 	config.sidebar = self.navigation.view
 	self.sheets = Sheets.new(function() return self.window end, root.resources, root.store)
 	return config
@@ -220,14 +218,14 @@ function Tab:updateToolbar(data)
 	local toolbar, fields = data.toolbar or {}, data.fields or {}
 	local key = describe(toolbar)
 	if key ~= self.toolbarKey then
-		self.toolbarKey, self.toolbarFields = key, {}
+		self.toolbarKey = key
 		if self.toolbarScope then self.toolbarScope:dispose() end
 		self.toolbarScope = ns.Scope.new()
 		ns.Scope.withScope(self.toolbarScope, function()
 			local items, refs = xml.toolbarFile(LAYOUT,
 				{resources = self.root.resources, actions = self.actions, toolbar = toolbar}, ns)
-			self.toolbarRefs = refs
 			self.window:updateToolbar(items)
+			self:keepFields(items, refs)
 		end)
 	end
 	for id, text in pairs(fields) do
@@ -238,6 +236,23 @@ function Tab:updateToolbar(data)
 	end
 end
 
+-- The window keeps a field both toolbars have, with what a person is typing
+-- in it: that field, not the one just described, is what its name means.
+function Tab:keepFields(items, refs)
+	local shown, texts = {}, {}
+	for _, item in ipairs(self.window.toolbar.items) do shown[item.itemIdentifier] = item.searchField end
+	for _, item in ipairs(items) do
+		for name, ref in pairs(refs) do
+			local field = shown[item.id]
+			if field and ref == item.view then
+				if self.toolbarRefs and self.toolbarRefs[name] == field then texts[name] = self.toolbarFields[name] end
+				refs[name] = field
+			end
+		end
+	end
+	self.toolbarRefs, self.toolbarFields = refs, texts
+end
+
 -- The search field of a collapsed sidebar, when the toolbar shows it.
 function Tab:quickSearch()
 	for _, item in ipairs(self.window.toolbar.items) do
@@ -246,13 +261,13 @@ function Tab:quickSearch()
 end
 
 -- Find: the field in the toolbar when there is one, over whatever is shown.
--- Otherwise the search page, leaving a playing video; a search already open
--- under the video keeps its results.
+-- Otherwise Home's, leaving a playing video; a search already open under the
+-- video keeps its results.
 function Tab:searchPage()
 	local field = self:quickSearch()
 	if field then return self.window:focus(field) end
-	if self.destination ~= "search" then
-		self:show("search", {query = ""})
+	if self.destination ~= "home" and self.destination ~= "search" then
+		self:show("home")
 	elseif self.watching then
 		self:hideVideo()
 		self:refresh()
@@ -268,7 +283,7 @@ function Tab:play(video, queue)
 end
 
 function Tab:openVideo(video, queue, commandClick)
-	local target = commandClick and self.root:newTab(self, nil, true) or self
+	local target = commandClick and self.root:newTab(self, {background = true}) or self
 	target:play(video, queue)
 end
 

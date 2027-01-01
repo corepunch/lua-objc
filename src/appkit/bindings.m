@@ -3,6 +3,7 @@
 static int bridge_navigation_push(lua_State *L);
 static int bridge_navigation_pop(lua_State *L);
 static int bridge_NSScrollView_onRefresh(lua_State *L);
+static int bridge_NSScrollView_onReachEnd(lua_State *L);
 static int bridge_NSScrollView_onRowSelect(lua_State *L);
 static int bridge_NSScrollView_onRowMove(lua_State *L);
 static int bridge_NSScrollView_onRowSwipe(lua_State *L);
@@ -474,6 +475,10 @@ if (objc_getAssociatedObject(obj, &kKeys[kNavigationControllerKey])) {
 {
 	if ([obj isKindOfClass:[NSScrollView class]] && strcmp(key, "scrollTo") == 0) {
 		lua_pushcfunction(L, bridge_NSScrollView_scrollTo);
+		return 1;
+	}
+	if ([obj isKindOfClass:[NSScrollView class]] && strcmp(key, "onReachEnd") == 0) {
+		lua_pushcfunction(L, bridge_NSScrollView_onReachEnd);
 		return 1;
 	}
 	if ([obj isKindOfClass:[NSScrollView class]] && strcmp(key, "scrollPage") == 0) {

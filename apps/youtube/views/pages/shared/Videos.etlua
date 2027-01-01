@@ -1,5 +1,6 @@
 <% if state == "results" then %>
 <ContentPage ignoresTitlebarWithSidebar="<%= not toolbar %>">
+	<% if heading then %><Label id="pageHeading" text="<%= heading %>" size="@headingSize" weight="semibold" maxWidth="infinity" /><% end %>
 	<% if refreshing then %>
 	<HStack spacing="@cardSpacing" alignment="center" maxWidth="infinity">
 		<Spacer />

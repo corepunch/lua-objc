@@ -2,3 +2,7 @@
 	<SearchField id="query" placeholder="Search YouTube" accessibilityLabel="Search YouTube"
 		width="@searchWidth" onCommand="submitSearch" />
 </ToolbarItem>
+<% if preferences then %>
+<ToolbarSpacer />
+<ToolbarItem id="discoveryPreferences" label="Recommendation Preferences…" tooltip="Recommendation Preferences…" icon="slider.horizontal.3" action="openPreferences" />
+<% end %>

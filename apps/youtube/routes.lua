@@ -4,10 +4,10 @@ local Routes = require("data.routes")
 
 return Routes.include(
 	"apps.youtube.pages.home.Home",
+	"apps.youtube.pages.categories.Categories",
 	"apps.youtube.pages.shorts.Shorts",
 	"apps.youtube.pages.search.Search",
 	"apps.youtube.pages.subscriptions.Subscriptions",
-	"apps.youtube.pages.foryou.ForYou",
 	"apps.youtube.pages.channels.Channels",
 	"apps.youtube.pages.playlists.Playlists",
 	"apps.youtube.pages.history.History",

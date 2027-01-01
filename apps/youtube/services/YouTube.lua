@@ -6,7 +6,7 @@ local SNIPPET_FIELDS = "title,channelTitle,channelId,publishedAt,thumbnails(medi
 local PLAYBACK_FIELDS = "contentDetails(duration),player(embedWidth,embedHeight)"
 local PLAYER_BOUNDS = "&maxWidth=640&maxHeight=640"
 local VideoFormat = require("apps.youtube.helpers.VideoFormat")
-local HOME_CHARTS = require("apps.youtube.helpers.Categories")
+local HOME_CHARTS = require("apps.youtube.helpers.Categories").charts()
 local SHELF_LIMIT = 10
 local PAGE_SIZE = 25
 local CHANNEL_PAGE_SIZE = 50
@@ -130,7 +130,7 @@ local function addPlaybackDetails(row, item)
 	row.playerRatio = VideoFormat.playerRatio(width, height)
 end
 
-function YouTube:_videos(endpoint, parameters, idField, done, chart, chartLimit)
+function YouTube:_videos(endpoint, parameters, idField, done, chart)
 	local includePlayback = endpoint == "videos"
 	local parts = includePlayback and "snippet,contentDetails,player" or "snippet"
 	local snippet = (chart and "categoryId," or "") .. SNIPPET_FIELDS
@@ -143,12 +143,12 @@ function YouTube:_videos(endpoint, parameters, idField, done, chart, chartLimit)
 			local id = type(item) == "table" and item.id
 			if type(id) == "table" then id = id.videoId end
 			local row = videoRow(id, type(item) == "table" and item.snippet)
-			if row and not seen[id] and (not chart or item.snippet.categoryId == chart.id) then
+			if row and not seen[id] and (not chart or item.snippet.categoryId == chart.chart) then
 				seen[id] = true
 				if chart then row.category = chart.title end
 				if includePlayback then addPlaybackDetails(row, item) end
 				if not chart or not row.isShort then table.insert(rows, row) end
-				if chart and #rows == (chartLimit or SHELF_LIMIT) then break end
+				if chart and #rows == SHELF_LIMIT then break end
 			end
 		end
 		done(rows)
@@ -267,16 +267,11 @@ function YouTube:shorts(done)
 		end)
 end
 
-function YouTube:popularCategory(category, done)
-	return self:_videos("videos", "&chart=mostPopular&videoCategoryId=" .. category.id, "id",
-		done, category, PAGE_SIZE)
-end
-
 function YouTube:popular(done)
 	local results, cancels = {}, {}
 	local remaining, cancelled, failure = #HOME_CHARTS, false, nil
 	for index, chart in ipairs(HOME_CHARTS) do
-		cancels[index] = self:_videos("videos", "&chart=mostPopular&videoCategoryId=" .. chart.id, "id", function(rows, message)
+		cancels[index] = self:_videos("videos", "&chart=mostPopular&videoCategoryId=" .. chart.chart, "id", function(rows, message)
 			if cancelled then return end
 			results[index] = rows or {}
 			failure = failure or message

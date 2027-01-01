@@ -849,7 +849,7 @@ local TAG_SCHEMA = {
             scrollTargetBehavior = "str",
             topEdgeEffectStyle = "str",
         },
-        transform = function(props, attrs) bindActions(props, attrs, { "onRefresh" }) end,
+        transform = function(props, attrs) bindActions(props, attrs, { "onRefresh", "onReachEnd" }) end,
     },
     -- SwiftUI Charts SectorMark: a pie or donut built from native arcs.
     -- Non-mark children are centered over the chart.

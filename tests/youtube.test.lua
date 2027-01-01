@@ -64,8 +64,8 @@ local function menuItem(menuTitle, itemTitle)
 end
 
 local function selectSidebar(tab, destination)
-	local rows = {search = 0, home = 1, shorts = 2, forYou = 3, subscriptions = 4, channels = 5,
-		watchLater = 7, playlists = 8, history = 9, bookmarks = 10}
+	local rows = {home = 0, categories = 1, shorts = 2, subscriptions = 3, channels = 4,
+		watchLater = 6, playlists = 7, history = 8, bookmarks = 9}
 	tab.navigation.list:selectRow(assert(rows[destination]), false)
 end
 
@@ -190,9 +190,7 @@ t.expect(first.page.refs.youtubeAttribution == nil, "empty results show no attri
 t.assertEqual(first.player, nil, "launch has no WebView")
 t.assertEqual(shown(first).state, "empty", "launch opens the browse page")
 t.expect(not first.window.tabGroup.tabBarVisible, "the native tab bar is hidden in a single-tab window")
-selectSidebar(first, "search")
-t.assertEqual(shown(first).state, "empty", "Search shows its discovery state before a query")
-t.assertEqual(#queued, 0, "opening Search alone does not spend quota")
+t.assertEqual(#queued, 0, "opening Home's field alone does not search")
 local queryField = first.toolbarRefs.query
 t.expect(first.window:workspaceState().hasSidebarToggle, "the native sidebar toggle survives Search toolbar changes")
 t.assertEqual(toolbarItem(first, "youtubeSearch").searchField, queryField, "Search is hosted in a native search toolbar item")
@@ -261,7 +259,7 @@ t.assertEqual(first.player, nil, "search results use no WebView")
 
 native._performMainMenuItem("File", "New Search Tab")
 local second = assert(app.tabs[2], "New Search Tab opens a search tab")
-t.assertEqual(second.destination, "search", "New Search Tab starts on Search")
+t.assertEqual(second.destination, "home", "New Search Tab starts on Home")
 t.assertEqual(shown(second).state, "empty")
 search(second, "nothing")
 queued[3].done({status = 200, body = '{"items":[]}'})
@@ -528,9 +526,10 @@ t.assertEqual(watched[1].id, "fixture0002", "the currently playing video is excl
 app:play(previousVideo, first)
 
 first.actions.searchPage()
-t.expect(not first.watching and first.destination == "search", "Search leaves the video for the Search page")
-t.assertEqual(toolbarItem(first, "youtubeSearch").searchField, first.toolbarRefs.query, "the Search page brings its field")
-local fromVideo = app:newTab(first, "sound design")
+t.expect(not first.watching, "Search leaves the video for the page with the field")
+t.assertEqual(toolbarItem(first, "youtubeSearch").searchField, first.toolbarRefs.query, "which brings its field")
+local fromVideo = app:newTab(first)
+search(fromVideo, "sound design")
 t.expect(not fromVideo.actions.canGoForward(), "unrelated results do not forward to the video")
 t.assertEqual(#queued, 7, "video search goes straight to the query")
 t.expect(queued[7].request.url:find("q=sound%20design", 1, true) ~= nil)
@@ -752,20 +751,6 @@ for _, width in ipairs({200, 620, 1200}) do
 end
 
 -- Exercise real macOS category links, native toolbar state, and the library layouts.
-do
-	local chartAPI = YouTube.new(function(request, done)
-		t.expect(request.url:find("chart=mostPopular&videoCategoryId=20", 1, true) ~= nil,
-			"Gaming uses the category chart, not a text search")
-		local items = {}
-		for n = 1, 15 do
-			items[n] = ('{"id":"%011d","snippet":{"categoryId":"20","title":"Video %d"}}'):format(n, n)
-		end
-		done({status = 200, body = '{"items":[' .. table.concat(items, ",") .. ']}'})
-	end, ns.json_parse, "fixture")
-	chartAPI:popularCategory(assert(require("apps.youtube.helpers.Categories").find("gaming")), function(rows)
-		t.assertEqual(#rows, 15, "category pages do not inherit Home's ten-card limit")
-	end)
-end
 local homeLoads, categoryLoads = 0, 0
 local gaming = {id = "aqz-KE-bpKQ", title = "A gaming video", channel = "Player", category = "Gaming"}
 api.popular = function(_, done)
@@ -779,17 +764,16 @@ api.popular = function(_, done)
 	end
 	done(rows)
 end
-api.popularCategory = function(_, category, done)
-	categoryLoads = categoryLoads + 1
-	t.assertEqual(category.id, "20", "the route resolves to the YouTube Gaming chart")
+app.services.feeds = {load = function(_, channels, done)
+	if channels == require("apps.youtube.helpers.Categories").find("gaming").channels then categoryLoads = categoryLoads + 1 end
 	done({gaming})
-end
+end}
 local browser = app:newTab()
 native._appkitLayout(browser.window)
 local homePage, homeShelf = browser.page.refs.pageScroll, browser.page.refs.shelf1
 local news = browser.page.refs["category-news"].frameInWindow
-t.assertEqual(browser.window.size.height - news.origin.y - news.size.height, tonumber(app.resources.pagePadding),
-	"the first Home heading has only the page margin above it")
+t.assertEqual(browser.window.contentLayoutRect.size.height - news.origin.y - news.size.height, tonumber(app.resources.pagePadding),
+	"the first Home heading has only the page margin between it and the search field")
 t.expect(homeShelf.documentView.frame.size.width > homeShelf.contentView.bounds.size.width,
 	"Home fixture contains a horizontally scrollable shelf")
 t.expect(homePage.documentView.frame.size.height > homePage.contentView.bounds.size.height,
@@ -805,10 +789,11 @@ ns._invokeAction(gamingHeading)
 t.assertEqual(location(browser), "/category/gaming")
 t.assertEqual(browser.window.title, "Gaming")
 t.assertEqual(browser.window.titleVisibility, 1)
-t.assertEqual(browser.navigation.selected, "home")
+t.assertEqual(browser.navigation.selected, "categories")
+t.assertEqual(browser.page.refs.pageHeading.text, "Gaming", "the page names its category")
 t.expect(browser.page.refs.videos ~= nil, "category uses the full content grid")
 browser:show("category", {slug = "unknown"})
-t.assertEqual(shown(browser).state, "error", "a chart YouTube does not have is refused, not requested")
+t.assertEqual(shown(browser).state, "error", "an unknown category is refused, not requested")
 browser.actions.back()
 t.expect(browser.actions.canGoBack(), "category enables native Back")
 browser.actions.back()
@@ -837,8 +822,8 @@ do
 	browser.actions.forward()
 	t.expect(not browser.watching and browser.destination == "home", "Forward returns to the newer Home")
 	browser.actions.back()
-	selectSidebar(browser, "search")
-	t.expect(browser.destination == "search" and not browser.actions.canGoForward(), "new sidebar navigation clears the old forward branch")
+	selectSidebar(browser, "categories")
+	t.expect(browser.destination == "categories" and not browser.actions.canGoForward(), "new sidebar navigation clears the old forward branch")
 	WebPage.loadURL = loadURL
 end
 
@@ -1089,7 +1074,7 @@ local searchFromVideo = app:newTab()
 app:play({id = "M7lc1UVf-VE", title = "Watch while searching"}, searchFromVideo)
 t.expect(not toolbarItem(searchFromVideo, "youtubeSearch", true), "a video from Home has no search field")
 searchFromVideo.actions.searchPage()
-t.expect(not searchFromVideo.watching and searchFromVideo.destination == "search", "the Search command opens the Search page")
+t.expect(not searchFromVideo.watching and searchFromVideo.destination == "home", "the Search command opens Home's field")
 local field = toolbarItem(searchFromVideo, "youtubeSearch").searchField
 t.assertEqual(field.stringValue, "", "a new search starts empty")
 native._textFieldTestInput(field, "  music from playback  ")

@@ -1,3 +1,4 @@
+local Route = require("apps.youtube.pages.Route")
 local Routes = require("data.routes")
 local Model = require("data.model")
 local Accounts = require("data.account")
@@ -30,11 +31,6 @@ local LOCATIONS = {
 }
 -- The field each step starts in.
 local FIRST_FIELD = {signin = "accountEmail", register = "accountName", reset = "accountEmail", code = "accountCode"}
-
-local function registered()
-	local user = Model.backend.account.user
-	return user ~= nil and not user.anonymous
-end
 
 function Account:init()
 	self.step, self.attempt = "welcome", 0
@@ -70,14 +66,14 @@ function Account:focus(params, restoring)
 end
 
 function Account:location()
-	return not registered() and LOCATIONS[self.step] or {}
+	return not Route.signedIn() and LOCATIONS[self.step] or {}
 end
 
 -- Where an answered request leaves the page.
 function Account:advance(busy, failed)
 	if busy then return end
 	local recovery = Model.backend.account.recovery
-	if registered() then
+	if Route.signedIn() then
 		self.step = "welcome"
 	elseif self.step == "review" and not self.password then
 		-- A registration the server refused goes back to the form: its
@@ -97,7 +93,7 @@ function Account:data(state)
 	local data = Base.data(self, state)
 	self:advance(data.busy, data.failure ~= nil)
 	local user = Model.backend.account.user
-	data.step = registered() and "profile" or self.step
+	data.step = Route.signedIn() and "profile" or self.step
 	data.accepted, data.resent = self.accepted == true, self.resent == true
 	data.name, data.profileName = self.name or "", user and user.name or ""
 	data.recoveryEmail = Model.backend.account.recovery and Model.backend.account.recovery.email or ""
@@ -185,7 +181,7 @@ local SUBMIT = {
 
 -- The step's one confirming button, and Return in its fields.
 function Account:submit()
-	if registered() then return Base.signOut(self) end
+	if Route.signedIn() then return Base.signOut(self) end
 	local run = SUBMIT[self.step]
 	if run and not Model.backend.accountBusy then run(self) end
 end

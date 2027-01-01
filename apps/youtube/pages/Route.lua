@@ -1,10 +1,27 @@
+local Model = require("data.model")
+
 -- What every page of Video Browser answers. The attribution badge goes
 -- Home, Retry asks again, and a page of what an account keeps online waits
 -- until those rows are in the store.
 local Route = {}
 
+-- Whether the account is a person's own. Everyone else has a guest account.
+function Route:signedIn()
+	local user = Model.backend.account.user
+	return user ~= nil and not user.anonymous
+end
+
 function Route:browse()
 	self.app.show("home")
+end
+
+-- Return in a search field opens the results; an empty field goes Home.
+-- Other key commands stay the field's.
+function Route:search(command, field)
+	if command ~= "submit" then return false end
+	local query = field.stringValue:match("^%s*(.-)%s*$")
+	if query == "" then self.app.show("home") else self.app.show("search", {query = query}) end
+	return true
 end
 
 -- Asks again: the account's rows when they did not load, then the page's own.

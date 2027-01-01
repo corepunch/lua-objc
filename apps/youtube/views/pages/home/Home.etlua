@@ -1,0 +1,7 @@
+<% if sections then %>
+<%- partial("../shared/Shelves.etlua", {state = state, page = page, title = title, message = message, notice = notice,
+	sections = sections, toolbar = toolbar}) %>
+<% else %>
+<%- partial("../shared/Videos.etlua", {state = state, page = page, title = title, rows = rows, message = message, notice = notice,
+	failure = failure, errors = errors, toolbar = toolbar, videoAction = videoAction, videoActionTitle = videoActionTitle}) %>
+<% end %>

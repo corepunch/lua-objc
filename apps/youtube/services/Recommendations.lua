@@ -1,4 +1,4 @@
--- For You. YouTube's API has no recommendations, so the app's
+-- The videos Home recommends. YouTube's API has no recommendations, so the app's
 -- `video-browser-data` Appwrite function ranks a shared catalog with the
 -- signed-in person's own rows (apps/youtube/backend/main.js).
 local Recommendations = {}

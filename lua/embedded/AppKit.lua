@@ -831,6 +831,7 @@ end
 --- @prop contentWidth number optional. Scroll content width; zero lets the content size itself.
 --- @prop horizontal boolean optional. Component-specific setting passed to the native control.
 --- @prop vertical boolean optional. Component-specific setting passed to the native control.
+--- @prop onReachEnd function optional. AppKit: called when less than one more viewport is left below, and again after the content's height changes; add the next part of a long page there.
 --- @example <ScrollView />
 --- @platform AppKit uses the AppKit implementation. UIKit uses the UIKit implementation.
 function AppKit.ScrollView(props)
@@ -854,6 +855,7 @@ function AppKit.ScrollView(props)
 		view.hasVerticalScroller = false
 	end
 	if props.scrollOnKeyboard then view.scrollOnKeyboard = true end
+	if props.onReachEnd then view:onReachEnd(props.onReachEnd) end
 	if props.ignoresTitlebarWithSidebar then view.ignoresTitlebarWithSidebar = true end
 	if props.automaticallyAdjustsContentInsets ~= nil then
 		view.automaticallyAdjustsContentInsets = props.automaticallyAdjustsContentInsets

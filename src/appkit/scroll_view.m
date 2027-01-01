@@ -11,6 +11,11 @@ typedef NS_ENUM(NSInteger, LuaScrollGestureTarget) {
 @property(nonatomic) BOOL ignoresTitlebarWithSidebar;
 @property(nonatomic) LuaScrollGestureTarget gestureTarget;
 @property(nonatomic, strong) NSEvent *pendingScrollBegin;
+/* Called when less than one more viewport is left below what is shown: once,
+ * and again only after the document's height changes. */
+@property(nonatomic, strong) LuaReg *reachEndReg;
+@property(nonatomic) CGFloat measuredHeight;
+@property(nonatomic) BOOL reachedEnd;
 @end
 @implementation LuaScrollView
 - (BOOL)canExtendBesideSidebar {
@@ -41,6 +46,7 @@ typedef NS_ENUM(NSInteger, LuaScrollGestureTarget) {
 		}
 	}
 	[super layout];
+	[self reportReachedEnd];
 	// AppKit can resolve the toolbar inset after a new document has already
 	// been measured. Reconcile its reading position in that native layout pass.
 	NSNumber *measuredInset = objc_getAssociatedObject(self, &kKeys[kScrollTopInsetKey]);
@@ -51,6 +57,35 @@ typedef NS_ENUM(NSInteger, LuaScrollGestureTarget) {
 		objc_setAssociatedObject(self, &kKeys[kScrollTopInsetKey], @(inset), OBJC_ASSOCIATION_RETAIN);
 		[self.contentView scrollToPoint:origin];
 	}
+}
+- (void)dealloc {
+	[_reachEndReg dispose];
+}
+// AppKit calls this after every scroll and every change of the document's size.
+- (void)reflectScrolledClipView:(NSClipView *)clip {
+	[super reflectScrolledClipView:clip];
+	[self reportReachedEnd];
+}
+- (void)reportReachedEnd {
+	if (!self.reachEndReg) return;
+	NSView *document = self.documentView;
+	NSRect visible = self.contentView.documentVisibleRect;
+	CGFloat height = document.frame.size.height;
+	if (height <= 0 || visible.size.height <= 0) return;
+	if (height != self.measuredHeight) {
+		self.measuredHeight = height;
+		self.reachedEnd = NO;
+	}
+	CGFloat below = document.isFlipped ? height - NSMaxY(visible) : NSMinY(visible);
+	if (self.reachedEnd || below > visible.size.height) return;
+	self.reachedEnd = YES;
+	// The callback adds content, which must not happen inside a layout pass.
+	__weak LuaScrollView *weakSelf = self;
+	dispatch_async(dispatch_get_main_queue(), ^{
+		LuaReg *reg = weakSelf.reachEndReg;
+		lua_State *L = lua_reg_live_state(reg);
+		if (L && lua_reg_push(reg)) lua_objc_pcall(L, 0, 0, "scroll view end");
+	});
 }
 - (void)scrollWheel:(NSEvent *)event {
 	NSScrollView *parent = self.enclosingScrollView;
@@ -121,6 +156,14 @@ typedef NS_ENUM(NSInteger, LuaScrollGestureTarget) {
 	}
 }
 @end
+
+static int bridge_NSScrollView_onReachEnd(lua_State *L) {
+	LuaScrollView *scroll = (LuaScrollView *)check_view(L, 1);
+	if (![scroll isKindOfClass:LuaScrollView.class]) return luaL_error(L, "onReachEnd requires a ScrollView");
+	[scroll.reachEndReg dispose];
+	scroll.reachEndReg = lua_reg_opt(L, 2);
+	return 0;
+}
 
 // AppKit requires a window to animate wheel scrolling. For headless tests,
 // dispatch a real event and record which scroller reaches AppKit's implementation.
