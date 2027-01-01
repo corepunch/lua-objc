@@ -375,7 +375,8 @@ for _, size in ipairs({ns.Size(620, 330), ns.Size(1000, 660), ns.Size(1200, 420)
 	t.expect(bar.origin.y + bar.size.height < videoFrame.origin.y, "video information sits below the player")
 	local refs = player.bar.refs
 	t.expect(rightEdge(refs.videoTitle) < refs.watchChannel.frameInWindow.origin.x, "title clears the controls")
-	t.assertEqual(rightEdge(refs.share), rightEdge(player.refs.watchBar), "Share sits at the trailing edge")
+	t.assertEqual(rightEdge(refs.share), rightEdge(player.refs.watchBar) - tonumber(app.resources.pagePadding),
+		"Share sits at the trailing margin")
 	for _, id in ipairs({"watchChannel", "watchSubscribe", "watchSave", "like", "dislike", "share"}) do
 		local item = refs[id].frameInWindow
 		t.expect(math.abs(item.origin.y + item.size.height / 2 - bar.origin.y - bar.size.height / 2) < 0.01,
@@ -475,6 +476,8 @@ local suggestedShelf = assert(player.suggestions.refs.shelf1)
 local shelfCards = suggestedShelf.documentView.subviews
 t.assertEqual(#shelfCards, 12, "twelve suggestions occupy one native horizontal shelf")
 t.assertEqual(shelfCards[1].frame.size.width, tonumber(app.resources.shelfCardWidth), "the shelf uses Home's card width")
+t.assertEqual(suggestedShelf.frameInWindow.size.width, player.refs.watchScroll.frameInWindow.size.width,
+	"the shelf reaches both edges of the page")
 t.expect(suggestedShelf.documentView.frame.size.width > suggestedShelf.contentView.bounds.size.width,
 	"the suggestion shelf scrolls horizontally")
 t.assertEqual(native._testScrollWheel(suggestedShelf.documentView, -15, -1), player.refs.watchScroll,

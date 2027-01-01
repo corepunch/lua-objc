@@ -77,6 +77,14 @@ t.assertEqual(data.state, "results")
 t.assertEqual(#data.sections, 4, "Search displays each topic feed")
 t.expect(tab.page.refs.shelf1 and tab.page.refs.shelf2 and tab.page.refs.shelf3 and tab.page.refs.shelf4,
 	"the topic feeds render as native video shelves")
+-- A shelf spans its page: its first card starts at the page margin, and the
+-- cards scroll under both margins instead of being cut off at them.
+native._appkitLayout(tab.window)
+local page, shelf = tab.page.refs.pageScroll.frameInWindow, tab.page.refs.shelf1
+local frame, card = shelf.frameInWindow, shelf.documentView.subviews[1].frameInWindow
+t.assertEqual(frame.origin.x, page.origin.x, "a shelf starts at the page's edge")
+t.assertEqual(frame.size.width, page.size.width, "and reaches the other one")
+t.assertEqual(card.origin.x - page.origin.x, tonumber(app.resources.pagePadding), "its first card keeps the page margin")
 t.assertEqual(data.rows[1].title, "A recent video")
 t.expect(tab.page.actions["play-M7lc1UVf-VE"] ~= nil, "feed videos have the normal playback action")
 native._textFieldTestInput(tab.toolbarRefs.query, "hello")

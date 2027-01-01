@@ -1,7 +1,7 @@
 <ScrollView id="pageScroll" vertical="true" maxWidth="infinity" maxHeight="infinity"
 	scrollOnKeyboard="true" background="@contentBackground">
 	<VStack spacing="0" alignment="leading" maxWidth="infinity">
-		<VStack paddingTop="@pagePadding" paddingHorizontal="@pagePadding" spacing="@headingPadding"
+		<VStack paddingTop="@pagePadding" <% if not edgeToEdge then %>paddingHorizontal="@pagePadding"<% end %> spacing="@headingPadding"
 			alignment="leading" maxWidth="infinity">
 			<ContentPresenter />
 		</VStack>

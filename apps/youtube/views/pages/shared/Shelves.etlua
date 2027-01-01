@@ -1,16 +1,12 @@
 <% if state == "results" then %>
-<ContentPage ignoresTitlebarWithSidebar="true">
-	<HStack spacing="@cardSpacing" alignment="center" maxWidth="infinity">
-		<%- partial("../../components/CategoryHeading.etlua", {section = sections[1]}) %>
-		<Spacer />
-	</HStack>
+<ContentPage edgeToEdge="true" ignoresTitlebarWithSidebar="true">
 	<% if notice then %>
-	<Label text="<%= notice %>" color="secondaryLabel" lines="0" maxWidth="infinity" />
+	<Label text="<%= notice %>" color="secondaryLabel" lines="0" paddingHorizontal="@pagePadding" maxWidth="infinity" />
 	<% end %>
 	<% for index, section in ipairs(sections) do %>
-	<% if index > 1 then %>
-	<%- partial("../../components/CategoryHeading.etlua", {section = section}) %>
-	<% end %>
+	<VStack paddingHorizontal="@pagePadding" alignment="leading" maxWidth="infinity">
+		<%- partial("../../components/CategoryHeading.etlua", {section = section}) %>
+	</VStack>
 	<%- partial("../../components/VideoShelf.etlua", {section = section, index = index, portrait = portrait}) %>
 	<% end %>
 </ContentPage>

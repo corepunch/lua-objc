@@ -1,6 +1,6 @@
 <% local message = errors and errors[1] or failure %>
 <% if step == "profile" then %>
-<ContentPage>
+<ContentPage edgeToEdge="true">
 	<%- partial("../../sections/account/Profile.etlua", {message = message, busy = busy, email = email, profileName = profileName, library = library}) %>
 </ContentPage>
 <% else %>

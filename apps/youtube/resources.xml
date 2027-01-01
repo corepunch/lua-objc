@@ -82,7 +82,6 @@
 	<Number id="navigationIconWidth" value="24" />
 	<Number id="navigationIndicatorWidth" value="12" />
 	<String id="discoveryNewsTitle" value="News · BBC News" />
-	<String id="discoveryHeading" value="Browse" />
 	<String id="discoveryNewsChannel" value="UC16niRr50-MSBwiO3YDb3RA" />
 	<String id="discoveryScienceTitle" value="Science · NASA" />
 	<String id="discoveryScienceChannel" value="UCLA_DiR1FfKNvjuUpBHmylQ" />

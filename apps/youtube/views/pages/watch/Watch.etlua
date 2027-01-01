@@ -27,12 +27,12 @@
 				<% end %>
 			</HStack>
 		</VStack>
-		<VStack paddingTop="@headingPadding" paddingHorizontal="@pagePadding" spacing="@headingPadding" alignment="leading" maxWidth="infinity">
-			<VStack id="watchBar" maxWidth="infinity" />
-			<VStack id="footer" hidden="true" spacing="0" maxWidth="infinity" />
+		<VStack paddingTop="@headingPadding" spacing="@headingPadding" alignment="leading" maxWidth="infinity">
+			<VStack id="watchBar" paddingHorizontal="@pagePadding" maxWidth="infinity" />
+			<VStack id="footer" paddingHorizontal="@pagePadding" hidden="true" spacing="0" maxWidth="infinity" />
 			<VStack id="suggestions" hidden="true" maxWidth="infinity" />
 			<VStack id="moreFromChannel" hidden="true" maxWidth="infinity" />
-			<VStack id="watchDetails" maxWidth="infinity" />
+			<VStack id="watchDetails" paddingHorizontal="@pagePadding" maxWidth="infinity" />
 		</VStack>
 		<%- partial("../../components/SourceFooter.etlua", {}) %>
 	</VStack>
