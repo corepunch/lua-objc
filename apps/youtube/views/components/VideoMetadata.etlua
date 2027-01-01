@@ -1,6 +1,14 @@
 <VStack height="@cardFooterHeight"
 	<% if menuAction then %>paddingTrailing="@videoMenuSpace"<% end %> spacing="@metadataSpacing" alignment="leading" maxWidth="infinity">
 	<Label text="<%= video.title %>" weight="semibold" lines="2" truncation="tail" maxWidth="infinity" />
-	<Label text="<%= video.channel %>" color="secondary" truncation="tail" maxWidth="infinity" />
+	<HStack spacing="@cardSpacing" alignment="center" maxWidth="infinity">
+		<Label text="<%= video.channel %>" color="secondary" truncation="tail" flexShrink="1" />
+		<% if video.cardStats then %>
+		<% if video.views then %>
+		<SystemImage name="play" size="@commentMetaSize" color="secondaryLabel" accessibilityLabel="" flexShrink="0" />
+		<% end %>
+		<Label text="<%= video.cardStats %>" color="secondary" fixedSize="horizontal" flexShrink="0" />
+		<% end %>
+	</HStack>
 	<Spacer />
 </VStack>

@@ -1,13 +1,14 @@
 local Model = require("data.model")
 local Marks = Model:extend("youtubeVideoMarks")
 
-local fields = {"id", "title", "channel", "channelId", "thumbnail", "duration", "isShort", "playerRatio", "bookmarked"}
+local fields = {"id", "title", "channel", "channelId", "thumbnail", "duration", "publishedAt", "views", "likes", "isShort", "playerRatio", "bookmarked"}
 
 function Marks:nextMark(video)
 	local previous = self:find(video.id)
 	local nextMark = {
 		id = video.id, title = video.title, channel = video.channel, channelId = video.channelId,
 		thumbnail = video.thumbnail, duration = video.duration, isShort = video.isShort, playerRatio = video.playerRatio,
+		publishedAt = video.publishedAt, views = video.views, likes = video.likes,
 		bookmarked = not (previous and previous.bookmarked),
 	}
 	return nextMark
@@ -26,7 +27,7 @@ function Marks:apply(mark)
 end
 
 function Marks:bookmarks()
-	return self:select({bookmarked = true}, {order = "title"})
+	return self:select({bookmarked = true}, {order = "title", fields = fields})
 end
 
 return Marks

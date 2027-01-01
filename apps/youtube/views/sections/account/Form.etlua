@@ -44,6 +44,9 @@ local lastField = step == "reset" and "email" or "password"
 <% else %>
 <Button id="submitAccount" title="<%= copy.button %>" action="submit" style="borderedProminent" controlSize="large" disabled="<%= busy %>" maxWidth="infinity" />
 <% end %>
+<% if step == "signin" or step == "register" then %>
+<Button id="continueWithApple" title="Continue with Apple" systemImage="apple.logo" action="continueWithApple" style="bordered" controlSize="large" disabled="<%= busy %>" maxWidth="infinity" />
+<% end %>
 <HStack spacing="@cardSpacing" alignment="center">
 	<% if step == "signin" then %>
 	<Label text="New to Video Browser?" color="secondary" />

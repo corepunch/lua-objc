@@ -2,6 +2,7 @@ import {BackendError, storage} from './storage.js';
 import {titles, videos} from './catalog.js';
 import {recommendations} from './recommendations.js';
 
+import appleSignIn from './apple-sign-in.js';
 import deleteAccount from './delete-account.js';
 
 // For You. YouTube's API has no
@@ -15,6 +16,7 @@ import deleteAccount from './delete-account.js';
 export default async ({req, res, error: report = console.error}) => {
 	const jwt = req.headers['x-appwrite-user-jwt'], key = req.headers['x-appwrite-key'];
 	if (!jwt || !key) return res.json({error: 'Authentication required.'}, 401);
+	if (['appleChallenge', 'appleSignIn', 'appleLinkChallenge', 'appleLink'].includes(req.bodyJson?.action)) return appleSignIn({req, res});
 	if (req.bodyJson?.action === 'deleteAccount') return deleteAccount({req, res});
 	try {
 		const own = storage({'X-Appwrite-JWT': jwt});

@@ -34,14 +34,17 @@
 			</HStack>
 		</GlassEffect>
 		<GlassEffect cornerRadius="@watchActionRadius">
-			<HStack alignment="center" spacing="0">
+			<HStack alignment="center" spacing="0" <% if likes then %>paddingLeading="@cardSpacing"<% end %>>
 				<% for _, action in ipairs({"like", "dislike"}) do
 					local active = rating == action
 					local label = (active and "Remove " or "") .. (action == "like" and "Like" or "Dislike")
+					local counted = action == "like" and likes
+					if counted then label = label .. ", " .. likes .. (likes == 1 and " YouTube like" or " YouTube likes") end
 					local symbol = action == "like" and "hand.thumbsup" or "hand.thumbsdown" %>
 				<Button id="<%= action %>" style="plain" action="<%= action %>" disabled="<%= libraryDisabled %>"
 					systemImage="<%= symbol .. (active and '.fill' or '') %>" symbolSize="@watchActionSymbol"
-					accessibilityLabel="<%= label %>" help="<%= label %>" width="@watchActionSize" height="@watchActionSize" />
+					accessibilityLabel="<%= label %>" help="<%= label %>" height="@watchActionSize"
+					<% if counted then %>title="<%= likeTitle %>" fixedSize="horizontal"<% else %>width="@watchActionSize"<% end %> />
 				<% end %>
 			</HStack>
 		</GlassEffect>

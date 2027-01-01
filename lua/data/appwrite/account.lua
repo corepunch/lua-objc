@@ -70,7 +70,8 @@ end
 local function userOf(value)
 	if type(value) ~= "table" or not Client.validId(value["$id"]) then return nil end
 	local email = type(value.email) == "string" and value.email or ""
-	return {id = value["$id"], email = email, name = value.name or "", anonymous = email == ""}
+	return {id = value["$id"], email = email, name = value.name or "", anonymous = email == "",
+		labels = type(value.labels) == "table" and value.labels or nil}
 end
 
 local function invalid(message)
@@ -234,16 +235,21 @@ function Account:rename(name, done)
 	end)
 end
 
--- Opens a session of an existing email account. The request carries no
--- credential: Appwrite refuses a new session while one is active.
-function Account:signIn(email, password, done)
-	local previous = self.client.credential
-	self.client.credential = nil
-	return self.client:call({method = "POST", path = "/account/sessions/email", body = {email = email, password = password}},
+-- Keep the guest credential in place until the public exchange succeeds.
+local function openSession(self, path, body, done)
+	return self.client:call({method = "POST", path = path, body = body, public = true},
 		function(session, err, response)
-			if err then self.client.credential = previous; done(nil, err); return end
+			if err then done(nil, err); return end
 			self:adopt(session, response, done)
 		end)
+end
+
+function Account:signIn(email, password, done)
+	return openSession(self, "/account/sessions/email", {email = email, password = password}, done)
+end
+
+function Account:signInWithToken(userId, secret, done)
+	return openSession(self, "/account/sessions/token", {userId = userId, secret = secret}, done)
 end
 
 -- Emails a six-digit code that lets its reader choose a new password, and

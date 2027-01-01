@@ -14,6 +14,7 @@ local Subscriptions = require("apps.youtube.services.Subscriptions")
 local Recommendations = require("apps.youtube.services.Recommendations")
 local HomeFeed = require("apps.youtube.services.HomeFeed")
 local ChannelFeeds = require("apps.youtube.services.ChannelFeeds")
+local AppleSignIn = require("apps.youtube.services.AppleSignIn")
 local DeleteAccount = require("apps.youtube.services.DeleteAccount")
 local AccountRows = require("apps.youtube.services.AccountRows")
 local LocalLibrary = require("apps.youtube.flows.LocalLibrary")
@@ -87,10 +88,12 @@ function Controller.new(api, backend, library)
 		end},
 		feed = function(channels) return Subscriptions.new(self.api, function() return channels end) end,
 		uploads = function(channel, done) return ChannelUploads.load(self.api, channel, done) end,
-		homeFeed = function(followed, done) return HomeFeed.load(self.services, followed, done) end,
+		homeFeed = function(followed, done, early) return HomeFeed.load(self.services, followed, done, early) end,
 		channelURL = YouTube.channelURL,
 		account = function() return self.sync end,
 		reloadAccount = function() self:reloadAccount() end,
+		linkApple = function() AppleSignIn(backend, resources.accountAgreementVersion, ns.signInWithApple, true) end,
+		signInWithApple = function(agreement) AppleSignIn(backend, agreement, ns.signInWithApple) end,
 		deleteAccount = function() DeleteAccount(backend, ns.json_parse) end,
 		openPolicy = function() self:openAccountPolicy() end,
 		agreementVersion = resources.accountAgreementVersion,
@@ -205,6 +208,11 @@ end
 -- Another account, or none: its rows are loaded and the windows say who it is.
 function Controller:accountChanged()
 	self.user = self.account.user
+	if self.user then
+		for _, label in ipairs(self.user.labels or {}) do
+			if label == "appleSignIn" or label == "appleLinked" then self.user.appleLinked = true end
+		end
+	end
 	self:loadAccount()
 	self:showAccount()
 end

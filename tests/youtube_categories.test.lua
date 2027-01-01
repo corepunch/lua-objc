@@ -76,7 +76,12 @@ local function window(account, tables, recommend)
 		end,
 		http = function(_, done) done(atom(entry("M7lc1UVf-VE", "A launch", "2026-12-01"))) end,
 		search = function(_, query, done) done({{id = "jNQXAC9IVRw", title = "Result for " .. query, channel = "A"}}) end,
-		withPlaybackDetails = function(_, list, done) done(list) end,
+		withPlaybackDetails = function(_, list, done)
+			for _, video in ipairs(list) do
+				video.duration, video.cardStats, video.likeProgress = "21:23", "221K · 4w ago", 0.5
+			end
+			done(list)
+		end,
 	}, fake.backend, {load = function() return {} end, loadHistory = function() return {} end, accepted = function() return true end})
 	app:createWindow()
 	return app.tabs[1], app, fake, charts
@@ -118,6 +123,8 @@ tab.navigation.list:selectRow(1, false)
 t.assertEqual(tab.destination, "categories")
 t.assertEqual(#shown(tab).sections, 4, "the page starts with the first categories")
 t.expect(tab.page.refs.shelfnews and tab.page.refs.shelfmusic and tab.page.actions["play-M7lc1UVf-VE"], "as shelves of videos that play")
+t.assertEqual(shown(tab).sections[1].videos[1].duration, "21:23")
+t.expect(tab.page.refs["likes-M7lc1UVf-VE"] ~= nil, "category shelves render the enriched cards")
 local scroll = tab.page.refs.pageScroll
 local function settle()
 	for _ = 1, 3 do native._appkitLayout(tab.window); native._runLoopTick(0.001) end
@@ -135,6 +142,7 @@ t.assertEqual(#shown(tab).sections, #Categories, "until every category is there"
 tab.page.actions["category-space"]()
 t.expect(tab.window.title == "Space" and tab.page.refs.pageHeading.text == "Space", "a heading opens its category")
 t.expect(shown(tab).rows[1].title == "A launch" and tab.page.actions["play-M7lc1UVf-VE"], "whose videos play")
+t.assertEqual(shown(tab).rows[1].cardStats, "221K · 4w ago", "the opened category also requests statistics")
 t.assertEqual(tab.navigation.selected, "categories")
 -- A shelf on its way holds its place, one that fails goes, and leaving cancels.
 local asked = {}
@@ -179,6 +187,13 @@ local frame, card = shelf.frameInWindow, shelf.documentView.subviews[1].frameInW
 t.assertEqual(frame.origin.x, page.origin.x, "a shelf starts at the page's edge")
 t.assertEqual(frame.size.width, page.size.width, "and reaches the other one")
 t.assertEqual(card.origin.x - page.origin.x, tonumber(app.resources.pagePadding), "its first card keeps the page margin")
+local home = shown(tab).sections
+t.expect(#home < #Categories and home[3].slug == "film" and home[5].slug == "food", "guest Home starts with varied topics")
+for _ = 1, 6 do tab.page.refs.pageScroll:scrollTo("bottom", false); settle() end
+t.assertEqual(#shown(tab).sections, #Categories, "guest Home loads the entire catalog")
+for _, topic in ipairs(Categories) do
+	t.expect(tab.page.refs["category-" .. topic.slug], "Home links to " .. topic.title)
+end
 app:closeTab(tab)
 tab, app = window(guest, {preferences = {{id = "p", historyEnabled = false, interests = {"Education"}}}}, recommend)
 t.assertEqual(shown(tab).rows[1].id, "recommended", "a guest who chose interests is recommended videos")
@@ -189,6 +204,21 @@ local tables = {preferences = {{id = "p", historyEnabled = false, interests = {"
 tab, app, fake = window(guest, tables, recommend)
 t.expect(#shown(tab).rows == 2 and shown(tab).rows[1].id == "recommended" and shown(tab).rows[2].title == "A launch",
 	"Home alternates recommendations and the followed topics")
+do
+	local finish, details
+	local original = app.services.recommendations
+	app.services.recommendations = {load = function(_, done) finish = done end}
+	local api = app.services.api
+	local enrich = api.withPlaybackDetails
+	api.withPlaybackDetails = function(_, rows, done) details = function() enrich(api, rows, done) end end
+	tab:show("home")
+	t.assertEqual(shown(tab).rows[1].title, "A launch", "topics appear before recommendations")
+	finish(recommend())
+	t.assertEqual(shown(tab).rows[1].id, "recommended", "recommendations appear before playback details")
+	details()
+	t.assertEqual(shown(tab).rows[1].duration, "21:23", "playback details update the mix")
+	api.withPlaybackDetails, app.services.recommendations = enrich, original
+end
 tab.actions.openInterests()
 t.assertEqual(tab.destination, "interests", "Home's toolbar opens the topics")
 local cards = shown(tab).cards

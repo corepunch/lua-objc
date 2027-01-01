@@ -1,0 +1,9 @@
+<%- partial("../../components/AccountHeading.etlua", {title = "Continue with Apple",
+	detail = "Your account syncs subscriptions and playlists. Guest subscriptions and playlists won’t transfer. To keep them, create an account with email."}) %>
+<VStack spacing="@headingPadding" alignment="leading" maxWidth="infinity">
+	<Button id="reviewAccountPolicy" title="Read the Terms and Privacy Notice…" style="plain" foregroundStyle="accent" action="reviewPolicy" />
+	<Toggle id="accountAgreement" label="I agree to the Terms and Privacy Notice" value="<%= accepted %>" onChange="acceptAgreement" disabled="<%= busy %>" />
+</VStack>
+<%- partial("../../components/AccountMessage.etlua", {message = message}) %>
+<Button id="submitAccount" title="Continue with Apple" systemImage="apple.logo" action="submit" style="borderedProminent" controlSize="large" disabled="<%= busy or not accepted %>" maxWidth="infinity" />
+<Button id="openSignIn" title="Back" style="plain" foregroundStyle="accent" action="openSignIn" disabled="<%= busy %>" />

@@ -1,6 +1,7 @@
 local Routes = require("data.routes")
 local Listed = require("apps.youtube.pages.ListRoute")
 local History = require("apps.youtube.models.WatchHistory")
+local VideoFormat = require("apps.youtube.helpers.VideoFormat")
 local Marks = require("apps.youtube.models.VideoMarks")
 
 -- What was watched and what was bookmarked on this Mac.
@@ -10,7 +11,7 @@ local Collection = Routes.extend(Listed, {})
 
 function Collection:data(state)
 	local history = self.params.collection == "history"
-	local data = self:listed(history and History:recent() or Marks:bookmarks(), state)
+	local data = self:listed(VideoFormat.localCards(history and History:recent() or Marks:bookmarks()), state)
 	if history then data.toolbar = {view = "pages/history/Toolbar"} end
 	return data
 end

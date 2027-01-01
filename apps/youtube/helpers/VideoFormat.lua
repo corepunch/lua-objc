@@ -1,4 +1,37 @@
+local CommentAge = require("apps.youtube.helpers.CommentAge")
 local VideoFormat = {}
+
+function VideoFormat.compactCount(value)
+	local divisor, suffix = 1, ""
+	if value >= 1e9 then divisor, suffix = 1e9, "B"
+	elseif value >= 1e6 then divisor, suffix = 1e6, "M"
+	elseif value >= 1e3 then divisor, suffix = 1e3, "K"
+	else return tostring(value) end
+	local scaled = value / divisor
+	return (scaled < 10 and ("%.1f"):format(scaled):gsub("%.0$", "") or math.floor(scaled)) .. suffix
+end
+
+function VideoFormat.cardMetadata(row, today)
+	local age = CommentAge.label(row.publishedAt, today, true)
+	local views = row.views and VideoFormat.compactCount(row.views)
+	row.cardStats = views and age and (views .. " · " .. age) or views or age
+	row.cardDescription = (row.views and (", " .. row.views .. (row.views == 1 and " view" or " views")) or "")
+		.. (age and (", " .. CommentAge.label(row.publishedAt, today)) or "")
+	row.likeProgress = nil
+	if row.views and row.views > 0 and row.likes and row.likes >= 0 then
+		local ratio = row.likes / row.views
+		-- Half width at five likes per hundred views, without clipping higher rates.
+		row.likeProgress = ratio / (ratio + 0.05)
+		row.cardDescription = row.cardDescription .. (", %d likes (%.2f%% of views)"):format(row.likes, ratio * 100)
+	end
+end
+
+-- Local documents store raw counts and timestamps, never relative labels.
+function VideoFormat.localCards(rows)
+	local today = os.date("!*t")
+	for _, row in ipairs(rows) do VideoFormat.cardMetadata(row, today) end
+	return rows
+end
 
 local SUGGESTION_LIMIT = 12
 

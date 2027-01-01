@@ -60,5 +60,5 @@ export function storage(credential) {
 		const result = await request('DELETE', base + table + '/rows/' + id);
 		if (result.status >= 300 && result.status !== 404) throw new BackendError('Could not remove the record.');
 	}
-	return {equal, list, save, remove};
+	return {request, equal, list, save, remove};
 }

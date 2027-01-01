@@ -1,7 +1,7 @@
 <% local message = errors and errors[1] or failure %>
 <% if step == "profile" then %>
 <ContentPage edgeToEdge="true" onReachEnd="more">
-	<%- partial("../../sections/account/Profile.etlua", {message = message, busy = busy, email = email, profileName = profileName, library = library, cards = cards, topicsFill = topicsFill}) %>
+	<%- partial("../../sections/account/Profile.etlua", {message = message, busy = busy, email = email, profileName = profileName, appleLinked = appleLinked, library = library, cards = cards, topicsFill = topicsFill}) %>
 </ContentPage>
 <% else %>
 <VStack id="accountPage" spacing="0" alignment="center" maxWidth="infinity" maxHeight="infinity">
@@ -12,6 +12,8 @@
 				<%- partial("../../sections/account/Welcome.etlua", {message = message, busy = busy, signedIn = signedIn}) %>
 				<% elseif step == "review" then %>
 				<%- partial("../../sections/account/Review.etlua", {message = message, busy = busy, accepted = accepted}) %>
+				<% elseif step == "apple" then %>
+				<%- partial("../../sections/account/Apple.etlua", {message = message, busy = busy, accepted = accepted}) %>
 				<% else %>
 				<%- partial("../../sections/account/Form.etlua", {step = step, message = message, busy = busy, signedIn = signedIn,
 					attempt = attempt, code = code, draft = draft, name = name, guestLibrary = guestLibrary, recoveryEmail = recoveryEmail, resent = resent}) %>

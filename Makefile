@@ -1,7 +1,7 @@
 CC = clang
 CFLAGS = -fobjc-arc -Wall -O2 -Ivendor/lua-5.4.8/src
 HOST_CFLAGS = -Wall -O2
-LDFLAGS = -framework Cocoa -framework WebKit -framework QuartzCore -framework Metal -framework MetalKit -framework SceneKit -framework GameController -framework Symbols -framework UserNotifications -framework QuickLookUI -framework AVFAudio -framework UniformTypeIdentifiers -framework Security -framework ImageIO -framework Network
+LDFLAGS = -framework Cocoa -framework WebKit -framework QuartzCore -framework Metal -framework MetalKit -framework SceneKit -framework GameController -framework Symbols -framework UserNotifications -framework QuickLookUI -framework AVFAudio -framework UniformTypeIdentifiers -framework Security -framework ImageIO -framework Network -framework AuthenticationServices
 MODULE_LDFLAGS = -dynamiclib -undefined dynamic_lookup
 IOS_SIM_SDK = $(shell xcrun --sdk iphonesimulator --show-sdk-path 2>/dev/null)
 # UIKit.dylib gets Lua API definitions from its host; keep only those imports

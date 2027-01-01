@@ -389,6 +389,7 @@ static void bridge_set_optional_callback(
 
 #include "appkit/workspace.m"
 #include "appkit/browser_authorization.m"
+#include "appkit/apple_sign_in.m"
 #include "appkit/constructors.m"
 #include "appkit/charts.m"
 #include "appkit/waveform.m"
@@ -591,6 +592,7 @@ static const luaL_Reg bridge_lib[] = {
 	{"_openPath", bridge_open_path},
 	{"_authorizeBrowser", bridge_authorize_browser},
 	{"_cancelBrowserAuthorization", bridge_cancel_browser_authorization},
+	{"_signInWithApple", bridge_sign_in_with_apple},
 	{"_printHTML", bridge_print_html},
 	{"_moveToTrash", bridge_move_to_trash},
 	{"_moveItem", bridge_move_item},

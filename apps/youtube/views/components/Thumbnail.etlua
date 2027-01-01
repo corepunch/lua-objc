@@ -4,7 +4,11 @@
 		<SystemImage name="film" size="@placeholderIconSize" color="secondaryLabel" accessibilityLabel="" />
 		<AsyncImage url="<%= video.thumbnail %>" contentMode="fill" maxWidth="infinity" maxHeight="infinity" />
 	</ZStack>
-	<% if showDuration and video.duration and video.duration ~= "" then %>
+	<% if not portrait and video.duration and video.duration ~= "" then %>
 	<%- partial("DurationBadge.etlua", {duration = video.duration}) %>
+	<% end %>
+	<% if not portrait and video.likeProgress then %>
+	<Gauge id="likes-<%= video.id %>" value="<%= video.likeProgress %>" maxWidth="infinity" height="2.25" thickness="2.25"
+		background="#000B24" tint="systemBlue" accessibilityLabel="Likes relative to views" />
 	<% end %>
 </ZStack>

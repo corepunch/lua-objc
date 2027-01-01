@@ -2,5 +2,5 @@
 	<VStack paddingHorizontal="@pagePadding" alignment="leading" maxWidth="infinity">
 		<%- partial("../../components/CategoryHeading.etlua", {section = section}) %>
 	</VStack>
-	<%- partial("../../components/VideoShelf.etlua", {section = section, index = 1, showDuration = true}) %>
+	<%- partial("../../components/VideoShelf.etlua", {section = section, index = 1}) %>
 </VStack>

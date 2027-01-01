@@ -27,14 +27,18 @@ end
 -- `app` has the `api`, `feeds` and `recommendations` services; `followed`
 -- are categories. `done(rows)`, or `done(nil, message)` when
 -- there is nothing to show; returns the cancel function.
-function HomeFeed.load(app, followed, done)
+function HomeFeed.load(app, followed, done, early)
 	local cancels, topics, recommended, failure, stopped = {}, {}, {}, nil, false
 	local pending = #followed + 1
-	local function answered()
+	for index = 1, #followed do topics[index] = {} end
+	local function answered(added)
 		pending = pending - 1
-		if pending > 0 or stopped then return end
+		if stopped or (pending > 0 and (not early or #added == 0)) then return end
 		local newest = alternate(topics)
 		local rows = alternate({recommended, table.move(newest, 1, math.min(#newest, VIDEOS), 1, {})})
+		-- Show the mix while other topics and playback details are in flight.
+		if early and #added > 0 then early(rows) end
+		if pending > 0 or stopped then return end
 		if #rows == 0 and failure then return done(nil, failure) end
 		cancels = {app.api:withPlaybackDetails(rows, done)}
 	end
@@ -43,20 +47,19 @@ function HomeFeed.load(app, followed, done)
 		if cancel then table.insert(cancels, cancel) end
 	end
 	for index, category in ipairs(followed) do
-		topics[index] = {}
 		start(function()
 			local channels = table.move(category.channels, 1, math.min(#category.channels, share(CHANNELS, #followed)), 1, {})
 			return app.feeds:load(channels, function(rows)
 				rows = rows or {}
 				topics[index] = table.move(rows, 1, math.min(#rows, share(VIDEOS, #followed)), 1, {})
-				answered()
+				answered(topics[index])
 			end)
 		end)
 	end
 	start(function()
 		return app.recommendations:load(function(rows, message)
 			recommended, failure = rows or {}, message
-			answered()
+			answered(recommended)
 		end)
 	end)
 	return function()

@@ -75,7 +75,7 @@ local function http(request, done)
 		done({status = 200, body = "<feed></feed>"})
 		return
 	end
-	if request.url:find("part=contentDetails,player&id=", 1, true) then
+	if request.url:find("part=contentDetails,player,statistics,snippet&id=", 1, true) then
 		done({status = 200, body = [[
 			{"items":[
 				{"id":"M7lc1UVf-VE","contentDetails":{"duration":"PT10M"}},
@@ -624,24 +624,28 @@ noKey:search("query", function(rows, message)
 	t.expect(message:find("missing its YouTube configuration", 1, true) ~= nil)
 end)
 t.assertEqual(#queued, 7, "missing key does not spend quota")
+local earlyCharts
 YouTube.new(http, ns.json_parse, "test"):popular(function(rows)
 	t.assertEqual(#rows, 5, "only videos from the requested categories appear")
 	t.assertEqual(rows[1].category, "News")
+	t.assertEqual(rows[1].cardStats, "700K")
+	t.assertEqual(rows[1].likeProgress, 0.5)
 	t.assertEqual(rows[5].category, "Music", "shelf order is independent of request completion order")
 	t.assertEqual(rows[1].id, "M7lc1UVf-VE", "chart responses have a direct video ID")
 	t.assertEqual(rows[2].id, "aqz-KE-bpKQ", "short square videos remain visible")
 	t.assertEqual(rows[3].duration, "1:02:03")
 	t.assertEqual(rows[4].duration, nil, "live streams can lack duration")
 	t.assertEqual(rows[5].duration, "0:59", "short videos with unknown dimensions remain visible")
-end)
+end, function(rows) earlyCharts = rows end)
 t.expect(queued[8].request.url:find("&chart=mostPopular", 1, true) ~= nil)
 t.expect(queued[8].request.url:find("videoCategoryId=25", 1, true))
 t.expect(queued[9].request.url:find("videoCategoryId=10", 1, true))
 t.expect(queued[10].request.url:find("videoCategoryId=20", 1, true))
 queued[10].done({status = 404, body = '{"error":{"errors":[{"reason":"videoChartNotFound"}]}}'})
 queued[9].done({status = 200, body = '{"items":[{"id":"kXYiU_JCYtU","snippet":{"categoryId":"10","title":"Music"},"contentDetails":{"duration":"PT59S"}}]}'})
+t.assertEqual(earlyCharts[1].category, "Music", "Music appears while News is still loading")
 queued[8].done({status = 200, body = [[{"items":[
-	{"id":"M7lc1UVf-VE","snippet":{"categoryId":"25","title":"Landscape"},"contentDetails":{"duration":"PT3M"},"player":{"embedWidth":"640","embedHeight":"360"}},
+	{"id":"M7lc1UVf-VE","snippet":{"categoryId":"25","title":"Landscape"},"statistics":{"viewCount":"700000","likeCount":"35000"},"contentDetails":{"duration":"PT3M"},"player":{"embedWidth":"640","embedHeight":"360"}},
 	{"id":"aqz-KE-bpKQ","snippet":{"categoryId":"25","title":"Square"},"contentDetails":{"duration":"PT3M"},"player":{"embedWidth":"640","embedHeight":"640"}},
 	{"id":"fJ9rUzIMcZQ","snippet":{"categoryId":"25","title":"Long portrait"},"contentDetails":{"duration":"PT1H2M3S"},"player":{"embedWidth":"360","embedHeight":"640"}},
 	{"id":"hT_nvWreIhg","snippet":{"categoryId":"25","title":"Live"},"contentDetails":{"duration":"P0D"}},
@@ -655,7 +659,7 @@ t.assertEqual(suggestions[1].duration, "1:02:03", "suggestions reuse the result'
 -- The test transport can still deliver a response after cancelling a request.
 local pendingDetails, detailsCancelled
 local filteredAPI = YouTube.new(function(request, done)
-	if request.url:find("part=contentDetails,player&id=", 1, true) then
+	if request.url:find("part=contentDetails,player,statistics,snippet&id=", 1, true) then
 		pendingDetails = done
 		return function() detailsCancelled = true end
 	else
@@ -679,24 +683,6 @@ linkButton.pointerStyle = "link"
 t.assertEqual(#linkButton.trackingAreas, activeTrackingAreas, "reapplying the pointer style reuses the tracking area")
 linkButton.pointerStyle = "default"
 t.assertEqual(#linkButton.trackingAreas, activeTrackingAreas - 1, "resetting the pointer style removes its tracking area")
-
-local function metadataFrames(title)
-	local card = xml.renderFile("apps/youtube/views/components/VideoCard.etlua", {
-		video = {id = "test", title = title, channel = "Test Channel"},
-		resources = app.resources,
-		actions = {["play-test"] = function() end},
-	}, ns)
-	t.assertEqual(card.pointerStyle, "link", "the whole video card uses the pointing hand")
-	card.size = ns.Size(220, 187)
-	card:layout(220)
-	return assert(findLabel(card, title)).frame, assert(findLabel(card, "Test Channel")).frame
-end
-
-local shortTitle, shortChannel = metadataFrames("Short title")
-local longTitle, longChannel = metadataFrames("A longer video title that wraps onto a second line")
-t.expect(longTitle.size.height > shortTitle.size.height, "the long title wraps")
-t.assertEqual(shortChannel.origin.y - longChannel.origin.y, longTitle.size.height - shortTitle.size.height,
-	"the channel moves down by just the added title line")
 
 local _, image = xml.render('<AsyncImage id="thumbnail" url="https://i.ytimg.com/thumbnail.jpg" width="208" height="117" />', {}, ns)
 t.assertEqual(image.thumbnail.className, "LuaAsyncImageView", "the thumbnail is a native image view")

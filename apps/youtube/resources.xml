@@ -96,5 +96,5 @@
 	<Number id="watchActionSymbol" value="16" />
 	<Number id="watchDetailsSpacing" value="24" />
 	<Number id="aboutCornerRadius" value="10" />
-	<String id="accountAgreementVersion" value="2026-12-17" />
+	<String id="accountAgreementVersion" value="2027-01-01" />
 </Resources>

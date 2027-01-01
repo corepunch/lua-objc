@@ -3,7 +3,7 @@ YouTube.__index = YouTube
 
 local API = "https://www.googleapis.com/youtube/v3/"
 local SNIPPET_FIELDS = "title,channelTitle,channelId,publishedAt,thumbnails(medium(url),default(url))"
-local PLAYBACK_FIELDS = "contentDetails(duration),player(embedWidth,embedHeight)"
+local PLAYBACK_FIELDS = "contentDetails(duration),player(embedWidth,embedHeight),statistics(viewCount,likeCount)"
 local PLAYER_BOUNDS = "&maxWidth=640&maxHeight=640"
 local VideoFormat = require("apps.youtube.helpers.VideoFormat")
 local HOME_CHARTS = require("apps.youtube.helpers.Categories").charts()
@@ -124,6 +124,9 @@ local function addPlaybackDetails(row, item)
 	local details = item.contentDetails
 	local seconds = type(details) == "table" and durationSeconds(details.duration) or nil
 	row.duration = displayDuration(seconds)
+	local stats = type(item.statistics) == "table" and item.statistics or {}
+	row.views, row.likes = tonumber(stats.viewCount), tonumber(stats.likeCount)
+	VideoFormat.cardMetadata(row, os.date("!*t"))
 	local player = type(item.player) == "table" and item.player or {}
 	local width, height = tonumber(player.embedWidth), tonumber(player.embedHeight)
 	row.isShort = VideoFormat.isShort(seconds, width, height, row.publishedAt)
@@ -132,7 +135,7 @@ end
 
 function YouTube:_videos(endpoint, parameters, idField, done, chart)
 	local includePlayback = endpoint == "videos"
-	local parts = includePlayback and "snippet,contentDetails,player" or "snippet"
+	local parts = includePlayback and "snippet,contentDetails,player,statistics" or "snippet"
 	local snippet = (chart and "categoryId," or "") .. SNIPPET_FIELDS
 	local fields = "items(" .. idField .. ",snippet(" .. snippet .. ")"
 		.. (includePlayback and "," .. PLAYBACK_FIELDS or "") .. ")"
@@ -267,7 +270,7 @@ function YouTube:shorts(done)
 		end)
 end
 
-function YouTube:popular(done)
+function YouTube:popular(done, early)
 	local results, cancels = {}, {}
 	local remaining, cancelled, failure = #HOME_CHARTS, false, nil
 	for index, chart in ipairs(HOME_CHARTS) do
@@ -276,11 +279,12 @@ function YouTube:popular(done)
 			results[index] = rows or {}
 			failure = failure or message
 			remaining = remaining - 1
-			if remaining > 0 then return end
+			if remaining > 0 and (not early or #results[index] == 0) then return end
 			local videos = {}
-			for _, shelf in ipairs(results) do
-				for _, video in ipairs(shelf) do table.insert(videos, video) end
+			for i = 1, #HOME_CHARTS do
+				for _, video in ipairs(results[i] or {}) do table.insert(videos, video) end
 			end
+			if remaining > 0 then return early(videos) end
 			if #videos == 0 and failure then return done(nil, failure) end
 			done(videos, nil, failure)
 		end, chart)
@@ -295,8 +299,8 @@ function YouTube:withPlaybackDetails(rows, done)
 	if #rows == 0 then return done(rows) end
 	local ids = {}
 	for _, row in ipairs(rows) do table.insert(ids, row.id) end
-	return self:_request("videos", "part=contentDetails,player&id=" .. encode(table.concat(ids, ",")) .. PLAYER_BOUNDS,
-		"items(id," .. PLAYBACK_FIELDS .. ")", function(items, message)
+	return self:_request("videos", "part=contentDetails,player,statistics,snippet&id=" .. encode(table.concat(ids, ",")) .. PLAYER_BOUNDS,
+		"items(id,snippet(channelTitle,publishedAt)," .. PLAYBACK_FIELDS .. ")", function(items, message)
 			if not items then return done(nil, message) end
 			local details = {}
 			for _, item in ipairs(items) do
@@ -308,6 +312,10 @@ function YouTube:withPlaybackDetails(rows, done)
 				if item then
 					local enriched = {}
 					for key, value in pairs(row) do enriched[key] = value end
+					if type(item.snippet) == "table" then
+						enriched.channel = item.snippet.channelTitle or row.channel
+						enriched.publishedAt = item.snippet.publishedAt or row.publishedAt
+					end
 					addPlaybackDetails(enriched, item)
 					table.insert(available, enriched)
 				end
@@ -319,7 +327,7 @@ end
 function YouTube:videoDetails(id, done)
 	assert(isVideoID(id), "Invalid YouTube video ID")
 	return self:_request("videos", "part=snippet,statistics&id=" .. id,
-		"items(snippet(description,publishedAt),statistics(viewCount,commentCount))", function(items, message)
+		"items(snippet(description,publishedAt),statistics(viewCount,likeCount,commentCount))", function(items, message)
 			local video = items and items[1]
 			if type(video) ~= "table" then return done(nil, message or "Video details are unavailable.") end
 			local snippet, stats = video.snippet or {}, video.statistics or {}
@@ -327,6 +335,7 @@ function YouTube:videoDetails(id, done)
 				description = snippet.description or "",
 				publishedAt = snippet.publishedAt,
 				views = tonumber(stats.viewCount),
+				likes = tonumber(stats.likeCount),
 				commentCount = tonumber(stats.commentCount),
 			})
 		end)

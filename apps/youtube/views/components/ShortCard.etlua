@@ -2,5 +2,5 @@
 	action="<%= slot or ('play-' .. video.id) %>" help="<%= slot and (slot == 'previous' and 'Previous Short' or 'Next Short') or video.title %>"
 	accessibilityLabel="Play Short: <%= video.title %><%= video.channel and video.channel ~= '' and (', ' .. video.channel) or '' %>"
 	<% if shelf then %>width="@shortsMinimumColumnWidth" height="@shortsShelfHeight"<% else %>maxWidth="infinity" maxHeight="infinity"<% end %>>
-	<%- partial("Thumbnail.etlua", {video = video}) %>
+	<%- partial("Thumbnail.etlua", {video = video, portrait = true}) %>
 </Button>

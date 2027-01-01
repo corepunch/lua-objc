@@ -16,9 +16,33 @@ local id = "M7lc1UVf-VE"
 local description
 api:videoDetails(id, function(value) description = value end)
 t.expect(latest().request.url:find("part=snippet,statistics", 1, true) ~= nil)
-reply(200, '{"items":[{"snippet":{"description":"First line\\nSecond line","publishedAt":"2024-06-01T00:00:00Z"},"statistics":{"viewCount":"1200","commentCount":"16"}}]}')
+reply(200, '{"items":[{"snippet":{"description":"First line\\nSecond line","publishedAt":"2024-06-01T00:00:00Z"},"statistics":{"viewCount":"1200","likeCount":"12345","commentCount":"16"}}]}')
 t.assertEqual(description.description, "First line\nSecond line", "plain description keeps its line breaks")
 t.assertEqual(description.views, 1200)
+t.assertEqual(description.likes, 12345)
+do
+	local xml = require("ui.xml")
+	local format = require("apps.youtube.helpers.VideoFormat")
+	local function noop() end
+	local function buttons(likes)
+		local bar, refs = xml.renderFile("apps/youtube/views/pages/watch/WatchBar.etlua", {
+			resources = xml.loadResources("apps/youtube/resources.xml"), title = "Example",
+			likes = likes, likeTitle = likes and format.compactCount(likes), rating = "like",
+			savePlaylists = {}, shareURL = YouTube.watchURL(id), libraryDisabled = false,
+			actions = {like = noop, dislike = noop, watchLater = noop, newVideoPlaylist = noop},
+		}, ns)
+		bar.size = ns.Size(620, 60)
+		bar:layout(620)
+		return refs
+	end
+	local refs = buttons(description.likes)
+	t.assertEqual(refs.like.title, "12K")
+	t.expect(refs.like.frame.size.width > refs.dislike.frame.size.width, "the count has room beside the thumb")
+	t.assertEqual(refs.like.accessibilityLabel, "Remove Like, 12345 YouTube likes")
+	t.assertEqual(refs.dislike.title, "")
+	t.assertEqual(buttons(0).like.title, "0")
+	t.assertEqual(buttons(nil).like.title, "")
+end
 t.assertEqual(description.commentCount, 16)
 
 local threads, nextPage

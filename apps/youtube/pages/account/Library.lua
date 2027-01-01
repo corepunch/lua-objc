@@ -136,7 +136,7 @@ function Library:data()
 		end
 		section("playlists", "Playlists", "playlists", {rows = lists}, function() app.show("playlists") end)
 	end
-	section("history", "Recently Watched on This Mac", "videos", {rows = first(History:recent())}, function() app.show("history") end)
+	section("history", "Recently Watched on This Mac", "videos", {rows = VideoFormat.localCards(first(History:recent()))}, function() app.show("history") end)
 	return {ready = generation ~= nil, loading = state == "loading", message = message, summary = summary,
 		sections = sections, handlers = handlers}
 end

@@ -74,7 +74,7 @@ function WatchDetails:close()
 	for _, replies in pairs(comments.replies) do cancel(replies.request) end
 end
 
-function WatchDetails:open(id)
+function WatchDetails:open(id, onLikes)
 	self:close()
 	local video = {id = id, loading = true}
 	self.video = video
@@ -89,6 +89,7 @@ function WatchDetails:open(id)
 				video.details = details
 				video.views = countLabel(details.views)
 				video.commentCount = countLabel(details.commentCount)
+				if onLikes then onLikes(details.likes) end
 			end
 			self:render()
 		end)

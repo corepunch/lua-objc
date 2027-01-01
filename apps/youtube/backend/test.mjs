@@ -106,7 +106,7 @@ console.log('Recommendation ownership, ranking and history-consent regressions p
 // Exercise deletion entirely against an in-memory service.
 {
 	const removed = [];
-	let refused = true;
+	let refused = true, linkExists = false;
 	global.fetch = async (url, options) => {
 		const path = new URL(url).pathname;
 		if (path === '/v1/users/alice') {
@@ -115,9 +115,21 @@ console.log('Recommendation ownership, ranking and history-consent regressions p
 			removed.push(path);
 			return {ok: true};
 		}
+		if (path.includes('/tables/apple-links/rows')) {
+			assert.equal(options.headers['X-Appwrite-Key'], 'server');
+			assert.equal(options.headers['X-Appwrite-JWT'], undefined);
+			if (!linkExists) return response(200, {rows: []});
+			if (options.method === 'GET') return response(200, {rows: [
+				{$id: 'old', userCreatedAt: 'first'},
+				{$id: 'link', userCreatedAt: 'second'},
+			]});
+			assert(path.endsWith('/link'));
+			removed.push(path);
+			return response(204, null);
+		}
 		assert.equal(options.headers['X-Appwrite-JWT'], 'client');
 		assert.equal(options.headers['X-Appwrite-Key'], undefined);
-		if (path === '/v1/account') return {ok: true, json: async () => ({$id: 'alice'})};
+		if (path === '/v1/account') return {ok: true, json: async () => ({$id: 'alice', $createdAt: 'second'})};
 		if (options.method === 'GET') return response(200, {rows: [
 			{$id: 'mine', $permissions: ['delete("user:alice")']},
 			{$id: 'other', $permissions: ['delete("user:bob")']},
@@ -137,5 +149,9 @@ console.log('Recommendation ownership, ranking and history-consent regressions p
 	refused = false;
 	assert.equal(await invoke('alice'), 200);
 	assert.equal(removed.length, 9);
+	assert.equal(removed.at(-1), '/v1/users/alice');
+	linkExists = true;
+	assert.equal(await invoke('alice'), 200);
+	assert.equal(removed.at(-2), '/v1/tablesdb/video-browser/tables/apple-links/rows/link');
 	assert.equal(removed.at(-1), '/v1/users/alice');
 }

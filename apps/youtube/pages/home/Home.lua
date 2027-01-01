@@ -1,18 +1,60 @@
 local Routes = require("data.routes")
 local Videos = require("apps.youtube.pages.VideoRoute")
-local Shelved = require("apps.youtube.pages.ShelfRoute")
+local List = require("apps.youtube.pages.TopicRoute")
+local Categories = require("apps.youtube.helpers.Categories")
 local Shelves = require("apps.youtube.helpers.Shelves")
 local Dismissals = require("apps.youtube.models.Dismissals")
 local Preferences = require("apps.youtube.models.Preferences")
 
--- Home: the search field, over the videos recommended to the account and
--- those of the topics it follows. A
--- guest who has not said what they like has nothing to be recommended from
--- and sees YouTube's popular videos, a shelf per chart.
+-- Start with broad interests, then mix entertainment, practical and specialist topics.
+local topics = {}
+for slug in string.gmatch([[
+news music film comedy food gaming travel animals sports nature health science
+technology space history education diy animation art business cars photography programming mathematics
+]], "%S+") do
+	table.insert(topics, assert(Categories.find(slug)))
+end
+
 local CHARTS = "charts"
 
-local Home = Routes.extend(Shelved, {view = "pages/home/Home", regular = true,
+local Home = Routes.extend(Videos, {view = "pages/home/Home", regular = true,
 	queries = {submitSearch = true, openInterests = true}})
+
+function Home:init()
+	Videos.init(self)
+	self.guest = Routes.extend(List, {app = self.app, topics = topics})
+	self.guest:init()
+end
+
+function Home:focus(params, restoring)
+	Videos.focus(self, params, restoring)
+	if not restoring then self.guest.shown = 6 end
+end
+
+function Home:deactivate()
+	Videos.deactivate(self)
+	self.guest:deactivate()
+end
+
+function Home:before()
+	Videos.before(self)
+	local guest = self.guest
+	if self.asked ~= CHARTS or (self.pending and #self.rows == 0) then
+		guest:deactivate()
+		return
+	end
+	-- Seed the list with popular videos. Missing charts use the channel feeds too.
+	if guest.source ~= self.rows then
+		guest:forget()
+		guest.source = self.rows
+		for _, section in ipairs(Shelves.charts(self.rows)) do
+			guest.rows[section.slug] = section.videos
+		end
+	end
+	if not self.pending then guest:before() end
+end
+
+function Home:more() self.guest:more() end
 
 function Home:personal()
 	local saved = Preferences:current()
@@ -30,9 +72,9 @@ function Home:wanted()
 	return nil, state, message
 end
 
-function Home:fetch(done)
-	if self.asked == CHARTS then return self.app.api:popular(done) end
-	return self.app.homeFeed(Preferences:followed(), done)
+function Home:fetch(done, early)
+	if self.asked == CHARTS then return self.app.api:popular(done, early) end
+	return self.app.homeFeed(Preferences:followed(), done, early)
 end
 
 -- A dismissed video is hidden by its row, so one the server refuses to
@@ -48,9 +90,11 @@ end
 function Home:data(state)
 	local data
 	if self.asked == CHARTS then
-		data = self:shelves(state, Shelves.charts(self.rows), function(section)
-			self.app.show("category", {slug = section.slug})
-		end)
+		data = self.pending and #self.rows == 0 and {state = "loading", sections = {}, handlers = {}} or self.guest:data()
+		if data.state == "empty" and self.message then
+			data.state, data.message = "error", self.message
+		end
+		data.rows, data.notice = self.rows, self.notice
 	else
 		data = Videos.data(self, state)
 		data.videoAction, data.videoActionTitle = "dismiss", "Not interested"

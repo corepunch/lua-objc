@@ -2560,6 +2560,15 @@ function AppKit.authorizeBrowser(url, done)
 	return function() bridge._cancelBrowserAuthorization(session) end
 end
 
+-- Starts a native Sign in with Apple request. `done(identityToken, error)`
+-- receives the identity token on success, an error message on failure, or
+-- `(nil, nil)` when the user cancels.
+function AppKit.signInWithApple(nonce, done)
+	assert(type(nonce) == "string" and #nonce > 0, "signInWithApple() requires a nonce")
+	assert(type(done) == "function", "signInWithApple() requires a callback")
+	bridge._signInWithApple(nonce, done)
+end
+
 --- The body of a GET of `url`, from within a coroutine (use async()). An
 --- answer outside 2xx is an error, as no answer is.
 function AppKit.fetch(url)

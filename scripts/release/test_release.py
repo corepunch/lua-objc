@@ -171,6 +171,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(record['platform'], 'macos')
         self.assertEqual(plistlib.loads(Path(record['entitlements']).read_bytes()), {
             'com.apple.security.app-sandbox': True,
+            'com.apple.developer.applesignin': ['Default'],
             'com.apple.security.network.client': True,
         })
 

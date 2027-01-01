@@ -7,7 +7,7 @@ local function ordinal(year, month, day)
 		+ (153 * (month - 3) + 2) // 5 + day
 end
 
-function CommentAge.label(timestamp, today)
+function CommentAge.label(timestamp, today, compact)
 	if type(timestamp) ~= "string" then return nil end
 	local year, month, day = timestamp:match("^(%d%d%d%d)%-(%d%d)%-(%d%d)")
 	year, month, day = tonumber(year), tonumber(month), tonumber(day)
@@ -19,6 +19,10 @@ function CommentAge.label(timestamp, today)
 	local count, unit = days, "day"
 	if months >= 12 then count, unit = months // 12, "year"
 	elseif months >= 1 then count, unit = months, "month" end
+	if compact then
+		if unit == "day" and days >= 7 then return days // 7 .. "w ago" end
+		return count .. (unit == "month" and "mo" or unit:sub(1, 1)) .. " ago"
+	end
 	return count .. " " .. unit .. (count == 1 and "" or "s") .. " ago"
 end
 

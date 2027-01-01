@@ -18,7 +18,7 @@ local registrationCount = 0
 function account:register(email, _, profile, done)
 	registrationCount = registrationCount + 1
 	local agreement = profile.prefs.videoBrowserAgreement
-	t.assertEqual(agreement.version, "2026-12-17", "registration records the revision displayed in the app")
+	t.assertEqual(agreement.version, "2027-01-01", "registration records the revision displayed in the app")
 	t.expect(agreement.acceptedAt:match("^%d%d%d%d%-%d%d%-%d%dT") ~= nil, "and when it was accepted")
 	self.user = {id = self.user.id, email = email, name = profile.name, anonymous = false}; done(self.user)
 end
@@ -62,7 +62,14 @@ local content = assert(tab.page.refs.accountPage)
 t.expect(shown(tab).step == "welcome" and not tab.window.attachedSheet,
 	"account starts with a welcome page, not Settings or a sheet")
 t.expect(not tab.page.refs.accountEmail, "the welcome says what an account is for before asking for anything")
+t.assertEqual(tab.page.refs.continueWithApple.title, "Continue with Apple")
+native._invokeAction(tab.page.refs.continueWithApple)
+t.expect(shown(tab).step == "apple" and not tab.page.refs.submitAccount.enabled, "Apple requires agreement")
+tab.page.actions.acceptAgreement(true)
+t.expect(tab.page.refs.submitAccount.enabled, "accepting enables Apple sign-in")
+tab.actions.back()
 native._invokeAction(tab.page.refs.openSignIn)
+t.expect(tab.page.refs.continueWithApple ~= nil, "Apple sign-in is available")
 t.assertEqual(shown(tab).step, "signin", "Sign In is a step of the page")
 t.expect(not tab.page.refs.deleteAccount, "no step beside the welcome offers to delete the account")
 t.expect(not tab.page.refs.accountDetail, "an empty guest library needs no warning")
@@ -83,6 +90,7 @@ tab.page.refs.accountPassword.text = "never-carry-this"
 native._invokeAction(tab.page.refs.openRegistration)
 t.expect(shown(tab).step == "register" and tab.page.refs.accountPage == content and not tab.window.attachedSheet,
 	"Create Account changes the form in the same page")
+t.expect(tab.page.refs.continueWithApple ~= nil, "Apple registration is available")
 t.assertEqual(tab.page.refs.accountEmail.text, "alice@example.com", "registration keeps the email")
 t.assertEqual(tab.page.refs.accountPassword.text, "", "registration never inherits the password")
 t.expect(tab.page.refs.accountName ~= nil and not tab.page.refs.accountSettings, "registration asks for a display name, not settings")
@@ -100,6 +108,13 @@ tab.page.actions.setPassword("password123")
 t.expect(native._textFieldTestCommand(tab.page.refs.accountPassword, "submit"), "Return signs in")
 t.assertEqual(shown(tab).step, "profile", "successful sign-in displays the account profile")
 t.assertEqual(account.user.email, "alice@example.com")
+t.assertEqual(tab.page.refs.linkApple.title, "Link Apple Account", "an unlinked account can link Apple")
+tab.app.linkApple = function() account.user.appleLinked = true end
+native._invokeAction(tab.page.refs.linkApple)
+t.expect(account.user.appleLinked, "Link Apple Account starts the app link flow")
+tab.actions.account()
+t.assertEqual(tab.page.refs.linkApple.title, "Apple Linked", "linked Apple state appears on the profile")
+t.expect(not tab.page.refs.linkApple.enabled, "a linked Apple account cannot be linked again")
 tab.actions.browse()
 app:play({id = "M7lc1UVf-VE", title = "Video", channelId = "UC-example"}, tab)
 local bar = tab.player.bar

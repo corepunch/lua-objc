@@ -8,6 +8,7 @@
 <VStack spacing="@accountFormSpacing" alignment="center" maxWidth="infinity">
 	<% if signedIn then %>
 	<Button id="openRegistration" title="Create Account" action="createAccount" style="borderedProminent" controlSize="large" disabled="<%= busy %>" maxWidth="infinity" />
+	<Button id="continueWithApple" title="Continue with Apple" systemImage="apple.logo" action="continueWithApple" style="bordered" controlSize="large" disabled="<%= busy %>" maxWidth="infinity" />
 	<% else %>
 	<Button id="retryAccount" title="Start Guest Session" action="retry" style="borderedProminent" controlSize="large" disabled="<%= busy %>" maxWidth="infinity" />
 	<% end %>

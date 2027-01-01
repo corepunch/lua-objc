@@ -1,11 +1,14 @@
 <% if state == "results" then %>
-<ContentPage edgeToEdge="true" ignoresTitlebarWithSidebar="true" onReachEnd="more">
-	<% for _, section in ipairs(sections) do %>
+<ContentPage edgeToEdge="true" ignoresTitlebarWithSidebar="<%= not toolbar %>" onReachEnd="more">
+	<% if notice then %>
+	<Label text="<%= notice %>" color="secondaryLabel" lines="0" paddingHorizontal="@pagePadding" maxWidth="infinity" />
+	<% end %>
+	<% for index, section in ipairs(sections) do %>
 	<VStack paddingHorizontal="@pagePadding" alignment="leading" maxWidth="infinity">
 		<%- partial("../../components/CategoryHeading.etlua", {section = section}) %>
 	</VStack>
 	<% if section.videos then %>
-	<%- partial("../../components/VideoShelf.etlua", {section = section, index = section.slug}) %>
+	<%- partial("../../components/VideoShelf.etlua", {section = section, index = toolbar and index or section.slug}) %>
 	<% else %>
 	<VStack height="@shelfCardHeight" alignment="center" maxWidth="infinity">
 		<Spacer />

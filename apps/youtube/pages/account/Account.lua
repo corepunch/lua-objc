@@ -27,7 +27,7 @@ local Account = Routes.extend(Base, {
 })
 
 local LOCATIONS = {
-	signin = {mode = "signin"}, register = {mode = "register"}, review = {mode = "register", step = "review"},
+	signin = {mode = "signin"}, register = {mode = "register"}, review = {mode = "register", step = "review"}, apple = {mode = "apple"},
 	reset = {mode = "reset"}, code = {mode = "reset", step = "code"},
 }
 -- From how many shelves on a library fills its page, and how many topics are
@@ -109,6 +109,7 @@ function Account:data(state)
 	data.step = Route.signedIn() and "profile" or self.step
 	data.accepted, data.resent = self.accepted == true, self.resent == true
 	data.name, data.profileName = self.name or "", user and user.name or ""
+	data.appleLinked = user and user.appleLinked == true or false
 	data.recoveryEmail = Model.backend.account.recovery and Model.backend.account.recovery.email or ""
 	data.attempt, data.code = self.attempt, self.code or ""
 	data.guestLibrary = data.anonymous and (#Subscriptions:all() > 0 or #Playlists:all() > 0)
@@ -132,6 +133,7 @@ function Account:setName(name) self.name = name end
 
 function Account:openSignIn() self:start("signin") end
 function Account:createAccount() self:start("register") end
+function Account:continueWithApple() self:start("apple") end
 function Account:forgotPassword() self:start("reset") end
 
 function Account:resendCode()
@@ -164,6 +166,10 @@ function Account:editName()
 	local user = Model.backend.account.user
 	self.app.askName({title = "Your Name", name = user.name or "", confirm = "Save"}, "saveName")
 end
+function Account:linkApple()
+	if not Model.backend.account.user or Model.backend.account.user.appleLinked or Model.backend.accountBusy then return end
+	self.app.linkApple()
+end
 function Account:saveName(name)
 	Routes.assert(checkName(name))
 	Model.backend:rename(name)
@@ -187,6 +193,10 @@ function Account:profile()
 end
 
 local SUBMIT = {
+	apple = function(self)
+		Routes.assert(self.accepted, "Agree to the Terms and Privacy Notice to continue.")
+		self.app.signInWithApple(self.app.agreementVersion)
+	end,
 	signin = function(self)
 		Base.signIn(self)
 		self:forget()

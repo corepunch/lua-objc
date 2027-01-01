@@ -11,6 +11,7 @@
 			<% end %>
 			<HStack spacing="@accountFormSpacing" alignment="center" paddingTop="@cardSpacing">
 				<Button id="editName" title="<%= profileName ~= '' and 'Edit Name…' or 'Add Your Name…' %>" action="editName" disabled="<%= busy %>" />
+				<Button id="linkApple" title="<%= appleLinked and 'Apple Linked' or 'Link Apple Account' %>" action="linkApple" disabled="<%= busy or appleLinked %>" />
 				<Button id="submitAccount" title="Sign Out" action="submit" disabled="<%= busy %>" />
 			</HStack>
 		</VStack>
@@ -49,7 +50,7 @@
 	</VStack>
 	<% if #section.rows == 0 then %>
 	<% elseif section.kind == "videos" then %>
-	<%- partial("../../components/VideoShelf.etlua", {section = {videos = section.rows}, index = section.slug, showDuration = true}) %>
+	<%- partial("../../components/VideoShelf.etlua", {section = {videos = section.rows}, index = section.slug}) %>
 	<% else %>
 	<ScrollView id="shelf<%= section.slug %>" horizontal="true" vertical="false" maxWidth="infinity" <% if section.kind == "channels" then %>height="@channelShelfHeight"<% else %>height="@playlistShelfHeight"<% end %>>
 		<HStack spacing="@gridSpacing" paddingHorizontal="@pagePadding" alignment="top">

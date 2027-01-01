@@ -95,6 +95,7 @@ function Player:display(video, queue, restoring)
 	end
 	local changed = not self.video or self.video.id ~= video.id
 	self.video = video
+	if changed then self.likes = video.likes end
 	self:updateBar()
 	if short then
 		self.queue = nil
@@ -107,7 +108,11 @@ function Player:display(video, queue, restoring)
 	self.footer:update({})
 	self.refs.watchScroll:scrollTo("top")
 	self.page:loadURL(YouTube.embed(video.id))
-	self.details:open(video.id)
+	self.details:open(video.id, function(likes)
+		if self.likes == likes then return end
+		self.likes = likes
+		self:updateBar()
+	end)
 	self:updateChannelShelf()
 	if not restoring then
 		self.library:visit(video)
@@ -168,7 +173,7 @@ function Player:updateBar()
 		actions["save-to-" .. playlist.id] = function() self:save(playlist.id) end
 	end
 	self.bar:update({actions = actions, title = video.title, channel = video.channel,
-		rating = rating,
+		rating = rating, likes = self.likes, likeTitle = self.likes and VideoFormat.compactCount(self.likes),
 		shareURL = YouTube.watchURL(video.id), channelId = video.channelId,
 		subscribed = video.channelId ~= nil and Channels:has(video.channelId),
 		watchLaterSaved = Items:has(Items.watchLater, video.id), savePlaylists = savePlaylists,

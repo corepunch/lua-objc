@@ -37,15 +37,16 @@ the embedded player in Video Browser.
 
 **Home** is for searching and for recommendations. Enter a query in the field at its top and press
 Return; clearing the field and pressing Return goes back. Signed in, Home shows the videos recommended
-to the account, with the newest videos of the topics it follows between them. A guest sees popular
-News, Music and Gaming shelves until they follow a topic.
+to the account, with the newest videos of the topics it follows between them. Guests without personalization see all 24 topics as they scroll.
+Home starts with News, Music, Film, Comedy and Food. It uses popular charts for News, Music
+and Gaming when available and recent channel uploads for the other shelves.
 **Your Interests** (the button beside Home's search, or Command-comma) shows each topic with pictures of its
 newest videos and a Follow button. The account page offers the same cards: they fill the page while the library
 is small, and are a shelf once it is not. A topic's own page can follow it too. Each choice is saved at once.
 **Categories** has a shelf of videos for each of 24 topics, loaded as you scroll down to it; its heading
 opens the topic's page. A topic shows the newest uploads of a few channels, listed in
-`helpers/Categories.lua`, without Shorts. It reads the channels' public feeds, which spend no
-Data API quota; a search costs 100 units. Use Command-T to open a new tab in the search field.
+`helpers/Categories.lua`, without Shorts. It reads the channels' public feeds and requests duration and statistics in
+one Data API batch per loaded shelf or opened topic. Use Command-T to open a new tab in the search field.
 **Shorts** uses horizontal shelves of portrait thumbnails, with no visible labels.
 Click a shelf heading to open its portrait grid. Shorts have a separate portrait
 watch layout.
@@ -108,6 +109,18 @@ the Mac. The [public notice and support page](https://corepunch.github.io/lua-ob
 is published from `web/video-browser/index.html`.
 
 The sidebar Account button opens a welcome page that says what an account is for.
+Continue with Apple opens the macOS authorization sheet after consent. The
+data function verifies the Apple signature, app ID, expiry and single-use guest
+challenge. It uses the Apple subject to find or create a separate account and
+returns a short-lived Appwrite token. The Mac exchanges it for a session in
+Keychain. Email matches never link accounts automatically.
+To keep an existing library, sign in with email, then choose Link Apple Account
+in the profile. The signed Apple email must match. A server-only row binds the
+Apple subject to the existing user ID and creation time. The server label only
+controls the profile button. Linking keeps the active session and library. Choose email
+registration to retain guest rows. The catalog job prunes expired challenges.
+Sign Mac builds with a profile that includes the Sign in with Apple capability.
+
 Sign In, Create Account and Forgot Password are steps of that page, each with its
 own location, so Back returns to the one before. A reset emails a 6-digit code
 through Appwrite; entering it with a new password signs in. Create Account asks
