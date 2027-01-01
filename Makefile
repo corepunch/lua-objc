@@ -134,29 +134,16 @@ build/Git.dylib: src/plugins/git/Git.c build/libgit2/macosx-$(MAC_ARCH)/libgit2.
 run: $(LUA_OBJC_BIN) $(FRAMEWORK_MODULES) $(NATIVE_PLUGINS)
 	./$(LUA_OBJC_BIN) $(ARGS)
 
-run-hello: $(LUA_OBJC_BIN) $(FRAMEWORK_MODULES)
-	./$(LUA_OBJC_BIN) demo/hello/init.lua
-
-run-list: $(LUA_OBJC_BIN) $(FRAMEWORK_MODULES)
-	./$(LUA_OBJC_BIN) demo/list/init.lua
-
-run-stocks: $(LUA_OBJC_BIN) $(FRAMEWORK_MODULES)
-	./$(LUA_OBJC_BIN) apps/stocks/init.lua
-
-run-weather: $(LUA_OBJC_BIN) $(FRAMEWORK_MODULES)
-	./$(LUA_OBJC_BIN) apps/weather/init.lua
-
-run-welcome: $(LUA_OBJC_BIN) $(FRAMEWORK_MODULES)
-	./$(LUA_OBJC_BIN) demo/welcome/init.lua
-
-run-mail: $(LUA_OBJC_BIN) $(FRAMEWORK_MODULES)
-	./$(LUA_OBJC_BIN) demo/mail/init.lua
-
-run-layout: $(LUA_OBJC_BIN) $(FRAMEWORK_MODULES)
-	./$(LUA_OBJC_BIN) demo/layout/init.lua
-
-run-ide: $(LUA_OBJC_BIN) $(FRAMEWORK_MODULES)
-	./$(LUA_OBJC_BIN) demo/ide/init.lua
+# Wildcard runner: `make run-youtube` builds the host and runs
+# apps/youtube/init.lua, then demo/<name>/init.lua. Extra arguments go in
+# ARGS. Apps with their own arguments keep an explicit rule below.
+run-%: $(LUA_OBJC_BIN) $(FRAMEWORK_MODULES)
+	@entry="apps/$*/init.lua"; \
+	if [ ! -f "$$entry" ]; then entry="demo/$*/init.lua"; fi; \
+	if [ ! -f "$$entry" ]; then \
+		echo "run-$*: no apps/$* or demo/$* init.lua" >&2; exit 1; \
+	fi; \
+	./$(LUA_OBJC_BIN) "$$entry" $(ARGS)
 
 # Usage: make run-diskmap                      # this Mac, with this repo open in the Folder Map
 #        make run-diskmap DIR=~/Developer/icui  # open a specific folder
@@ -335,7 +322,7 @@ parity-report: parity-check
 		$(if $(REFERENCE_PNG),--reference-png "$(REFERENCE_PNG)") \
 		--out "build/parity/macos/$(CASE)/report.json" --strict
 
-.PHONY: all uikit run clean test docs docs-check parity-check parity-case parity-report parity-image-diff parity-visual run-hello run-list run-live run-weather run-welcome run-mail run-layout run-diskmap screenshot ios-host ios-packager ios-packager-run ios-run ios-internal-screenshot ios-screenshot ios ios-reset
+.PHONY: all uikit run clean test docs docs-check parity-check parity-case parity-report parity-image-diff parity-visual run-diskmap screenshot ios-host ios-packager ios-packager-run ios-run ios-internal-screenshot ios-screenshot ios ios-reset
 
 # Standalone iPad development app (no Mac packager required).
 .PHONY: ipad ipad-simulator ipad-run ipad-deploy list-devices luapp-build
