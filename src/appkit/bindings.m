@@ -233,7 +233,7 @@ static int bridge_NSWindow_presentSheet(lua_State *L) {
 	NSWindow *parent = lua_objc_check_object(L, 2, [NSWindow class], "Window");
 	if (parent == sheet || parent.attachedSheet || sheet.sheetParent) return luaL_error(L, "sheet or parent is already presenting");
 	sheet.level = NSNormalWindowLevel;
-	sheet.appearance = parent.appearance;
+	sheet.appearance = window_content_appearance(parent);
 	[parent beginSheet:sheet completionHandler:nil];
 	return 0;
 }

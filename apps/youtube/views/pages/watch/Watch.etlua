@@ -1,5 +1,6 @@
 <ScrollView id="watchScroll" maxWidth="infinity" maxHeight="infinity" scrollOnKeyboard="true"
-	ignoresTitlebarWithSidebar="true" opaqueTitlebar="true" background="@contentBackground">
+	ignoresTitlebarWithSidebar="true" toolbarBackground="<%= short and resources.contentBackground or resources.watchToolbar %>"
+	toolbarColorScheme="<%= short and 'system' or 'dark' %>" background="@contentBackground">
 	<VStack spacing="0" alignment="leading" maxWidth="infinity">
 		<VStack id="playerArea" alignment="center" maxWidth="infinity" containerRelativeMaxHeight="1"
 			flexGrow="0" clipsToBounds="true" paddingTop="<%= short and resources.pagePadding or 0 %>"

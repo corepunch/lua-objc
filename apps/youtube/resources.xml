@@ -1,5 +1,7 @@
 <Resources>
 	<Color id="contentBackground" value="windowBackground|#121212" />
+	<!-- The bar over a video, as youtube.com has it. -->
+	<Color id="watchToolbar" value="#0F0F0F" />
 	<Number id="brandWidth" value="125" />
 	<Number id="brandHeight" value="25" />
 	<Number id="windowWidth" value="1000" />

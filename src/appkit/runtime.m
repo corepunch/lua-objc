@@ -432,8 +432,59 @@ LUA_NUMBER_ACCESSORS(fitDiameter, setFitDiameter, kFitDiameterKey, 0, MAX(0, val
 @interface LuaWindow : NSWindow
 @property(nonatomic) BOOL hidesOnClose;
 @property(nonatomic) BOOL tabBarVisible;
+/* The appearance the window was given; nil follows the app. Sheets take it. */
+@property(nonatomic, strong) NSAppearance *contentAppearance;
+/* SwiftUI `.toolbarColorScheme(_, for: .windowToolbar)`: "light" or "dark"
+ * fixes the title bar and toolbar, "system" leaves them as the content. */
+@property(nonatomic, copy) NSString *toolbarColorScheme;
 @end
-@implementation LuaWindow
+static NSAppearance *color_scheme_appearance(NSString *scheme) {
+	if ([scheme isEqualToString:@"system"]) return nil;
+	if ([scheme isEqualToString:@"dark"]) return [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+	if ([scheme isEqualToString:@"light"]) return [NSAppearance appearanceNamed:NSAppearanceNameAqua];
+	[NSException raise:NSInvalidArgumentException format:@"unknown color scheme: %@", scheme];
+	return nil;
+}
+static char kAppAppearanceContext;
+@implementation LuaWindow {
+	NSAppearance *_toolbarAppearance;
+}
+- (NSString *)toolbarColorScheme {
+	if (!_toolbarAppearance) return @"system";
+	return [_toolbarAppearance.name isEqualToString:NSAppearanceNameDarkAqua] ? @"dark" : @"light";
+}
+- (void)setToolbarColorScheme:(NSString *)scheme {
+	NSAppearance *appearance = color_scheme_appearance(scheme ?: @"system");
+	if (appearance == _toolbarAppearance || [appearance.name isEqualToString:_toolbarAppearance.name]) return;
+	if (!_toolbarAppearance)
+		[NSApp addObserver:self forKeyPath:@"effectiveAppearance" options:0 context:&kAppAppearanceContext];
+	else if (!appearance)
+		[NSApp removeObserver:self forKeyPath:@"effectiveAppearance" context:&kAppAppearanceContext];
+	_toolbarAppearance = appearance;
+	[self applyAppearances];
+}
+/* A toolbar has no appearance of its own: it has the window's. So the window
+ * takes the toolbar's and the content view keeps the one it would inherit. */
+- (void)applyAppearances {
+	self.contentView.appearance = _toolbarAppearance ? (self.contentAppearance ?: NSApp.effectiveAppearance) : nil;
+	self.appearance = _toolbarAppearance ?: self.contentAppearance;
+}
+- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object
+					   change:(NSDictionary *)change context:(void *)context {
+	if (context == &kAppAppearanceContext) [self applyAppearances];
+	else [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
+}
+- (void)dealloc {
+	if (_toolbarAppearance) [NSApp removeObserver:self forKeyPath:@"effectiveAppearance" context:&kAppAppearanceContext];
+}
+- (NSString *)appearanceStyle {
+	if (!self.contentAppearance) return @"system";
+	return [self.contentAppearance.name isEqualToString:NSAppearanceNameDarkAqua] ? @"dark" : @"light";
+}
+- (void)setAppearanceStyle:(NSString *)value {
+	self.contentAppearance = color_scheme_appearance(value);
+	[self applyAppearances];
+}
 - (BOOL)tabBarVisible { return self.tabGroup.isTabBarVisible; }
 - (void)setTabBarVisible:(BOOL)value {
 	if (value != self.tabBarVisible) [self toggleTabBar:nil];
@@ -443,6 +494,11 @@ LUA_NUMBER_ACCESSORS(fitDiameter, setFitDiameter, kFitDiameterKey, 0, MAX(0, val
 	else [super performClose:sender];
 }
 @end
+
+/* What a sheet or panel over `window` looks like: its content, not its toolbar. */
+static NSAppearance *window_content_appearance(NSWindow *window) {
+	return [window isKindOfClass:LuaWindow.class] ? ((LuaWindow *)window).contentAppearance : window.appearance;
+}
 
 /* AppKit lazily creates private helper windows (e.g. the text-input cursor
  * helper window) the first time a text view's selection changes. These can
@@ -510,20 +566,6 @@ static NSWindow *lua_objc_app_window(void) {
 		self.contentAspectRatio = NSMakeSize(value, 1);
 	} else {
 		self.contentResizeIncrements = NSMakeSize(1, 1);
-	}
-}
-- (NSString *)appearanceStyle {
-	if (!self.appearance) return @"system";
-	return [self.appearance.name isEqualToString:NSAppearanceNameDarkAqua]
-		? @"dark" : @"light";
-}
-- (void)setAppearanceStyle:(NSString *)value {
-	if ([value isEqualToString:@"system"]) {
-		self.appearance = nil;
-	} else {
-		self.appearance = [NSAppearance appearanceNamed:
-			[value isEqualToString:@"dark"]
-				? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
 	}
 }
 @end

@@ -5,7 +5,7 @@
 </ContentPage>
 <% else %>
 <VStack id="accountPage" spacing="0" alignment="center" maxWidth="infinity" maxHeight="infinity">
-	<ScrollView id="accountScroll" vertical="true" opaqueTitlebar="true" ignoresTitlebarWithSidebar="true" scrollOnKeyboard="true" maxWidth="infinity" maxHeight="infinity">
+	<ScrollView id="accountScroll" vertical="true" toolbarBackground="@contentBackground" ignoresTitlebarWithSidebar="true" scrollOnKeyboard="true" maxWidth="infinity" maxHeight="infinity">
 		<ZStack padding="@pagePadding" alignment="center" maxWidth="infinity" maxHeight="infinity">
 			<VStack id="account-<%= step %>" width="@accountFormWidth" spacing="@accountSectionSpacing" alignment="leading">
 				<% if step == "welcome" then %>

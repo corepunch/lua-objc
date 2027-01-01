@@ -93,7 +93,7 @@ static int bridge_NSWindow_presentPanel(lua_State *L) {
 	panelFrame.origin.y = NSMidY(parentFrame) - panelFrame.size.height / 2
 		+ offsetY;
 	[panel setFrame:panelFrame display:NO];
-	panel.appearance = parent.appearance;
+	panel.appearance = window_content_appearance(parent);
 	[parent addChildWindow:panel ordered:NSWindowAbove];
 	[panel makeKeyAndOrderFront:nil];
 	return 0;

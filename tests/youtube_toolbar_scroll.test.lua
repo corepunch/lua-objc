@@ -191,6 +191,41 @@ native._appkitLayout(window)
 local watch = tab.player.refs.watchScroll
 local strip = assert(watch.titlebarStrip, "the toolbar has a strip of its own over the page")
 t.expect(strip.frameInWindow.origin.y >= window.contentLayoutRect.size.height, "the strip ends where the player starts")
+-- A video has a dark bar, as on youtube.com, and only the bar: the page and
+-- its sheets keep the app's appearance.
+window.appearanceStyle = "light"
+local function appearances() return window.toolbarColorScheme, window.effectiveAppearance.name, window.contentView.effectiveAppearance.name end
+local DARK, LIGHT = "NSAppearanceNameDarkAqua", "NSAppearanceNameAqua"
+local function expectBar(scheme, bar, when)
+	local actual, toolbar, content = appearances()
+	t.assertEqual(actual, scheme, "the toolbar's color scheme " .. when)
+	t.assertEqual(toolbar, bar, "the toolbar is drawn that way " .. when)
+	t.assertEqual(content, LIGHT, "the page stays light " .. when)
+end
+expectBar("dark", DARK, "over a video")
+t.assertEqual(window.appearanceStyle, "light", "the window's own appearance is still light")
+window.appearanceStyle = "dark"
+t.assertEqual(window.contentView.effectiveAppearance.name, DARK, "the page follows the window's appearance")
+window.appearanceStyle = "light"
+tab:play({id = "short000001", title = "Short", channel = "Channel", isShort = true}, {})
+expectBar("system", LIGHT, "over a Short, whose page is not black")
+t.expect(tab.player.refs.watchScroll == watch, "the bar changes without rebuilding the page")
+tab:play({id = "M7lc1UVf-VE", title = "Video", channel = "Channel"}, {})
+expectBar("dark", DARK, "over the next video")
+window:toggleSidebar()
+native._appkitLayout(window)
+expectBar("system", LIGHT, "while the sidebar holds the window controls")
+window:toggleSidebar()
+native._appkitLayout(window)
+expectBar("dark", DARK, "when the sidebar collapses again")
+for _ = 1, 3 do tab.actions.back() end
+native._appkitLayout(window)
+expectBar("system", LIGHT, "after leaving the video")
+for _ = 1, 3 do tab.actions.forward() end
+native._appkitLayout(window)
+expectBar("dark", DARK, "after returning to it")
+t.assertThrows(function() watch.toolbarColorScheme = "sepia" end, "unknown color schemes are rejected")
+window.appearanceStyle = "system"
 local items = window.toolbar.items
 t.assertEqual(items[#items].itemIdentifier, "quickSearch", "the search field is the last item, at the trailing edge")
 tab.actions.searchPage()

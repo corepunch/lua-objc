@@ -707,10 +707,15 @@ bar and hidden title, the document reaches the top until the sidebar
 collapses or a native tab strip appears. Omit this option on pages with
 toolbar actions or a search field above the document.
 
-`opaqueTitlebar="true"` scrolls the document away beneath the toolbar, under a
-strip of the view's background color. Use it with toolbar items that have no
+`toolbarBackground="<color>"` scrolls the document away beneath the toolbar,
+under a strip of that color, as SwiftUI's `.toolbarBackground`. Use it with toolbar items that have no
 glass (`bordered="false"`: a symbol that darkens under the pointer), which are
-unreadable over content.
+unreadable over content. When the color is dark in both appearances, add
+`toolbarColorScheme="dark"` (SwiftUI's `.toolbarColorScheme`): the toolbar's
+glass, symbols and fields are drawn dark while the strip is under them, and
+the page, its sheets and its menus keep the app's appearance. Both attributes
+change in place, and both end when the page leaves or the sidebar takes the
+window controls.
 
 ```lua
 ns.ScrollView {

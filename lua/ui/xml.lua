@@ -845,7 +845,8 @@ local TAG_SCHEMA = {
             scrollOnKeyboard = "bool",
             automaticallyAdjustsContentInsets = "bool",
             ignoresTitlebarWithSidebar = "bool",
-            opaqueTitlebar = "bool",
+            toolbarBackground = "str",
+            toolbarColorScheme = "str",
             scrollDismissesKeyboard = "str",
             scrollTargetBehavior = "str",
             topEdgeEffectStyle = "str",
@@ -2544,6 +2545,13 @@ local TAG_INNER = {
             if hasProperty(view, name) then return function() view[name] = num(v) or 0 end end
         end
     end },
+    ScrollView = {
+        toolbarBackground = function(view, v, ns)
+            local color = v and ns.Color(v) or nil
+            return function() view.toolbarBackground = color end
+        end,
+        toolbarColorScheme = setter("toolbarColorScheme", function(v) return v or "system" end),
+    },
     Arc = {
         startAngle = setter("startAngle", number(0)),
         endAngle = setter("endAngle", number(0)),

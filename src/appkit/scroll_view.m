@@ -9,10 +9,13 @@ typedef NS_ENUM(NSInteger, LuaScrollGestureTarget) {
  * trackpad scrolling stays continuous as it does in SwiftUI on macOS. */
 @property(nonatomic, copy) NSString *scrollTargetBehavior;
 @property(nonatomic) BOOL ignoresTitlebarWithSidebar;
-/* While the window's toolbar covers the top of this view, the strip under it
- * is opaque, so content scrolls away beneath it and not behind the toolbar's
- * symbols. It has the view's own background color. */
-@property(nonatomic) BOOL opaqueTitlebar;
+/* SwiftUI `.toolbarBackground(color, for: .windowToolbar)`: while the window's
+ * toolbar covers the top of this view, the strip under it has this color, so
+ * content scrolls away beneath it and not behind the toolbar's symbols. */
+@property(nonatomic, strong) NSColor *toolbarBackground;
+/* SwiftUI `.toolbarColorScheme`: how the toolbar's own glass and symbols are
+ * drawn while it is over that strip. */
+@property(nonatomic, copy) NSString *toolbarColorScheme;
 @property(nonatomic, strong) NSBox *titlebarStrip;
 @property(nonatomic) LuaScrollGestureTarget gestureTarget;
 @property(nonatomic, strong) NSEvent *pendingScrollBegin;
@@ -23,6 +26,7 @@ typedef NS_ENUM(NSInteger, LuaScrollGestureTarget) {
 @property(nonatomic) BOOL reachedEnd;
 @end
 @implementation LuaScrollView
+@synthesize toolbarColorScheme = _toolbarColorScheme;
 - (BOOL)canExtendBesideSidebar {
 	NSWindow *window = self.window;
 	if (!window.titlebarAppearsTransparent || window.titleVisibility != NSWindowTitleHidden
@@ -64,30 +68,50 @@ typedef NS_ENUM(NSInteger, LuaScrollGestureTarget) {
 		[self.contentView scrollToPoint:origin];
 	}
 }
-- (void)setOpaqueTitlebar:(BOOL)opaque {
-	_opaqueTitlebar = opaque;
+- (void)setToolbarBackground:(NSColor *)color {
+	_toolbarBackground = color;
 	[self updateTitlebarStrip];
 }
+- (NSString *)toolbarColorScheme { return _toolbarColorScheme ?: @"system"; }
+- (void)setToolbarColorScheme:(NSString *)scheme {
+	color_scheme_appearance(scheme);
+	_toolbarColorScheme = [scheme copy];
+	if (self.titlebarStrip) [self colorToolbarOf:self.window with:scheme];
+}
+- (void)colorToolbarOf:(NSWindow *)window with:(NSString *)scheme {
+	if ([window isKindOfClass:LuaWindow.class]) ((LuaWindow *)window).toolbarColorScheme = scheme;
+}
+/* The toolbar is this view's only while its strip is shown. */
+- (void)removeTitlebarStrip {
+	if (!self.titlebarStrip) return;
+	[self.titlebarStrip removeFromSuperview];
+	self.titlebarStrip = nil;
+	if (_toolbarColorScheme) [self colorToolbarOf:self.window with:@"system"];
+}
 - (void)updateTitlebarStrip {
-	if (!self.opaqueTitlebar && !self.titlebarStrip) return;
+	if (!self.toolbarBackground && !self.titlebarStrip) return;
 	CGFloat height = self.contentInsets.top;
-	BOOL shown = self.opaqueTitlebar && self.window && !self.hiddenOrHasHiddenAncestor && height > 0;
+	BOOL shown = self.toolbarBackground && self.window && !self.hiddenOrHasHiddenAncestor && height > 0;
 	if (shown && !self.titlebarStrip) {
 		NSBox *strip = [[NSBox alloc] initWithFrame:NSZeroRect];
 		strip.boxType = NSBoxCustom;
 		strip.borderWidth = 0;
 		self.titlebarStrip = strip;
+		if (_toolbarColorScheme) [self colorToolbarOf:self.window with:_toolbarColorScheme];
 	}
 	NSBox *strip = self.titlebarStrip;
 	if (shown) {
-		strip.fillColor = self.backgroundColor;
+		strip.fillColor = self.toolbarBackground;
 		NSRect bounds = self.bounds;
 		strip.frame = NSMakeRect(0, self.isFlipped ? 0 : NSMaxY(bounds) - height, NSWidth(bounds), height);
 		if (self.subviews.lastObject != strip) [self addSubview:strip positioned:NSWindowAbove relativeTo:nil];
-	} else if (strip) {
-		[strip removeFromSuperview];
-		self.titlebarStrip = nil;
+	} else {
+		[self removeTitlebarStrip];
 	}
+}
+- (void)viewWillMoveToWindow:(NSWindow *)window {
+	[super viewWillMoveToWindow:window];
+	if (window != self.window) [self removeTitlebarStrip];
 }
 - (void)viewDidMoveToWindow {
 	[super viewDidMoveToWindow];
