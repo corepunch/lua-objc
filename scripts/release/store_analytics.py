@@ -34,7 +34,7 @@ class AnalyticsError(Exception):
 
 class Analytics:
     def __init__(self, profile, cache):
-        self.command = ['asc', '--profile', profile]
+        self.command = ['asc', '--profile', profile] if profile else ['asc']
         self.cache = cache
 
     def run(self, *args, web=False):
@@ -151,7 +151,7 @@ def latest_batches(client, app_id, sources, report_name, start, end):
     return batches
 
 
-def format_metrics(totals, offset=0, suffix=''):
+def format_metrics(totals, offset=0):
     cells = []
     for column, total in enumerate(totals, offset):
         if total is None:
@@ -159,10 +159,9 @@ def format_metrics(totals, offset=0, suffix=''):
         elif total == 0 or (column == 3 and round(total, 2) == 0):
             cells.append('-')
         elif column == 3:
-            amount = f'-${abs(total):,.2f}' if total < 0 else f'${total:,.2f}'
-            cells.append(amount + suffix)
+            cells.append(f'-${abs(total):,.2f}' if total < 0 else f'${total:,.2f}')
         else:
-            cells.append(f'{total:,}' + suffix)
+            cells.append(f'{total:,}')
     return cells
 
 
@@ -210,7 +209,7 @@ def summarize_app(client, app, start, end, enable, live=False):
             batches = latest_batches(client, app_id, sources[report], report, start, end)
             if batches:
                 totals = tuple(map(sum, zip(*batches.values())))
-                cells[offset:offset + len(totals)] = format_metrics(totals, offset, '*')
+                cells[offset:offset + len(totals)] = format_metrics(totals, offset)
         except (AnalyticsError, OSError, KeyError, ValueError, ArithmeticError, csv.Error) as error:
             errors.append(f'{report} — {error}')
     return name, cells, notes, errors, len(active_types) < 2
@@ -242,7 +241,7 @@ def render_table(apps):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--profile', default='corepunch', help='asc profile (default: corepunch)')
+    parser.add_argument('--profile', help='named asc profile (exports default to asc environment credentials)')
     parser.add_argument('--days', type=int, help='limit to this many calendar days (default: all available history)')
     parser.add_argument('--end', type=date.fromisoformat, default=date.today() - timedelta(days=1),
                         help='last day to include in YYYY-MM-DD format (default: yesterday)')
@@ -257,14 +256,14 @@ def main(argv=None):
     start = args.end - timedelta(days=args.days - 1) if args.days is not None else None
 
     exports = args.exports or args.enable
-    if not exports and args.profile != 'corepunch':
+    if not exports and args.profile not in (None, 'corepunch'):
         parser.error('the live web session is not scoped by --profile; use corepunch or explicitly select --exports')
     if not exports and (args.end < WEB_HISTORY_START or (start is not None and start < WEB_HISTORY_START)):
         parser.error(f'this command supports live Analytics from {WEB_HISTORY_START}; choose a later date range')
 
     try:
         CACHE.mkdir(mode=0o700, parents=True, exist_ok=True)
-        client = Analytics(args.profile, CACHE)
+        client = Analytics(args.profile if exports else 'corepunch', CACHE)
         if not exports and not client.web_session_active():
             raise AnalyticsError('Live Analytics requires an authenticated Apple web session. '
                                  'Run `asc web auth status` and, if needed, `asc web auth login`; '
@@ -289,9 +288,7 @@ def main(argv=None):
     print(f'App Store Analytics | {period} through {args.end} | Worldwide')
     print(render_table((name, cells) for name, cells, *_ in summaries))
     print('Revenue is estimated App Store proceeds. Apple may revise recent figures.')
-    if any('*' in cell for _, cells, *_ in summaries for cell in cells):
-        print('* Downloadable report totals may be incomplete and can lag behind the live dashboard.')
-    elif exports:
+    if exports:
         print('Downloadable reports may be incomplete and can lag behind the live dashboard.')
     if any(cell.startswith('≥') for _, cells, *_ in summaries for cell in cells):
         print('≥ Apple supplied only one of first-time downloads and redownloads.')

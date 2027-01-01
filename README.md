@@ -591,27 +591,27 @@ Apple documents [Mac Store package signing](https://developer.apple.com/document
 
 ### App Store analytics
 
-Run `make analytics` for one terminal table of every app and game in the
-`corepunch` App Store Connect account. By default it totals dashboard data
-from January 1, 2024 through yesterday, across all storefronts. The table shows impressions,
-product page views, first-time downloads plus redownloads, and estimated
-developer proceeds as reported by the dashboard.
+Run `make analytics` to see every app and game accessible to your App Store
+Connect API key. The target runs `asc` with the credentials exported by your
+shell (`ASC_KEY_ID`, `ASC_ISSUER_ID`, and `ASC_PRIVATE_KEY_B64`). It needs no
+Apple web session. The table totals available reports through yesterday across
+all storefronts and shows impressions, product page views, first-time downloads
+plus redownloads, and estimated developer proceeds.
 
 ```sh
 make analytics
-python3 scripts/release/store_analytics.py --days 14 --end 2026-12-10
-python3 scripts/release/store_analytics.py --exports
+python3 scripts/release/store_analytics.py --exports --days 14 --end 2026-12-10
 python3 scripts/release/store_analytics.py --enable
 ```
 
-The default command requires an authenticated Apple web session; check it with
-`asc web auth status` and sign in with `asc web auth login` if needed. If the
-session or an app's live query fails, the command reports the error and exits
-unsuccessfully; it never substitutes exports. Use `--exports` to explicitly read
-downloadable reports and refresh the local report archive in
-`build/app-store-analytics/`. Archived reports are included after Apple expires
-the original export. Export totals can have incomplete historical coverage and
-lag behind the dashboard; an asterisk marks nonzero export values.
+`make analytics` passes `--exports` to refresh the local report archive in
+`build/app-store-analytics/`. Totals include archived reports after Apple
+expires the original export. Reports can have incomplete historical coverage
+and lag behind the dashboard.
+
+For the live dashboard, run `python3 scripts/release/store_analytics.py`
+without `--exports`. This uses the `corepunch` profile and requires an Apple
+web session (`asc web auth login`). Coverage starts January 1, 2024.
 
 Use `--enable` with an App Store Connect Admin profile to request any missing
 ongoing exports and historical snapshots. Apple typically delivers first

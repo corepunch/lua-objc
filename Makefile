@@ -383,7 +383,7 @@ publish:
 	python3 scripts/release/release.py publish $(RELEASE_FLAGS)
 
 analytics:
-	@python3 scripts/release/store_analytics.py
+	@python3 scripts/release/store_analytics.py --exports
 
 # The lua-objc promo (reels/promo): `make promo-reel` renders
 # build/videos/lua-objc-Promo.mov, first capturing the apps when

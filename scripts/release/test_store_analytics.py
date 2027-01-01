@@ -97,7 +97,8 @@ class StoreAnalyticsTests(unittest.TestCase):
         self.assertIn('Available report history through 2025-12-05', stdout.getvalue())
         self.assertIn('may be incomplete', stdout.getvalue())
         game_row = next(line for line in stdout.getvalue().splitlines() if line.startswith('│ Game '))
-        self.assertEqual(game_row.split('│')[4].strip(), '132*')
+        self.assertEqual(game_row.split('│')[4].strip(), '132')
+        self.assertNotIn('*', stdout.getvalue())
 
     def test_live_metrics_show_zero_as_a_dash(self):
         client = analytics.Analytics('corepunch', self.directory)
@@ -129,6 +130,19 @@ class StoreAnalyticsTests(unittest.TestCase):
             metric['total'] = 0
         with patch.object(client, 'run', return_value=json.dumps(result)):
             self.assertEqual(client.web_totals('12', None, END), ['-', '-', '≥0', '—'])
+
+    def test_exports_use_asc_environment_without_web_or_named_profile(self):
+        app = {'id': '12', 'attributes': {'name': 'Game'}}
+        with patch.object(analytics.subprocess, 'run') as run, \
+                patch.object(analytics, 'CACHE', self.directory), \
+                redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+            run.side_effect = [Mock(returncode=0, stdout=json.dumps({'data': data}))
+                               for data in ([app], [])]
+            self.assertEqual(analytics.main(['--exports']), 0)
+        self.assertEqual([args[0] for args, _ in run.call_args_list], [
+            ['asc', 'apps', 'list', '--paginate', '--output', 'json'],
+            ['asc', 'analytics', 'requests', '--app', '12', '--paginate', '--output', 'json'],
+        ])
 
     def test_default_requires_web_session_without_accessing_exports(self):
         client = Mock()
@@ -164,11 +178,11 @@ class StoreAnalyticsTests(unittest.TestCase):
         self.assertIn('session expired', stderr.getvalue())
         client.list.assert_called_once_with('apps', 'list')
 
-    def test_export_formatting_shows_zero_without_source_marker(self):
-        self.assertEqual(analytics.format_metrics((0, None, 2, Decimal('-0.004')), suffix='*'),
-                         ['-', '—', '2*', '-'])
-        self.assertEqual(analytics.format_metrics((Decimal('-2.50'),), offset=3, suffix='*'),
-                         ['-$2.50*'])
+    def test_export_formatting_shows_plain_counts_and_proceeds(self):
+        self.assertEqual(analytics.format_metrics((0, None, 2, Decimal('-0.004'))),
+                         ['-', '—', '2', '-'])
+        self.assertEqual(analytics.format_metrics((Decimal('-2.50'),), offset=3),
+                         ['-$2.50'])
 
     def test_proceeds_sum_refunds_without_multiplying_by_purchases(self):
         segment = self.segment('purchases', ('Proceeds in USD', 'Purchases'), [
