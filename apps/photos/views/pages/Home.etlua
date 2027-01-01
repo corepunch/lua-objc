@@ -1,5 +1,5 @@
 <ScrollView id="scroll" maxWidth="infinity" maxHeight="infinity" background="systemGroupedBackground"
-	<% if not welcome then %>onRefresh="refresh"<% end %>>
+	<% if not welcome then %>onRefresh="scan"<% end %>>
 	<VStack maxWidth="infinity" paddingHorizontal="20" paddingTop="12" paddingBottom="32" spacing="20" alignment="leading">
 	<% if welcome then %>
 		<%- partial("../sections/Welcome.etlua", {t=t, request=request}) %>

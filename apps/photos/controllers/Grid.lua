@@ -344,12 +344,12 @@ function Grid:refresh()
 	self.pending = false
 	if self.similar then
 		if not self.session then return end
-		if self.inventory ~= self.app.library then
-			self.session:reconcile(self.app.library)
+		if self.inventory ~= self.app.session.library then
+			self.session:reconcile(self.app.session.library)
 			return self:displayResult(0)
 		end
-		if not self.session:measure(self.app.library) then return end
-		self.app.results = self.session:summary()
+		if not self.session:measure(self.app.session.library) then return end
+		self.app.session.similar = self.session:summary()
 	else
 		self:loadGroup()
 	end
@@ -362,7 +362,7 @@ function Grid:remove(items)
 	local previous = self.groups
 	if self.similar then
 		if self.session then
-			self.session:reconcile(self.app.library, removed)
+			self.session:reconcile(self.app.session.library, removed)
 			self:displayResult(0, previous)
 			if self.comparing then self.comparing() end
 		end
@@ -388,10 +388,10 @@ end
 
 function Grid:displayResult(examined, previous)
 	local app, t = self.app, self.app.t
-	self.session, self.inventory = app.similar, app.library
+	self.session, self.inventory = app.similar, app.session.library
 	self.groups, self.picked = self.session.groups, self.session.picked
 	local skipped = self.session.skipped
-	app.results = self.session:summary()
+	app.session.similar = self.session:summary()
 	app:drawHome()
 	if #self.groups > 0 then
 		if previous then return self:animateRemoval(previous) end
@@ -412,7 +412,7 @@ function Grid:search()
 		self.groups, self.picked = {}, {}
 		self.screen:bar("", {}, {})
 	end
-	local inventory = app.library
+	local inventory = app.session.library
 	local ids = {}
 	for _, m in ipairs(inventory:group("similar")) do table.insert(ids, m.id) end
 	local function progress(e)
@@ -427,7 +427,7 @@ function Grid:search()
 			local matches = {}
 			for _, id in ipairs(group) do
 				local original = inventory:get(id)
-				local item = original and app.library:similarShot(original)
+				local item = original and app.session.library:similarShot(original)
 				if item then table.insert(matches, item) end
 			end
 			if #matches >= 2 then table.insert(self.groups, matches) end
@@ -452,7 +452,7 @@ function Grid:setSource(files)
 end
 
 function Grid:loadGroup()
-	local files = self.app.library:group(self.rule.id, self.order)
+	local files = self.app.session.library:group(self.rule.id, self.order)
 	if self.picking then self:setSource(files) else self.groups = {files} end
 end
 
@@ -473,7 +473,7 @@ local function open(app, rule, picking)
 	self.screen.resume = function() if self.pending then self:refresh() end end
 	if self.similar then
 		if #app.similar.groups > 0 then
-			app.similar:measure(app.library)
+			app.similar:measure(app.session.library)
 			self:displayResult(0)
 		else self:search() end
 	else

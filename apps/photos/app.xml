@@ -1,0 +1,3 @@
+<App name="Diskmap" startup="home" controller="Controller">
+	<Page id="home" title="Library" />
+</App>

@@ -263,7 +263,7 @@ function Compression.batch(app, items, journal, restored)
         end
         local ok, message = journal:start(items)
         if not ok then return app:alert(t("Couldn’t save progress"), message) end
-        app.pendingConversion = true
+        app.session.pendingConversion = true
     end
     local state = {copies = restored or {}, journal = journal, preset = converting and 0 or 1, skipped = 0, low = 0}
     if journal then
@@ -277,7 +277,7 @@ function Compression.batch(app, items, journal, restored)
         function()
             if journal and (state.saved or state.unverified) then
                 journal:clear()
-                app.pendingConversion = journal:exists()
+                app.session.pendingConversion = journal:exists()
             end
             cleanup(app, state)
         end)

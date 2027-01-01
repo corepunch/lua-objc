@@ -96,6 +96,8 @@ make ipad-simulator APP=photos BUNDLE_ID=org.luaobjc.diskmap.portcheck APP_BUNDL
 
 ## Устройство приложения
 
+- Главный экран — страница `pages/Home.lua` на `data.pagestack`. Её данные
+  хранит `models/Session.lua`, а карточку размера считает `helpers/StorageCard.lua`.
 - `Controller.lua` и `controllers/` управляют навигацией, доступом, выбором
   файлов и обработкой копий. Разметка экранов находится в `views/pages/`,
   её части — в `views/sections/` и `views/components/`.
@@ -128,7 +130,7 @@ make ipad-simulator APP=photos BUNDLE_ID=org.luaobjc.diskmap.portcheck APP_BUNDL
 Доступны `translationX` и `translationY` в пунктах, `rotation` в радианах,
 `scale` и `opacity`. Для разового появления вызовите
 `ns.animateLayer(refs.scanCheck, "scale", {fromValue = 0.5, duration = 0.48, damping = 0.72})`
-после монтажа представления. В [Dashboard.lua](controllers/Dashboard.lua)
+после монтажа представления. В [HomeMotion.lua](services/HomeMotion.lua)
 также показаны переход `ns.crossDissolve` и обновление счётчиков размера
 через `ns.animateByteCount`. Lua получает только новые результаты сканирования.
 

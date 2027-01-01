@@ -5,6 +5,10 @@ local Compression = require("apps.photos.controllers.Compression")
 local Controller = require("apps.photos.Controller")
 
 local LiveBatch = require("apps.photos.services.LiveBatch")
+local Model = require("data.model")
+local Sessions = require("apps.photos.models.Session")
+local Store = require("apps.photos.Store")
+local StorageCard = require("apps.photos.helpers.StorageCard")
 local tempFiles = {}
 local function fixture()
     local calls = { prepared = {}, discarded = {}, deleted = {} }
@@ -80,7 +84,8 @@ local function fixture()
     end
     function app:alert(title, message) calls.alert = { title, message } end
     function app:confirm(title, message, label, action) calls.confirm = { title, message, label, action } end
-    app.sessionSaved, app.keptBoth = 0, Controller.keptBoth
+    Model.bind(Store())
+    app.session, app.keptBoth = Sessions:current(), Controller.keptBoth
     function app:refresh() calls.refreshes = (calls.refreshes or 0) + 1 end
     function app:deleted(items, copies)
         calls.removed = items
@@ -165,7 +170,7 @@ local result = template(screen, 'action="replace"')
 t.expect(result:find("Favorites", 1, true) and result:find("Recently Deleted", 1, true))
 t.expect(result:find("You can free up 30 B", 1, true) and result:find("Go back to keep both versions.", 1, true))
 t.expect(not result:find('action="done"', 1, true) and not result:find('action="delete"', 1, true))
-t.assertEqual(app.sessionSaved, 0, "saving a new copy alone frees no space")
+t.assertEqual(app.session.saved, 0, "saving a new copy alone frees no space")
 calls.defer = true
 screen.data.actions.replace()
 screen.data.actions.replace()
@@ -173,15 +178,15 @@ t.assertEqual(#calls.deleted, 1, "only one replacement is submitted while Photos
 t.expect(not calls.confirm and not template(screen, "Replacing Original…"):find('action="replace"', 1, true))
 calls.complete(false)
 template(screen, "Both versions are still in Photos.")
-t.expect(not screen.closed and not calls.removed and app.sessionSaved == 0)
+t.expect(not screen.closed and not calls.removed and app.session.saved == 0)
 screen.data.actions.replace()
 calls.complete(false, "Deletion unavailable")
 template(screen, "Deletion unavailable")
-t.assertEqual(app.sessionSaved, 0)
+t.assertEqual(app.session.saved, 0)
 screen.data.actions.replace()
 calls.complete(true)
 calls.complete(true)
-t.assertEqual(app.sessionSaved, 30, "a completed replacement counts only the difference and only once")
+t.assertEqual(app.session.saved, 30, "a completed replacement counts only the difference and only once")
 t.assertEqual(calls.refreshes, 1)
 t.assertEqual(calls.deleted[1].copies[1], "copy-id", "PhotoKit rechecks the verified copy before deletion")
 t.assertEqual(calls.deleted[1].items[1], video, "deletion receives source metadata")
@@ -245,7 +250,7 @@ template(verifiedBatch, "You can free up 250 B")
 t.assertEqual(verifiedBatch.data.replacement.label, "Replace Original")
 verifiedBatch.data.actions.replace()
 t.expect(not calls.confirm, "the inline warning precedes the system confirmation")
-t.assertEqual(app.sessionSaved, 250, "the new session counts only this batch")
+t.assertEqual(app.session.saved, 250, "the new session counts only this batch")
 t.assertEqual(calls.deleted[1].copies[1], "new-photo", "saved batch identifiers reach the deletion transaction")
 t.assertEqual(calls.deleted[1].ids[1], "photo", "batch deletion uses only successfully saved originals")
 
@@ -375,9 +380,9 @@ local button = buttons["Replace Originals (2)"]
 t.expect(button and button.enabled and button.style == "borderedProminent" and not buttons.Done)
 button.action()
 t.assertEqual(#calls.deleted[1].ids, 2, "skipped Live Photos are never replaced")
-t.expect(calls.deleted[1].requireStills and stills.closed and not app.pendingConversion)
-t.assertEqual(app.sessionSaved, 17000000000)
-t.assertEqual(app.lastChange, "Originals replaced · 17 GB saved")
+t.expect(calls.deleted[1].requireStills and stills.closed and not app.session.pendingConversion)
+t.assertEqual(app.session.saved, 17000000000)
+t.assertEqual(StorageCard.change(app, app.session.change), "Originals replaced · 17 GB saved")
 
 do
     local app, calls = fixture()
@@ -392,7 +397,7 @@ do
     t.expect(not blocked:find('action="replace"', 1, true) and not blocked:find("You can free up", 1, true))
     t.assertEqual(#calls.deleted, 0, "recheck the saved copy before replacing the original")
     batch.data.actions.library()
-    t.expect(batch.closed and not app.lastChange)
+    t.expect(batch.closed and not app.session.change)
 end
 
 local restartApp, replay = fixture()
@@ -453,10 +458,10 @@ successfulPart(101, 103)
 t.expect(not replay.work and replay.workSucceeded)
 template(task, "Replace Originals (103)")
 task:close()
-t.assertEqual(restartApp.sessionSaved, 0)
-t.assertEqual(restartApp.lastChange, "Both versions are still in Photos.")
+t.assertEqual(restartApp.session.saved, 0)
+t.assertEqual(restartApp.session.change.kind, "kept")
 t.assertEqual(#replay.deleted, 0)
-t.expect(not restartApp.pendingConversion and not restartApp:liveBatch():exists())
+t.expect(not restartApp.session.pendingConversion and not restartApp:liveBatch():exists())
 
 local backgroundApp, background = fixture()
 local batch = Compression.batch(backgroundApp, liveItems)

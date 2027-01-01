@@ -1,1 +1,1 @@
-return require("apps.photos.Controller")
+return require("data.app").launcher("apps/photos/app.xml")

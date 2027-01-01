@@ -2,6 +2,9 @@ _G.__headless = true
 local t = require("TestKit")
 local xml = require("ui.xml")
 local Controller = require("apps.photos.Controller")
+local Model = require("data.model")
+local Routes = require("data.routes")
+local Home = require("apps.photos.routes").home
 local views = "apps/photos/views/"
 local ns = setmetatable({platform = "UIKit"}, {__index = function(_, key)
 	return function(props) return {kind = key, props = props} end
@@ -83,7 +86,7 @@ local function screen(name, cleanup)
 				if node.children then index(node.children) end
 			end
 		end
-		if name == "pages/Dashboard" or name == "pages/Grid" then index(xml.parse(desc.source)) end
+		if name == "pages/Home" or name == "pages/Grid" then index(xml.parse(desc.source)) end
 		-- The retained grid keeps its position when the note below it changes.
 		if refs.grid then
 			if self.refs and self.refs.grid then refs.grid.visible = self.refs.grid.visible end
@@ -108,8 +111,28 @@ local function screen(name, cleanup)
 end
 function app:push(_, name, cleanup) return screen(name, cleanup) end
 function app:confirm(_, _, _, action) self.confirmed = action end
-local home = screen("pages/Dashboard")
+-- The home route, asked and drawn as the page stack does, so a test can read
+-- the data and the references of its last draw.
+local home = screen(Home.view)
 app.home = home
+local page = Routes.page(Home, {id = "home"}, app:services(), "apps.photos")
+app.pages = {}
+function app.pages:refresh()
+	Model.bind(app.store)
+	page:before()
+	local data = page:data({})
+	local handlers = data.handlers or {}
+	data.handlers = nil
+	data.actions = setmetatable({}, {__index = function(_, name)
+		local method = handlers[name] or page[name]
+		return type(method) == "function" and function(...)
+			method(page, ...)
+			self:refresh()
+		end or nil
+	end})
+	home:bar(data.navigationTitle, data.items, data.actions)
+	page:rendered(home:update(data))
+end
 permission = "notDetermined"
 app:refresh()
 t.expect(home.data.welcome and home.data.request)
@@ -158,7 +181,7 @@ local _, picked = list.root.props.cell(1,1)
 t.expect(picked, "a selected cell announces its selection")
 local oldRail, before = home.refs.storageRail, #effects
 updates({items = {photo("c", 5200000)}, checked = 3, done = true})
-t.assertEqual(dissolve.view, oldRail)
+t.expect(oldRail and dissolve.view == home.refs.storageRail, "the finished rail fades in")
 t.assertEqual(dissolve.duration, 0.34)
 t.assertEqual(#effects, before + 2, "the completion badge fades in and springs to rest")
 t.assertEqual(effects[#effects].options.damping, 0.72)
@@ -268,7 +291,7 @@ local similar = app.grid
 t.assertEqual(similar.groups[1][1].id, "s1", "the largest series comes first")
 t.assertEqual(similar.groups[3][1].id, "s5")
 t.assertEqual(similar.screen.root.props.columns, 4)
-t.assertEqual(app.results.count, 6)
+t.assertEqual(app.session.similar.count, 6)
 t.assertEqual(#similar.selected, 0)
 similar.screen.root.props.onSelect(1,2)
 similar.screen.root.props.onLongPress(1,1)
@@ -297,7 +320,7 @@ largeText = true
 local remaining = shots()
 table.remove(remaining, 1)
 updates({reset = true, items = remaining, checked = 5, done = true})
-t.assertEqual(app.results.count, 4)
+t.assertEqual(app.session.similar.count, 4)
 t.assertEqual(home.data.largeText, true)
 t.assertEqual(home.refs.optimize.title, "Choose Files")
 t.expect(not home.refs.frontPrint and not home.refs.scanCheck, "accessibility sizes omit decorative artwork")
@@ -358,19 +381,19 @@ t.assertEqual(home.refs.sessionSavings.text, "Removed this session · 16410000")
 t.assertEqual(home.refs.lastChange.text, "Originals replaced · 8000000 saved")
 app:deleted({photo("unknown")}, {{item = photo("unknown"), bytes = 1000}})
 t.assertEqual(home.refs.lastChange.text, "Originals replaced")
-t.assertEqual(app.sessionSaved, 16410000, "unknown sizes do not produce estimated savings")
+t.assertEqual(app.session.saved, 16410000, "unknown sizes do not produce estimated savings")
 app:keptBoth()
 app:refresh()
 t.assertEqual(home.refs.lastChange.text, "Both versions are still in Photos.")
 t.assertEqual(home.refs.sessionSavings.text, "Removed this session · 16410000")
 app:deleted({original}, {{item = original, bytes = 9200000}})
-t.assertEqual(app.sessionSaved, 16210000, "larger stills offset savings from earlier replacements")
+t.assertEqual(app.session.saved, 16210000, "larger stills offset savings from earlier replacements")
 t.assertEqual(home.refs.lastChange.text, "Originals replaced")
-t.assertEqual(Controller.new(photos, tostring, ns).sessionSaved, 0)
+t.assertEqual(Controller.new(photos, tostring, ns).session.saved, 0)
 permission = "denied"
 app:refresh()
 t.expect(home.data.welcome and not home.data.request)
-t.assertEqual(#app.library.items, 0)
+t.assertEqual(#app.session.library.items, 0)
 t.expect(not io.open(reviewPath, "rb"))
 
 

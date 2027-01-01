@@ -4,12 +4,6 @@ local views = "apps/photos/views/"
 local Screen = {}
 Screen.__index = Screen
 
-function Screen.home(app, host)
-	local ns = app.ns
-	return setmetatable({app = app, page = ns.navigationPages(app.navigation)[1],
-		template = Template.new(host, views .. "pages/Dashboard.etlua", ns)}, Screen)
-end
-
 -- `name` is a view path under views/; `background` fills behind it.
 function Screen.push(app, title, name, onClose, background)
 	local ns = app.ns
