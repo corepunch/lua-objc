@@ -2,7 +2,7 @@ Watch YouTube in a dedicated Mac window. Find a video, put it on, and keep your 
 
 What makes Video Browser feel at home on your Mac
 
-• Fast navigation. Open a search in a new tab with Command-T. Use Back and Forward in the sidebar to return to your results or the video you were watching.
+• Fast navigation. Open a search in a new tab with Command-T. Use Back in the sidebar, or Back and Forward in the Go menu, to return to your results or the video you were watching.
 • Lightweight playback. Native Mac controls surround the YouTube player, so you can watch without opening a full browser window.
 • A clean design inspired by the Apple TV app for Mac. Video reaches the top of the window, with the title and controls below. Even a classic 4:3 video stays fully in view as you resize.
 

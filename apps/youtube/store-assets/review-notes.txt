@@ -1,4 +1,4 @@
-Agree to the privacy notice on first launch. A guest session opens automatically. Registration is optional. Search for Big Buck Bunny and open a result to test playback in the embedded YouTube player. Back and Forward are in the sidebar toolbar. The video fits the window, including 4:3 content.
+Agree to the privacy notice on first launch. A guest session opens automatically. Registration is optional. Search for Big Buck Bunny and open a result to test playback in the embedded YouTube player. Back is in the sidebar toolbar. Back and Forward are in the Go menu. The video fits the window, including 4:3 content.
 
 Subscriptions, playlists, ratings, comments for viewing, discovery settings and playback can be evaluated without registering. The app does not request Google credentials. Account offers permanent guest or registered account deletion after confirmation. Use only a disposable account to test deletion.
 
