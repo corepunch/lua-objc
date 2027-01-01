@@ -253,7 +253,7 @@ owns the window and delegates to `controllers/SheetController`,
 `NavigationController`, `CommandsController`; every page is still a route.
 Controllers never build views.
 
-## Two shapes
+## Three shapes
 
 **A sidebar app** (macOS; Diskmap, `demo/storage`): `app.xml` lists the pages,
 the framework builds the window, sidebar and Go menu, and each page is drawn by
@@ -266,6 +266,14 @@ routes: `controllers/PageHost.lua` draws each one, mounted in a tab or shelf
 (`pages:mount("bookshelf", host)`) or pushed on a stack
 (`pages:render("detail", {id = ...})`), and asks every mounted page again after
 an action. Stateful, per-frame screens (the story reader) stay controllers.
+
+**A stack app** (iOS; `demo/page-stack`): one navigation stack whose pages are
+all routes. The root controller renders the window and hands its
+`NavigationStack` to `data.pagestack`, which pushes routes, follows the back
+swipe, releases pages that left and draws their navigation bar. Pages navigate
+with `self.app.push("album", {album = id})`, `pop`, `popTo` and `popToRoot`.
+Do not write a screen class or a page host for this.
+See [pages on an iPhone stack](../data-driven.md#pages-on-an-iphone-stack).
 
 ```text
 apps/adventure-arena/
@@ -315,6 +323,9 @@ error and long-text states.
   controller.
 - [`demo/storage`](https://github.com/corepunch/lua-objc/tree/main/demo/storage):
   the smallest manifest app: two pages, two models, no controller.
+- [`demo/page-stack`](https://github.com/corepunch/lua-objc/tree/main/demo/page-stack):
+  the smallest stack app: a list, a page that opens another of its own route,
+  a toolbar and work that must not be left.
 - [Coin Quest](https://github.com/corepunch/lua-objc/tree/main/apps/coin-quest):
   a SceneKit game ([SceneKit scenes and games](../scenekit.md)).
 - [Studio](https://github.com/corepunch/lua-objc/tree/main/apps/studio): pane controllers

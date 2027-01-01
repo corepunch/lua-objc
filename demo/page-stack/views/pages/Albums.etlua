@@ -1,0 +1,5 @@
+<VStack spacing="12" padding="20" alignment="leading" maxWidth="infinity">
+	<% for _, row in ipairs(rows) do %>
+	<Button id="<%= row.action %>" title="<%= row.title %>" action="<%= row.action %>" style="bordered" controlSize="large" maxWidth="infinity" />
+	<% end %>
+</VStack>

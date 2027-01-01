@@ -27,6 +27,7 @@ sandbox (below).
 | Views | `views/**/*.etlua` | `lua/ui/xml.lua` |
 | Resources | `resources.xml`, `<Resources>` | `lua/ui/resources.lua` |
 | Generic page controller | — | `lua/data/pagecontroller.lua` |
+| Pages on an iPhone stack | — | `lua/data/pagestack.lua` |
 
 `demo/storage` is the reference app: a manifest with two pages, two models over a
 seeded store, two routes and no controller class. `./lua-objc demo/storage/init.lua
@@ -283,6 +284,34 @@ The generic page controller owns mount, dispose and the request/render cycle. A
 controller class is written only to coordinate — a window's services, sheets,
 confirmation, multi-step flows; if a page needs a function to express behaviour, it
 is a method of its route.
+
+## Pages on an iPhone stack
+
+`data.pagestack` shows routes on a UIKit `NavigationStack`: the root page in its
+first screen, others pushed over it. `demo/page-stack` is the example.
+
+```lua
+local config, refs = xml.renderFile("apps/music/views/layouts/Window.etlua", {}, ns)
+self.pages = PageStack.new({ns = ns, navigation = refs.navigation, host = refs.root,
+	manifest = manifest, routes = routes, module = "apps.music", viewsDir = "apps/music/views/",
+	services = services, store = store})
+```
+
+- **Navigation.** A page's `self.app` is the app's services plus `push(id, params)`,
+  `pop()`, `popTo(id)`, `popToRoot()` and `refresh()`. `params` join the manifest's
+  attributes in the new page's `self.params`.
+- **Lifetime.** Each push builds a new page, so a route can be on the stack twice
+  and a page's choices end when it leaves. `activate` and `deactivate` run when it
+  joins and leaves. A covered page is not drawn; it is asked again when uncovered,
+  whether by an action, the back button or a swipe.
+- **Finished work.** A service's callback calls `self.app.refresh()`, which asks the
+  page on top. What a covered page should show later belongs in the store.
+- **Navigation bar.** `toolbar = "layouts/AlbumToolbar"` in a route names a template
+  with one `<Toolbar>`, rendered with the page's data and replaced only when its
+  description changes. `data` may return `navigationTitle`, and `busy = true` to
+  hide the back button and refuse the swipe while work must not be left.
+- **Screen.** `background`, `titleDisplayMode` and `hidesTabBar` of the manifest's
+  `<Page>` apply to the pushed screen.
 
 ## Template sandbox
 

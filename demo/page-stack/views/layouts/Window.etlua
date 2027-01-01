@@ -1,0 +1,5 @@
+<Window title="Page Stack" width="390" height="700">
+	<NavigationStack id="navigation">
+		<VStack id="root" spacing="0" maxWidth="infinity" maxHeight="infinity" />
+	</NavigationStack>
+</Window>

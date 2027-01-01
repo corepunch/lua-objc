@@ -1,0 +1,3 @@
+<Toolbar>
+	<ToolbarItem id="play" label="Play" icon="play.fill" placement="topBarTrailing" disabled="<%= busy %>" action="play" />
+</Toolbar>

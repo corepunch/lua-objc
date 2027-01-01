@@ -1,0 +1,4 @@
+<App name="Page Stack" startup="albums" controller="Controller">
+	<Page id="albums" title="Albums" />
+	<Page id="album" title="Album" listed="false" background="systemGroupedBackground" />
+</App>

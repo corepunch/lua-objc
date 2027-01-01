@@ -1,0 +1,6 @@
+<VStack spacing="12" padding="20" alignment="leading" maxWidth="infinity">
+	<Label id="plays" textStyle="title2" text="Played <%= plays %> times" />
+	<Button id="related" title="Open Related Album" action="related" style="bordered" controlSize="large" maxWidth="infinity" />
+	<Button id="lock" title="<%= busy and 'Finish Work' or 'Start Work' %>" action="lock" style="bordered" controlSize="large" maxWidth="infinity" />
+	<Button id="home" title="Back to Albums" action="home" style="borderedProminent" controlSize="large" maxWidth="infinity" />
+</VStack>
