@@ -1,9 +1,8 @@
 local xml = require("ui.xml")
 local Library = require("apps.photos.models.Library")
-local Details = require("apps.photos.models.Compression")
+local Details = require("apps.photos.helpers.Compression")
 local Compression = require("apps.photos.controllers.Compression")
 local Deletion = require("apps.photos.controllers.Deletion")
-local Dashboard = require("apps.photos.controllers.Dashboard")
 local SimilarReview = require("apps.photos.models.SimilarReview")
 local Grid = {}
 Grid.__index = Grid
@@ -26,7 +25,7 @@ function Grid:cell(section, index)
 	local time = self.similar and app.time(m.date) or (m.video and app.duration(m.duration) or "")
 	local date = app.day(m.date)
 	if self.similar and time ~= "" then date = date .. ", " .. time end
-	local view = xml.renderFile(views .. "Cell.etlua", {asset = m.id, size = size, time = time, badges = badges(m, app.t),
+	local view = xml.renderFile(views .. "components/Cell.etlua", {asset = m.id, size = size, time = time, badges = badges(m, app.t),
 		editing = self.selecting or self.similar, picked = self.picked[m.id], comparing = self.similar,
 		label = table.concat({app.t(m.video and "Videos" or "Photos"), date, Details.details(app, m),
 			self.similar and app.exactSize(m.bytes) or size}, ", ")}, app.ns)
@@ -78,7 +77,7 @@ function Grid:header(section)
 			self:reload()
 		end
 	end
-	return xml.renderFile(views .. "Header.etlua", {heading = not self.picking and section == 1 and self.title,
+	return xml.renderFile(views .. "components/Header.etlua", {heading = not self.picking and section == 1 and self.title,
 		name = name, hint = hint, button = button, filters = filters, filterIndex = self.filterIndex,
 		largeText = app.ns.accessibilityTextSize(), compact = self.similar and section > 1,
 		actions = {toggle = action, filter = function(index)
@@ -251,7 +250,7 @@ end
 function Grid:compare(section, initial)
 	local app, group = self.app, self.groups[section]
 	local t, index = app.t, initial
-	local page = app:push("", "Pager", function() self.comparing = nil end)
+	local page = app:push("", "pages/Pager", function() self.comparing = nil end)
 	local refs
 	local function bar()
 		local selected = self.picked[group[index].id]
@@ -260,13 +259,13 @@ function Grid:compare(section, initial)
 			{space = true}, {id = "toggle", identifier = "similar.toggle", bottom = true, label = t(selected and "Deselect" or "Select for Deletion")}, {space = true},
 		}, {toggle = function() self:toggle(group[index]); bar() end, remove = function()
 			-- Only the frame on screen. Picks elsewhere in the list aren't visible here.
-			Deletion.remove(app, page, self, {group[index]}, function() end)
+			Deletion.remove(app, self, {group[index]})
 		end})
 	end
 	local function frame(_, i)
 		local m = group[i]
 		local image
-		local view, refs = xml.renderFile(views .. "Detail.etlua", {item = m, t = t, previewOnly = true,
+		local view, refs = xml.renderFile(views .. "pages/Detail.etlua", {item = m, t = t, previewOnly = true,
 			height = page:previewHeight(0.75), size = app.exactSize(m.bytes), attributes = Details.details(app, m),
 			actions = {preview = function() app.ns.zoomImage(image, 5) end}}, app.ns)
 		image = refs.originalPhoto
@@ -292,7 +291,7 @@ end
 
 function Grid:delete()
 	if #self.selected == 0 then return end
-	Deletion.remove(self.app, self.screen, self, self.selected, function() end)
+	Deletion.remove(self.app, self, self.selected)
 end
 
 function Grid:toggle(m)
@@ -393,7 +392,7 @@ function Grid:displayResult(examined, previous)
 	self.groups, self.picked = self.session.groups, self.session.picked
 	local skipped = self.session.skipped
 	app.results = self.session:summary()
-	Dashboard.draw(app)
+	app:drawHome()
 	if #self.groups > 0 then
 		if previous then return self:animateRemoval(previous) end
 		if self.screen.refs and self.screen.refs.grid then return self:reload(self.session.anchor) end
@@ -463,13 +462,13 @@ local function open(app, rule, picking)
 		picking = picking, selecting = picking, order = "size", picked = {}, selected = {}, groups = {}, located = {}}, Grid)
 	self.title = picking and t("Choose Files") or rule.gb and t(rule.title, rule.gb) or t(rule.title)
 	self.short = (picking or rule.gb) and self.title or t(rule.short)
-	self.screen = app:push(self.similar and "" or self.short, "Grid", function()
+	self.screen = app:push(self.similar and "" or self.short, "pages/Grid", function()
 		self:remember()
 		self.closed = true
 		if self.cancel then self.cancel() end
 		if self.cancelLocate then self.cancelLocate() end
 		if app.grid == self then app.grid = nil end
-	end)
+	end, "background")
 	app.grid = self
 	self.screen.resume = function() if self.pending then self:refresh() end end
 	if self.similar then

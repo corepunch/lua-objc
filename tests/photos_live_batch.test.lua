@@ -1,6 +1,6 @@
 _G.__headless = true
 local t = require("TestKit")
-local LiveBatch = require("apps.photos.models.LiveBatch")
+local LiveBatch = require("apps.photos.services.LiveBatch")
 local path = os.tmpname()
 local part, finish, discarded, missing = nil, nil, 0, nil
 local retained

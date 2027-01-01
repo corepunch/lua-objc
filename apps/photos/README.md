@@ -97,11 +97,13 @@ make ipad-simulator APP=photos BUNDLE_ID=org.luaobjc.diskmap.portcheck APP_BUNDL
 ## Устройство приложения
 
 - `Controller.lua` и `controllers/` управляют навигацией, доступом, выбором
-  файлов и обработкой копий. Разметка экранов находится в `views/`.
+  файлов и обработкой копий. Разметка экранов находится в `views/pages/`,
+  её части — в `views/sections/` и `views/components/`.
 - `models/Library.lua` задаёт группы, пороги и сортировку.
   `models/SimilarReview.lua` сверяет результаты с доступными снимками.
   `services/ReviewStore.lua` сохраняет их на устройстве без копий изображений.
-  `models/Compression.lua` определяет состояния сравнения и экспорта.
+  `services/LiveBatch.lua` ведёт журнал конвертации Live Photos.
+  `helpers/Compression.lua` считает экономию и готовит тексты сравнения и экспорта.
 - [Модуль Photos](../../src/plugins/photos) подключается при сборке
   `APP=photos`. Он работает с PhotoKit, Vision, ImageIO и AVFoundation.
   В универсальном хосте для потоковой разработки этот модуль отсутствует.
@@ -110,7 +112,7 @@ make ipad-simulator APP=photos BUNDLE_ID=org.luaobjc.diskmap.portcheck APP_BUNDL
 
 ## Анимация в UIKit
 
-В [ScanArtwork.etlua](views/ScanArtwork.etlua) каждый снимок лежит в своём
+В [ScanArtwork.etlua](views/components/ScanArtwork.etlua) каждый снимок лежит в своём
 `AnimatedLayer`. Этот контейнер размещает элементы как `ZStack`. Он повторяет
 движение средствами Core Animation, пока `running` включён и слой находится
 в активном окне. При выключении `running` параметр `settleDuration` задаёт

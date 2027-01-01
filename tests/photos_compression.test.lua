@@ -4,7 +4,7 @@ local xml = require("ui.xml")
 local Compression = require("apps.photos.controllers.Compression")
 local Controller = require("apps.photos.Controller")
 
-local LiveBatch = require("apps.photos.models.LiveBatch")
+local LiveBatch = require("apps.photos.services.LiveBatch")
 local tempFiles = {}
 local function fixture()
     local calls = { prepared = {}, discarded = {}, deleted = {} }
@@ -66,8 +66,8 @@ local function fixture()
         calls.screen = screen
         function screen:update(data) self.data = data end
         function screen:child(ref, name)
-            t.assertEqual(ref, self.template == "Detail" and "detailProgress" or "batchProgress")
-            t.assertEqual(name, "CompressionCard")
+            t.assertEqual(ref, self.template == "pages/Detail" and "detailProgress" or "batchProgress")
+            t.assertEqual(name, "components/CompressionCard")
             self.progress = { template = name, update = self.update, isDisposed = function() return false end }
             return self.progress
         end
@@ -93,7 +93,7 @@ local function template(screen, expected)
     local description = xml.describeFile("apps/photos/views/" .. screen.template .. ".etlua", screen.data)
     xml.validateActions(description)
     if screen.data.reviewing then
-        local header = xml.describeFile("apps/photos/views/BatchHeader.etlua", screen.data)
+        local header = xml.describeFile("apps/photos/views/sections/BatchHeader.etlua", screen.data)
         description.source = description.source .. header.source
     end
     t.expect(description.source:find(expected, 1, true) ~= nil, expected)
@@ -345,7 +345,7 @@ calls.prepared[3].emit({stage = "error"})
 local function expectReady()
 	template(stills, "You can free up 17 GB")
 	buttons = {}
-	xml.renderFile("apps/photos/views/Batch.etlua", stills.data, platform)
+	xml.renderFile("apps/photos/views/pages/Batch.etlua", stills.data, platform)
 	local button = buttons["Save Copies (2)"]
 	t.expect(button and button.enabled and button.style == "borderedProminent" and button.action,
 		"the first render with savings has a prominent, enabled Save button")
@@ -370,7 +370,7 @@ local complete = template(stills, "Still photos saved without motion or sound ·
 t.expect(complete:find("You can free up 17 GB", 1, true) and complete:find("Skipped — 1", 1, true))
 t.expect(complete:find("Replace Originals (2)", 1, true) and not complete:find("Saving to Photos…", 1, true))
 buttons = {}
-xml.renderFile("apps/photos/views/Batch.etlua", stills.data, platform)
+xml.renderFile("apps/photos/views/pages/Batch.etlua", stills.data, platform)
 local button = buttons["Replace Originals (2)"]
 t.expect(button and button.enabled and button.style == "borderedProminent" and not buttons.Done)
 button.action()
@@ -492,7 +492,15 @@ t.assertEqual(background.save.copies[1].id, "live51", "cancellation never repeat
 background.save.finish(nil, "unavailable")
 batch:close()
 
-local model = require("apps.photos.models.Compression")
+local model = require("apps.photos.helpers.Compression")
+do
+	local text = {t = function(key) return key end, size = tostring}
+	local insufficient = model.presets[1].insufficient
+	local _, message, low = model.result(text, photo, 1, {stage = "error", code = "insufficientSavings"})
+	t.expect(low and message == insufficient, "the code alone marks a copy that saves too little")
+	_, message, low = model.result(text, photo, 1, {stage = "error", error = insufficient})
+	t.expect(not low and message == insufficient, "error text is shown, never interpreted")
+end
 t.expect(not model.savedMatches({{id = "original"}}, {""}), "empty identifiers cannot verify a save")
 t.expect(not model.savedMatches({{id = "a"}, {id = "b"}}, {"copy", "copy"}), "copies must have distinct identifiers")
 t.expect(not model.comparison(app, {{item = live, bytes = 40}}), "no estimates for unmeasured originals")

@@ -356,6 +356,11 @@ function UIKit.updatePageToolbar(controller, items)
 	bridge._pageToolbar(controller, items)
 end
 
+-- Keep a page on screen while work that must not be abandoned finishes.
+function UIKit.setPageBackButtonHidden(controller, hidden)
+	controller.navigationItem.hidesBackButton = hidden
+end
+
 -- UIKit can pop interactively, independently of a Lua action.
 function UIKit.syncNavigation(nav)
 	local stack = navScreenScopes[nav]

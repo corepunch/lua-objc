@@ -96,6 +96,10 @@
   no `Controller.lua`: `init.lua` returns
   `require("data.app").launcher("<app>/app.xml")` and the framework builds the
   window, sidebar, menu and a generic controller per page from `routes.lua`.
+- **Files, long jobs and errors.** Code that opens a file (a journal, a cache) is a
+  service, never a model or a helper. A scan, export or save is owned by a service.
+  Branch on an error's `code`, never on its text.
+  See [what goes where](application-architecture.md#what-goes-where).
 - **XML templates are cross-platform.** View XML files live in `views/` and
   use the tag vocabulary in `lua/ui/xml.lua` (`<Label>`, `<VStack>`, `<Button>`,
   etc.). The platform module (`ns`) is injected by the caller; the same XML

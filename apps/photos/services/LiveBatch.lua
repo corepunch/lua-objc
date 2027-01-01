@@ -1,6 +1,6 @@
 -- One active Live Photo conversion. Keep the immutable selection and append
 -- each result once. Relative names survive a change of iOS sandbox path.
-local Model = require("apps.photos.models.Compression")
+local Model = require("apps.photos.helpers.Compression")
 local LiveBatch = {}
 LiveBatch.__index = LiveBatch
 local chunkSize = 50

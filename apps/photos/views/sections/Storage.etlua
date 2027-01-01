@@ -7,7 +7,7 @@
 				<Label textStyle="headline" text="<%= card.title %>" color="white" size="16" lines="0" weight="semibold" />
 				<Label textStyle="largeTitle" id="totalBytes" text="<%= card.value %>" color="white" size="42" weight="bold" monospacedDigit="true" lines="1" minimumScaleFactor="0.48" maxWidth="infinity" />
 			</VStack>
-			<% if not largeText then %><%- partial("ScanArtwork.etlua", {scanning=card.scanning}) %><% end %>
+			<% if not largeText then %><%- partial("../components/ScanArtwork.etlua", {scanning=card.scanning}) %><% end %>
 		</HStack>
 		<VStack spacing="3" maxWidth="infinity" alignment="leading">
 			<HStack spacing="6" alignment="center" maxWidth="infinity">

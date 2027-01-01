@@ -1,5 +1,6 @@
 local Library = require("apps.photos.models.Library")
 local Compression = require("apps.photos.controllers.Compression")
+local Grid = require("apps.photos.controllers.Grid")
 local Dashboard = {}
 
 local function storage(app)
@@ -102,7 +103,7 @@ function Dashboard.draw(app)
 			label = table.concat({kind, size, app.day(item.date), badge}, ", ")}
 		actions[action] = function() Compression.detail(app, item) end
 	end
-	actions.optimize = function() require("apps.photos.controllers.Grid").choose(app) end
+	actions.optimize = function() Grid.choose(app) end
 	local sections, menu = {}, {}
 	for _, section in ipairs(Library.sections) do
 		local rows = {}
@@ -120,7 +121,7 @@ function Dashboard.draw(app)
 				local id = "category." .. rule.id
 				table.insert(rows, {id = id, title = title, icon = rule.symbol, cover = stats.cover.id,
 					count = not message and app.number(stats.count), subtitle = message or size})
-				actions[id] = function() require("apps.photos.controllers.Grid").open(app, rule) end
+				actions[id] = function() Grid.open(app, rule) end
 			end
 		end
 		if #rows > 0 then

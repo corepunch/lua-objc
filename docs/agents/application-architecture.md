@@ -99,6 +99,25 @@ Only the entry point or the root controller creates the one `ns.Window`; a
 component or a page that creates a window is wrong. `tests/app_architecture.test.lua`
 and `tests/diskmap_layers.test.lua` enforce the layering from source.
 
+- **Anything that opens a file is a service**, including a journal that resumes
+  interrupted work and a cache. The model keeps the rows; the service is injected.
+- **A long job (scan, export, save) belongs to a service.** It reports progress and
+  a result; the store holds them and the page is asked again. Ending the page or
+  the job ignores late callbacks. Progress never lives in a view or a closure.
+- **Branch on codes, never on text.** A native or remote error carries a `code` for
+  the app and a message for the person. Comparing messages breaks with the
+  language, so add the missing code in the bridge.
+- **A callback that must return a view renders one template.** `SectionedGrid` asks
+  for a cell or a header as it appears: `cell = function(section, index)` prepares
+  plain data and returns `xml.renderFile(...)`, for visible rows only.
+- **Shared action code says what it needs.** Write one function per case instead of
+  one that guesses its caller from the fields of the table it was given.
+- **Modules require each other one way.** A `require` inside a function to break a
+  cycle means the shared call belongs to the root controller.
+
+`tests/app_architecture.test.lua` checks what each folder may require and do in
+every app. Its list of known violations may only shrink.
+
 ## The pieces, with examples
 
 ### `init.lua`

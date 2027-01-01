@@ -1,7 +1,7 @@
 local xml = require("ui.xml")
 local Library = require("apps.photos.models.Library")
-local Compression = require("apps.photos.models.Compression")
-local LiveBatch = require("apps.photos.models.LiveBatch")
+local Compression = require("apps.photos.helpers.Compression")
+local LiveBatch = require("apps.photos.services.LiveBatch")
 local SimilarReview = require("apps.photos.models.SimilarReview")
 local ReviewStore = require("apps.photos.services.ReviewStore")
 local Screen = require("apps.photos.controllers.Screen")
@@ -40,6 +40,8 @@ function Controller.new(photos, format, platform)
 end
 
 function Controller:push(...) return Screen.push(self, ...) end
+-- Any screen whose work changes what the home screen shows asks for it here.
+function Controller:drawHome() Dashboard.draw(self) end
 function Controller:liveBatch() return LiveBatch.new(self.photos) end
 
 function Controller:popTo(screen)
@@ -138,7 +140,7 @@ function Controller:refresh()
 end
 
 function Controller:createWindow()
-	local config, refs = xml.renderFile("apps/photos/views/Window.etlua", {}, self.ns)
+	local config, refs = xml.renderFile("apps/photos/views/layouts/Window.etlua", {}, self.ns)
 	local window = self.ns.Window(config)
 	self.navigation = refs.navigation
 	self.home = Screen.home(self, refs.home)

@@ -2,7 +2,7 @@
 	<% if not welcome then %>onRefresh="refresh"<% end %>>
 	<VStack maxWidth="infinity" paddingHorizontal="20" paddingTop="12" paddingBottom="32" spacing="20" alignment="leading">
 	<% if welcome then %>
-		<%- partial("Welcome.etlua", {t=t, request=request}) %>
+		<%- partial("../sections/Welcome.etlua", {t=t, request=request}) %>
 	<% else %>
 		<% if pendingConversion then %>
 		<VStack spacing="4" maxWidth="infinity">
@@ -12,7 +12,7 @@
 				maxWidth="infinity" minHeight="44" />
 		</VStack>
 		<% end %>
-		<%- partial("Storage.etlua", {card=card, t=t, largeText=largeText, hasFiles=hasFiles}) %>
+		<%- partial("../sections/Storage.etlua", {card=card, t=t, largeText=largeText, hasFiles=hasFiles}) %>
 		<% if limited then %>
 		<Button action="manage" style="bordered" cornerRadius="24" imagePadding="9" systemImage="photo.badge.plus"
 			title="<%= t('Change Photo Selection') %>" maxWidth="infinity" minHeight="48" />
@@ -28,7 +28,7 @@
 				<Button id="category.all" action="category.all" style="plain" foregroundStyle="accent" title="<%= t('All Files') %>" minHeight="44" />
 			</HStack>
 			<% if #highlights > 0 then %>
-			<%- partial("Highlights.etlua", {items=highlights, largeText=largeText}) %>
+			<%- partial("../sections/Highlights.etlua", {items=highlights, largeText=largeText}) %>
 			<% end %>
 		</VStack>
 		<% end %>
@@ -40,7 +40,7 @@
 				<VStack background="secondarySystemGroupedBackground" maxWidth="infinity" cornerRadius="22" spacing="0" clipsToBounds="true">
 					<% for i, tile in ipairs(section.rows) do %>
 					<% if i > 1 then %><Divider paddingLeading="82" /><% end %>
-					<%- partial("Category.etlua", {tile=tile}) %>
+					<%- partial("../components/Category.etlua", {tile=tile}) %>
 					<% end %>
 				</VStack>
 			</VStack>

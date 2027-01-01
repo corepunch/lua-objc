@@ -66,7 +66,7 @@
       <Label textStyle="headline" text="<%= result %>" lines="0" maxWidth="infinity" />
     </HStack>
     <% end %>
-    <% if stats then %><%- partial("Savings.etlua", {stats=stats,t=t}) %><% end %>
+    <% if stats then %><%- partial("../sections/Savings.etlua", {stats=stats,t=t}) %><% end %>
     <% if canPrepare and not item.live and not saved and not unverified then %>
     <VStack padding="16" spacing="12" alignment="leading" maxWidth="infinity" cornerRadius="20" background="secondarySystemGroupedBackground">
       <HStack alignment="center" maxWidth="infinity" spacing="8">
@@ -86,7 +86,7 @@
   </VStack>
 </ScrollView>
 <% if not unavailable and not previewOnly and (card or canPrepare) then %>
-<%- partial("ActionBar.etlua", {
+<%- partial("../sections/ActionBar.etlua", {
     t=t, preparing=card, saving=saving, finished=unverified or saved,
     replacement=replacement, deleting=deleting, feedback=feedback,
     identifier=copy and "saveCopy" or "prepareCopy", action=copy and "save" or "prepare",

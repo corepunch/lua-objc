@@ -5,7 +5,7 @@
   <% else %>
   <ScrollView maxWidth="infinity" maxHeight="infinity" flexGrow="1" flexBasis="0">
     <VStack paddingBottom="18" spacing="0" alignment="leading" maxWidth="infinity">
-      <%- partial("BatchHeader.etlua", {card=card, stats=stats, title=title, detail=detail, symbol=symbol,
+      <%- partial("../sections/BatchHeader.etlua", {card=card, stats=stats, title=title, detail=detail, symbol=symbol,
           choosing=choosing, retry=retry, cover=cover, heading=heading, savingProgress=savingProgress, t=t}) %>
       <VStack paddingHorizontal="18" spacing="0" alignment="leading" maxWidth="infinity">
       <% if choosing then %>
@@ -33,7 +33,7 @@
     </VStack>
   </ScrollView>
   <% end %>
-  <%- partial("ActionBar.etlua", {
+  <%- partial("../sections/ActionBar.etlua", {
       t=t, preparing=card, saving=saving, finished=saved or unverified,
       replacement=replacement, deleting=deleting, feedback=feedback,
       identifier="batchNext", action=primaryAction, label=label, symbol=actionSymbol

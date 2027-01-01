@@ -7,15 +7,16 @@ Screen.__index = Screen
 function Screen.home(app, host)
 	local ns = app.ns
 	return setmetatable({app = app, page = ns.navigationPages(app.navigation)[1],
-		template = Template.new(host, views .. "Dashboard.etlua", ns)}, Screen)
+		template = Template.new(host, views .. "pages/Dashboard.etlua", ns)}, Screen)
 end
 
-function Screen.push(app, title, name, onClose)
+-- `name` is a view path under views/; `background` fills behind it.
+function Screen.push(app, title, name, onClose, background)
 	local ns = app.ns
 	local self = setmetatable({app = app, onClose = onClose}, Screen)
 	self.page = ns.pushScreen(app.navigation, title, function()
-		local page, refs = xml.renderFile(views .. "Page.etlua", {
-			title = title, background = name == "Grid" and "background" or "systemGroupedBackground",
+		local page, refs = xml.renderFile(views .. "layouts/Page.etlua", {
+			title = title, background = background or "systemGroupedBackground",
 			actions = {leave = function()
 				self:dispose()
 				ns.syncNavigation(app.navigation)
@@ -60,7 +61,7 @@ end
 function Screen:update(data)
 	if self.closed then return end
 	if data.saving ~= nil or data.deleting ~= nil then
-		self.page.navigationItem.hidesBackButton = data.saving or data.deleting or false
+		self.app.ns.setPageBackButtonHidden(self.page, data.saving or data.deleting or false)
 	end
 	local _, refs = self.template:update(data)
 	self.refs = refs
@@ -82,7 +83,7 @@ function Screen:bar(title, items, actions)
 	if self.barScope then self.barScope:dispose() end
 	self.barScope = ns.Scope.new()
 	ns.Scope.withScope(self.barScope, function()
-		local records = xml.toolbarFile(views .. "Toolbar.etlua", {items = items, actions = actions}, ns)
+		local records = xml.toolbarFile(views .. "layouts/Toolbar.etlua", {items = items, actions = actions}, ns)
 		ns.updatePageToolbar(self.page, records)
 	end)
 end

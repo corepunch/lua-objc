@@ -61,6 +61,30 @@ local function constructorCalls(source)
 	return calls
 end
 
+-- The app folders a layer must not require, and whether it may open files.
+local LAYERS = {
+	helpers = {"models", "services", "flows", "pages", "controllers"},
+	models = {"services", "flows", "pages", "controllers"},
+	flows = {"pages", "controllers"},
+	pages = {"controllers"},
+}
+
+local function layerBreaks(folder, module, source)
+	local breaks = {}
+	local plain, text = code(source), stripped(source)
+	for _, other in ipairs(LAYERS[folder]) do
+		if text:find('require%s*%(?%s*["\']' .. module:gsub("%p", "%%%0") .. "%." .. other .. "%.") then
+			breaks["requires " .. other .. "/"] = true
+		end
+	end
+	if folder == "helpers" and text:find('require%s*%(?%s*["\']data%.model["\']') then breaks["requires data.model"] = true end
+	if plain:find("%f[%w_]io%.%a") or plain:find("os%.execute") or plain:find("os%.rename") or plain:find("os%.remove") then
+		breaks["does file IO"] = true
+	end
+	if folder ~= "models" and plain:find("%f[%w_]ns%.%a") then breaks["references ns"] = true end
+	return breaks
+end
+
 local function luaFiles(root, folder)
 	local files = {}
 	walk(root .. "/" .. folder, function(entry)
@@ -92,6 +116,7 @@ local KNOWN = {
 	["apps/stocks/Controller.lua constructs ns.List"] = true,
 	["apps/stocks/Controller.lua constructs ns.SearchField"] = true,
 	["apps/stocks/Controller.lua constructs ns.VStack"] = true,
+	["apps/stocks/Model.lua does file IO"] = true,
 	["apps/stocks/Model.lua requires \"AppKit\""] = true,
 	["apps/stocks/Model.lua references ns"] = true,
 	["apps/weather/Controller.lua constructs ns.List"] = true,
@@ -100,6 +125,7 @@ local KNOWN = {
 	["apps/weather/Model.lua references ns"] = true,
 	["demo/ide/Controller.lua constructs ns.OutlineView"] = true,
 	["demo/ide/Controller.lua constructs ns.TextEditor"] = true,
+	["demo/ide/Model.lua does file IO"] = true,
 	["demo/ide/Model.lua requires \"AppKit\""] = true,
 	["demo/ide/Model.lua references ns"] = true,
 	["demo/layout/Controller.lua constructs ns.List"] = true,
@@ -114,6 +140,7 @@ local KNOWN = {
 	["demo/snippets/Controller.lua constructs ns.Picker"] = true,
 	["demo/snippets/Controller.lua constructs ns.SearchField"] = true,
 	["demo/snippets/Controller.lua constructs ns.TextEditor"] = true,
+	["demo/snippets/Model.lua does file IO"] = true,
 	["demo/snippets/Controller.lua constructs ns.VStack"] = true,
 	["demo/welcome/Controller.lua constructs ns.VStack"] = true,
 }
@@ -167,6 +194,16 @@ for _, app in ipairs(apps) do
 		check(not code(source):find("%f[%w_]ns%."), path .. " references ns")
 	end
 
+	-- What each folder may reach for (docs/agents/application-architecture.md).
+	for _, folder in ipairs({"models", "helpers", "pages", "flows"}) do
+		local files = folder == "models" and models or luaFiles(app, folder)
+		for _, path in ipairs(files) do
+			for violation in pairs(layerBreaks(folder, module, read(path))) do
+				check(false, path .. " " .. violation)
+			end
+		end
+	end
+
 	-- Controllers render templates; they never construct views. Only the
 	-- root Controller creates the Window.
 	local controllers = luaFiles(app, "controllers")
@@ -205,6 +242,9 @@ end
 -- The scanner itself must catch what it claims to catch.
 t.expect(constructorCalls("local v = self.ns.VStack { }").VStack, "detects injected-ns constructors")
 t.expect(constructorCalls("AppKit.Button({})").Button, "detects module-qualified constructors")
+t.expect(layerBreaks("models", "apps.x", 'io.open(p)')["does file IO"], "detects a model that opens a file")
+t.expect(layerBreaks("helpers", "apps.a-b", 'require("apps.a-b.models.C")')["requires models/"], "detects a helper that requires a model")
+t.expect(next(layerBreaks("pages", "apps.x", 'require("apps.x.models.C") -- io.open')) == nil, "a page may require a model")
 t.expect(next(constructorCalls('-- ns.VStack {}\nlocal s = "ns.Text()"')) == nil,
 	"ignores comments and strings")
 t.expect(next(constructorCalls("ns.Font { size = 12 }; ns.Color('primary')")) == nil,

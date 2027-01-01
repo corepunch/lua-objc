@@ -25,28 +25,6 @@ function Deletion.review(app, state)
     }
 end
 
-local function remove(app, screen, state, items, ids, finished, redraw)
-    if state.closed or state.deleting or state.saving or state.request then return end
-    local copies = state.saved and state.copies
-    state.deleting, state.feedback = true, nil
-    if redraw then redraw() end
-    app.photos.delete(ids, function(success, failure)
-        if not state.deleting then return end
-        state.deleting = false
-        if success then
-            state.replaced = copies ~= nil
-            if not state.closed then finished(screen) end
-            app:deleted(items, copies)
-        elseif copies and not state.closed then
-            state.replacement = Deletion.review(app, state)
-            state.feedback = failure or app.t("Both versions are still in Photos.")
-            redraw()
-        elseif failure and not state.closed then
-            app:alert(app.t("Deletion Failed"), failure)
-        end
-    end, items, state.saved, state.preset == 0)
-end
-
 local function identifiers(app, items)
     local ids, seen = {}, {}
     for i, item in ipairs(items) do
@@ -59,24 +37,55 @@ local function identifiers(app, items)
     if #ids > 0 then return ids end
 end
 
+-- Delete the originals of saved copies. `state` is the compression screen's:
+-- its copies, their saved identifiers and the preset that made them.
 function Deletion.replace(app, screen, state, redraw)
-    if state.closed or state.deleting or state.unverified or not state.replacement or not state.replacement.label then return end
-    if not app.photos.available(state.saved, state.preset == 0) then
+    if state.closed or state.deleting or state.saving or state.unverified
+        or not state.replacement or not state.replacement.label then return end
+    local copies, stills = state.copies, state.preset == 0
+    if not app.photos.available(state.saved, stills) then
         state.replacement = {notice = app.t(unavailable)}
         return redraw()
     end
     local items = {}
-    for index, copy in ipairs(state.copies) do items[index] = copy.item end
+    for index, copy in ipairs(copies) do items[index] = copy.item end
     local ids = identifiers(app, items)
-    if ids then remove(app, screen, state, items, ids, screen.closeToRoot, redraw) end
+    if not ids then return end
+    state.deleting, state.feedback = true, nil
+    redraw()
+    app.photos.delete(ids, function(success, failure)
+        if not state.deleting then return end
+        state.deleting = false
+        if success then
+            state.replaced = true
+            if not state.closed then screen:closeToRoot() end
+            app:deleted(items, copies)
+        elseif not state.closed then
+            state.replacement = Deletion.review(app, state)
+            state.feedback = failure or app.t("Both versions are still in Photos.")
+            redraw()
+        end
+    end, items, state.saved, stills)
 end
 
--- iOS always asks before PhotoKit deletes anything. Asking here as well would
--- only repeat that question.
-function Deletion.remove(app, screen, state, items, finished)
-    if state.copies and #state.copies > 0 then return end
+-- Delete files without a copy. `owner` is whoever shows them: only its
+-- `closed` and `deleting` flags are used. iOS always asks before PhotoKit
+-- deletes anything. Asking here as well would only repeat that question.
+function Deletion.remove(app, owner, items, finished)
+    if owner.closed or owner.deleting then return end
     local ids = identifiers(app, items)
-    if ids then remove(app, screen, state, items, ids, finished) end
+    if not ids then return end
+    owner.deleting = true
+    app.photos.delete(ids, function(success, failure)
+        if not owner.deleting then return end
+        owner.deleting = false
+        if success then
+            if finished and not owner.closed then finished() end
+            app:deleted(items)
+        elseif failure and not owner.closed then
+            app:alert(app.t("Deletion Failed"), failure)
+        end
+    end, items, nil, false)
 end
 
 return Deletion

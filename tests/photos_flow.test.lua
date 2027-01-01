@@ -69,7 +69,7 @@ local function screen(name, cleanup)
 	local self = {name = name, page = {}}
 	function self:bar(title, items, actions)
 		self.title, self.barActions = title, actions
-		self.toolbarItems = xml.toolbarFile(views .. "Toolbar.etlua", {items = items, actions = actions}, ns)
+		self.toolbarItems = xml.toolbarFile(views .. "layouts/Toolbar.etlua", {items = items, actions = actions}, ns)
 	end
 	function self:update(data)
 		local desc = xml.describeFile(views .. name .. ".etlua", data)
@@ -83,7 +83,7 @@ local function screen(name, cleanup)
 				if node.children then index(node.children) end
 			end
 		end
-		if name == "Dashboard" or name == "Grid" then index(xml.parse(desc.source)) end
+		if name == "pages/Dashboard" or name == "pages/Grid" then index(xml.parse(desc.source)) end
 		-- The retained grid keeps its position when the note below it changes.
 		if refs.grid then
 			if self.refs and self.refs.grid then refs.grid.visible = self.refs.grid.visible end
@@ -108,7 +108,7 @@ local function screen(name, cleanup)
 end
 function app:push(_, name, cleanup) return screen(name, cleanup) end
 function app:confirm(_, _, _, action) self.confirmed = action end
-local home = screen("Dashboard")
+local home = screen("pages/Dashboard")
 app.home = home
 permission = "notDetermined"
 app:refresh()
@@ -238,7 +238,7 @@ t.assertEqual(#picker.selected, 2)
 t.assertEqual(picker.selected[2].id, "large")
 pick.barActions.next()
 local batch = app.stack[#app.stack]
-t.assertEqual(batch.name, "Batch")
+t.assertEqual(batch.name, "pages/Batch")
 t.expect(batch.data.choosing)
 batch:dispose()
 updates({items = {photo("fresh", 75000)}, checked = 4, done = true})
@@ -251,7 +251,7 @@ t.assertEqual(app.stack[#app.stack], pick, "empty picks cannot start work")
 pick.root.props.onSelect(1,1)
 pick.barActions.next()
 local single = app.stack[#app.stack]
-t.assertEqual(single.name, "Detail", "one file goes straight to the comparison")
+t.assertEqual(single.name, "pages/Detail", "one file goes straight to the comparison")
 t.assertEqual(single.data.item.id, "clip")
 single:dispose()
 pick:dispose()
@@ -306,7 +306,7 @@ local accessiblePicker = app.grid.screen
 t.assertEqual(accessiblePicker.root.props.header(1).kind, "VStack")
 accessiblePicker.root.props.onSelect(1,1)
 accessiblePicker.barActions.next()
-t.assertEqual(app.stack[#app.stack].name, "Detail")
+t.assertEqual(app.stack[#app.stack].name, "pages/Detail")
 app:popTo(home)
 home.data.actions["category.similar"]()
 local restored = app.grid
@@ -394,5 +394,17 @@ frames.barActions.remove()
 t.assertEqual(deleted[1], "p2")
 t.assertEqual(app.stack[#app.stack], series.screen, "nothing is left to compare")
 t.assertEqual(series.groups[1][1].id, "q1")
+
+do
+	local Screen = require("apps.photos.controllers.Screen")
+	local hidden = {}
+	local page = setmetatable({page = {}, template = {update = function() return nil, {} end},
+		app = {ns = {setPageBackButtonHidden = function(_, value) table.insert(hidden, value) end}}}, Screen)
+	page:update({})
+	t.assertEqual(#hidden, 0, "a page without running work leaves its back button alone")
+	page:update({saving = true})
+	page:update({saving = false, deleting = false})
+	t.expect(hidden[1] == true and hidden[2] == false, "saving hides the back button until it ends")
+end
 
 os.exit(t.summary() and 0 or 1)

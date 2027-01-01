@@ -1,6 +1,6 @@
 local xml = require("ui.xml")
 local Deletion = require("apps.photos.controllers.Deletion")
-local Model = require("apps.photos.models.Compression")
+local Model = require("apps.photos.helpers.Compression")
 local Compression = {}
 
 local function prepare(app, state, item, preset, progress, complete)
@@ -105,7 +105,7 @@ end
 function Compression.detail(app, item, previewOnly)
     local t, photo = app.t, app.photos
     local state = { copies = {}, preset = 1, comparison = 0 }
-    local screen = app:push(t(item.video and "Videos" or "Photos"), "Detail", function() cleanup(app, state) end)
+    local screen = app:push(t(item.video and "Videos" or "Photos"), "pages/Detail", function() cleanup(app, state) end)
     local actions, card, progress = {}, nil, nil
     local unavailable = not photo.available({ item.id })
     local unsupported = not previewOnly and not unavailable and not item.live and not photo.supports(item.id)
@@ -145,7 +145,7 @@ function Compression.detail(app, item, previewOnly)
                 or normalExplanation,
         })
         if card then
-            if not progress or progress:isDisposed() then progress = screen:child("detailProgress", "CompressionCard") end
+            if not progress or progress:isDisposed() then progress = screen:child("detailProgress", "components/CompressionCard") end
             progress:update({card = card})
         else
             progress = nil
@@ -227,7 +227,7 @@ function Compression.detail(app, item, previewOnly)
     end
     function actions.delete()
         if not trash or card or state.copies[1] then return end
-        Deletion.remove(app, screen, state, {item}, screen.close)
+        Deletion.remove(app, state, {item}, function() screen:close() end)
     end
     redraw()
     return screen
@@ -273,7 +273,7 @@ function Compression.batch(app, items, journal, restored)
             savedCopies(app, state, journal.committed)
         end
     end
-    local screen = app:push(t(converting and "Convert Live Photos" or "Compress selected"), "Batch",
+    local screen = app:push(t(converting and "Convert Live Photos" or "Compress selected"), "pages/Batch",
         function()
             if journal and (state.saved or state.unverified) then
                 journal:clear()
@@ -364,11 +364,11 @@ function Compression.batch(app, items, journal, restored)
             saveError = state.saveError, replacement = state.replacement, deleting = state.deleting, feedback = state.feedback,
         }
         actions.header = function()
-            return xml.renderFile("apps/photos/views/BatchHeader.etlua", data, app.ns)
+            return xml.renderFile("apps/photos/views/sections/BatchHeader.etlua", data, app.ns)
         end
         screen:update(data)
         if card then
-            progress = screen:child("batchProgress", "CompressionCard")
+            progress = screen:child("batchProgress", "components/CompressionCard")
             progress:update({card = card})
         else
             progress = nil
@@ -382,7 +382,7 @@ function Compression.batch(app, items, journal, restored)
         local original, bytes = app.size(copy.item.bytes), app.size(copy.bytes)
         local metadata = Model.details(app, copy.item)
         local percent = Model.percent(copy.item, copy.bytes)
-        return xml.renderFile("apps/photos/views/BatchRow.etlua", {
+        return xml.renderFile("apps/photos/views/components/BatchRow.etlua", {
             id = copy.id, size = original .. " → " .. bytes, metadata = metadata,
             percent = percent > 0 and "−" .. percent .. "%" or nil,
             a11y = t("%1$@. Original · %2$@. Copy · %3$@.", metadata, original, bytes) .. " " .. t("Opens a copy"),

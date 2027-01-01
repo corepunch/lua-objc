@@ -1,3 +1,5 @@
+-- Figures and wording of a copy. `text` is the app's formatters: `t`, `size`
+-- and `duration`. Nothing here reads the app, a file or PhotoKit.
 local Compression = {}
 
 Compression.stillExplanation = "Copies keep the current key photo without motion or sound. Originals stay in Photos. Albums and edit history aren’t copied. iCloud photos may download."
@@ -18,11 +20,11 @@ Compression.presets = {
     },
 }
 
-function Compression.details(app, item)
+function Compression.details(text, item)
     local width, height = item.width or 0, item.height or 0
     local is4K = item.video and math.max(width, height) >= 3840 and math.min(width, height) >= 2160
     local fields = { is4K and "4K" or width .. " × " .. height }
-    if item.video then fields[#fields + 1] = app.duration(item.duration or 0) end
+    if item.video then fields[#fields + 1] = text.duration(item.duration or 0) end
     if item.live then fields[#fields + 1] = "Live Photo" end
     if item.favorite then fields[#fields + 1] = "♥" end
     return table.concat(fields, "  ·  ")
@@ -52,12 +54,12 @@ function Compression.sizes(copies)
     return originals, compact
 end
 
-function Compression.comparison(app, copies)
+function Compression.comparison(text, copies)
     local originals, compact = Compression.sizes(copies)
     if not originals or compact >= originals then return end
     local percent = math.floor((originals - compact) * 100 / originals)
     return {
-        original = app.size(originals), copy = app.size(compact), savings = app.size(originals - compact),
+        original = text.size(originals), copy = text.size(compact), savings = text.size(originals - compact),
         ratio = compact / originals, percent = percent > 0 and "−" .. percent .. "%" or nil,
     }
 end
@@ -77,12 +79,11 @@ function Compression.percent(item, bytes)
     return math.floor(100 * ((item.bytes or bytes) - bytes) / math.max(item.bytes or bytes, 1))
 end
 
-function Compression.result(app, item, preset, event)
-    local t = app.t
+function Compression.result(text, item, preset, event)
+    local t = text.t
     if event.stage == "error" then
-        local insufficient = preset ~= 0 and t(Compression.presets[preset].insufficient)
-        local low = event.code == "insufficientSavings" or (insufficient and event.error == insufficient)
-        return nil, event.error or (low and insufficient) or t("Couldn’t load the original file from your library."), low
+        local low = event.code == "insufficientSavings"
+        return nil, event.error or (low and preset ~= 0 and t(Compression.presets[preset].insufficient)) or t("Couldn’t load the original file from your library."), low
     end
     if not event.path or type(event.bytes) ~= "number" or event.bytes <= 0 then
         return nil, t(item.video and "Couldn’t create an HEVC copy of the video." or "Couldn’t create an HEIC copy of the photo.")
@@ -92,21 +93,21 @@ function Compression.result(app, item, preset, event)
             return nil, t(Compression.presets[preset].insufficient), true
         end
         if event.bytes >= item.bytes then
-            return nil, t("The copy is %1$@. Keep the original to save space.", app.size(event.bytes)), false, true
+            return nil, t("The copy is %1$@. Keep the original to save space.", text.size(event.bytes)), false, true
         end
     end
     return { id = item.id, item = item, path = event.path, bytes = event.bytes }
 end
 
-function Compression.progress(app, item, preset, index, count)
-    local t = app.t
+function Compression.progress(text, item, preset, index, count)
+    local t = text.t
     local media = t(item.video and "Videos" or "Photos")
     local mode = Compression.presets[preset]
     mode = mode and t(item.video and mode.videoProgress or mode.photoProgress) or t("Still Photos")
     return {
         title = count > 1 and t("%3$@ · %1$@ of %2$@", index, count, media) or media,
         value = t("Preparing"),
-        detail = item.bytes and app.size(item.bytes) .. "  →  " .. mode or mode,
+        detail = item.bytes and text.size(item.bytes) .. "  →  " .. mode or mode,
         symbol = item.video and "video.fill" or "photo.fill",
         batch = count > 1 and t("Processed %1$@ of %2$@", index - 1, count) or nil,
         total = (index - 1) / count,
@@ -114,8 +115,8 @@ function Compression.progress(app, item, preset, index, count)
     }
 end
 
-function Compression.updateProgress(app, card, event)
-    local t = app.t
+function Compression.updateProgress(text, card, event)
+    local t = text.t
     if event.stage == "loading" then
         if card.encoding then return false end
         card.title = card.count > 1 and t("%3$@ · %1$@ of %2$@", card.index, card.count, "iCloud")
