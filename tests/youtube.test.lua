@@ -156,9 +156,9 @@ local fakeLibrary = {
 }
 local app = Controller.new(api, newBackend(), fakeLibrary)
 local setMainMenu = native._setMainMenu
-local appIconPath
+local appIconPath, installedMenus
 native._setMainMenu = function(name, menus, helpTopics, iconPath)
-	appIconPath = iconPath
+	appIconPath, installedMenus = iconPath, menus
 	return setMainMenu(name, menus, helpTopics, iconPath)
 end
 app:createWindow()
@@ -168,7 +168,7 @@ t.expect(ns.Image{path = appIconPath}.image ~= nil, "AppKit can load the generat
 local first = app.tabs[1]
 t.expect(first.window:workspaceState().hasSidebarToggle, "Home shows the native sidebar toggle")
 local browseBack = assert(toolbarItem(first, "back"))
-t.expect(not browseBack.enabled and not toolbarItem(first, "forward").enabled, "both history actions start disabled")
+t.expect(not browseBack.enabled and not menuItem("Go", "Back").enabled and not menuItem("Go", "Forward").enabled, "both history actions start disabled")
 t.expect(not menuItem("Video", "Bookmark").enabled, "video commands are disabled on Home")
 t.assertEqual(menuItem("File", "New Search Tab").keyEquivalent, "t")
 local sidebar = first.navigation.list
@@ -301,12 +301,14 @@ t.assertEqual(#app.tabs, 1, "watching keeps one document open")
 t.expect(not first.window.tabGroup.tabBarVisible, "watching keeps the single document tab bar hidden")
 t.expect(isInside(player.refs.sourceFooter, player.refs.watchScroll.documentView), "the watch footer scrolls with the video page")
 local watchBack = assert(toolbarItem(player, "back"))
-t.expect(watchBack.enabled and not toolbarItem(player, "forward").enabled, "only Back is enabled at the end of history")
+t.expect(watchBack.enabled and menuItem("Go", "Back").enabled and not menuItem("Go", "Forward").enabled, "only Back is enabled at the end of history")
 local controls = player.bar.refs
 local share = controls.share
 t.assertEqual(player.window.toolbar.items[2], watchBack)
-t.assertEqual(player.window.toolbar.items[3], toolbarItem(player, "forward"))
-t.assertEqual(player.window.toolbar.items[4].itemIdentifier, "lua-objc.sidebarTrackingSeparator")
+t.expect(not toolbarItem(player, "forward", true), "Forward is a Go menu command, not a toolbar button")
+t.assertEqual(menuItem("Go", "Back").keyEquivalent, "[")
+t.assertEqual(menuItem("Go", "Forward").keyEquivalent, "]")
+t.assertEqual(player.window.toolbar.items[3].itemIdentifier, "lua-objc.sidebarTrackingSeparator")
 t.assertEqual(share.shareURL, YouTube.watchURL(player.video.id), "Share carries the playing video's URL")
 t.expect(controls.like.enabled and controls.dislike.enabled, "video ratings are available when watching")
 t.expect(player.window.titleVisibility == 1 and player.window.titlebarAppearsTransparent,
@@ -392,8 +394,20 @@ t.expect(first.window.titleVisibility == 1 and first.window.titlebarAppearsTrans
 t.assertEqual(toolbarItem(first, "youtubeSearch").searchField.stringValue, "new query", "Back to Search shows its field and query")
 t.expect(first.page.refs.pageScroll.automaticallyAdjustsContentInsets,
 	"the restored results still clear Search after leaving playback")
-t.expect(toolbarItem(first, "forward").enabled, "Forward enables after going back")
-native._invokeAction(toolbarItem(first, "forward"))
+t.expect(menuItem("Go", "Forward").enabled, "Forward enables after going back")
+local function goMenu(title)
+	for _, menu in ipairs(installedMenus) do
+		for _, item in ipairs(menu.title == "Go" and menu.items or {}) do
+			if item.title == title then return item.action() end
+		end
+	end
+	error("Missing Go command " .. title)
+end
+goMenu("Forward")
+t.expect(first.watching, "Go > Forward returns to the video")
+goMenu("Back")
+t.expect(not first.watching and first.destination == "search", "Go > Back returns to the results")
+goMenu("Forward")
 t.expect(first.watching, "Forward returns to the same watch page")
 share = player.bar.refs.share
 t.assertEqual(#navigations, 1, "Back and Forward reuse playback without loading the video again")
@@ -806,7 +820,7 @@ do
 	t.expect(not browser.watching and browser.actions.canGoBack() and not browser.actions.canGoForward(),
 		"Home from a video enables Back only")
 	local back = assert(toolbarItem(browser, "back"))
-	t.expect(back.enabled and not toolbarItem(browser, "forward").enabled, "navigating Home clears Forward")
+	t.expect(back.enabled and not browser.actions.canGoForward(), "navigating Home clears Forward")
 	native._invokeAction(back)
 	t.expect(browser.watching and browser.player.video.id == gaming.id, "Back restores the watched video")
 	t.assertEqual(plays, 1, "Back reuses the same player without restarting it")

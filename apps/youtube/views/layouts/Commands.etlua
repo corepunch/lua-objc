@@ -7,6 +7,8 @@
 		<MenuItem title="Settings…" keyEquivalent="," action="settings" />
 	</CommandGroup>
 	<CommandMenu title="Go">
+		<MenuItem title="Back" systemImage="chevron.left" keyEquivalent="[" action="back" validate="canGoBack" />
+		<MenuItem title="Forward" systemImage="chevron.right" keyEquivalent="]" action="forward" validate="canGoForward" />
 		<MenuItem title="Search" systemImage="magnifyingglass" keyEquivalent="f"
 			modifiers="command,shift" action="search" validate="canSearch" />
 	</CommandMenu>

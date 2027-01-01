@@ -135,7 +135,7 @@ for _, id in ipairs({"homeShortcut", "forYouShortcut", "searchShortcut"}) do
 end
 window:toggleSidebar()
 native._appkitLayout(window)
-for _, id in ipairs({"back", "forward", "homeShortcut", "forYouShortcut", "searchShortcut"}) do
+for _, id in ipairs({"back", "homeShortcut", "forYouShortcut", "searchShortcut"}) do
 	local found = assert(item(id), "missing toolbar item " .. id)
 	local visible = false
 	for _, entry in ipairs(window.toolbar.visibleItems) do

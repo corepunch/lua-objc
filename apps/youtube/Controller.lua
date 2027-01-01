@@ -144,9 +144,18 @@ function Controller:installCommands()
 			return self.sync.ready, Ratings:of(player.video.id) == name
 		end)
 	end
+	-- Back and Forward act on the active window's own history.
+	local function windowAction(name)
+		return function()
+			local active = self:activeTab()
+			return active and active.actions[name]() or false
+		end
+	end
 	local commands = xml.renderFile(VIEWS .. "layouts/Commands.etlua", {actions = {
 		newTab = function() self:newTab(self:activeTab(), "") end,
 		settings = function() self:openSettings() end,
+		back = windowAction("back"), canGoBack = windowAction("canGoBack"),
+		forward = windowAction("forward"), canGoForward = windowAction("canGoForward"),
 		search = function()
 			local active = self:activeTab()
 			if active then active.actions.searchPage() end
