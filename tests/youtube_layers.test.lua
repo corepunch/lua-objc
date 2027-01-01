@@ -119,19 +119,17 @@ for path in io.popen("find " .. ROOT .. "views -name '*.etlua'"):lines() do
 		path .. " leaves the search field to the toolbar")
 end
 
--- An interest is saved by the name the catalog files a video under: the
--- server's categories (backend/categories.json) and the app's interests
--- (resources.xml) are the same words.
+-- An interest is saved by the name of a topic, and the server files a video
+-- under a name (backend/categories.json) of one topic or of two joined by
+-- " & ": each is a topic of the app.
 local ns = require("AppKit")
-local xml = require("ui.xml")
 local file = assert(io.open(ROOT .. "backend/categories.json"))
 local categories = ns.json_parse(file:read("*a"))
 file:close()
-local names = {}
-for _, name in pairs(categories) do names[name] = true end
-local resources = xml.loadResources(ROOT .. "resources.xml")
-for _, id in ipairs({"interestNews", "interestMusic", "interestGaming", "interestEducation", "interestScience", "interestFilm"}) do
-	t.expect(names[resources[id]], "interest " .. tostring(resources[id]) .. " is a category of the catalog")
+local titles = {}
+for _, category in ipairs(require("apps.youtube.helpers.Categories")) do titles[category.title] = true end
+for _, name in pairs(categories) do
+	for topic in (name .. " & "):gmatch("(.-) & ") do t.expect(titles[topic], "the catalog's " .. topic .. " is a topic") end
 end
 
 -- Every category has a page to fill: its own slug

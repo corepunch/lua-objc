@@ -120,7 +120,7 @@ native._appkitLayout(window)
 t.assertEqual(topClearance(), 0, "hiding the tab strip returns the feed to the top")
 local title = window.title
 tab.actions.account()
-t.expect(tab.page.refs.accountPage and not window.attachedSheet and not app.settings,
+t.expect(tab.page.refs.accountPage and not window.attachedSheet,
 	"Account opens as a page, not a popup")
 t.assertEqual(window.title, "Account")
 t.assertEqual(tab.page.refs.accountScroll.frame.size.height, window.size.height, "Account fills the window")

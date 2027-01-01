@@ -10,7 +10,7 @@
 	<Paragraph text="Video Browser sends search queries and video or channel IDs to YouTube to fetch results and related information. Google also receives your IP address. The embedded YouTube player can use cookies or similar storage and display YouTube ads. Google handles its own processing under its Privacy Policy." maxWidth="infinity" />
 	<Link title="Google Privacy Policy" url="https://policies.google.com/privacy" />
 	<Link title="Appwrite Privacy Policy" url="https://appwrite.io/privacy" />
-	<Paragraph text="You can clear local History from the History page and reset Discovery in Settings. Choose Delete Account or Delete Guest Account in Account to permanently delete your account and its synced data. Local history and bookmarks remain on this Mac. Contact Igor Chernakov with privacy questions." maxWidth="infinity" />
+	<Paragraph text="You can clear local History from the History page and reset your recommendations on the Your Interests page. Choose Delete Account or Delete Guest Account in Account to permanently delete your account and its synced data. Local history and bookmarks remain on this Mac. Contact Igor Chernakov with privacy questions." maxWidth="infinity" />
 	<Link title="Video Browser Privacy Policy and Support" url="https://corepunch.github.io/lua-objc/video-browser/#privacy" />
 	<Link title="Contact Igor Chernakov" url="mailto:igor.chernakov@gmail.com" />
 </VStack>

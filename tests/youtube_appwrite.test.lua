@@ -31,6 +31,7 @@ function account:resetPassword(code, _, done)
 	self.recovery = nil
 	self:signIn(email, nil, done)
 end
+function account:rename(name, done) self.user.name = name; done(self.user) end
 function account:signOut(done) self.user = nil; done(true) end
 function account:anonymous(done) self.user = {id = "guest", anonymous = true}; done(self.user) end
 local backend = require("tests.support.youtube").new({account = account, tables = rows}).backend
@@ -58,7 +59,7 @@ t.assertEqual(library.agreement, app.resources.accountAgreementVersion)
 tab.actions.account()
 t.expect(tab.page.refs.deleteAccount ~= nil, "guests can delete their account")
 local content = assert(tab.page.refs.accountPage)
-t.expect(shown(tab).step == "welcome" and not tab.window.attachedSheet and not app.settings,
+t.expect(shown(tab).step == "welcome" and not tab.window.attachedSheet,
 	"account starts with a welcome page, not Settings or a sheet")
 t.expect(not tab.page.refs.accountEmail, "the welcome says what an account is for before asking for anything")
 native._invokeAction(tab.page.refs.openSignIn)
@@ -114,9 +115,15 @@ native._invokeAction(bar.refs.watchSubscribe)
 t.assertEqual(#rows.subscriptions, 0)
 tab.actions.account()
 t.assertEqual(shown(tab).step, "profile")
-native._invokeAction(tab.page.refs.accountSettings)
-t.expect(app.settings and app.settings.template.refs.historyOptIn, "Account opens Discovery Settings after login")
-app.settings.window:close()
+-- An account made without a name gets one here, and the sidebar shows it.
+t.assertEqual(tab.navigation.footer.refs.accountButton.accessibilityLabel, "alice@example.com")
+t.assertEqual(tab.page.refs.editName.title, "Add Your Name…")
+native._invokeAction(tab.page.refs.editName)
+tab.sheets.actions.editName("  Alice  ")
+tab.sheets.actions.confirm()
+t.assertEqual(account.user.name, "Alice")
+t.assertEqual(tab.page.refs.accountTitle.text, "Alice", "the page is headed by the name")
+t.assertEqual(tab.navigation.footer.refs.accountButton.accessibilityLabel, "Alice", "and so is the sidebar button")
 native._invokeAction(tab.page.refs.submitAccount)
 t.expect(account.user.anonymous and shown(tab).step == "welcome", "sign-out returns to the welcome")
 

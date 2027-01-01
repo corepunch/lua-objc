@@ -9,6 +9,8 @@ ChannelFeeds.__index = ChannelFeeds
 local FEED = "https://www.youtube.com/feeds/videos.xml?channel_id="
 local TIMEOUT = 15
 local FEED_LIMIT = 8
+-- How long a channel's answer stands for the next page that asks, in seconds.
+local FRESH = 1800
 
 local function child(node, tag)
 	for _, item in ipairs(node.children or {}) do
@@ -58,7 +60,7 @@ local function videos(body)
 end
 
 function ChannelFeeds.new(http)
-	return setmetatable({http = http}, ChannelFeeds)
+	return setmetatable({http = http, answers = {}}, ChannelFeeds)
 end
 
 -- `done(rows)` with the videos of `channels`, newest first, once every feed
@@ -68,15 +70,10 @@ function ChannelFeeds:load(channels, done)
 	local pending, combined, succeeded, cancels, stopped = #channels, {}, false, {}, false
 	for _, channel in ipairs(channels) do
 		local answered = false
-		local cancel = self.http({url = FEED .. channel, timeout = TIMEOUT}, function(response)
-			if stopped or answered then return end
-			answered = true
-			if response and response.status == 200 and type(response.body) == "string" then
-				local ok, rows = pcall(videos, response.body)
-				if ok then
-					succeeded = true
-					for _, row in ipairs(rows) do table.insert(combined, row) end
-				end
+		local function finish(rows)
+			if rows then
+				succeeded = true
+				for _, row in ipairs(rows) do table.insert(combined, row) end
 			end
 			pending = pending - 1
 			if pending > 0 then return end
@@ -86,8 +83,23 @@ function ChannelFeeds:load(channels, done)
 				return a.id < b.id
 			end)
 			done(combined)
+		end
+		local known = self.answers[channel]
+		if known and os.time() - known.time < FRESH then finish(known.rows) else
+		local cancel = self.http({url = FEED .. channel, timeout = TIMEOUT}, function(response)
+			if stopped or answered then return end
+			answered = true
+			if response and response.status == 200 and type(response.body) == "string" then
+				local ok, rows = pcall(videos, response.body)
+				if ok then
+					self.answers[channel] = {rows = rows, time = os.time()}
+					return finish(rows)
+				end
+			end
+			finish(nil)
 		end)
 		if cancel then table.insert(cancels, cancel) end
+		end
 	end
 	return function()
 		stopped = true

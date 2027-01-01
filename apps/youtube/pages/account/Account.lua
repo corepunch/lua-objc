@@ -5,6 +5,7 @@ local Accounts = require("data.account")
 local Subscriptions = require("apps.youtube.models.Subscriptions")
 local Playlists = require("apps.youtube.models.Playlists")
 local Library = require("apps.youtube.pages.account.Library")
+local Cards = require("apps.youtube.pages.TopicCards")
 
 -- The account page. Signed in, it is the person's library (Library.lua) with
 -- the account's own actions. Before that, a welcome that says what an account is for, then one
@@ -22,19 +23,28 @@ local Library = require("apps.youtube.pages.account.Library")
 local Base = Accounts.route({view = "pages/account/Account"})
 
 local Account = Routes.extend(Base, {
-	queries = setmetatable({setName = true, reviewPolicy = true, openSettings = true}, {__index = Base.queries}),
+	queries = setmetatable({setName = true, reviewPolicy = true, openInterests = true, editName = true}, {__index = Base.queries}),
 })
 
 local LOCATIONS = {
 	signin = {mode = "signin"}, register = {mode = "register"}, review = {mode = "register", step = "review"},
 	reset = {mode = "reset"}, code = {mode = "reset", step = "code"},
 }
+-- From how many shelves on a library fills its page, and how many topics are
+-- then a shelf over it.
+local FULL, TOPIC_SHELF = 3, 8
 -- The field each step starts in.
 local FIRST_FIELD = {signin = "accountEmail", register = "accountName", reset = "accountEmail", code = "accountCode"}
 
+local function checkName(name)
+	local length = utf8.len(name)
+	if length and length >= 1 and length <= 128 then return true end
+	return nil, "Enter a display name (up to 128 characters)."
+end
+
 function Account:init()
 	self.step, self.attempt = "welcome", 0
-	self.library = Library.new(self.app)
+	self.library, self.cards = Library.new(self.app), Cards.new(self.app)
 end
 
 -- The password and code typed so far are dropped; a new `attempt` makes the
@@ -50,7 +60,10 @@ function Account:start(step)
 end
 
 function Account:focus(params, restoring)
-	if not restoring then self.library:forget() end
+	if not restoring then
+		self.library:forget()
+		self.cards:start()
+	end
 	local step = "welcome"
 	for name, location in pairs(LOCATIONS) do
 		if location.mode == params.mode and location.step == params.step then step = name end
@@ -102,6 +115,13 @@ function Account:data(state)
 	if data.step == "profile" then
 		data.library = self.library:data()
 		data.handlers = data.library.handlers
+		-- Topics to follow fill the page of someone with little saved yet;
+		-- over a full library they are its first shelf.
+		if data.library.ready then
+			data.topicsFill = #data.library.sections < FULL
+			data.cards = self.cards:data(data.handlers, not data.topicsFill and TOPIC_SHELF or nil)
+			data.handlers["category-interests"] = function() self:openInterests() end
+		end
 	end
 	if self.refocus then data.focus = FIRST_FIELD[data.step] end
 	self.refocus = nil
@@ -136,14 +156,28 @@ function Account:deleteAccount()
 end
 
 function Account:reviewPolicy() self.app.openPolicy() end
-function Account:openSettings() self.app.openSettings() end
+function Account:openInterests() self.app.show("interests") end
+Account.followTopic = Route.followTopic
+function Account:more() self.cards:more() end
+
+function Account:editName()
+	local user = Model.backend.account.user
+	self.app.askName({title = "Your Name", name = user.name or "", confirm = "Save"}, "saveName")
+end
+function Account:saveName(name)
+	Routes.assert(checkName(name))
+	Model.backend:rename(name)
+end
 function Account:browse() self.app.show("home") end
 function Account:retry()
 	self.library:forget()
 	self.app.reloadAccount()
 end
 -- Requests cut short by leaving the page are made again on return.
-function Account:deactivate() self.library:forget(true) end
+function Account:deactivate()
+	self.library:forget(true)
+	self.cards:cancel()
+end
 
 -- What is saved on the account before it is registered.
 function Account:profile()
@@ -158,8 +192,7 @@ local SUBMIT = {
 		self:forget()
 	end,
 	register = function(self)
-		local length = utf8.len((self.name or ""):match("^%s*(.-)%s*$"))
-		Routes.assert(length and length >= 1 and length <= 128, "Enter a display name (up to 128 characters).")
+		Routes.assert(checkName((self.name or ""):match("^%s*(.-)%s*$")))
 		Accounts.check(self)
 		self.step, self.accepted = "review", nil
 	end,

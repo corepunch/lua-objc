@@ -12,5 +12,6 @@ return Routes.include(
 	"apps.youtube.pages.playlists.Playlists",
 	"apps.youtube.pages.history.History",
 	"apps.youtube.pages.watch.Suggested",
+	"apps.youtube.pages.interests.Interests",
 	"apps.youtube.pages.account.Account"
 )

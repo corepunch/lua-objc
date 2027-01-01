@@ -1,0 +1,6 @@
+<LazyVGrid id="topics" columns="@topicMinimumColumns" minimumColumnWidth="@topicMinimumColumnWidth" itemAspectRatio="@videoRatio"
+	itemFooterHeight="@topicGridFooterHeight" spacing="@gridSpacing" drawsBackground="false" scrollDisabled="true" maxWidth="infinity">
+	<% for _, card in ipairs(cards) do -%>
+	<%- partial("TopicCard.etlua", {card = card}) %>
+	<% end -%>
+</LazyVGrid>

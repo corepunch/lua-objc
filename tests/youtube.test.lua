@@ -331,7 +331,7 @@ t.assertEqual(controls.watchSubscribe.accessibilityLabel, "Subscribe")
 t.expect(player.footer.refs.watchLink == nil, "the embedded player provides its own YouTube link")
 t.assertEqual(accountButton(first).accessibilityLabel, "Account")
 native._invokeAction(accountButton(first))
-t.expect(first.destination == "account" and first.page.refs.accountPage and not app.settings,
+t.expect(first.destination == "account" and first.page.refs.accountPage,
 	"the sidebar opens the dedicated account page")
 t.expect(not toolbarItem(first, "youtubeSearch", true), "Account has no search field")
 first.actions.back()

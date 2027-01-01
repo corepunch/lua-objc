@@ -75,6 +75,20 @@ account:anonymous(function(u, e) user, err = u, e end)
 t.expect(user == nil and err.type == "invalid_response", "a session without a credential is refused")
 t.expect(secrets.value == nil and mock.client.credential == nil, "and nothing is kept")
 
+-- A new display name: the user stays the same table, and a refusal changes nothing.
+mock.answer({status = 201, headers = setCookie("name1"), body = session})
+mock.answer({status = 200, body = anonymousUser})
+account:anonymous(function(u) user = u end)
+local named = user
+account:rename("", function(u, e) user, err = u, e end)
+t.expect(user == nil and err.type == "invalid_name", "an empty name is refused before sending")
+mock.answer({status = 200, body = {["$id"] = "anon1", email = "", name = "Visitor"}})
+account:rename("Visitor", function(u, e) user, err = u, e end)
+t.expect(mock.last().method == "PATCH" and mock.last().url:find("/account/name$") and user == named and named.name == "Visitor", "a name is saved")
+mock.answer({err = "offline"})
+account:rename("Other", function(u, e) user, err = u, e end)
+t.expect(user == nil and err.type == "network" and named.name == "Visitor", "a name that was not saved is not shown")
+
 -- Register: the anonymous account gets an email and stays the same user.
 mock = Mock.new({project = PROJECT})
 secrets = Mock.secrets("Cookie\n" .. COOKIE .. "=abc123")

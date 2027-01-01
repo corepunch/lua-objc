@@ -12,6 +12,7 @@ local Shorts = require("apps.youtube.services.Shorts")
 local ChannelUploads = require("apps.youtube.services.ChannelUploads")
 local Subscriptions = require("apps.youtube.services.Subscriptions")
 local Recommendations = require("apps.youtube.services.Recommendations")
+local HomeFeed = require("apps.youtube.services.HomeFeed")
 local ChannelFeeds = require("apps.youtube.services.ChannelFeeds")
 local DeleteAccount = require("apps.youtube.services.DeleteAccount")
 local AccountRows = require("apps.youtube.services.AccountRows")
@@ -21,8 +22,8 @@ local Channels = require("apps.youtube.models.Subscriptions")
 local Ratings = require("apps.youtube.models.VideoRatings")
 local Preferences = require("apps.youtube.models.Preferences")
 
--- The app: its services and its account, the menu bar, the Settings and
--- Terms windows, and the browser windows, each a controllers/Tab. Pages are
+-- The app: its services and its account, the menu bar, the Terms
+-- window, and the browser windows, each a controllers/Tab. Pages are
 -- routes (routes.lua, pages/); nothing here draws one.
 local Controller = {}
 Controller.__index = Controller
@@ -73,9 +74,6 @@ function Controller.new(api, backend, library)
 	-- The feed is shared by every window, so its requests are no window's.
 	self.feedScope = ns.Scope.new()
 	local resources = self.resources
-	self.topics = {{id = "news", name = resources.interestNews}, {id = "music", name = resources.interestMusic},
-		{id = "gaming", name = resources.interestGaming}, {id = "education", name = resources.interestEducation},
-		{id = "science", name = resources.interestScience}, {id = "film", name = resources.interestFilm}}
 	-- What every page reads as `self.app`, beside what its window adds.
 	self.services = {
 		documents = library, shorts = Shorts.new(self.api),
@@ -89,11 +87,11 @@ function Controller.new(api, backend, library)
 		end},
 		feed = function(channels) return Subscriptions.new(self.api, function() return channels end) end,
 		uploads = function(channel, done) return ChannelUploads.load(self.api, channel, done) end,
+		homeFeed = function(followed, done) return HomeFeed.load(self.services, followed, done) end,
 		channelURL = YouTube.channelURL,
 		account = function() return self.sync end,
 		reloadAccount = function() self:reloadAccount() end,
 		deleteAccount = function() DeleteAccount(backend, ns.json_parse) end,
-		openSettings = function() self:openSettings() end,
 		openPolicy = function() self:openAccountPolicy() end,
 		agreementVersion = resources.accountAgreementVersion,
 	}
@@ -184,7 +182,6 @@ function Controller:loadAccount()
 		self.cancelLoad = nil
 		sync.ready, sync.error = message == nil, message
 		self:libraryChanged()
-		self:renderSettings(true)
 	end
 	if not self.account.user then return loaded("Connect to Appwrite to use your synced library.") end
 	self.cancelLoad = AccountRows.load(self.backend, self.store, MODELS, Model.bound(self.store, loaded))
@@ -209,9 +206,13 @@ end
 function Controller:accountChanged()
 	self.user = self.account.user
 	self:loadAccount()
+	self:showAccount()
+end
+
+-- The sidebars name the account; the person may have changed its name.
+function Controller:showAccount()
 	local profile = accountProfile(self.user)
 	for _, tab in ipairs(self.tabs) do tab.navigation:updateAccount(profile) end
-	self:renderSettings()
 end
 
 -- Asks every window's page again: what is kept on this Mac changed.
@@ -228,12 +229,8 @@ end
 -- The backend answered: a write, whose refusal `message` is undone in the
 -- store already, or signing in or out, which moves to another account.
 function Controller:remoteChanged(message)
-	if self.account.user ~= self.user then self:accountChanged() end
+	if self.account.user ~= self.user then self:accountChanged() else self:showAccount() end
 	for _, tab in ipairs(self.tabs) do tab:remoteChanged(message) end
-	if self.settings and message then
-		self.settings.error = message
-		self:renderSettings(true)
-	end
 end
 
 function Controller:openAccountPolicy()
@@ -252,72 +249,10 @@ function Controller:openAccountPolicy()
 	return ns.showWindow(self.accountPolicy)
 end
 
--- Settings keeps a draft: nothing is saved until Save Discovery Settings.
+-- What there is to set is a page: what Home recommends from.
 function Controller:openSettings()
-	if self.settings then
-		if not _G.__headless then self.settings.window:show() end
-		return self.settings.window
-	end
-	local settings = {scope = ns.Scope.new()}
-	settings.actions = {
-		closeSettings = function()
-			if self.settings == settings then self.settings = nil end
-			settings.scope:dispose()
-		end,
-		reviewPolicy = function() self:openAccountPolicy() end,
-		historyPersonalization = function(value) settings.historyEnabled = value end,
-		saveDiscovery = function()
-			local selected = {}
-			for _, topic in ipairs(self.topics) do
-				if settings.interests[topic.name] then table.insert(selected, topic.name) end
-			end
-			self:saveDiscovery(settings, function()
-				return Preferences:save({historyEnabled = settings.historyEnabled, interests = selected})
-			end)
-		end,
-		resetDiscovery = function()
-			if not self.sync.ready then return end
-			local response = ns.Alert({title = "Reset Discovery Preferences?", parent = settings.window,
-				message = "Clears interests, dismissed videos and synced watch history. Subscriptions, ratings and playlists stay.",
-				buttons = {"Cancel", "Reset"}})
-			if response == 2 then self:saveDiscovery(settings, function() return Preferences:reset() end) end
-		end,
-	}
-	for _, topic in ipairs(self.topics) do
-		settings.actions["interest-" .. topic.id] = function(value) settings.interests[topic.name] = value end
-	end
-	self.settings = settings
-	ns.Scope.withScope(settings.scope, function()
-		local config, refs = xml.renderFile(VIEWS .. "layouts/SettingsWindow.etlua",
-			{resources = self.resources, actions = settings.actions}, ns)
-		settings.window = ns.Window(config)
-		settings.template = Template.new(refs.settingsBody, VIEWS .. "pages/settings/Settings.etlua", ns, function() return self.resources end)
-	end)
-	self:renderSettings(true)
-	if not _G.__headless then settings.window:show() end
-	return settings.window
-end
-
--- `refresh` starts the draft again from the account's saved preferences.
-function Controller:renderSettings(refresh)
-	local settings = self.settings
-	if not settings or not settings.template then return end
-	if refresh or settings.owner ~= self.account.user or not settings.interests then
-		local saved = Preferences:current()
-		settings.owner, settings.historyEnabled, settings.interests = self.account.user, saved.historyEnabled, {}
-		for _, topic in ipairs(saved.interests) do settings.interests[topic] = true end
-	end
-	settings.template:update({actions = settings.actions,
-		topics = self.topics, historyEnabled = settings.historyEnabled, interests = settings.interests,
-		discoveryEnabled = self.sync.ready, discoveryError = settings.error})
-end
-
-function Controller:saveDiscovery(settings, save)
-	if not self.sync.ready then return end
-	local _, refusal = save()
-	settings.error = refusal
-	self:renderSettings(true)
-	self:refreshPages()
+	local tab = self:activeTab() or self:newTab()
+	tab:show("interests")
 end
 
 -- `options.search` starts the window in its search field, `options.background`

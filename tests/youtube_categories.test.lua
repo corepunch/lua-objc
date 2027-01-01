@@ -7,11 +7,12 @@ local Controller = require("apps.youtube.Controller")
 local Fake = require("tests.support.youtube")
 
 local requests = {}
-local feeds = ChannelFeeds.new(function(request, done)
+local function http(request, done)
 	local record = {request = request, done = done}
 	table.insert(requests, record)
 	return function() record.cancelled = true end
-end)
+end
+local feeds
 local function entry(id, title, published, path)
 	return '<entry><yt:videoId>' .. id .. '</yt:videoId><yt:channelId>UC-example</yt:channelId>'
 		.. '<title>' .. title .. '</title><link rel="alternate" href="https://www.youtube.com/' .. (path or "watch?v=") .. id .. '"/>'
@@ -26,7 +27,7 @@ end
 -- The feeds of a topic's channels are one list, newest first.
 local rows, failure
 local function load()
-	requests, rows, failure = {}, nil, nil
+	requests, rows, failure, feeds = {}, nil, nil, ChannelFeeds.new(http)
 	return feeds:load({"UC-science", "UC-news"}, function(result, message) rows, failure = result, message end)
 end
 load()
@@ -59,6 +60,9 @@ load()
 requests[1].done(atom(table.unpack(many)))
 requests[2].done(nil)
 t.expect(failure == nil and #rows == 8, "one feed is enough, and no channel fills the page")
+requests = {}
+feeds:load({"UC-science", "UC-news"}, function() end)
+t.expect(#requests == 1 and requests[1].request.url:find("UC%-news"), "a fresh answer is kept for the next page; a failed one is not")
 
 -- The pages.
 local function window(account, tables, recommend)
@@ -178,6 +182,41 @@ t.assertEqual(card.origin.x - page.origin.x, tonumber(app.resources.pagePadding)
 app:closeTab(tab)
 tab, app = window(guest, {preferences = {{id = "p", historyEnabled = false, interests = {"Education"}}}}, recommend)
 t.assertEqual(shown(tab).rows[1].id, "recommended", "a guest who chose interests is recommended videos")
+app:closeTab(tab)
+
+-- Following a topic puts its videos on Home, for a guest too.
+local tables = {preferences = {{id = "p", historyEnabled = false, interests = {"Science & Technology"}}}}
+tab, app, fake = window(guest, tables, recommend)
+t.expect(#shown(tab).rows == 2 and shown(tab).rows[1].id == "recommended" and shown(tab).rows[2].title == "A launch",
+	"Home alternates recommendations and the followed topics")
+tab.actions.openInterests()
+t.assertEqual(tab.destination, "interests", "Home's toolbar opens the topics")
+local cards = shown(tab).cards
+t.expect(#cards == 9 and cards[1].title == "Science" and cards[2].title == "Technology" and cards[1].followed and not cards[3].followed,
+	"followed topics lead, and an earlier, broader interest stands for its topics")
+t.expect(cards[3].pictures[1] == "https://i.ytimg.com/video.jpg" and cards[3].channels == "Example & Co", "a topic is pictured by its videos")
+tab.page.actions["follow-sports"]()
+t.assertEqual(table.concat(tables.preferences[1].interests, ","), "Sports,Science,Technology", "Follow is saved at once")
+t.expect(shown(tab).cards[1].title == "Science", "and no card moves")
+tab.page.actions["topic-news"]()
+t.expect(tab.destination == "category" and shown(tab).toolbar.followed == false, "a card opens its topic")
+tab.page.actions.toggleTopic()
+t.expect(shown(tab).toolbar.followed and tables.preferences[1].interests[1] == "News", "which can be followed there too")
+fake.recommend = function() return {} end
+tab.actions.home()
+t.assertEqual(shown(tab).rows[1].title, "A launch", "topics alone fill Home")
+fake.refuse = function(_, path) return path:find("executions") and "Offline" end
+tab:show("home")
+t.assertEqual(shown(tab).state, "results", "also when recommendations cannot be reached")
+fake.refuse = nil
+app:closeTab(tab)
+
+-- The account page offers topics: many over a small library.
+tab, app = window({user = {id = "alice", anonymous = false, name = "Alice", email = "a@example.com"}}, {}, recommend)
+tab.actions.account()
+t.expect(tab.page.refs.topics and tab.page.refs["library-interests"], "a new account's page is filled with topics")
+tab.page.actions["follow-music"]()
+t.expect(tab.page.request:data({}).cards[2].followed, "which it follows in place")
 app:closeTab(tab)
 
 os.exit(t.summary() and 0 or 1)

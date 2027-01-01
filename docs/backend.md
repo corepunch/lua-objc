@@ -300,7 +300,7 @@ column is gone.
 | Client (done) | `lua/data/appwrite/client.lua` | endpoint, project header, credential, JSON, one error shape `{type, message, status}` |
 | JSON (done) | `lua/data/appwrite/json.lua` | request bodies: empty objects and `null`, which the native encoder cannot write |
 | Queries (done) | `lua/data/appwrite/query.lua` | ported from orca, camelCase (`Query.equal`, `Query.orderDesc`) |
-| Account (done) | `lua/data/appwrite/account.lua` | anonymous start, stored session, register, sign in/out; the secret store is injected |
+| Account (done) | `lua/data/appwrite/account.lua` | anonymous start, stored session, register, rename (`backend:rename(name)`), sign in/out; the secret store is injected |
 | Rows (done) | `lua/data/appwrite/rows.lua` | TablesDB list/create/update/delete, `$` field mapping, row IDs, permissions |
 | Schema (done) | `lua/data/appwrite/schema.lua` | remote models → `appwrite.json`: one TablesDB database, a table per model, `create("users")`, row security |
 | Backend service (done) | `lua/data/backend.lua` | runs a route's `load`, replaces rows, sends writes, undoes refused ones, holds `afterWrites` requests; built by the launcher (`App.backend`) and connected with `Model.connect` |

@@ -1,0 +1,21 @@
+<% if state == "results" then %>
+<ContentPage ignoresTitlebarWithSidebar="true" onReachEnd="more">
+	<VStack spacing="@metadataSpacing" alignment="leading" maxWidth="infinity">
+		<Label id="pageHeading" text="Your Interests" size="@accountTitleSize" weight="bold" maxWidth="infinity" />
+		<Label text="Follow what you like. The newest videos of your topics join your recommendations on Home." color="secondaryLabel" lines="0" maxWidth="infinity" />
+	</VStack>
+	<% if failure or errors then %>
+	<Label id="pageFailure" text="<%= failure or errors[1] %>" color="systemRed" lines="0" maxWidth="infinity" />
+	<% end %>
+	<HStack spacing="@pagePadding" padding="@contentPadding" alignment="center" background="quaternaryLabel" cornerRadius="@aboutCornerRadius" maxWidth="infinity">
+		<VStack spacing="@metadataSpacing" alignment="leading" maxWidth="infinity" flexShrink="1">
+			<Toggle id="historyOptIn" label="Recommend from what I watch" value="<%= historyEnabled %>" onChange="setHistory" />
+			<Label text="Syncs the videos and channels you watch. Turning it off deletes that synced history; History on this Mac stays." size="@footerFontSize" color="secondaryLabel" lines="0" maxWidth="infinity" />
+		</VStack>
+		<Button id="resetInterests" title="Reset…" action="resetInterests" accessibilityLabel="Reset Recommendations" />
+	</HStack>
+	<%- partial("../../components/TopicGrid.etlua", {cards = cards}) %>
+</ContentPage>
+<% else %>
+<%- partial("../../components/PageState.etlua", {state = state, page = page, message = message}) %>
+<% end %>

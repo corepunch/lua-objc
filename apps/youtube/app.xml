@@ -41,5 +41,7 @@
 	<Page id="group" arg="group" within="channels" title="Subscription Group" listed="false"
 		emptyTitle="No Group Uploads" emptySymbol="play.rectangle.on.rectangle"
 		emptyDescription="New videos from channels in this group will appear here." />
+	<Page id="interests" title="Your Interests" listed="false"
+		errorTitle="Your Interests Are Unavailable" loading="Loading your interests" />
 	<Page id="account" title="Account" listed="false" />
 </App>

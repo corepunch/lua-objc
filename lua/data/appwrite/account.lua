@@ -3,6 +3,7 @@
 --   local account = Account.new(client, {read = …, write = …, remove = …})
 --   account:start(function(user, err) end)        -- at launch
 --   account:register(email, password, profile, done) -- keeps an anonymous account's rows
+--   account:rename(name, done)
 --   account:signIn(email, password, done)
 --   account:signOut(done)
 --   account:requestReset(email, done)             -- emails a code
@@ -76,6 +77,12 @@ local function invalid(message)
 	return {type = "invalid_response", message = message}
 end
 
+local function invalidName(name)
+	local length = type(name) == "string" and utf8.len(name)
+	if length and length >= 1 and length <= 128 then return nil end
+	return {type = "invalid_name", message = "Use a display name between 1 and 128 characters."}
+end
+
 function Account:forget()
 	self.user, self.client.credential = nil, nil
 	self.secrets.remove()
@@ -146,11 +153,8 @@ function Account:register(email, password, profile, done)
 	end
 	local name = profile.name
 	if name ~= nil then
-		local length = type(name) == "string" and utf8.len(name)
-		if not length or length < 1 or length > 128 then
-			done(nil, {type = "invalid_name", message = "Use a display name between 1 and 128 characters."})
-			return
-		end
+		local refusal = invalidName(name)
+		if refusal then done(nil, refusal); return end
 	end
 	local prefs = profile.prefs
 	local hasPrefs = type(prefs) == "table" and next(prefs) ~= nil
@@ -211,6 +215,23 @@ function Account:register(email, password, profile, done)
 		end)
 	end
 	return runNext()
+end
+
+-- Changes the display name. The user stays the same table: it is the same
+-- account, and its rows stay loaded.
+function Account:rename(name, done)
+	local user = self.user
+	if not user then return done(nil, invalid("There is no account to name.")) end
+	local refusal = invalidName(name)
+	if refusal then return done(nil, refusal) end
+	return self.client:call({method = "PATCH", path = "/account/name", body = {name = name}}, function(value, err)
+		if err then return done(nil, err) end
+		if type(value) ~= "table" or value["$id"] ~= user.id then
+			return done(nil, invalid("Could not confirm the account. Try again."))
+		end
+		user.name = name
+		done(user)
+	end)
 end
 
 -- Opens a session of an existing email account. The request carries no

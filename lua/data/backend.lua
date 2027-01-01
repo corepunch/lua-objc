@@ -235,6 +235,10 @@ function Backend:register(email, password, profile)
 	self:accountStep(function(done) self.account:register(email, password, profile, done) end, false)
 end
 
+function Backend:rename(name)
+	self:accountStep(function(done) self.account:rename(name, done) end, false)
+end
+
 function Backend:signIn(email, password)
 	self:accountStep(function(done) self.account:signIn(email, password, done) end, true)
 end

@@ -2,6 +2,7 @@ local Routes = require("data.routes")
 local Route = require("apps.youtube.pages.Route")
 local Videos = require("apps.youtube.pages.VideoRoute")
 local Categories = require("apps.youtube.helpers.Categories")
+local Preferences = require("apps.youtube.models.Preferences")
 
 -- A shelf per topic, and a topic's own page. Shelves are added as the
 -- person scrolls down to them (`more`), so the page asks for the topics
@@ -110,7 +111,11 @@ end
 function Category:data(state)
 	local data = Videos.data(self, state)
 	data.heading = data.title
+	if data.title then
+		data.toolbar = {view = "pages/categories/CategoryToolbar", followed = Preferences:follows(data.title)}
+	end
 	return data
 end
+function Category:toggleTopic() self:followTopic(self.args.slug) end
 
 return {categories = List, category = Category}

@@ -10,7 +10,7 @@
 			<Label id="accountSummary" text="Loading your library…" color="secondary" lines="1" maxWidth="infinity" />
 			<% end %>
 			<HStack spacing="@accountFormSpacing" alignment="center" paddingTop="@cardSpacing">
-				<Button id="accountSettings" title="Discovery Settings…" action="openSettings" />
+				<Button id="editName" title="<%= profileName ~= '' and 'Edit Name…' or 'Add Your Name…' %>" action="editName" disabled="<%= busy %>" />
 				<Button id="submitAccount" title="Sign Out" action="submit" disabled="<%= busy %>" />
 			</HStack>
 		</VStack>
@@ -22,13 +22,21 @@
 		<Button id="retryLibrary" title="Retry" action="retry" />
 	</HStack>
 	<% end %>
-	<% if library.ready and #library.sections == 0 then %>
-	<ContentUnavailable id="emptyLibrary" title="Your Library Is Empty" systemImage="play.rectangle.on.rectangle"
-		description="Subscribe to channels and save videos. They’ll appear here and on your other Macs." maxWidth="infinity">
-		<Button id="browseVideos" title="Browse Videos" action="browse" />
-	</ContentUnavailable>
-	<% end %>
 </VStack>
+<% if cards and not topicsFill then %>
+<VStack id="library-interests" spacing="@commentSpacing" alignment="leading" maxWidth="infinity">
+	<VStack paddingHorizontal="@pagePadding" alignment="leading" maxWidth="infinity">
+		<%- partial("../../components/CategoryHeading.etlua", {section = {slug = "interests", title = "Your Interests", accessibilityLabel = "See all topics"}}) %>
+	</VStack>
+	<ScrollView id="shelfinterests" horizontal="true" vertical="false" maxWidth="infinity" height="@topicShelfHeight">
+		<HStack spacing="@gridSpacing" paddingHorizontal="@pagePadding" alignment="top">
+			<% for _, card in ipairs(cards) do %>
+			<%- partial("../../components/TopicCard.etlua", {card = card, shelf = true}) %>
+			<% end %>
+		</HStack>
+	</ScrollView>
+</VStack>
+<% end %>
 <% for _, section in ipairs(library.sections) do %>
 <VStack id="library-<%= section.slug %>" spacing="@commentSpacing" alignment="leading" maxWidth="infinity">
 	<VStack spacing="@commentSpacing" paddingHorizontal="@pagePadding" alignment="leading" maxWidth="infinity">
@@ -55,6 +63,15 @@
 		</HStack>
 	</ScrollView>
 	<% end %>
+</VStack>
+<% end %>
+<% if topicsFill then %>
+<VStack id="library-interests" spacing="@headingPadding" paddingHorizontal="@pagePadding" alignment="leading" maxWidth="infinity">
+	<VStack spacing="@metadataSpacing" alignment="leading" maxWidth="infinity">
+		<%- partial("../../components/CategoryHeading.etlua", {section = {slug = "interests", title = "What Do You Like?", accessibilityLabel = "Recommendation settings"}}) %>
+		<Label text="Follow topics to fill Home with their newest videos." color="secondaryLabel" lines="0" maxWidth="infinity" />
+	</VStack>
+	<%- partial("../../components/TopicGrid.etlua", {cards = cards}) %>
 </VStack>
 <% end %>
 <HStack spacing="@pagePadding" paddingHorizontal="@pagePadding" alignment="center" maxWidth="infinity">

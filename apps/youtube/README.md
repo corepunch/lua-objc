@@ -37,7 +37,11 @@ the embedded player in Video Browser.
 
 **Home** is for searching and for recommendations. Enter a query in the field at its top and press
 Return; clearing the field and pressing Return goes back. Signed in, Home shows the videos recommended
-to the account. A guest sees popular News, Music and Gaming shelves until they choose interests in Settings.
+to the account, with the newest videos of the topics it follows between them. A guest sees popular
+News, Music and Gaming shelves until they follow a topic.
+**Your Interests** (the button beside Home's search, or Command-comma) shows each topic with pictures of its
+newest videos and a Follow button. The account page offers the same cards: they fill the page while the library
+is small, and are a shelf once it is not. A topic's own page can follow it too. Each choice is saved at once.
 **Categories** has a shelf of videos for each of 24 topics, loaded as you scroll down to it; its heading
 opens the topic's page. A topic shows the newest uploads of a few channels, listed in
 `helpers/Categories.lua`, without Shorts. It reads the channels' public feeds, which spend no
@@ -112,7 +116,7 @@ review and accept the app’s terms and privacy notice; the accepted revision an
 time are saved with their Appwrite account. Signed in, the page is
 the person's library (`pages/account/Library.lua`): what synced, then shelves of
 new uploads, channels, Watch Later, playlists and videos watched on this Mac,
-with Discovery Settings, Sign Out and Delete Account. Command-comma also opens Discovery Settings. The app
+with topics to follow, Edit Name, Sign Out and Delete Account. The name is shown in the sidebar. The app
 starts with an anonymous account; register it to keep subscriptions and ratings
 across devices, or sign in to an existing account. Choose Subscribe while watching a channel to add it to
 this app's Subscriptions feed. The app persists its Appwrite login in its native session-cookie store, not
@@ -178,7 +182,7 @@ The feature set serves four simple user stories:
 - **Focused learner:** save a video to Watch Later and organize it into a playlist.
 - **Channel follower:** open a channel's uploads and organize subscriptions into groups.
 - **Curious explorer:** discover videos with an explanation of why each was suggested.
-- **Privacy-conscious viewer:** choose interests without enabling synced watch history.
+- **Privacy-conscious viewer:** follow topics without enabling synced watch history.
 
 **Home** requests recommendations from the authenticated `video-browser-data`
 Appwrite function. The server ranks the shared catalog using subscriptions,
@@ -201,8 +205,8 @@ channels not refreshed for 29 days together with their videos, rotates through t
 catalog channels, discovers their latest ten uploads, revalidates existing
 videos instead of discarding the imported seed, and trims the catalog to its
 limit. The categories both functions and the importer file a video under are
-one list, `backend/categories.json`; the app's interests use the same names
-(`tests/youtube_layers.test.lua` checks it).
+one list, `backend/categories.json`. Each name is a topic of the app, or two joined by
+" & ", which following either topic matches (`tests/youtube_layers.test.lua` checks it).
 New uploads from a followed or consented-history channel can therefore appear
 in the recommendations without following a Google account.
 It is not a whole-YouTube crawler.
@@ -252,15 +256,15 @@ cannot be renamed or deleted as an ordinary playlist.
 The Playlists and Channels pages show a centered explanation and a management
 button. Their lists, creation forms and group membership editing live in native
 sheets, not inline panels. Playlist rename uses a pencil icon to open a sheet.
-Discovery preferences and the player's playlist picker are sheets too; Cancel
-discards their drafts. These tasks leave the underlying media page in place.
+The player's playlist picker is a sheet too; Cancel
+discards its draft. These tasks leave the underlying media page in place.
 Sheets fit their content instead of reserving a fixed height. Management lists
 grow with their rows up to a bounded native scroll region, and presentation
 keeps the sheet within its parent window.
 
 Synced watch history is **off by default**. Disabling it removes synced watch
 events; events older than 30 days are pruned on subsequent history writes.
-**Reset Discovery** clears interests, dismissals and synced history and disables
+**Reset…** on Your Interests clears interests, dismissals and synced history and disables
 history personalization, while keeping subscriptions, ratings and playlists.
 Local **History** and **Bookmarks** remain independent of these synced features.
 No polling or background playback is added for discovery.

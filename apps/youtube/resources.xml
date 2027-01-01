@@ -10,6 +10,12 @@
 	<Number id="gridMinimumColumns" value="3" />
 	<Number id="shelfCardWidth" value="240" />
 	<Number id="shelfCardHeight" value="198" />
+	<Number id="topicShelfHeight" value="182" />
+	<Number id="topicFooterHeight" value="40" />
+	<Number id="topicGridFooterHeight" value="46" />
+	<Number id="topicMinimumColumns" value="2" />
+	<Number id="topicMinimumColumnWidth" value="240" />
+	<Number id="topicCornerRadius" value="8" />
 	<Number id="gridSpacing" value="16" />
 	<Number id="pagePadding" value="20" />
 	<Number id="footerItemSpacing" value="6" />
@@ -89,10 +95,4 @@
 	<Number id="watchDetailsSpacing" value="24" />
 	<Number id="aboutCornerRadius" value="10" />
 	<String id="accountAgreementVersion" value="2026-12-17" />
-	<String id="interestNews" value="News" />
-	<String id="interestMusic" value="Music" />
-	<String id="interestGaming" value="Gaming" />
-	<String id="interestEducation" value="Education" />
-	<String id="interestScience" value="Science &amp; Technology" />
-	<String id="interestFilm" value="Film &amp; Animation" />
 </Resources>

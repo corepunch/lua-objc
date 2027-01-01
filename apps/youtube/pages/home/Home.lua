@@ -5,13 +5,14 @@ local Shelves = require("apps.youtube.helpers.Shelves")
 local Dismissals = require("apps.youtube.models.Dismissals")
 local Preferences = require("apps.youtube.models.Preferences")
 
--- Home: the search field, over the videos recommended to the account. A
+-- Home: the search field, over the videos recommended to the account and
+-- those of the topics it follows. A
 -- guest who has not said what they like has nothing to be recommended from
 -- and sees YouTube's popular videos, a shelf per chart.
 local CHARTS = "charts"
 
 local Home = Routes.extend(Shelved, {view = "pages/home/Home", regular = true,
-	queries = {submitSearch = true, openPreferences = true}})
+	queries = {submitSearch = true, openInterests = true}})
 
 function Home:personal()
 	local saved = Preferences:current()
@@ -21,21 +22,17 @@ end
 -- The charts need no account, so they are there when its server is not.
 function Home:wanted()
 	local generation, state, message = self:library()
-	if generation then return self:personal() and generation .. ":recommendations" or CHARTS end
+	if generation then
+		if not self:personal() then return CHARTS end
+		return generation .. ":recommendations:" .. table.concat(Preferences:current().interests, ",")
+	end
 	if state == "error" and not self:signedIn() then return CHARTS end
 	return nil, state, message
 end
 
 function Home:fetch(done)
 	if self.asked == CHARTS then return self.app.api:popular(done) end
-	local cancelDetails
-	local cancel = self.app.recommendations:load(function(rows, message)
-		if not rows then return done(nil, message) end
-		cancelDetails = self.app.api:withPlaybackDetails(rows, done)
-	end)
-	return function()
-		if cancelDetails then cancelDetails() elseif cancel then cancel() end
-	end
+	return self.app.homeFeed(Preferences:followed(), done)
 end
 
 -- A dismissed video is hidden by its row, so one the server refuses to
@@ -68,6 +65,6 @@ function Home:data(state)
 end
 
 function Home:submitSearch(command, field) return self:search(command, field) end
-function Home:openPreferences() self.app.openSettings() end
+function Home:openInterests() self.app.show("interests") end
 
 return {home = Home}

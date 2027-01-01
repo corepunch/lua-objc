@@ -9,6 +9,8 @@ export function recommendations(videos, {subscriptions = [], ratings = [], dismi
 	}
 	const preference = preferences[0];
 	const interests = new Set(preference?.interests || []);
+	// YouTube's "Science & Technology" holds the videos of both topics.
+	const interested = category => interests.has(category) || (category || '').split(' & ').some(name => interests.has(name));
 	const watchedChannels = new Set();
 	if (preference?.historyEnabled) {
 		for (const row of history) {
@@ -18,7 +20,7 @@ export function recommendations(videos, {subscriptions = [], ratings = [], dismi
 	}
 	const ranked = videos.filter(video => video.videoId !== currentId && !excluded.has(video.videoId)).map(video => ({
 		video, score: subscribed.has(video.channelId) ? 4 : likedChannels.has(video.channelId) ? 3
-			: interests.has(video.category) ? 2 : watchedChannels.has(video.channelId) ? 1 : 0,
+			: interested(video.category) ? 2 : watchedChannels.has(video.channelId) ? 1 : 0,
 	}));
 	ranked.sort((a, b) => b.score - a.score || b.video.publishedAt.localeCompare(a.video.publishedAt)
 		|| a.video.videoId.localeCompare(b.video.videoId));

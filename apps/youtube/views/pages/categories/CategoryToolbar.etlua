@@ -1,0 +1,4 @@
+<ToolbarSpacer />
+<ToolbarItem id="followTopic" borderedPlacement="sidebarCollapsed" label="<%= followed and 'Stop Following' or 'Follow Topic' %>"
+	tooltip="<%= followed and 'Stop Following' or 'Follow Topic' %>" icon="<%= followed and 'checkmark.circle.fill' or 'plus.circle' %>"
+	action="toggleTopic" validate="canEditLibrary" />

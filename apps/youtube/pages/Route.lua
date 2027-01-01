@@ -1,4 +1,7 @@
 local Model = require("data.model")
+local Routes = require("data.routes")
+local Categories = require("apps.youtube.helpers.Categories")
+local Preferences = require("apps.youtube.models.Preferences")
 
 -- What every page of Video Browser answers. The attribution badge goes
 -- Home, Retry asks again, and a page of what an account keeps online waits
@@ -50,6 +53,13 @@ end
 -- A row's "More" menu with one item, which runs the page's action `name`.
 function Route:menu(title, name)
 	return function() return {{title = title, action = function() self.app.perform(name) end}} end
+end
+
+-- Follows the topic `slug`, or stops: its videos join or leave Home.
+function Route:followTopic(slug)
+	if not self.app.account().ready then return end
+	local category = Categories.find(slug)
+	Routes.assert(Preferences:follow(category.title, not Preferences:follows(category.title)))
 end
 
 function Route:canEditLibrary()

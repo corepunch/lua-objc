@@ -76,7 +76,7 @@ t.assertEqual(refs().accountSummary.text, "Synced: 2 channels · 1 playlist · 2
 t.expect(section("subscriptions").loading and section("channels").loading and section("watchLater").loading, "shelves load on their own")
 t.assertEqual(section("playlists").rows[1].detail, "1 video", "playlists need nothing from YouTube")
 t.expect(not section("history"), "a shelf with nothing in it is left out")
-t.expect(refs().deleteAccount and refs().submitAccount and refs().accountSettings, "the account's own actions stay")
+t.expect(refs().deleteAccount and refs().submitAccount and refs().editName, "the account's own actions stay")
 
 answer()
 t.assertEqual(section("subscriptions").rows[1].title, "Fresh upload", "new uploads arrive")
@@ -113,9 +113,9 @@ failure = nil
 -- Nothing saved yet.
 fake.tables.subscriptions, fake.tables.playlists, fake.tables["playlist-items"] = {}, {}, {}
 app:loadAccount()
-t.expect(refs().emptyLibrary and not refs().accountSummary, "an empty library says how to fill it")
-native._invokeAction(refs().browseVideos)
-t.assertEqual(tab.destination, "home", "and leads to videos")
+t.expect(refs().topics and not refs().accountSummary, "an empty library offers topics to follow")
+tab:perform("category-interests")
+t.assertEqual(tab.destination, "interests", "and leads to all of them")
 
 tab.actions.account()
 native._invokeAction(refs().submitAccount)

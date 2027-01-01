@@ -1,0 +1,23 @@
+<VStack id="topicCard-<%= card.slug %>" spacing="@cardSpacing" alignment="leading" <% if shelf then %>width="@shelfCardWidth" height="@topicShelfHeight"<% else %>maxWidth="infinity" maxHeight="infinity"<% end %>>
+	<Button id="topic-<%= card.slug %>" style="plain" pointerStyle="link" action="topic-<%= card.slug %>" help="See <%= card.title %> videos"
+		accessibilityLabel="See <%= card.title %> videos" maxWidth="infinity" maxHeight="infinity" flexGrow="1" flexBasis="0">
+		<HStack spacing="@metadataSpacing" background="quaternaryLabel" cornerRadius="@topicCornerRadius" clipsToBounds="true" maxWidth="infinity" maxHeight="infinity">
+			<AsyncImage url="<%= card.pictures[1] or '' %>" contentMode="fill" maxWidth="infinity" maxHeight="infinity" flexGrow="2" flexBasis="0" />
+			<VStack spacing="@metadataSpacing" maxWidth="infinity" maxHeight="infinity" flexGrow="1" flexBasis="0">
+				<AsyncImage url="<%= card.pictures[2] or '' %>" contentMode="fill" maxWidth="infinity" maxHeight="infinity" flexGrow="1" flexBasis="0" />
+				<AsyncImage url="<%= card.pictures[3] or '' %>" contentMode="fill" maxWidth="infinity" maxHeight="infinity" flexGrow="1" flexBasis="0" />
+			</VStack>
+		</HStack>
+	</Button>
+	<HStack height="@topicFooterHeight" spacing="@cardSpacing" alignment="center" maxWidth="infinity">
+		<VStack spacing="@metadataSpacing" alignment="leading" maxWidth="infinity" flexShrink="1">
+			<Label text="<%= card.title %>" weight="semibold" lines="1" truncation="tail" maxWidth="infinity" />
+			<Label text="<%= card.channels %>" size="@footerFontSize" color="secondaryLabel" lines="1" truncation="tail" maxWidth="infinity" />
+		</VStack>
+		<% if card.followed then %>
+		<Button id="follow-<%= card.slug %>" key="following" title="Following" systemImage="checkmark" action="follow-<%= card.slug %>" accessibilityLabel="Stop following <%= card.title %>" />
+		<% else %>
+		<Button id="follow-<%= card.slug %>" key="follow" title="Follow" style="borderedProminent" action="follow-<%= card.slug %>" accessibilityLabel="Follow <%= card.title %>" />
+		<% end %>
+	</HStack>
+</VStack>
