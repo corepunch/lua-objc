@@ -43,3 +43,9 @@ promo-shots/
 /docs/research/diskmap-ux-review/screenshots/
 /References/Обзор-*.jpg
 /apps/adventure-arena/docs/app-icon-concepts.jpg
+
+# Swift compiler outputs at the repository root
+/*.abi.json
+/*.swiftdoc
+/*.swiftmodule
+/*.swiftsourceinfo
