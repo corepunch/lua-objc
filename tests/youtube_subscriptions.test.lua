@@ -127,8 +127,8 @@ t.assertEqual(shown(tab).rows[1].title, "Search result")
 tab.navigation.list:selectRow(1, false)
 t.expect(tab.destination == "home" and charts == 1, "sidebar Home asks for the public charts again")
 t.expect(window:workspaceState().hasSidebarToggle, "Home keeps the native sidebar toggle")
-t.assertEqual(window.toolbar.items[2].itemIdentifier, "back")
-t.assertEqual(window.toolbar.items[3].itemIdentifier, "lua-objc.sidebarTrackingSeparator")
+t.assertEqual(window.toolbar.items[1].subitems[2].itemIdentifier, "back")
+t.assertEqual(window.toolbar.items[2].itemIdentifier, "lua-objc.sidebarTrackingSeparator")
 browseAPI.popular = function(_, done) done({{id = "kXYiU_JCYtU", title = "Music clip", category = "Music"}}) end
 tab.actions.home()
 t.expect(tab.page.refs.shelf1 and tab.page.refs["category-music"] and not tab.page.refs.shelf2,

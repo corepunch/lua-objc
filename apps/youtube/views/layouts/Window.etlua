@@ -3,7 +3,6 @@
 	transparentTitlebar="true" hideTitle="true" visible="false" tabbingMode="preferred" onBack="back" onForward="forward"
 	tabbingIdentifier="YouTubeSearch" tabBarVisible="false" onClose="close">
 	<Toolbar>
-		<ToolbarItem id="toggleSidebar" />
 		<%- partial("../components/ToolbarNavigation.etlua", {toolbar = toolbar}) %>
 		<% if toolbar.view then %>
 		<%- partial("../" .. toolbar.view .. ".etlua", toolbar) %>

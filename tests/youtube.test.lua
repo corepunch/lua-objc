@@ -304,11 +304,11 @@ local watchBack = assert(toolbarItem(player, "back"))
 t.expect(watchBack.enabled and menuItem("Go", "Back").enabled and not menuItem("Go", "Forward").enabled, "only Back is enabled at the end of history")
 local controls = player.bar.refs
 local share = controls.share
-t.assertEqual(player.window.toolbar.items[2], watchBack)
+t.assertEqual(player.window.toolbar.items[1].subitems[2], watchBack)
 t.expect(not toolbarItem(player, "forward", true), "Forward is a Go menu command, not a toolbar button")
 t.assertEqual(menuItem("Go", "Back").keyEquivalent, "[")
 t.assertEqual(menuItem("Go", "Forward").keyEquivalent, "]")
-t.assertEqual(player.window.toolbar.items[3].itemIdentifier, "lua-objc.sidebarTrackingSeparator")
+t.assertEqual(player.window.toolbar.items[2].itemIdentifier, "lua-objc.sidebarTrackingSeparator")
 t.assertEqual(share.shareURL, YouTube.watchURL(player.video.id), "Share carries the playing video's URL")
 t.expect(controls.like.enabled and controls.dislike.enabled, "video ratings are available when watching")
 t.expect(player.window.titleVisibility == 1 and player.window.titlebarAppearsTransparent,

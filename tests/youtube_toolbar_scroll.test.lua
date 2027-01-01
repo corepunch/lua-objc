@@ -130,12 +130,24 @@ local function item(id)
 		if entry.itemIdentifier == id then return entry end
 	end
 end
+local function expectCapsule(when)
+	local group, visible = assert(item("navigation"), "the navigation group " .. when), false
+	for _, entry in ipairs(window.toolbar.visibleItems) do
+		if entry == group then visible = true end
+	end
+	t.expect(visible, "the sidebar toggle and Back are visible " .. when)
+	local toggle, back = group.subitems[1], group.subitems[2]
+	t.assertEqual(toggle.itemIdentifier, "toggleSidebar")
+	t.expect(toggle.image ~= nil and toggle.label == "Toggle Sidebar", "the sidebar toggle has its icon and name " .. when)
+	t.assertEqual(back.itemIdentifier, "back")
+end
+expectCapsule("with the sidebar open")
 for _, id in ipairs({"homeShortcut", "forYouShortcut", "searchShortcut"}) do
 	t.expect(not item(id), id .. " is hidden while the sidebar is open")
 end
 window:toggleSidebar()
 native._appkitLayout(window)
-for _, id in ipairs({"back", "homeShortcut", "forYouShortcut", "searchShortcut"}) do
+for _, id in ipairs({"homeShortcut", "forYouShortcut", "searchShortcut"}) do
 	local found = assert(item(id), "missing toolbar item " .. id)
 	local visible = false
 	for _, entry in ipairs(window.toolbar.visibleItems) do
@@ -143,6 +155,7 @@ for _, id in ipairs({"back", "homeShortcut", "forYouShortcut", "searchShortcut"}
 	end
 	t.expect(visible, id .. " remains visible with the sidebar closed")
 end
+expectCapsule("with the sidebar closed")
 native._invokeAction(item("forYouShortcut"))
 t.assertEqual(tab.destination, "forYou", "For You shortcut opens its page")
 native._invokeAction(item("homeShortcut"))
@@ -157,5 +170,6 @@ t.assertEqual(item("youtubeSearch").searchField, searchField, "reopening the sid
 for _, id in ipairs({"homeShortcut", "forYouShortcut", "searchShortcut"}) do
 	t.expect(not item(id), id .. " disappears when the sidebar reopens")
 end
+expectCapsule("after the sidebar reopens")
 window:close()
 os.exit(t.summary() and 0 or 1)

@@ -89,6 +89,14 @@ static NSToolbarItemIdentifier const kSidebarTrackingSeparatorIdentifier =
 	@"lua-objc.sidebarTrackingSeparator";
 static NSString *const kToggleSidebarAlias = @"toggleSidebar";
 
+/* Whether `item` is the sidebar toggle, or a group that holds it. */
+static BOOL toolbar_item_toggles_sidebar(NSDictionary *item) {
+	if ([item[@"id"] isEqualToString:kToggleSidebarAlias]) return YES;
+	for (NSDictionary *child in item[@"subitems"])
+		if ([child[@"id"] isEqualToString:kToggleSidebarAlias]) return YES;
+	return NO;
+}
+
 static NSToolbarItemIdentifier toolbar_item_identifier(NSString *identifier) {
 	if ([identifier isEqualToString:kToggleSidebarAlias]) {
 		return NSToolbarToggleSidebarItemIdentifier;
@@ -189,7 +197,7 @@ static void toolbar_group_apply(LuaToolbarItemGroup *group, NSDictionary *descri
 	NSMutableDictionary<NSString *, NSToolbarItem *> *previous = [NSMutableDictionary dictionary];
 	for (NSToolbarItem *item in group.subitems) previous[item.itemIdentifier] = item;
 	NSMutableArray<NSToolbarItem *> *items = [NSMutableArray array];
-	for (NSDictionary *item in description[@"subitems"]) {
+	for (__strong NSDictionary *item in description[@"subitems"]) {
 		NSString *identifier = item[@"id"];
 		NSToolbarItem *existing = previous[identifier];
 		if (item[@"menu"]) {
@@ -203,6 +211,16 @@ static void toolbar_group_apply(LuaToolbarItemGroup *group, NSDictionary *descri
 			? (LuaToolbarItem *)existing : [[LuaToolbarItem alloc] initWithItemIdentifier:identifier];
 		child.target = item[@"actionReg"] ? [LuaButtonTarget shared] : nil;
 		child.action = item[@"actionReg"] ? @selector(onAction:) : NULL;
+		/* AppKit makes its standard toggle only as an item of its own; in a
+		 * group it is a button that sends the same first-responder action. */
+		if ([identifier isEqualToString:kToggleSidebarAlias]) {
+			NSMutableDictionary *toggle = [item mutableCopy];
+			toggle[@"icon"] = [item[@"icon"] length] ? item[@"icon"] : @"sidebar.left";
+			toggle[@"label"] = [item[@"label"] length] ? item[@"label"] : @"Toggle Sidebar";
+			toggle[@"tooltip"] = [item[@"tooltip"] length] ? item[@"tooltip"] : toggle[@"label"];
+			item = toggle;
+			child.action = @selector(toggleSidebar:);
+		}
 		toolbar_button_apply(child, item);
 		[items addObject:child];
 	}
@@ -283,9 +301,12 @@ static BOOL page_item_is_leading(NSDictionary *item) {
 // A run of sidebar actions after the native toggle shares its split column.
 - (NSUInteger)sidebarSeparatorIndex {
 	NSUInteger index = [_items indexOfObjectPassingTest:^BOOL(NSDictionary *item, NSUInteger idx, BOOL *stop) {
-		return [item[@"id"] isEqualToString:kToggleSidebarAlias];
+		return toolbar_item_toggles_sidebar(item);
 	}];
 	if (index == NSNotFound) return NSNotFound;
+	/* AppKit keeps its own toggle visible over a collapsed sidebar; a group
+	 * has no room before the separator there, so the separator goes. */
+	if (_sidebarItem.isCollapsed && _items[index][@"subitems"]) return 0;
 	index++;
 	if (_sidebarItem.isCollapsed) return index;
 	while (index < _items.count && [_items[index][@"placement"] isEqualToString:@"sidebar"]) index++;
@@ -480,9 +501,10 @@ static BOOL page_item_is_leading(NSDictionary *item) {
 	_sidebarItem = sidebarItem;
 	_sidebarToolbar = toolbar;
 	[sidebarItem addObserver:self forKeyPath:@"collapsed" options:0 context:NULL];
-	NSArray *identifiers = [self toolbarDefaultItemIdentifiers:toolbar];
-	[toolbar insertItemWithItemIdentifier:kSidebarTrackingSeparatorIdentifier
-								  atIndex:[identifiers indexOfObject:kSidebarTrackingSeparatorIdentifier]];
+	NSUInteger separator = [[self toolbarDefaultItemIdentifiers:toolbar]
+		indexOfObject:kSidebarTrackingSeparatorIdentifier];
+	if (separator == NSNotFound) return;
+	[toolbar insertItemWithItemIdentifier:kSidebarTrackingSeparatorIdentifier atIndex:(NSInteger)separator];
 }
 
 - (void)synchronizeToolbar:(NSToolbar *)toolbar {

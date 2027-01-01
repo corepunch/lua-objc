@@ -41,7 +41,7 @@
 	<Number id="videoMenuSpace" value="30" />
 	<Number id="metadataSpacing" value="2" />
 	<Number id="placeholderIconSize" value="24" />
-	<Number id="sidebarWidth" value="180" />
+	<Number id="sidebarWidth" value="184" />
 	<Number id="sidebarAvatarSize" value="28" />
 	<Number id="durationFontSize" value="12" />
 	<Number id="durationInset" value="5" />

@@ -1,5 +1,7 @@
-<ToolbarItem id="back" label="Back" icon="chevron.left" tooltip="Go Back"
-	placement="sidebar" action="back" validate="canGoBack" />
+<ToolbarItemGroup id="navigation" label="Navigation">
+	<ToolbarItem id="toggleSidebar" />
+	<ToolbarItem id="back" label="Back" icon="chevron.left" tooltip="Go Back" action="back" validate="canGoBack" />
+</ToolbarItemGroup>
 <ToolbarItem id="homeShortcut" label="Home" icon="house" tooltip="Home" placement="sidebarCollapsed" action="home" />
 <ToolbarItem id="forYouShortcut" label="For You" icon="sparkles" tooltip="For You" placement="sidebarCollapsed" action="forYou" />
 <% if toolbar.replaces ~= "search" then %>

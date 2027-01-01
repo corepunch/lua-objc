@@ -329,6 +329,11 @@ static int bridge_set_window_workspace(lua_State *L) {
 	LuaToolbarDelegate *toolbarDelegate = objc_getAssociatedObject(
 		window,
 		&kKeys[kToolbarDelegateKey]);
+	/* A group holding the sidebar toggle hides whole when the column is too
+	 * narrow for it: the declared width, which fits it, is the narrowest. */
+	for (NSDictionary *item in toolbarDelegate.items)
+		if (item[@"subitems"] && toolbar_item_toggles_sidebar(item))
+			sidebarItem.minimumThickness = clampedSidebarWidth;
 	[toolbarDelegate
 		installSidebarTrackingSeparatorForSplitView:splitController.splitView
 									 sidebarItem:sidebarItem
@@ -395,6 +400,9 @@ static int bridge_NSWindow_workspaceState(lua_State *L) {
 		if ([toolbarItem.itemIdentifier
 			isEqualToString:NSToolbarToggleSidebarItemIdentifier]) {
 			hasSidebarToggle = YES;
+		} else if ([toolbarItem isKindOfClass:NSToolbarItemGroup.class]) {
+			for (NSToolbarItem *child in ((NSToolbarItemGroup *)toolbarItem).subitems)
+				if ([child.itemIdentifier isEqualToString:kToggleSidebarAlias]) hasSidebarToggle = YES;
 		} else if ([toolbarItem.itemIdentifier
 			isEqualToString:kSidebarTrackingSeparatorIdentifier]) {
 			tracksSidebarDivider = YES;

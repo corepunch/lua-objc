@@ -528,6 +528,10 @@ items with `placement="sidebar"` directly after `toggleSidebar` to keep those
 actions on the sidebar side of the divider as the window resizes; they move
 to the content side when the sidebar is collapsed. Items with
 `placement="sidebarCollapsed"` appear only while the sidebar is collapsed.
+A `ToolbarItemGroup` may hold `toggleSidebar` to share one capsule with other
+buttons, such as Back. The group stays beside the window buttons when the
+sidebar collapses. `sidebarWidth` must fit it, and the sidebar then cannot be
+dragged narrower.
 
 #### Sidebar recipe
 
