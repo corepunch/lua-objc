@@ -76,6 +76,14 @@ function Tab.new(root)
 		canGoForward = function() return self.position < #self.history end,
 		browse = function() self:show(root.manifest.startup) end,
 		searchPage = function() self:searchPage() end,
+		-- Return in the collapsed sidebar's field is what leaves the page or
+		-- the video; typing in it does not.
+		submitQuickSearch = function(command, field)
+			if command ~= "submit" then return false end
+			local query = field.stringValue:match("^%s*(.-)%s*$")
+			if query ~= "" then self:show("search", {query = query}) end
+			return true
+		end,
 	}, {__index = function(_, name)
 		if root.manifest.pages[name] then return function() self:show(name) end end
 		return self.page and self.page.actions[name]
@@ -204,8 +212,8 @@ function Tab:presented(entry, data)
 end
 
 -- `data.toolbar` is the page's own toolbar beside Back: `view`, its template,
--- and what that template reads. `replaces` names the collapsed sidebar's
--- shortcut it stands in for. It is made again only when it changes, so a
+-- and what that template reads. `replaces = "search"` leaves out the
+-- field a collapsed sidebar puts at the trailing edge. It is made again only when it changes, so a
 -- field keeps what a person is typing; `data.fields` is the text of its
 -- fields by id, set when the page's text changes.
 function Tab:updateToolbar(data)
@@ -230,9 +238,19 @@ function Tab:updateToolbar(data)
 	end
 end
 
--- Opens the search page, leaving a playing video, and focuses its field. A
--- search already open under the video keeps its results.
+-- The search field of a collapsed sidebar, when the toolbar shows it.
+function Tab:quickSearch()
+	for _, item in ipairs(self.window.toolbar.items) do
+		if item.itemIdentifier == "quickSearch" then return item.searchField end
+	end
+end
+
+-- Find: the field in the toolbar when there is one, over whatever is shown.
+-- Otherwise the search page, leaving a playing video; a search already open
+-- under the video keeps its results.
 function Tab:searchPage()
+	local field = self:quickSearch()
+	if field then return self.window:focus(field) end
 	if self.destination ~= "search" then
 		self:show("search", {query = ""})
 	elseif self.watching then

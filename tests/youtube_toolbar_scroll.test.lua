@@ -3,6 +3,7 @@ _G.__headless = true
 local native = require("AppKitNative")
 local ns = require("AppKit")
 
+require("ui.webpage").loadURL = function() end
 local t = require("TestKit")
 local Controller = require("apps.youtube.Controller")
 local rows = {}
@@ -11,10 +12,12 @@ for index = 1, 30 do
 end
 local backend = require("tests.support.youtube").new().backend
 local app = Controller.new({popular = function(_, done) done({}) end,
+	videoDetails = function(_, _, done) done({}) end,
+	comments = function(_, _, _, _, done) done({}) end,
 	search = function(_, _, done) done(rows) end,
 	popularCategory = function(_, _, done) done(rows) end,
 	withPlaybackDetails = function(_, videos, done) done(videos) end}, backend, {
-	load = function() return {} end,
+	load = function() return {} end, save = function() return true end, saveHistory = function() return true end,
 	accepted = function() return true end, loadHistory = function() return {} end,
 })
 local window = app:createWindow()
@@ -142,12 +145,12 @@ local function expectCapsule(when)
 	t.assertEqual(back.itemIdentifier, "back")
 end
 expectCapsule("with the sidebar open")
-for _, id in ipairs({"homeShortcut", "forYouShortcut", "searchShortcut"}) do
+for _, id in ipairs({"homeShortcut", "forYouShortcut", "accountShortcut", "quickSearch"}) do
 	t.expect(not item(id), id .. " is hidden while the sidebar is open")
 end
 window:toggleSidebar()
 native._appkitLayout(window)
-for _, id in ipairs({"homeShortcut", "forYouShortcut", "searchShortcut"}) do
+for _, id in ipairs({"homeShortcut", "forYouShortcut", "accountShortcut", "quickSearch"}) do
 	local found = assert(item(id), "missing toolbar item " .. id)
 	local visible = false
 	for _, entry in ipairs(window.toolbar.visibleItems) do
@@ -156,18 +159,43 @@ for _, id in ipairs({"homeShortcut", "forYouShortcut", "searchShortcut"}) do
 	t.expect(visible, id .. " remains visible with the sidebar closed")
 end
 expectCapsule("with the sidebar closed")
+t.assertEqual(item("quickSearch").preferredWidthForSearchField, tonumber(app.resources.toolbarSearchWidth),
+	"the field is narrow enough for the smallest window to keep the shortcuts")
 native._invokeAction(item("forYouShortcut"))
 t.assertEqual(tab.destination, "forYou", "For You shortcut opens its page")
+native._invokeAction(item("accountShortcut"))
+t.assertEqual(tab.destination, "account", "Account shortcut opens its page")
 native._invokeAction(item("homeShortcut"))
 t.assertEqual(tab.destination, "home", "Home shortcut opens its page")
-native._invokeAction(item("searchShortcut"))
-t.assertEqual(tab.destination, "search", "Search shortcut opens the search page")
-t.expect(item("youtubeSearch") ~= nil and not item("searchShortcut"), "the search field replaces the search shortcut")
+local items = window.toolbar.items
+t.assertEqual(items[#items].itemIdentifier, "quickSearch", "the search field is the last item, at the trailing edge")
+tab:play({id = "M7lc1UVf-VE", title = "Video", channel = "Channel"}, {})
+tab.actions.searchPage()
+local quick = item("quickSearch").searchField
+t.expect(window:isFirstResponder(quick), "Find focuses the toolbar's field")
+native._textFieldTestInput(quick, "ironheart")
+t.expect(tab.watching and tab.destination == "home", "typing a search leaves the video playing")
+native._textFieldTestInput(quick, "  ")
+native._textFieldTestCommand(quick, "submit")
+t.expect(tab.watching, "an empty search goes nowhere")
+native._textFieldTestInput(quick, " ironheart ")
+t.expect(native._textFieldTestCommand(quick, "submit"), "Return searches")
+t.expect(not tab.watching and tab.destination == "search" and tab.page.request.args.query == "ironheart", "and opens the results")
+t.expect(item("youtubeSearch") ~= nil and not item("quickSearch"), "the Search page's own field takes its place")
+t.assertEqual(tab.toolbarRefs.query.stringValue, "ironheart", "with the query")
+tab.actions.back()
+t.expect(tab.watching and item("quickSearch"), "Back returns to the video")
+-- The field the window kept from another page still works.
+tab.actions.home()
+tab.actions.forYou()
+native._textFieldTestInput(item("quickSearch").searchField, "again")
+native._textFieldTestCommand(item("quickSearch").searchField, "submit")
+t.assertEqual(tab.page.request.args.query, "again", "a field carried across pages still searches")
 local searchField = tab.toolbarRefs.query
 window:toggleSidebar()
 native._appkitLayout(window)
 t.assertEqual(item("youtubeSearch").searchField, searchField, "reopening the sidebar keeps the search field")
-for _, id in ipairs({"homeShortcut", "forYouShortcut", "searchShortcut"}) do
+for _, id in ipairs({"homeShortcut", "forYouShortcut", "accountShortcut", "quickSearch"}) do
 	t.expect(not item(id), id .. " disappears when the sidebar reopens")
 end
 expectCapsule("after the sidebar reopens")

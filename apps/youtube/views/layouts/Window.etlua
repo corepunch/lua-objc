@@ -6,6 +6,11 @@
 		<%- partial("../components/ToolbarNavigation.etlua", {toolbar = toolbar}) %>
 		<% if toolbar.view then %>
 		<%- partial("../" .. toolbar.view .. ".etlua", toolbar) %>
+		<% else %>
+		<ToolbarSpacer />
+		<% end %>
+		<% if toolbar.replaces ~= "search" then %>
+		<%- partial("../components/ToolbarSearch.etlua", {}) %>
 		<% end %>
 	</Toolbar>
 	<TabView id="pages" style="notabs" maxWidth="infinity" maxHeight="infinity" ignoresSafeArea="top">

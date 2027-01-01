@@ -659,6 +659,13 @@ static int bridge_NSWindow_updateToolbar(lua_State *L) {
 				NSView *kept = previous[@"view"], *described = description[@"view"];
 				if ([kept isKindOfClass:NSSegmentedControl.class] && [described isKindOfClass:NSSegmentedControl.class])
 					((NSSegmentedControl *)kept).selectedSegment = ((NSSegmentedControl *)described).selectedSegment;
+				// A text field takes the new description's callbacks: the old
+				// ones end with the template that made them.
+				if (kept != described && [kept isKindOfClass:NSTextField.class] && [described isKindOfClass:NSTextField.class]) {
+					id callbacks = objc_getAssociatedObject(described, &kKeys[kTextFieldDelegateKey]);
+					((NSTextField *)kept).delegate = callbacks;
+					objc_setAssociatedObject(kept, &kKeys[kTextFieldDelegateKey], callbacks, OBJC_ASSOCIATION_RETAIN);
+				}
 				item[@"view"] = kept;
 				break;
 			}

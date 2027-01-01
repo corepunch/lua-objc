@@ -115,7 +115,8 @@ for path in io.popen("find " .. ROOT .. "views -name '*.etlua'"):lines() do
 	for other in text:gmatch('partial%("%.%./([%w_]+)/') do
 		t.expect(not folder or other == "shared", path .. " does not include the page " .. other)
 	end
-	t.expect(folder == "search" or not text:find("<SearchField"), path .. " leaves the search field to the Search page")
+	t.expect(folder == "search" or path:match("/components/ToolbarSearch%.etlua$") or not text:find("<SearchField"),
+		path .. " leaves the search field to the Search page and the toolbar")
 end
 
 -- An interest is saved by the name the catalog files a video under: the

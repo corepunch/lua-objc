@@ -21,6 +21,8 @@
 	<Number id="headingSize" value="18" />
 	<Number id="categoryChevronSize" value="12" />
 	<Number id="searchWidth" value="330" />
+	<!-- Narrow enough that the smallest window keeps every shortcut beside it. -->
+	<Number id="toolbarSearchWidth" value="240" />
 	<Number id="videoRatio" value="1.7777777777777777" />
 	<Number id="shortRatio" value="0.5625" />
 	<Number id="shortPlayerWidth" value="288" />

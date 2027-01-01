@@ -263,7 +263,9 @@ No polling or background playback is added for discovery.
 Click a thumbnail to play it in the current tab. Back returns to the source grid,
 and Forward restores the same player. Use **File → New Search Tab** to open another tab.
 Page headings and video grids scroll together on one native scrolling surface.
-The player reaches the top of the window. Back shares one capsule with the sidebar toggle;
+The player reaches the top of the window. With the sidebar hidden, the toolbar
+offers Home, For You and Account, with a search field at the right: typing leaves the page
+or video alone, and Return opens the results. Back shares one capsule with the sidebar toggle;
 **Go → Back** (⌘[) and **Go → Forward** (⌘]) follow the window's history.
 It uses 4:3 when YouTube reports that format and defaults to 16:9 otherwise.
 The video fills the width until it reaches the height of the watch pane, then
