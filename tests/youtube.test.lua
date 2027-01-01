@@ -338,7 +338,12 @@ t.expect(first.destination == "account" and first.page.refs.accountPage and not 
 t.expect(not toolbarItem(first, "youtubeSearch", true), "Account has no search field")
 first.actions.back()
 local function checkPlayerFit(refs, ratio)
-	local scroll, video = refs.watchScroll, refs.web.frameInWindow
+	local scroll, video = refs.watchScroll, refs.playerViewport.frameInWindow
+	-- WebKit draws whole points, so the page rounds up and the player clips it.
+	local page = refs.web.frame.size
+	t.expect(page.width >= video.size.width and page.width - video.size.width < 1
+		and page.height >= video.size.height and page.height - video.size.height < 1,
+		"the page covers the whole player")
 	local pane = scroll.frameInWindow
 	local height = math.min(scroll.contentSize.height, scroll.contentSize.width / ratio)
 	t.expect(math.abs(video.size.height - height) < 0.01 and math.abs(video.size.width - height * ratio) < 0.01,
@@ -351,12 +356,12 @@ for _, size in ipairs({ns.Size(620, 330), ns.Size(1000, 660), ns.Size(1200, 420)
 	player.window.size = size
 	player.window:layout(size.width)
 	t.assertSize(player.refs.youtubeAttribution, 125, 25, "the playback badge stays readable while resizing")
-	local view = web.frame.size
+	local view = player.refs.playerViewport.frame.size
 	t.expect(view.width > 0 and math.abs(view.width * 9 - view.height * 16) < 0.01,
 		("the player fits 16:9 at %dx%d"):format(size.width, size.height))
 	checkPlayerFit(player.refs, 16 / 9)
 	t.expect(view.height >= 200, "the embedded player keeps its minimum viewport")
-	local pane, videoFrame = player.refs.watchScroll.frameInWindow, web.frameInWindow
+	local pane, videoFrame = player.refs.watchScroll.frameInWindow, player.refs.playerViewport.frameInWindow
 	t.assertEqual(pane.size.height, player.window.contentView.frame.size.height)
 	local document = player.refs.watchScroll.documentView.frameInWindow
 	local videoTop = videoFrame.origin.y + videoFrame.size.height
@@ -481,7 +486,7 @@ for _, width in ipairs({620, 1000, 1500}) do
 	player.window.size = ns.Size(width, 660)
 	player.window:layout(width)
 	checkPlayerFit(player.refs, 4 / 3)
-	t.assertEqual(player.refs.playerRow.frame.size.height, web.frame.size.height,
+	t.assertEqual(player.refs.playerRow.frame.size.height, player.refs.playerViewport.frame.size.height,
 		"the page reserves the taller player's full height")
 	local watchDetails = player.details.view.refs
 	local meta = watchDetails["commentMeta-test-comment"]
@@ -511,7 +516,8 @@ player.suggestions.actions["play-fixture0001"]()
 t.assertEqual(player.video.id, "fixture0001", "suggestion actions replace the current video")
 player.window:layout(previousSize.width)
 t.assertEqual(player.refs.web, web, "changing aspect ratio keeps the same web view")
-t.expect(math.abs(web.frame.size.width * 9 - web.frame.size.height * 16) < 0.01,
+local restored = player.refs.playerViewport.frame.size
+t.expect(math.abs(restored.width * 9 - restored.height * 16) < 0.01,
 	"an unknown video format restores the widescreen player")
 local watched = first:suggestions("fixture0001")
 t.assertEqual(#watched, 12, "suggestions stop at twelve")
@@ -972,7 +978,7 @@ publicTab.actions.back()
 publicTab.page.actions["play-" .. shortsFeed[1].id]()
 publicTab.window.size = ns.Size(1000, 660)
 publicTab.window:layout(1000)
-local portrait = currentPlayer.refs.web.frame.size
+local portrait = currentPlayer.refs.playerViewport.frame.size
 local activeWebView = currentPlayer.refs.web
 local leftSlot, rightSlot = currentPlayer.refs.previousShort, currentPlayer.refs.nextShort
 local viewport = currentPlayer.refs.playerViewport

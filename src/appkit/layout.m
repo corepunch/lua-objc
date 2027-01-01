@@ -1,4 +1,16 @@
 static void layout_recursive(NSView *view, CGFloat width);
+
+/* NSTabView owns selection and pane frames; bridge stacks need their layout
+ * pass after that native lifecycle finishes, including keyboard selection. */
+/* macOS has no tab-bar accessory (SwiftUI's tabViewBottomAccessory is iOS
+ * only), so the view is retained for its template refs but not displayed;
+ * Mac apps surface the same state in the toolbar or their content. */
+@interface LuaTabView : NSTabView
+@property(nonatomic, strong) NSView *accessoryView;
+@property(nonatomic) BOOL accessoryHidden;
+/* Set by its own layout pass, so the engine does not repeat that pass. */
+@property(nonatomic) BOOL contentLaidOut;
+@end
 static void position_table_spinner(NSScrollView *sv);
 static BOOL measure_lazy_collection(NSView *view, CGFloat width, NSSize *size);
 
@@ -401,14 +413,22 @@ static CGFloat constrained_result(CGFloat natural, CGFloat proposal,
 	return MAX(0, natural);
 }
 
-static NSSize measure_leaf(NSView *view) {
+static NSUInteger nativeMeasurements;
+
+static NSSize measure_native_leaf(NSView *view) {
+	nativeMeasurements++;
 	NSSize size = view.frame.size;
 	NSSize intrinsic = view.intrinsicContentSize;
-	NSSize fitting = view.fittingSize;
+	/* fittingSize solves constraints, which dominates a live resize. Ask only
+	 * when a dimension has no intrinsic answer or a label needs its insets. */
+	BOOL label = [view isKindOfClass:LuaLabel.class];
+	BOOL intrinsicWidth = intrinsic.width != NSViewNoIntrinsicMetric && intrinsic.width >= 0;
+	BOOL intrinsicHeight = intrinsic.height != NSViewNoIntrinsicMetric && intrinsic.height >= 0;
+	NSSize fitting = label || !intrinsicWidth || !intrinsicHeight ? view.fittingSize : NSZeroSize;
 	/* A previous layout frame is an output, never a new intrinsic minimum.
 	 * NSTextField also distinguishes intrinsic text size from sizeToFit's
 	 * editing-cell frame. Use Cocoa's intrinsic measurement when available. */
-	if (intrinsic.width != NSViewNoIntrinsicMetric && intrinsic.width >= 0) {
+	if (intrinsicWidth) {
 		size.width = intrinsic.width;
 	} else if (fitting.width > 0) {
 		size.width = fitting.width;
@@ -417,8 +437,8 @@ static NSSize measure_leaf(NSView *view) {
 	}
 	// NSTextField's glyph advance omits its native text-cell inset. Retain the
 	// fitting width for labels so the final glyph is not clipped (e.g. Diskmap).
-	if ([view isKindOfClass:LuaLabel.class]) size.width = MAX(size.width, fitting.width);
-	if (intrinsic.height != NSViewNoIntrinsicMetric && intrinsic.height >= 0) {
+	if (label) size.width = MAX(size.width, fitting.width);
+	if (intrinsicHeight) {
 		size.height = intrinsic.height;
 	} else if (fitting.height > 0) {
 		size.height = fitting.height;
@@ -426,6 +446,28 @@ static NSSize measure_leaf(NSView *view) {
 		size.height = kMinLeafHeight;
 	}
 	return size;
+}
+
+/* Nesting depth of the flex engine. AppKit may run its own layout pass
+ * while the engine measures or places native views; that pass must not
+ * start another engine pass against half-placed frames. */
+static int layoutDepth;
+/* Identifies the outermost engine pass; text cannot change within one. */
+static NSUInteger layoutPass;
+
+static NSSize measure_leaf(NSView *view) {
+	if (layoutDepth == 0 || ![view isKindOfClass:LuaLabel.class]) return measure_native_leaf(view);
+	LuaLabel *label = (LuaLabel *)view;
+	BOOL singleLine = label.cell.usesSingleLineMode, wraps = label.cell.wraps;
+	if (label.measuredPass != layoutPass || label.measuredFont != label.font
+		|| label.measuredSingleLine != singleLine || label.measuredWraps != wraps) {
+		label.measuredSize = measure_native_leaf(view);
+		label.measuredPass = layoutPass;
+		label.measuredFont = label.font;
+		label.measuredSingleLine = singleLine;
+		label.measuredWraps = wraps;
+	}
+	return label.measuredSize;
 }
 
 /* Offer scarce horizontal space to the least flexible children first. Each
@@ -716,10 +758,13 @@ static NSSize measure_view(NSView *view, LuaLayoutConstraint constraint) {
 		if ([view isKindOfClass:LuaLabel.class] && ((LuaLabel *)view).minimumScaleFactor < 1)
 			[(LuaLabel *)view fitFontToWidth:constraint.widthMode == LuaMeasureUndefined
 				? CGFLOAT_MAX : MAX(0, constraint.width - padX - padRight)];
-		natural = measure_leaf(view);
+		NSView *buttonContent = objc_getAssociatedObject(view, &kKeys[kButtonContentKey]);
+		/* These answer with their content's size, measured below. */
+		BOOL measuresContent = buttonContent || [view isKindOfClass:NSGlassEffectView.class]
+			|| [view isKindOfClass:NSGlassEffectContainerView.class] || [view isKindOfClass:LuaParagraphView.class];
+		if (!measuresContent) natural = measure_leaf(view);
 		if (constraint.widthMode != LuaMeasureUndefined)
 			measure_lazy_collection(view, MAX(0, constraint.width - padX - padRight), &natural);
-		NSView *buttonContent = objc_getAssociatedObject(view, &kKeys[kButtonContentKey]);
 		if (buttonContent) natural = measure_view(buttonContent, constraint);
 		NSView *scrollContent = objc_getAssociatedObject(view, &kKeys[kScrollContentKey]);
 		if (scrollContent) {
@@ -1291,9 +1336,11 @@ static void layout_recursive_impl(NSView *view, CGFloat width) {
 		if ([view isKindOfClass:[NSTabView class]]) {
 			/* AppKit owns the tab content rectangle. Once it has placed the
 			 * selected view, lay out that view's declarative descendants. */
+			LuaTabView *tabs = [view isKindOfClass:LuaTabView.class] ? (LuaTabView *)view : nil;
+			tabs.contentLaidOut = NO;
 			[view layoutSubtreeIfNeeded];
 			NSView *selected = ((NSTabView *)view).selectedTabViewItem.view;
-			if (selected) layout_recursive(selected, selected.bounds.size.width);
+			if (selected && !tabs.contentLaidOut) layout_recursive(selected, selected.bounds.size.width);
 			return;
 		}
 		if ([view isKindOfClass:NSBox.class] && ((NSBox *)view).boxType == NSBoxPrimary) {
@@ -1381,14 +1428,9 @@ static void layout_recursive_impl(NSView *view, CGFloat width) {
 	}
 }
 
-/* Nesting depth of the flex engine. AppKit may run its own layout pass
- * while the engine measures or places native views; that pass must not
- * start another engine pass against half-placed frames. */
-static int layoutDepth;
-
 static void layout_recursive(NSView *view, CGFloat width) {
 	LUA_OBJC_PERF_BEGIN("appkit.layout", signpost);
-	layoutDepth++;
+	if (layoutDepth++ == 0) layoutPass++;
 	layout_recursive_impl(view, width);
 	layoutDepth--;
 	LUA_OBJC_PERF_END("appkit.layout", signpost);
@@ -1592,6 +1634,12 @@ static int bridge_flush_layout(lua_State *L) {
 // Test hook: the number of views awaiting the next layout pass.
 static int bridge_pending_layout_count(lua_State *L) {
 	lua_pushinteger(L, (lua_Integer)pendingLayout.count);
+	return 1;
+}
+
+// Test hook: how many times layout has asked native controls for their size.
+static int bridge_native_measurement_count(lua_State *L) {
+	lua_pushinteger(L, (lua_Integer)nativeMeasurements);
 	return 1;
 }
 

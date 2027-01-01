@@ -564,6 +564,7 @@ static const luaL_Reg bridge_lib[] = {
 	{"_runLoopTick", bridge_runloop_tick},
 	{"_flushLayout", bridge_flush_layout},
 	{"_pendingLayoutCount", bridge_pending_layout_count},
+	{"_nativeMeasurementCount", bridge_native_measurement_count},
 	{"_appkitLayout", bridge_appkit_layout},
 	{"_addContextMenu", bridge_add_context_menu},
 	{"_statusMenu", bridge_status_menu},

@@ -54,6 +54,11 @@ static void webview_open_external_url(NSURL *url) {
 #endif
 }
 #if !TARGET_OS_IPHONE
+// WebKit lays a page out in whole points and leaves the rest of a fractional
+// view blank: a white pixel beside a full-bleed video. Cover the fraction.
+- (void)setFrameSize:(NSSize)size {
+	[super setFrameSize:NSMakeSize(ceil(size.width), ceil(size.height))];
+}
 // WebKit hit-tests its own descendants. A fixed embed gives the wheel to its
 // page while every other event continues through the normal WebKit hit test.
 - (NSView *)hitTest:(NSPoint)point {

@@ -265,6 +265,13 @@ LUA_NUMBER_ACCESSORS(fitDiameter, setFitDiameter, kFitDiameterKey, 0, MAX(0, val
 @property(nonatomic) BOOL hovered;
 @property(nonatomic, readonly) BOOL underlined;
 - (void)fitFontToWidth:(CGFloat)width;
+/* The size measured in layout pass `measuredPass`, for the font and line mode
+ * it had then. Nested stacks ask each label many times in one pass. */
+@property(nonatomic) NSUInteger measuredPass;
+@property(nonatomic) NSSize measuredSize;
+@property(nonatomic, strong) NSFont *measuredFont;
+@property(nonatomic) BOOL measuredSingleLine;
+@property(nonatomic) BOOL measuredWraps;
 @end
 
 @implementation LuaLabel {
@@ -361,6 +368,7 @@ LUA_NUMBER_ACCESSORS(fitDiameter, setFitDiameter, kFitDiameterKey, 0, MAX(0, val
 	return [self truncatesWrapped] ? NSLineBreakByWordWrapping : _paragraphBreakMode;
 }
 - (void)updateParagraphMetrics {
+	_measuredPass = 0;
 	if (!self.font) return;
 	NSMutableParagraphStyle *paragraph = [[NSMutableParagraphStyle alloc] init];
 	paragraph.alignment = self.alignment;
