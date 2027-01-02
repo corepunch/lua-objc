@@ -3,6 +3,9 @@
 static int bridge_tableview_on_row_move(lua_State *L);
 static int bridge_tableview_on_row_swipe(lua_State *L);
 static int bridge_tableview_on_select(lua_State *L);
+static int bridge_tableview_select_row(lua_State *L);
+static int bridge_tableview_show_loading(lua_State *L);
+static int bridge_tableview_hide_loading(lua_State *L);
 static int bridge_clear_container(lua_State *L);
 static int bridge_uikit_scroll_to(lua_State *L);
 static int bridge_LuaArcView_arcBounds(lua_State *L);
@@ -93,6 +96,18 @@ static int nsview_index(lua_State *L) {
 		}
 		if (strcmp(key, "onSelect") == 0) {
 			lua_pushcfunction(L, bridge_tableview_on_select);
+			return 1;
+		}
+		if (strcmp(key, "selectRow") == 0) {
+			lua_pushcfunction(L, bridge_tableview_select_row);
+			return 1;
+		}
+		if (strcmp(key, "showLoading") == 0) {
+			lua_pushcfunction(L, bridge_tableview_show_loading);
+			return 1;
+		}
+		if (strcmp(key, "hideLoading") == 0) {
+			lua_pushcfunction(L, bridge_tableview_hide_loading);
 			return 1;
 		}
 		if (strcmp(key, "onRowSwipe") == 0) {

@@ -45,121 +45,51 @@ declarative stack.
 
 ## App structure
 
-The repo recommends this layout for every app:
+One app for Mac, iPad and iPhone, with no platform branches in its code:
 
 ```text
-apps/<app>/
-  init.lua        -- entry point, returns the controller class
-  Model.lua       -- pure data and domain logic
-  Controller.lua  -- binds model -> view state and actions
-  views/          -- etlua templates for each scene or section
+apps/stocks/
+  init.lua               -- entry point, returns the controller class
+  Model.lua              -- watchlist, sample data, readers of the answers
+  services/Market.lua    -- quotes and news requests
+  helpers/Format.lua     -- stocks and articles as template data
+  Controller.lua         -- renders templates, owns actions
+  views/layouts/         -- Window.etlua and Sidebar.etlua
+  views/pages/           -- Stock.etlua and News.etlua
+  views/components/      -- NewsColumns.etlua
 ```
 
-This keeps app logic testable and separates the declarative UI from business data.
+## Master and detail
 
-## Example: app entry point
+The controller gives the window a sidebar and content. The platform lays them
+out: `NSSplitViewController` on the Mac, `UISplitViewController` on iPad, and on
+iPhone the sidebar alone, with the chosen page pushed over it.
 
 ```lua
--- apps/stocks/init.lua
-return require("apps.stocks.Controller")
-```
-
-This is intentionally thin. The host framework instantiates the controller and
-opens the window; the app itself does not self-start.
-
-## Example: data model in Lua
-
-```lua
--- apps/stocks/Model.lua
-local Model = {}
-
-Model.symbols = { "^IXIC", "AAPL", "MSFT", "GOOG", "NVDA" }
-
-function Model.sampleStock(symbol)
-	return {
-		symbol = symbol,
-		name = "NASDAQ Composite",
-		price = 232.15,
-		changePct = 1.43,
-		chartData = { 120, 121, 119, 122, 123, 124, 126 },
-	}
-end
-
-return Model
-```
-
-This code remains plain Lua and is easy to test headlessly. No UI runtime or
-window is required just to reason about market data.
-
-## Example: controller wiring
-
-```lua
--- apps/stocks/Controller.lua
-local ns = require("AppKit")
-local Model = require("apps.stocks.Model")
-
-local Controller = {}
-Controller.__index = Controller
-
-function Controller.new()
-	return setmetatable({
-		stockData = {},
-		selectedSymbol = "^IXIC",
-	}, Controller)
-end
-
-function Controller:updateSidebar()
-	self.stockList:replaceRows(self:visibleRows())
-end
-
-function Controller:createWindow()
-	self.stockList = ns.List {
-		style = "sourceList",
-		columns = {
-			{ id = "symbol", title = "Symbol", width = 131 },
-			{ id = "price", title = "Quote", width = 96 },
-		},
-	}
-
-	self.window = ns.Window {
-		sidebar = self.stockList,
-		content = ns.Text "Stock detail",
-	}
-
-	return self.window
+function Controller:select(symbol)
+	self.selectedSymbol = symbol
+	self:showSelected()
+	ns.showContent(self.window) -- pushes on iPhone; both are visible elsewhere
 end
 ```
 
-The controller owns the actions and state, while the native AppKit widgets remain
-in the background. This is the same pattern you would follow for dashboards,
-editors, mail clients, or productivity tools.
-
-## Example: declarative etlua view composition
+A row's chart and quote are columns of the same `<List>` everywhere:
 
 ```xml
-<!-- apps/stocks/views/Window.etlua -->
-<Window title="Stocks" width="1100" height="680">
-	<SplitView>
-		<VStack id="sidebar" width="340">
-			<SearchField placeholder="Search" />
-			<List id="stockList" flexGrow="1" />
-		</VStack>
-		<VStack id="content" flexGrow="1">
-			<Label text="NASDAQ Composite" weight="bold" size="24" />
-		</VStack>
-	</SplitView>
-</Window>
+<List id="stocks" style="sourceList" header="false" rowHeight="58" onSelect="select">
+	<Column id="symbol" subtitleKey="name" weight="semibold" />
+	<Column id="chartData" width="68" curveKey="chartData" curveColorKey="changeColor" />
+	<Column id="price" width="96" subtitleKey="change" subtitleColorKey="changeColor" />
+</List>
 ```
 
-This XML layer is declarative and lightweight. It expresses structure and
-layout, while the Lua controller fills in the live state and behavior.
+Pages use `stackedWidth` so the figures and news columns fold on a narrow
+UIKit screen.
 
 ## A future direction
 
 This architecture is a good base for a broader product vision:
 
-- build on macOS today
-- reuse the same app model on iPhone and iPad
 - use AI-assisted generation to compose UIs from intent and context
 - use voice input to speak commands, filters, and actions directly into the app
 - move toward a no-compile, live-app workflow across devices
@@ -172,7 +102,14 @@ full compile cycle.
 
 ```sh
 make
-./lua-objc apps/stocks
+./lua-objc apps/stocks/init.lua
+```
+
+On a simulator, or a connected device with a signing profile:
+
+```sh
+make ipad-run APP=stocks IPAD_DEVICE="<iPhone or iPad simulator>"
+make iphone APP=stocks
 ```
 
 Or capture a screenshot:

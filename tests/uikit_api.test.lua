@@ -152,8 +152,9 @@ t.expect(src:find("accessory.safeAreaInsetBottom = true", 1, true) ~= nil
 	and src:find("accessory.matchBottomHorizontalInset = props.matchBottomHorizontalInset == true", 1, true) ~= nil,
 	"only the accessory receives dynamic safe-area clearance")
 t.expect(hosting:find("luaRoot.topAnchor constraintEqualToAnchor:self.view.topAnchor", 1, true) ~= nil
-	and hosting:find("luaRoot.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor", 1, true) ~= nil
-	and hosting:find("luaRoot.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor", 1, true) ~= nil,
+	and hosting:find("luaRoot.leadingAnchor constraintEqualToAnchor:sides.leadingAnchor", 1, true) ~= nil
+	and hosting:find("luaRoot.trailingAnchor constraintEqualToAnchor:sides.trailingAnchor", 1, true) ~= nil
+	and hosting:find(": (id<LuaHorizontalEdges>)self.view;", 1, true) ~= nil,
 	"hosting root fills the window behind system chrome")
 t.expect(hosting:find("viewSafeAreaInsetsDidChange", 1, true) ~= nil
 	and hosting:find("kHostSafeAreaTopKey", 1, true) ~= nil,

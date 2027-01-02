@@ -1098,6 +1098,7 @@ local TAG_SCHEMA = {
         props = {
             value = { aliases = { "text" }, default = "", type = "str" },
             placeholder = { default = "Search", type = "str" },
+            controlSize = "str",
             accessibilityLabel = "str",
             defaultFocus = "bool",
         },
@@ -1558,9 +1559,13 @@ local TAG_SCHEMA = {
             badgeKey = "str",
             labelStyle = "str",
             helpKey = "str",
+            curveKey = "str",
+            curveColorKey = "str",
+            subtitleColorKey = "str",
+            weight = "str",
         },
         collect = function(props)
-            for key, field in pairs({enabledKey = "enabled", visibleKey = "visible", badgeKey = "badge", loadingKey = "loading", controlSize = "controlSize", buttonSymbol = "button", buttonMenu = "buttonMenu", badgeColorKey = "badgeColor", appIconKey = "appIcon", subtitleKey = "secondary", fileIconKey = "fileIcon", imageKey = "image", imagePathKey = "imagePath", imageColorKey = "imageColor", imageSize = "imageSize", levelKey = "level", levelColorKey = "levelColor", valueKey = "value", lines = "lines", labelStyle = "labelStyle", helpKey = "help"}) do
+            for key, field in pairs({curveKey = "curve", curveColorKey = "curveColor", subtitleColorKey = "secondaryColor", weight = "weight", enabledKey = "enabled", visibleKey = "visible", badgeKey = "badge", loadingKey = "loading", controlSize = "controlSize", buttonSymbol = "button", buttonMenu = "buttonMenu", badgeColorKey = "badgeColor", appIconKey = "appIcon", subtitleKey = "secondary", fileIconKey = "fileIcon", imageKey = "image", imagePathKey = "imagePath", imageColorKey = "imageColor", imageSize = "imageSize", levelKey = "level", levelColorKey = "levelColor", valueKey = "value", lines = "lines", labelStyle = "labelStyle", helpKey = "help"}) do
                 if props[key] then
                     props.cell = props.cell or {}
                     props.cell[field] = props[key]
@@ -1873,12 +1878,19 @@ local TAG_SCHEMA = {
         end,
     },
 
-    Chart = {
-        transform = function(_, a)
-            local key = a.data or "chart"
-            if renderData and renderData[key] then return renderData[key] end
-            error("xml: <Chart> requires pre-built chart in render data (key: " .. tostring(key) .. ")")
-        end,
+    -- A series drawn as one line; `data` is its numbers separated by spaces.
+    Curve = {
+        constructor = "Curve",
+        props = {
+            data = "str",
+            width = "num",
+            height = "num",
+            strokeColor = "str",
+            lineWidth = "num",
+            chartPadding = "num",
+            fallbackMessage = "str",
+            accessibilityLabel = "str",
+        },
     },
 
     -- Navigation

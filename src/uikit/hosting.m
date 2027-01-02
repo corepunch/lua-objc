@@ -18,6 +18,12 @@ __attribute__((weak)) UIWindow *LRTApplicationWindow(void) {
 static void uikit_scroll_mark_keyboard(UIView *view);
 static void uikit_reload_keyboard_toolbar(UIViewController *controller);
 
+/* A view or a layout guide, as the sides of a hosted page. */
+@protocol LuaHorizontalEdges
+@property(readonly, strong) NSLayoutXAxisAnchor *leadingAnchor;
+@property(readonly, strong) NSLayoutXAxisAnchor *trailingAnchor;
+@end
+
 @implementation LuaHostingController
 - (BOOL)prefersStatusBarHidden {
 	return self.statusBarHidden || [super prefersStatusBarHidden];
@@ -99,11 +105,14 @@ static void uikit_reload_keyboard_toolbar(UIViewController *controller);
 	self.view.keyboardLayoutGuide.usesBottomSafeArea = NO;
 	// The Lua root owns the full window so safe-area regions keep the app
 	// background. Insets are handed to the layout engine once, including
-	// when the keyboard is hidden.
+	// when the keyboard is hidden. A sidebar floats over the content beside
+	// it and reports its width as a side inset, which nothing may sit under.
+	id<LuaHorizontalEdges> sides = self.splitViewController
+		? (id<LuaHorizontalEdges>)self.view.safeAreaLayoutGuide : (id<LuaHorizontalEdges>)self.view;
 	[NSLayoutConstraint activateConstraints:@[
 		[self.luaRoot.topAnchor constraintEqualToAnchor:self.view.topAnchor],
-		[self.luaRoot.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
-		[self.luaRoot.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+		[self.luaRoot.leadingAnchor constraintEqualToAnchor:sides.leadingAnchor],
+		[self.luaRoot.trailingAnchor constraintEqualToAnchor:sides.trailingAnchor],
 		[self.luaRoot.bottomAnchor constraintEqualToAnchor:self.view.keyboardLayoutGuide.topAnchor],
 	]];
 }
@@ -161,6 +170,9 @@ static UIScrollView *uikit_primary_scroll_view(UIView *view) {
  * on appearance so navigating back (including a cancelled pop) can edit. */
 - (void)viewWillAppear:(BOOL)animated {
 	[super viewWillAppear:animated];
+	/* Back from the content to a sidebar that fills the screen. */
+	if (self.splitViewController)
+		uikit_sync_sidebar_selection(self.viewIfLoaded, self.splitViewController.collapsed);
 	objc_setAssociatedObject(self, &kKeyboardToolbarSuppressedKey, nil, OBJC_ASSOCIATION_RETAIN);
 }
 

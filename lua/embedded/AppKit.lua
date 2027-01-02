@@ -9,6 +9,7 @@ local AppKit = bridge
 AppKit.platform = "AppKit"
 AppKit.idiom = "mac"
 local Scope = require("ui.scope")(bridge)
+local Curve = require("ui.curve")
 AppKit.Scope = Scope
 local commands = require("ui.commands")
 
@@ -272,6 +273,10 @@ function AppKit.Window(props)
 	end)
 	return win
 end
+
+--- Brings the content of a window with a `sidebar` forward after the person
+--- chose a row. A Mac window always shows both; UIKit pushes it on iPhone.
+function AppKit.showContent(_window) end
 
 --- Installs the application menu bar from a `<Commands>` spec: standard
 --- macOS menus named after the app, `CommandGroup` edits and `CommandMenu`
@@ -2172,7 +2177,9 @@ function AppKit.PathView(props)
 	local w = props.width or 100
 	local h = props.height or 100
 	local v = bridge._pathView(w, h)
-	if props.strokeColor then
+	if type(props.strokeColor) == "string" then
+		v.strokeColor = bridge._systemColor(props.strokeColor)
+	elseif props.strokeColor then
 		local c = props.strokeColor
 		v:setStrokeColor(c[1], c[2], c[3], c[4] or 1)
 	end
@@ -2400,7 +2407,7 @@ end
 ---
 --- This component is backed by the platform control or container. Prefer its XML tag in an `.etlua` template; keep view-tree construction out of controllers.
 --- @prop chartPadding number optional. Inset around the plotted data, in points.
---- @prop data table optional. Input rows or values consumed by the component.
+--- @prop data table optional. The series, as a table or as the numbers separated by spaces.
 --- @prop fallbackMessage string optional. Message shown when no chart data can be rendered.
 --- @prop fillArea boolean optional. Fills the area under the plotted curve.
 --- @prop fillColor color optional. Component-specific setting passed to the native control.
@@ -2413,26 +2420,8 @@ end
 --- @platform AppKit uses the AppKit implementation.
 function AppKit.Curve(props)
 	props = props or {}
-	local raw = props.data or {}
-	local data = {}
-	for _, v in ipairs(raw) do
-		if v ~= nil then
-			table.insert(data, v)
-		end
-	end
-	if #data < 2 then
-		local msg = props.fallbackMessage or "There may be a problem with the server or network."
-		return AppKit.VStack {
-			fixedHeight = props.fixedHeight or props.height or 100,
-			fillWidth = props.fillWidth,
-			alignment = "center",
-			AppKit.Spacer {},
-			AppKit.Text { "Chart Unavailable", size = 15, weight = "bold",
-				color = "secondary" },
-			AppKit.Text { msg, size = 12, color = "secondary" },
-			AppKit.Spacer {},
-		}
-	end
+	local data = Curve.values(props.data)
+	if #data < 2 then return Curve.unavailable(AppKit, props) end
 	local minY, maxY = data[1], data[1]
 	for _, v in ipairs(data) do
 		if v < minY then minY = v end
@@ -2446,10 +2435,7 @@ function AppKit.Curve(props)
 	local fillColor = props.fillColor
 	local lineWidth = props.lineWidth or 2
 	v:setLineWidth(lineWidth)
-	if props.strokeColor then
-		local c = props.strokeColor
-		v:setStrokeColor(c[1], c[2], c[3], c[4] or 1)
-	end
+	if props.accessibilityLabel then v.accessibilityLabel = props.accessibilityLabel end
 	local w = props.width or 100
 	local h = props.height or 100
 	local padding = props.chartPadding or 0
@@ -2475,7 +2461,7 @@ function AppKit.Curve(props)
 		v:closePath()
 		if fillColor then
 			v:setFillColor(fillColor[1], fillColor[2], fillColor[3], fillColor[4] or 0.3)
-		elseif props.strokeColor then
+		elseif type(props.strokeColor) == "table" then
 			local c = props.strokeColor
 			v:setFillColor(c[1], c[2], c[3], 0.15)
 		end

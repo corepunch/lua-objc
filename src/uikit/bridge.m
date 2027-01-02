@@ -110,6 +110,17 @@ static const CGFloat kVideoThumbnailPixels = 336.0;
 static const CGFloat kImageMaxWidth = 400.0;
 static const CGFloat kMenuSymbolPointSize = 17.0;
 static const CGFloat kMenuArtworkPointSize = 20.0;
+static const CGFloat kCurveLineWidth = 2.0;
+static const CGFloat kTableCurveLineWidth = 1.5;
+static const CGFloat kTableCurveHeight = 28.0;
+static const CGFloat kTableCurveWidth = 64.0;
+static const CGFloat kTableTrailingWidth = 88.0;
+static const CGFloat kTableTrailingHeight = 44.0;
+static const CGFloat kSidebarSelectionRadius = 12.0;
+static const NSDirectionalEdgeInsets kSidebarSelectionInsets = {2, 8, 2, 8};
+static const CGFloat kTableFixedRowMargin = 2.0;
+static const CGFloat kTableTrailingSpacing = 8.0;
+static const CGFloat kTableTrailingMinimumScale = 0.7;
 static const CGFloat kSearchFieldMinimumHeight = 48.0;
 /* Widest proposal for a navigation bar title or custom bar-item view. */
 static const CGFloat kNavigationTitleMaxWidth = 240.0;
@@ -197,6 +208,7 @@ static int bridge_UIKitNavigation_pop(lua_State *L);
 #include "../shared/performance_signpost.m"
 #include "../shared/lua_dealloc_watch.m"
 
+#include "curve_view.m"
 #include "table_data_source.m"
 #include "action_target.m"
 #include "runtime.m"
@@ -221,6 +233,7 @@ static int bridge_UIKitNavigation_pop(lua_State *L);
 #include "preview.m"
 #include "workspace.m"
 #include "navigation.m"
+#include "split_view.m"
 #include "private_navigation_palettes.m"
 #include "performance_probe.m"
 #include "reorder_container.m"
@@ -327,6 +340,7 @@ static const luaL_Reg bridge_lib[] = {
 	{"_textEditorTestInput", bridge_text_editor_test_input},
 	{"_clipboardCopy", bridge_clipboard_copy},
 	{"_arc", bridge_arc},
+	{"_curve", bridge_curve},
 	{"_textField", bridge_UIKitControls_textField},
 	{"_searchField", bridge_UIKitControls_searchField},
 	{"_textEditor", bridge_UIKitControls_textEditor},
@@ -381,6 +395,8 @@ static const luaL_Reg bridge_lib[] = {
 	{"_colorPicker", bridge_UIKitControls_colorPicker},
 	{"_window", bridge_window},
 	{"_installScene", bridge_install_scene},
+	{"_splitView", bridge_split_view},
+	{"_showContent", bridge_show_content},
 	{"_hostingController", bridge_hosting_controller},
 	{"_image", bridge_image},
 	{"_imageData", bridge_image_data},
@@ -390,6 +406,7 @@ static const luaL_Reg bridge_lib[] = {
 	{"_layout", bridge_layout},
 	{"_setContentSize", bridge_set_content_size},
 	{"_tableview", bridge_tableview},
+	{"_tableviewSidebar", bridge_tableview_sidebar},
 	{"_testRowSwipe", bridge_test_row_swipe},
 	{"_show", bridge_show},
 	{"_font", bridge_font},

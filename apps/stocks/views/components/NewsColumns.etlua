@@ -1,0 +1,15 @@
+<% -- Articles in two columns, one under the other on a narrow page. %>
+<HStack maxWidth="infinity" spacing="22" stackedWidth="500" alignment="top">
+	<% for _, column in ipairs(newsColumns) do %>
+	<VStack maxWidth="infinity" spacing="16" alignment="leading">
+		<% for _, article in ipairs(column) do %>
+		<VStack maxWidth="infinity" spacing="2" alignment="leading">
+			<Label color="secondary" size="11" text="<%= article.source %>" />
+			<Label weight="semibold" size="14" lines="2" maxWidth="infinity" text="<%= article.title %>" />
+			<Label color="secondary" size="13" lines="3" maxWidth="infinity" text="<%= article.summary %>" />
+			<Label color="secondary" size="11" text="<%= article.time %>" />
+		</VStack>
+		<% end %>
+	</VStack>
+	<% end %>
+</HStack>

@@ -20,10 +20,10 @@ APP_BUNDLE ?= Diskmap
 DEVICE_FAMILY ?= 1
 FILE_SHARING ?= 0
 else
-APP_DISPLAY_NAME ?= $(if $(filter studio,$(APP)),Luapp,$(if $(filter adventure-arena,$(APP)),Elsewhere,$(if $(filter clipjoin,$(APP)),Clip Join,$(APP))))
+APP_DISPLAY_NAME ?= $(if $(filter studio,$(APP)),Luapp,$(if $(filter adventure-arena,$(APP)),Elsewhere,$(if $(filter clipjoin,$(APP)),Clip Join,$(if $(filter stocks,$(APP)),Stocks,$(APP)))))
 APP_BUNDLE ?= $(if $(filter studio,$(APP)),LuaStudio,$(APP))
 # Apps that support both iPhone and iPad development builds.
-ifneq ($(filter studio adventure-arena clipjoin,$(APP)),)
+ifneq ($(filter studio adventure-arena clipjoin stocks,$(APP)),)
 DEVICE_FAMILY ?= 1,2
 else
 DEVICE_FAMILY ?= 2

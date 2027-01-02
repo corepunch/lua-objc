@@ -1,5 +1,6 @@
-local ns = require("AppKit")
-
+-- Market data as plain Lua: the watchlist, the sample values shown until (or
+-- instead of) a quote arrives, and the readers of Yahoo Finance's answers.
+-- Requests are services/Market.lua.
 local Model = {}
 
 Model.symbols = {
@@ -70,32 +71,6 @@ end
 
 Model.sampleNews = sampleNews
 
--- Yahoo Finance news API with crumb-based auth.
--- NSURLSession.sharedSession cookies are shared across calls within the same
--- coroutine, so the fc.yahoo.com → getcrumb → quoteSummary flow works
--- transparently.
-
-local CRUMB_URL = "https://query2.finance.yahoo.com/v1/test/getcrumb"
-local COOKIE_URL = "https://fc.yahoo.com/"
-local NEWS_URL_FMT = "https://query2.finance.yahoo.com/v10/finance/quoteSummary/%s?modules=news"
-local CHART_URL_FMT = "https://query1.finance.yahoo.com/v8/finance/chart/%s?interval=1d&range=5d"
-
-local crumbCache = nil
-
-local function getCrumb()
-	if crumbCache then return crumbCache end
-	pcall(ns.fetch, COOKIE_URL)
-	local ok, raw = pcall(ns.fetch, CRUMB_URL)
-	if not ok or not raw then
-		if not ok then io.stderr:write("fetchNews: crumb request failed: " .. tostring(raw) .. "\n") end
-		return nil
-	end
-	raw = raw:match("^%s*(.-)%s*$") or ""
-	if #raw == 0 then return nil end
-	crumbCache = raw
-	return raw
-end
-
 local function relativeTime(unixTime)
 	local now = os.time()
 	local diff = math.max(0, now - unixTime)
@@ -105,17 +80,8 @@ local function relativeTime(unixTime)
 	return math.floor(diff / 86400) .. "d"
 end
 
-function Model.fetchNews(symbol, count)
-	if _G.__headless then return nil end
-	local crumb = getCrumb()
-	if not crumb then return nil end
-	local url = string.format(NEWS_URL_FMT, symbol) .. "&crumb=" .. crumb
-	local ok, data = pcall(ns.fetch_json, url)
-	if not ok or not data then
-		if not ok then io.stderr:write("fetchNews " .. symbol .. ": " .. tostring(data) .. "\n") end
-		crumbCache = nil
-		return nil
-	end
+-- Articles from a quoteSummary answer, at most `count`; nil when it has none.
+function Model.readNews(data, count)
 	local result = data.quoteSummary and data.quoteSummary.result
 	if not result or #result == 0 then return nil end
 	local newsItems = result[1].news
@@ -165,15 +131,8 @@ function Model.sampleStock(symbol)
 	}
 end
 
-function Model.fetchStock(symbol)
-	local url = string.format(CHART_URL_FMT, symbol)
-
-	local ok, data = pcall(ns.fetch_json, url)
-	if not ok or not data then
-		if not ok then io.stderr:write("fetchStock " .. symbol .. ": " .. tostring(data) .. "\n") end
-		return nil
-	end
-
+-- A stock from a chart answer, or nil. `news` is its articles, if any came.
+function Model.readStock(symbol, data, news)
 	local results = data.chart and data.chart.result
 	if not results or #results == 0 then
 		return nil
@@ -216,11 +175,6 @@ function Model.fetchStock(symbol)
 		end
 	end
 
-	if not chartData or #chartData < 2 then
-		io.stderr:write("fetchStock " .. symbol .. ": chart data missing or empty\n")
-	end
-
-	local news = Model.fetchNews(symbol, 4)
 	if not news or #news == 0 then
 		news = sampleNews(symbol, 4)
 	end

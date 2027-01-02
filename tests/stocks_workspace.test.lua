@@ -38,8 +38,29 @@ t.assertEqual(#aaplNews, 4,
 	"a company detail fills sparse ticker coverage with market news")
 local generalNews = Model.sampleNews(nil, 8)
 t.expect(#generalNews >= 8, "Business News has a useful set of stories")
-t.expect(controller.chart ~= nil and not controller.chart.closed,
-	"stock chart is an open stroked path without a closing round trip")
+
+-- Choosing a row shows its page; restoring the selection is not a choice.
+local actions = controller:actions()
+t.assertEqual(controller.stockList.documentView.selectedRow, 1, "the shown stock's row is selected")
+t.expect(controller.newsPane.hidden and not controller.stockPane.hidden, "a stock page is shown first")
+actions.select(nil, 1, {id = "news"})
+t.assertEqual(controller.selectedSymbol, "news", "choosing Business News shows it")
+t.expect(controller.stockPane.hidden and not controller.newsPane.hidden, "the news replaces the stock page")
+actions.select(nil, 3, {id = "AAPL"})
+t.expect(controller.newsPane.hidden and not controller.stockPane.hidden, "choosing a stock returns to its page")
+actions.search("micro")
+t.assertEqual(controller.stockList.rowCount, 2, "search keeps the news and the matching company")
+t.assertEqual(controller.selectedSymbol, "AAPL", "searching does not change the shown page")
+actions.search("")
+t.assertEqual(controller.stockList.documentView.selectedRow, 2, "clearing the search selects the shown row again")
+
+-- The same templates on a phone: its bridge gets a sidebar, content and no Mac-only control.
+local Format = require("apps.stocks.helpers.Format")
+local shown = Format.stock(Model.sampleStock("AAPL"))
+local series = require("ui.curve").values(shown.series)
+t.assertEqual(#series, #Model.sampleStock("AAPL").chartData, "the page's chart has every value of the series")
+t.assertEqual(Format.stock({symbol = "X", name = "X"}).series, "", "a stock without a series draws no line")
+t.assertEqual(Format.compact(5.89e9), "5.89B", "large figures are abbreviated")
 t.expect(state.safeAreaPaneHosts, "stocks panes use native safe-area hosts")
 t.expect(state.contentUsesSafeArea, "stocks content respects the native sidebar safe area")
 

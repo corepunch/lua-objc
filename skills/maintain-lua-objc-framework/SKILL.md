@@ -117,10 +117,8 @@ upvalue + a passthrough tag:
 local renderData = nil
 
 -- Tag handler references renderData upvalue
-R["Chart"] = function(ns, a, _)
-    local key = a.data or "chart"
-    if renderData[key] then return renderData[key] end
-    error("xml: <Chart> requires pre-built chart")
+R["Mesh"] = function(ns, a, _)
+    return renderData[a.data] or error("xml: <Mesh> requires a pre-built view")
 end
 
 -- In render(), set before compilation and clear after

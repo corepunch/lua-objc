@@ -6,6 +6,7 @@ UIKit.platform = "UIKit"
 -- size class.
 UIKit.idiom = bridge._idiom()
 local Scope = require("ui.scope")(bridge)
+local Curve = require("ui.curve")
 UIKit.Scope = Scope
 
 local function resumeCoroutine(co, ...)
@@ -120,6 +121,9 @@ end
 --- @prop orientation string optional. `landscape` or `portrait` locks the screen to it; a game played with
 --- on-screen controls is landscape. Every orientation the app allows by default.
 --- @prop content value optional. Rendered child content or the control’s text value.
+--- @prop sidebar view optional. Shown beside `content` where there is room (iPad); on iPhone the sidebar is the first screen and `ns.showContent(window)` pushes the content over it.
+--- @prop sidebarWidth number optional. Width of the sidebar beside the content, in points.
+--- @prop toolbar table optional. With a `sidebar`, ToolbarItem records for the sidebar's navigation bar.
 --- @prop title value optional. Component-specific setting passed to the native control.
 --- @example <Window title="Example" />
 --- @platform AppKit uses the AppKit implementation. UIKit uses the UIKit implementation.
@@ -127,7 +131,21 @@ function UIKit.Window(props)
 	props = props or {}
 	local scope = Scope.push()
 	local content = props.content or props[1]
-	local vc = asViewController(content)
+	local vc
+	if props.sidebar then
+		-- The system supplies the sidebar button and the bar's spacing.
+		local toolbar = {}
+		for _, item in ipairs(props.toolbar or {}) do
+			if item.id ~= "toggleSidebar" and item.id ~= "flexibleSpace" then table.insert(toolbar, item) end
+		end
+		vc = bridge._splitView(
+			UIKit.NavigationStack {content = props.sidebar, title = props.title, toolbar = toolbar,
+				largeTitle = true, titleDisplayMode = "inlineLarge"},
+			UIKit.NavigationStack {content = content, titleDisplayMode = "inline"},
+			props.sidebarWidth)
+	else
+		vc = asViewController(content)
+	end
 	local userInterfaceStyles = { automatic = 0, light = 1, dark = 2 }
 	if props.appearance and userInterfaceStyles[props.appearance] ~= nil then
 		vc.overrideUserInterfaceStyle = userInterfaceStyles[props.appearance]
@@ -146,6 +164,12 @@ function UIKit.Window(props)
 		end)
 	end
 	return win
+end
+
+--- Brings the content of a window with a `sidebar` forward after the person
+--- chose a row: pushed over the sidebar on iPhone, already visible on iPad.
+function UIKit.showContent(window)
+	bridge._showContent(window)
 end
 
 --- Presents mutually exclusive content in native tabs.
@@ -1374,6 +1398,29 @@ function UIKit.TrimTimeline(props)
 	return applyLayout(bridge._trimTimeline(props.onChange), props)
 end
 
+--- Renders a series of numbers as one line scaled to its frame.
+--- @prop data table optional. The series, as a table or as the numbers separated by spaces.
+--- @prop strokeColor color optional. A semantic color name.
+--- @prop lineWidth number optional. Stroke width in points.
+--- @prop chartPadding number optional. Inset around the plotted data, in points.
+--- @prop fallbackMessage string optional. Message shown when there are fewer than two values.
+--- @example <Curve data="1 3 2 5" strokeColor="systemGreen" height="118" maxWidth="infinity" />
+--- @platform AppKit uses the AppKit implementation. UIKit uses the UIKit implementation.
+function UIKit.Curve(props)
+	props = props or {}
+	local data = Curve.values(props.data)
+	if #data < 2 then return Curve.unavailable(UIKit, props) end
+	local v = bridge._curve(data, props.width or 100, props.height or 100)
+	if props.strokeColor then v.stroke = props.strokeColor end
+	if props.lineWidth then v.lineWidth = props.lineWidth end
+	if props.chartPadding then v.chartPadding = props.chartPadding end
+	if props.accessibilityLabel then
+		v.isAccessibilityElement = true
+		v.accessibilityLabel = props.accessibilityLabel
+	end
+	return applyLayout(v, props)
+end
+
 function UIKit.List(props)
 	local columns = props.columns
 	if not columns or type(columns) ~= "table" then
@@ -1390,6 +1437,7 @@ function UIKit.List(props)
 		tv.insetsContentViewsToSafeArea = false
 		tv.cellLayoutMarginsFollowReadableWidth = false
 	end
+	if props.style == "sourceList" then bridge._tableviewSidebar(tv) end
 	if props.onSelect then tv:onSelect(props.onSelect) end
 	if props.scrollDisabled then tv.scrollEnabled = false end
 	if props.data then tv:replaceRows(props.data) end
