@@ -4,9 +4,8 @@ local t = require("TestKit")
 local Controller = require("apps.stocks.Controller")
 local Model = require("apps.stocks.Model")
 
-local sample = Model.sampleStock("^IXIC")
-t.assertEqual(sample.name, "NASDAQ Composite", "stocks fallback data names the selected index")
-t.expect(#sample.chartData > 20, "stocks fallback data includes a useful chart series")
+local Market = require("tests.fixtures.stocks.market")
+local sample = Market.new():stock("^IXIC")
 
 local controller = Controller.new()
 local window = controller:createWindow()
@@ -49,13 +48,26 @@ t.assertEqual(controller.stockList.documentView.selectedRow, 2, "clearing the se
 
 -- The same templates on a phone: its bridge gets a sidebar, content and no Mac-only control.
 local Format = require("apps.stocks.helpers.Format")
-local shown = Format.stock(Model.sampleStock("AAPL"))
+local shown = Format.stock(Market.new():stock("AAPL"))
 local series = require("ui.curve").values(shown.series)
-t.assertEqual(#series, #Model.sampleStock("AAPL").chartData, "the page's chart has every value of the series")
+t.assertEqual(#series, #Market.new():stock("AAPL").chartData, "the page's chart has every value of the series")
 t.assertEqual(Format.stock({symbol = "X", name = "X"}).series, "", "a stock without a series draws no line")
 t.assertEqual(Format.compact(5.89e9), "5.89B", "large figures are abbreviated")
 t.expect(state.safeAreaPaneHosts, "stocks panes use native safe-area hosts")
 t.expect(state.contentUsesSafeArea, "stocks content respects the native sidebar safe area")
+
+-- Before an answer, and without one, there is a name and no figures.
+for _, row in ipairs(Controller.new():visibleRows()) do
+	if row.id ~= "news" then
+		t.expect(row.price == "--" and row.change == "" and #row.chartData == 0 and #row.name > 0,
+			row.id .. " shows no price before one arrives")
+	end
+end
+local blank = Format.stock(Model.unquoted("AAPL", true))
+t.assertEqual(blank.price .. blank.change, "--", "a stock page without a quote shows no price and no change")
+for _, half in ipairs(blank.metrics) do for _, column in ipairs(half) do for _, figure in ipairs(column) do
+	t.assertEqual(figure[2], "--", figure[1] .. " is unknown without a quote")
+end end end
 
 -- News is real or absent, never invented.
 t.expect(Format.news(nil).loading and not Format.news(nil).empty, "news not answered yet is loading")
@@ -86,6 +98,10 @@ local failing = Controller.new({news = function() end, stock = function() end})
 failing:createWindow()
 failing:load()
 t.assertEqual(#failing.articles.news + #failing.articles.AAPL, 0, "failed requests leave no news")
+t.assertEqual(Format.stock(failing.stockData.AAPL).price, "--", "failed requests leave no price")
+t.expect(not failing.stockData.AAPL.loading, "a failed price is not shown as still loading")
+local page = labels("pages/Stock.etlua", {stock = Format.stock(Model.unquoted("AAPL", true))})
+t.expect(not page:find("<Curve", 1, true), "a chart still loading is not called unavailable")
 t.expect(failing.articles.AAPL ~= nil, "failed news is not shown as still loading")
 
 -- AAPL on Thursday 31 December 2026, as Yahoo answered on the 2nd of January.
