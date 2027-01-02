@@ -1,6 +1,6 @@
--- Market data as plain Lua: the watchlist, the sample quotes shown until (or
--- instead of) a quote arrives, and the readers of Yahoo Finance's answers.
--- There is no sample news: an invented story would read as a real one.
+-- Market data as plain Lua: the watchlist and the readers of Yahoo Finance's
+-- answers. There are no sample prices or stories: invented ones would read as
+-- real.
 -- Requests are services/Market.lua.
 local Model = {}
 
@@ -9,18 +9,18 @@ Model.symbols = {
 	"TSLA", "NVDA", "JPM", "V",  "WMT",
 }
 
-local STOCKS = {
-	["^IXIC"] = { name = "NASDAQ Composite", price = 21178.58 },
-	AAPL = { name = "Apple Inc.", price = 229.35 },
-	GOOGL = { name = "Alphabet Inc.", price = 196.52 },
-	MSFT = { name = "Microsoft Corporation", price = 527.75 },
-	AMZN = { name = "Amazon.com, Inc.", price = 230.19 },
-	META = { name = "Meta Platforms, Inc.", price = 769.30 },
-	TSLA = { name = "Tesla, Inc.", price = 309.26 },
-	NVDA = { name = "NVIDIA Corporation", price = 180.00 },
-	JPM = { name = "JPMorgan Chase & Co.", price = 295.77 },
-	V = { name = "Visa Inc.", price = 337.54 },
-	WMT = { name = "Walmart Inc.", price = 102.74 },
+local NAMES = {
+	["^IXIC"] = "NASDAQ Composite",
+	AAPL = "Apple Inc.",
+	GOOGL = "Alphabet Inc.",
+	MSFT = "Microsoft Corporation",
+	AMZN = "Amazon.com, Inc.",
+	META = "Meta Platforms, Inc.",
+	TSLA = "Tesla, Inc.",
+	NVDA = "NVIDIA Corporation",
+	JPM = "JPMorgan Chase & Co.",
+	V = "Visa Inc.",
+	WMT = "Walmart Inc.",
 }
 
 local function contains(values, needle)
@@ -69,34 +69,10 @@ function Model.readNews(data, count, symbol)
 	return articles
 end
 
-function Model.sampleStock(symbol)
-	local info = STOCKS[symbol] or { name = symbol, price = 100 }
-	local seed = 0
-	for i = 1, #symbol do seed = seed + symbol:byte(i) end
-	local previous = info.price * (0.994 + (seed % 9) / 1000)
-	local chartData = {}
-	for point = 1, 79 do
-		local progress = (point - 1) / 78
-		local drift = (info.price - previous) * progress
-		local wave = math.sin(point * 0.31 + seed) * info.price * 0.0018
-		chartData[point] = previous + drift + wave
-	end
-	chartData[#chartData] = info.price
-	return {
-		symbol = symbol,
-		name = info.name,
-		price = info.price,
-		prevClose = previous,
-		changePct = ((info.price - previous) / previous) * 100,
-		dailyHigh = info.price * 1.006,
-		dailyLow = info.price * 0.991,
-		volume = 48219300 + seed * 1000,
-		open = previous * 1.001,
-		marketCap = symbol == "^IXIC" and nil or info.price * 15200000000,
-		fiftyTwoWeekHigh = info.price * 1.18,
-		fiftyTwoWeekLow = info.price * 0.71,
-		chartData = chartData,
-	}
+-- A stock without a quote: only its name is known. `loading` while the answer
+-- may still come.
+function Model.unquoted(symbol, loading)
+	return {symbol = symbol, name = NAMES[symbol] or symbol, loading = loading}
 end
 
 -- The first number of a series, which has gaps where nothing traded.

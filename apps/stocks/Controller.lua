@@ -26,7 +26,7 @@ function Controller.new(market)
 		selectedSymbol = "^IXIC",
 		query = "",
 	}, Controller)
-	for _, symbol in ipairs(Model.symbols) do self.stockData[symbol] = Model.sampleStock(symbol) end
+	for _, symbol in ipairs(Model.symbols) do self.stockData[symbol] = Model.unquoted(symbol, true) end
 	return self
 end
 
@@ -78,12 +78,17 @@ function Controller:search(query)
 end
 
 function Controller:load()
+	-- Each price shows as it arrives. A failed one shows none, rather than an
+	-- older price that would read as the current one.
+	for _, symbol in ipairs(Model.symbols) do
+		self.stockData[symbol] = self.market:stock(symbol) or Model.unquoted(symbol)
+		self:updateSidebar()
+		if symbol == self.selectedSymbol then self:showSelected() end
+	end
 	self.articles[NEWS] = self.market:news(NEWS_SYMBOL, NEWS_COUNT, true) or {}
 	for _, symbol in ipairs(Model.symbols) do
-		self.stockData[symbol] = self.market:stock(symbol) or self.stockData[symbol]
 		self.articles[symbol] = self.market:news(symbol, RELATED_COUNT) or {}
 	end
-	self:updateSidebar()
 	self:showSelected()
 	self.stockList:hideLoading()
 end

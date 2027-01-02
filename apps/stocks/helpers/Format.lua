@@ -1,7 +1,14 @@
 -- Turns stocks and articles into what the templates show.
 local Format = {}
 
-local GAIN, LOSS = "systemGreen", "systemRed"
+local GAIN, LOSS, UNKNOWN = "systemGreen", "systemRed", "secondary"
+
+-- The day's change and its color; no text when there is no quote.
+local function changeOf(stock, suffix)
+	local change = stock.changePct
+	if not change then return "", UNKNOWN end
+	return string.format("%+.2f%%", change) .. (suffix or ""), change >= 0 and GAIN or LOSS
+end
 
 function Format.money(value)
 	if value == nil then return "--" end
@@ -18,11 +25,11 @@ end
 
 -- A watchlist row.
 function Format.row(symbol, stock)
-	local change = stock.changePct or 0
+	local change, color = changeOf(stock)
 	return {
 		id = symbol, symbol = symbol, name = stock.name,
-		price = Format.money(stock.price), change = string.format("%+.2f%%", change),
-		changeColor = change >= 0 and GAIN or LOSS, chartData = stock.chartData or {},
+		price = Format.money(stock.price), change = change,
+		changeColor = color, chartData = stock.chartData or {},
 	}
 end
 
@@ -40,12 +47,13 @@ end
 -- narrow page can put one half under the other.
 function Format.stock(stock, articles)
 	local money, compact = Format.money, Format.compact
-	local change = stock.changePct or 0
+	local change, color = changeOf(stock, " " .. (stock.session or "Today"))
 	local series = {}
 	for _, value in ipairs(stock.chartData or {}) do table.insert(series, string.format("%.4f", value)) end
 	return {
 		symbol = stock.symbol, name = stock.name, price = money(stock.price),
-		change = string.format("%+.2f%% ", change) .. (stock.session or "Today"), changeColor = change >= 0 and GAIN or LOSS,
+		change = change, changeColor = color,
+		loading = stock.loading == true,
 		series = table.concat(series, " "),
 		metrics = {
 			{
@@ -53,7 +61,7 @@ function Format.stock(stock, articles)
 				{{"Vol", compact(stock.volume)}, {"P/E", "--"}, {"Mkt Cap", compact(stock.marketCap)}},
 			},
 			{
-				{{"52W H", money(stock.fiftyTwoWeekHigh)}, {"52W L", money(stock.fiftyTwoWeekLow)}, {"Avg Vol", compact(stock.volume)}},
+				{{"52W H", money(stock.fiftyTwoWeekHigh)}, {"52W L", money(stock.fiftyTwoWeekLow)}, {"Avg Vol", "--"}},
 				{{"Yield", "--"}, {"Beta", "--"}, {"EPS", "--"}},
 			},
 		},

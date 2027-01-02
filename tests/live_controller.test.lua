@@ -47,6 +47,12 @@ t.assertEqual(rows[2].price, "$101.00", "refresh formats fetched prices")
 t.assertEqual(#controller.stockData["^IXIC"].chartData, 3,
 	"intraday parsing continues after a missing close value")
 
+-- A later failure takes the price away instead of leaving an old one.
+ns.fetch_json = function() error("offline") end
+controller:refresh()
+t.assertEqual(rows[2].price .. rows[2].change, "--", "a failed quote shows no price and no change")
+t.assertEqual(rows[2].name, "NASDAQ Composite", "a failed quote keeps the company's name")
+
 ns.async = originalAsync
 ns.fetch_json = originalFetchJSON
 ns.fetch = originalFetch
