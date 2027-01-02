@@ -50,7 +50,7 @@ One app for Mac, iPad and iPhone, with no platform branches in its code:
 ```text
 apps/stocks/
   init.lua               -- entry point, returns the controller class
-  Model.lua              -- watchlist, sample data, readers of the answers
+  Model.lua              -- watchlist, sample quotes, readers of the answers
   services/Market.lua    -- quotes and news requests
   helpers/Format.lua     -- stocks and articles as template data
   Controller.lua         -- renders templates, owns actions

@@ -1,5 +1,6 @@
--- Market data as plain Lua: the watchlist, the sample values shown until (or
+-- Market data as plain Lua: the watchlist, the sample quotes shown until (or
 -- instead of) a quote arrives, and the readers of Yahoo Finance's answers.
+-- There is no sample news: an invented story would read as a real one.
 -- Requests are services/Market.lua.
 local Model = {}
 
@@ -22,54 +23,12 @@ local STOCKS = {
 	WMT = { name = "Walmart Inc.", price = 102.74 },
 }
 
-local SAMPLE_NEWS = {
-	{ title = "Markets rise as technology shares lead a broad afternoon rally", source = "Reuters", time = "12m", symbols = {"^IXIC", "MSFT", "NVDA"},
-		summary = "The S&P 500 and Nasdaq both climbed more than 1% as chipmakers and software names led gains. Investor sentiment improved after the latest inflation data came in below expectations." },
-	{ title = "Apple suppliers prepare for the next wave of device upgrades", source = "Bloomberg", time = "28m", symbols = {"AAPL"},
-		summary = "Key component manufacturers are ramping production ahead of Apple's fall product launches. Analysts expect a strong upgrade cycle driven by new AI features across the iPhone and Mac lineups." },
-	{ title = "Chip demand remains strong as data-center investment accelerates", source = "CNBC", time = "44m", symbols = {"NVDA", "MSFT", "GOOGL"},
-		summary = "Cloud providers continue to expand their infrastructure, fueling demand for high-performance processors. Orders for next-generation AI accelerators remain well above supply through mid-year." },
-	{ title = "Amazon expands same-day delivery to more regional markets", source = "The Wall Street Journal", time = "1h", symbols = {"AMZN"},
-		summary = "The e-commerce giant is adding dozens of metro areas to its same-day delivery network. The move puts pressure on traditional retailers already struggling with logistics costs." },
-	{ title = "Banks gain as investors assess the path for interest rates", source = "Financial Times", time = "2h", symbols = {"JPM", "V"},
-		summary = "Financial shares rose broadly after Fed officials signaled a measured approach to future rate adjustments. Higher-for-longer rates continue to support net interest margins across the sector." },
-	{ title = "Meta outlines new tools for businesses and creators", source = "The Verge", time = "2h", symbols = {"META"},
-		summary = "The company announced a suite of AI-powered advertising and content tools at its annual developer event. Early testing shows improved click-through rates for targeted campaigns." },
-	{ title = "Electric-vehicle makers report steadier demand into the quarter", source = "Associated Press", time = "3h", symbols = {"TSLA"},
-		summary = "Several automakers posted delivery numbers that topped lowered expectations, signaling that demand may be stabilizing. Price cuts earlier in the year helped clear inventory across key markets." },
-	{ title = "Retail spending holds firm ahead of the back-to-school season", source = "MarketWatch", time = "4h", symbols = {"WMT", "AMZN", "V"},
-		summary = "Consumer spending data showed resilience as households began early back-to-school shopping. Discount retailers and online platforms reported stronger-than-expected foot traffic and order volumes." },
-}
-
 local function contains(values, needle)
 	for _, value in ipairs(values or {}) do
 		if value == needle then return true end
 	end
 	return false
 end
-
-local function sampleNews(symbol, limit)
-	local result = {}
-	local included = {}
-	for _, article in ipairs(SAMPLE_NEWS) do
-		if not symbol or contains(article.symbols, symbol) or symbol == "^IXIC" then
-			table.insert(result, article)
-			included[article] = true
-			if limit and #result >= limit then break end
-		end
-	end
-	if limit and #result < limit then
-		for _, article in ipairs(SAMPLE_NEWS) do
-			if not included[article] then
-				table.insert(result, article)
-				if #result >= limit then break end
-			end
-		end
-	end
-	return result
-end
-
-Model.sampleNews = sampleNews
 
 local function relativeTime(unixTime)
 	local now = os.time()
@@ -80,24 +39,34 @@ local function relativeTime(unixTime)
 	return math.floor(diff / 86400) .. "d"
 end
 
--- Articles from a quoteSummary answer, at most `count`; nil when it has none.
-function Model.readNews(data, count)
-	local result = data.quoteSummary and data.quoteSummary.result
-	if not result or #result == 0 then return nil end
-	local newsItems = result[1].news
-	if not newsItems then return nil end
-	local articles = {}
-	for i, n in ipairs(newsItems) do
-		if count and i > count then break end
-		table.insert(articles, {
-			title = n.title or "",
-			source = n.publisher or "",
-			summary = n.description or "",
-			time = n.providerPublishTime and relativeTime(n.providerPublishTime) or "",
-			symbols = n.relatedTickers or {},
-		})
+-- The tickers Yahoo files a company's stories under, when not its own symbol.
+local NEWS_TICKERS = { GOOGL = { "GOOG", "GOOGN" } }
+
+local function isAbout(item, symbol)
+	if contains(item.relatedTickers, symbol) then return true end
+	for _, ticker in ipairs(NEWS_TICKERS[symbol] or {}) do
+		if contains(item.relatedTickers, ticker) then return true end
 	end
-	return #articles > 0 and articles or nil
+	return false
+end
+
+-- Articles from a search answer, at most `count`, or nil when it is not one.
+-- Search also finds stories that only mention the words, so with `symbol`
+-- only those Yahoo files under that ticker are kept.
+function Model.readNews(data, count, symbol)
+	if type(data.news) ~= "table" then return nil end
+	local articles = {}
+	for _, item in ipairs(data.news) do
+		if #articles >= count then break end
+		if item.title and (not symbol or isAbout(item, symbol)) then
+			table.insert(articles, {
+				title = item.title,
+				source = item.publisher or "",
+				time = item.providerPublishTime and relativeTime(item.providerPublishTime) or "",
+			})
+		end
+	end
+	return articles
 end
 
 function Model.sampleStock(symbol)
@@ -127,12 +96,29 @@ function Model.sampleStock(symbol)
 		fiftyTwoWeekHigh = info.price * 1.18,
 		fiftyTwoWeekLow = info.price * 0.71,
 		chartData = chartData,
-		news = sampleNews(symbol, 4),
 	}
 end
 
--- A stock from a chart answer, or nil. `news` is its articles, if any came.
-function Model.readStock(symbol, data, news)
+-- The first number of a series, which has gaps where nothing traded.
+local function first(series, count)
+	for index = 1, count do
+		if series[index] ~= nil then return series[index] end
+	end
+end
+
+-- The day of the quoted session where the exchange is, when it is not today:
+-- at a weekend the last change is Friday's.
+local function pastSession(meta, now)
+	if not meta.regularMarketTime then return nil end
+	local offset = meta.gmtoffset or 0
+	local session = meta.regularMarketTime + offset
+	if os.date("!%Y%m%d", session) == os.date("!%Y%m%d", now + offset) then return nil end
+	return (os.date("!%b %d", session):gsub(" 0", " "))
+end
+
+-- A stock from a one-day chart answer, or nil. Its `chartPreviousClose` is the
+-- close before the charted range, so only a one-day chart gives the day's change.
+function Model.readStock(symbol, data, now)
 	local results = data.chart and data.chart.result
 	if not results or #results == 0 then
 		return nil
@@ -145,7 +131,7 @@ function Model.readStock(symbol, data, news)
 	end
 
 	local price = meta.regularMarketPrice
-	local prev = meta.chartPreviousClose
+	local prev = meta.previousClose or meta.chartPreviousClose
 	local name = meta.shortName or meta.longName or symbol
 
 	if not price or not prev or prev == 0 then
@@ -154,7 +140,7 @@ function Model.readStock(symbol, data, news)
 
 	local change = ((price - prev) / prev) * 100
 
-	local chartData = nil
+	local chartData, open = nil, meta.regularMarketOpen
 	if entry.indicators then
 		local quote = entry.indicators.quote
 		if quote and #quote > 0 and quote[1].close then
@@ -166,6 +152,7 @@ function Model.readStock(symbol, data, news)
 					if type(key) == "number" and key > count then count = key end
 				end
 			end
+			open = open or first(quote[1].open or {}, count)
 			for index = 1, count do
 				local v = raw[index]
 				if v ~= nil then
@@ -173,10 +160,6 @@ function Model.readStock(symbol, data, news)
 				end
 			end
 		end
-	end
-
-	if not news or #news == 0 then
-		news = sampleNews(symbol, 4)
 	end
 
 	return {
@@ -188,12 +171,12 @@ function Model.readStock(symbol, data, news)
 		dailyHigh = meta.regularMarketDayHigh,
 		dailyLow = meta.regularMarketDayLow,
 		volume = meta.regularMarketVolume,
-		open = meta.regularMarketOpen,
+		session = pastSession(meta, now or os.time()),
+		open = open,
 		marketCap = meta.marketCap,
 		fiftyTwoWeekHigh = meta.fiftyTwoWeekHigh,
 		fiftyTwoWeekLow = meta.fiftyTwoWeekLow,
 		chartData = chartData,
-		news = news,
 	}
 end
 

@@ -11,7 +11,7 @@ local Format = require("apps.stocks.helpers.Format")
 local VIEWS = "apps/stocks/views/"
 local NEWS = "news"
 local NEWS_SYMBOL = "^IXIC"
-local NEWS_COUNT, SAMPLE_NEWS_COUNT = 10, 8
+local NEWS_COUNT, RELATED_COUNT = 10, 4
 
 local Controller = {}
 Controller.__index = Controller
@@ -20,6 +20,9 @@ function Controller.new(market)
 	local self = setmetatable({
 		market = market or Market.new(ns),
 		stockData = {},
+		-- Stories by row: nil until the first answer, empty when there are none
+		-- or the request failed.
+		articles = {},
 		selectedSymbol = "^IXIC",
 		query = "",
 	}, Controller)
@@ -55,10 +58,9 @@ end
 
 function Controller:showSelected()
 	if self.selectedSymbol == NEWS then
-		local articles = self.generalNews or Model.sampleNews(nil, SAMPLE_NEWS_COUNT)
-		self.news:update({newsColumns = Format.newsColumns(articles)})
+		self.news:update({news = Format.news(self.articles[NEWS])})
 	else
-		self.stock:update({stock = Format.stock(self.stockData[self.selectedSymbol])})
+		self.stock:update({stock = Format.stock(self.stockData[self.selectedSymbol], self.articles[self.selectedSymbol])})
 	end
 	self.newsPane.hidden = self.selectedSymbol ~= NEWS
 	self.stockPane.hidden = self.selectedSymbol == NEWS
@@ -76,9 +78,10 @@ function Controller:search(query)
 end
 
 function Controller:load()
-	self.generalNews = self.market:news(NEWS_SYMBOL, NEWS_COUNT) or self.generalNews
+	self.articles[NEWS] = self.market:news(NEWS_SYMBOL, NEWS_COUNT, true) or {}
 	for _, symbol in ipairs(Model.symbols) do
 		self.stockData[symbol] = self.market:stock(symbol) or self.stockData[symbol]
+		self.articles[symbol] = self.market:news(symbol, RELATED_COUNT) or {}
 	end
 	self:updateSidebar()
 	self:showSelected()

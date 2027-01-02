@@ -26,25 +26,26 @@ function Format.row(symbol, stock)
 	}
 end
 
--- Articles dealt into two columns, which a narrow page stacks.
-function Format.newsColumns(articles)
+-- Articles dealt into two columns, which a narrow page stacks. Nil is news
+-- still on its way; an empty list is no news.
+function Format.news(articles)
 	local columns = {{}, {}}
 	for index, article in ipairs(articles or {}) do
 		table.insert(columns[(index - 1) % 2 + 1], article)
 	end
-	return columns
+	return {loading = articles == nil, empty = articles ~= nil and #articles == 0, columns = columns}
 end
 
 -- What the stock page shows. Figures come in two halves of two columns, so a
 -- narrow page can put one half under the other.
-function Format.stock(stock)
+function Format.stock(stock, articles)
 	local money, compact = Format.money, Format.compact
 	local change = stock.changePct or 0
 	local series = {}
 	for _, value in ipairs(stock.chartData or {}) do table.insert(series, string.format("%.4f", value)) end
 	return {
 		symbol = stock.symbol, name = stock.name, price = money(stock.price),
-		change = string.format("%+.2f%% Today", change), changeColor = change >= 0 and GAIN or LOSS,
+		change = string.format("%+.2f%% ", change) .. (stock.session or "Today"), changeColor = change >= 0 and GAIN or LOSS,
 		series = table.concat(series, " "),
 		metrics = {
 			{
@@ -56,7 +57,7 @@ function Format.stock(stock)
 				{{"Yield", "--"}, {"Beta", "--"}, {"EPS", "--"}},
 			},
 		},
-		newsColumns = Format.newsColumns(stock.news),
+		news = Format.news(articles),
 	}
 end
 
