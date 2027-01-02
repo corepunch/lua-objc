@@ -4,6 +4,6 @@
 			<Label weight="bold" size="26" text="Business News" />
 			<Label color="secondary" size="13" text="Latest market and company stories" />
 		</VStack>
-		<%- partial("../components/NewsColumns.etlua", {newsColumns = newsColumns}) %>
+		<%- partial("../components/NewsColumns.etlua", {news = news}) %>
 	</VStack>
 </ScrollView>

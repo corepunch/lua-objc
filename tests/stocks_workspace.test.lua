@@ -31,13 +31,6 @@ t.expect(controller.searchField.size.width > 200, "stocks search field fills the
 t.assertEqual(controller.selectedSymbol, "^IXIC", "stocks selects NASDAQ by default")
 t.assertEqual(controller.stockList.rowCount, #Model.symbols + 1,
 	"stocks includes Business News plus the watchlist rows")
-local ixNews = Model.sampleStock("^IXIC").news
-t.expect(#ixNews >= 4, "stock details include several related stories")
-local aaplNews = Model.sampleStock("AAPL").news
-t.assertEqual(#aaplNews, 4,
-	"a company detail fills sparse ticker coverage with market news")
-local generalNews = Model.sampleNews(nil, 8)
-t.expect(#generalNews >= 8, "Business News has a useful set of stories")
 
 -- Choosing a row shows its page; restoring the selection is not a choice.
 local actions = controller:actions()
@@ -63,6 +56,50 @@ t.assertEqual(Format.stock({symbol = "X", name = "X"}).series, "", "a stock with
 t.assertEqual(Format.compact(5.89e9), "5.89B", "large figures are abbreviated")
 t.expect(state.safeAreaPaneHosts, "stocks panes use native safe-area hosts")
 t.expect(state.contentUsesSafeArea, "stocks content respects the native sidebar safe area")
+
+-- News is real or absent, never invented.
+t.expect(Format.news(nil).loading and not Format.news(nil).empty, "news not answered yet is loading")
+t.expect(Format.news({}).empty, "an empty answer says there is no news")
+local found = {news = {
+	{title = "About Visa", publisher = "Reuters", providerPublishTime = os.time() - 7200, relatedTickers = {"V"}},
+	{title = "About V-shaped recoveries", publisher = "Other", relatedTickers = {"SPY"}},
+	{title = "Untagged"},
+}}
+local visa = Model.readNews(found, 4, "V")
+t.assertEqual(#visa, 1, "only stories filed under the ticker are its news")
+t.assertEqual(visa[1].source .. " " .. visa[1].time, "Reuters 2h", "a story keeps its publisher and age")
+t.assertEqual(#Model.readNews({news = {{title = "Alphabet", relatedTickers = {"GOOG"}},
+	{title = "Google", relatedTickers = {"META", "GOOGN"}}, {title = "Meta", relatedTickers = {"META"}}}}, 4, "GOOGL"), 2,
+	"Alphabet's stories are found under the tickers Yahoo files them under")
+t.assertEqual(#Model.readNews(found, 2), 2, "general news keeps every story up to the count")
+t.assertEqual(Model.readNews({error = "x"}, 4), nil, "an answer without news is a failure")
+
+local function labels(template, data)
+	local xml = require("ui.xml")
+	return xml.describeFile("apps/stocks/views/" .. template, data).source
+end
+t.expect(labels("pages/News.etlua", {news = Format.news({})}):find("No News", 1, true), "the news page says No News")
+t.expect(labels("pages/Stock.etlua", {stock = Format.stock(sample, {})}):find("No News", 1, true),
+	"a stock page says No News")
+
+local failing = Controller.new({news = function() end, stock = function() end})
+failing:createWindow()
+failing:load()
+t.assertEqual(#failing.articles.news + #failing.articles.AAPL, 0, "failed requests leave no news")
+t.expect(failing.articles.AAPL ~= nil, "failed news is not shown as still loading")
+
+-- AAPL on Thursday 31 December 2026, as Yahoo answered on the 2nd of January.
+local function quote(now)
+	return Model.readStock("AAPL", {chart = {result = {{timestamp = {1, 2, 3}, meta = {
+		regularMarketPrice = 337.33, previousClose = 339.98, chartPreviousClose = 342.43,
+		regularMarketTime = 1798750801, gmtoffset = -18000, shortName = "Apple Inc."},
+		indicators = {quote = {{close = {[2] = 337.9, [3] = 337.33}, open = {[2] = 339.94, [3] = 337.8}}}}}}}}, now)
+end
+local closed = quote(1798882000)
+t.expect(math.abs(closed.changePct + 0.779) < 0.001, "the daily change is from the previous session's close")
+t.assertEqual(closed.open, 339.94, "the day opens at its first trade")
+t.assertEqual(Format.stock(closed).change, "-0.78% Dec 31", "a past session's change names its day")
+t.assertEqual(Format.stock(quote(1798750900)).change, "-0.78% Today", "the current session's change is today's")
 
 -- Content / detail pane layout
 local windowFrame = window.frame

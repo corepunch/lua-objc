@@ -28,6 +28,6 @@
 		</HStack>
 		<Divider />
 		<Label weight="semibold" size="14" text="Related News" />
-		<%- partial("../components/NewsColumns.etlua", {newsColumns = stock.newsColumns}) %>
+		<%- partial("../components/NewsColumns.etlua", {news = stock.news}) %>
 	</VStack>
 </ScrollView>
