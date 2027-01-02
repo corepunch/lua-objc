@@ -16,7 +16,7 @@ local tags = {
 	"NavigationLink", "Page", "Sheet", "TopPalette", "BottomPalette", "Window",
 	"ContentUnavailable", "ProgressView", "Gauge", "Divider", "PageControl",
 	"Image", "SystemImage", "MaterialView", "GlassEffect", "GlassEffectContainer",
-	"LinearGradient", "MeshGradient", "WebView", "Chart",
+	"LinearGradient", "MeshGradient", "WebView", "Curve",
 }
 
 t.expect(type(xml.schema) == "table", "xml.schema is exported")

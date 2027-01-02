@@ -490,8 +490,8 @@ Creates an `NSWindow`. Table keys:
 | `height` | number | `360` | Content height in points |
 | `transparentTitlebar` | bool | `false` | Full-size content, transparent title bar |
 | `hideTitle` | bool | `=transparentTitlebar` | Hide title text in transparent mode |
-| `sidebar` | view | none | Semantic `NSSplitViewItem` sidebar; requires `content` |
-| `content` | view | none | Main view paired with `sidebar` in `NSSplitViewController` |
+| `sidebar` | view | none | Semantic `NSSplitViewItem` sidebar; requires `content`. UIKit: `UISplitViewController`, beside the content on iPad; on iPhone the first screen, and `ns.showContent(window)` pushes the content when a row is chosen (no effect on AppKit, which shows both) |
+| `content` | view | none | Main view paired with `sidebar` in the split view controller |
 | `detail` | view | none | Optional detail pane added as a third native split item |
 | `detailWidth` | number | none | Fixed width of the detail pane (an inspector) |
 | `contentWidth` | number | none | Width of the content column when the detail pane is flexible (SwiftUI `navigationSplitViewColumnWidth`) |
@@ -1404,8 +1404,10 @@ p:setLineWidth(2)
 ### `Curve{...}`
 
 Convenience constructor that builds a `PathView` and draws a line chart from a
-flat array of y-values. Values are auto-scaled to the view bounds. Supports
-optional area fill below the line.
+flat array of y-values. Values are auto-scaled to the view bounds. AppKit
+supports an optional area fill below the line. In a template, on both platforms,
+`data` is the numbers separated by spaces:
+`<Curve data="1 3 2.5" strokeColor="systemGreen" height="118" maxWidth="infinity" />`.
 
 ```lua
 ns.Curve {
@@ -1425,7 +1427,7 @@ ns.Curve {
 | `data` | `{number}` | required | Flat array of y-values to plot |
 | `width` | number | `100` | View width in points |
 | `height` | number | `100` | View height in points |
-| `strokeColor` | `{r,g,b[,a]}` | accent | Line color as RGBA table |
+| `strokeColor` | string or `{r,g,b[,a]}` | accent | Semantic color name, or on AppKit an RGBA table |
 | `lineWidth` | number | `2` | Stroke width in points |
 | `fillArea` | bool | `false` | Fill region below the line |
 | `fillColor` | `{r,g,b[,a]}` | auto | Fill color; defaults to stroke with alpha 0.15 |

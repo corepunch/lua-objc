@@ -6,21 +6,25 @@ local Controller = require("apps.stocks.Controller")
 
 local originalAsync = ns.async
 local originalFetchJSON = ns.fetch_json
+local originalFetch = ns.fetch
 
 local loadingCalls = {}
 local rows
 local controller = Controller.new()
+controller.showSelected = function() end
 controller.stockList = {
 	showLoading = function() table.insert(loadingCalls, "show") end,
 	hideLoading = function() table.insert(loadingCalls, "hide") end,
 	clearRows = function() rows = nil end,
 	replaceRows = function(_, value) rows = value end,
+	selectRow = function() end,
 }
 controller.selectedSymbol = "^IXIC"
 
 -- Run the app coroutine inline so the test can verify its lifecycle without
 -- opening a window or making network requests.
 ns.async = function(fn) fn() end
+ns.fetch = function() return "" end
 ns.fetch_json = function()
 	return {
 		chart = { result = { { meta = {
@@ -33,9 +37,7 @@ ns.fetch_json = function()
 	}
 end
 
-_G.__headless = false
 controller:refresh()
-_G.__headless = true
 
 t.assertEqual(table.concat(loadingCalls, ","), "show,hide",
 	"refresh starts and stops the native loading indicator")
@@ -47,5 +49,6 @@ t.assertEqual(#controller.stockData["^IXIC"].chartData, 3,
 
 ns.async = originalAsync
 ns.fetch_json = originalFetchJSON
+ns.fetch = originalFetch
 
 os.exit(t.summary() and 0 or 1)

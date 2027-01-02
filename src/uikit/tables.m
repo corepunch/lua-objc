@@ -10,6 +10,9 @@ static NSMutableDictionary *lua_table_to_dict(lua_State *L, int idx) {
 			 * here as it is on AppKit; everything else is shown as text. */
 			if (key && lua_type(L, -1) == LUA_TBOOLEAN) {
 				dict[[NSString stringWithUTF8String:key]] = @((BOOL)lua_toboolean(L, -1));
+			} else if (key && lua_istable(L, -1)) {
+				id value = lua_to_objc_value(L, -1);
+				if (value) dict[@(key)] = value;
 			} else if (key) {
 				const char *val = lua_tostring(L, -1);
 				dict[[NSString stringWithUTF8String:key]] =
@@ -42,6 +45,7 @@ static int bridge_tableview(lua_State *L) {
 			id cellSpec = column[@"cell"];
 			[colSpecs addObject:@{@"id": colId,
 								  @"title": column[@"title"] ?: colId,
+								  @"width": column[@"width"] ?: @0,
 								  @"cell": [cellSpec isKindOfClass:NSDictionary.class] ? cellSpec : @{}}];
 		}
 	}
@@ -74,6 +78,51 @@ static int bridge_tableview_on_select(lua_State *L) {
 	LuaTableViewSource *source = objc_getAssociatedObject(table, &kTableSourceKey);
 	if (!source) return luaL_error(L, "onSelect requires a table view");
 	source.selectionReg = lua_reg_opt(L, 2);
+	return 0;
+}
+
+/* As on AppKit, `index` counts from 0 and nil clears the selection. */
+static int bridge_tableview_select_row(lua_State *L) {
+	UITableView *table = check_objc(L, 1);
+	LuaTableViewSource *source = objc_getAssociatedObject(table, &kTableSourceKey);
+	if (!source) return luaL_error(L, "selectRow requires a table view");
+	source.selectedRow = lua_isnoneornil(L, 2) ? -1 : (NSInteger)luaL_checkinteger(L, 2);
+	[source showSelection];
+	return 0;
+}
+
+static int bridge_tableview_sidebar(lua_State *L) {
+	UITableView *table = check_objc(L, 1);
+	LuaTableViewSource *source = objc_getAssociatedObject(table, &kTableSourceKey);
+	if (!source) return luaL_error(L, "sourceList requires a table view");
+	source.sidebar = YES;
+	table.backgroundColor = UIColor.clearColor;
+	return 0;
+}
+
+static char kTableSpinnerKey;
+static int bridge_tableview_show_loading(lua_State *L) {
+	UITableView *table = check_objc(L, 1);
+	UIActivityIndicatorView *spinner = objc_getAssociatedObject(table, &kTableSpinnerKey);
+	if (!spinner) {
+		spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
+		spinner.translatesAutoresizingMaskIntoConstraints = NO;
+		[table addSubview:spinner];
+		[NSLayoutConstraint activateConstraints:@[
+			[spinner.centerXAnchor constraintEqualToAnchor:table.frameLayoutGuide.centerXAnchor],
+			[spinner.centerYAnchor constraintEqualToAnchor:table.frameLayoutGuide.centerYAnchor],
+		]];
+		objc_setAssociatedObject(table, &kTableSpinnerKey, spinner, OBJC_ASSOCIATION_RETAIN);
+	}
+	[table bringSubviewToFront:spinner];
+	[spinner startAnimating];
+	return 0;
+}
+
+static int bridge_tableview_hide_loading(lua_State *L) {
+	UITableView *table = check_objc(L, 1);
+	UIActivityIndicatorView *spinner = objc_getAssociatedObject(table, &kTableSpinnerKey);
+	[spinner stopAnimating];
 	return 0;
 }
 

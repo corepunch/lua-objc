@@ -1,0 +1,10 @@
+<VStack paddingVertical="4" spacing="8" maxWidth="infinity" maxHeight="infinity">
+	<VStack paddingHorizontal="8" maxWidth="infinity" flexShrink="0">
+		<SearchField id="search" placeholder="Search" accessibilityLabel="Search stocks" controlSize="extraLarge" maxWidth="infinity" onChange="search" />
+	</VStack>
+	<List id="stocks" style="sourceList" header="false" alternatingRows="false" rowHeight="58" onSelect="select" maxWidth="infinity" maxHeight="infinity">
+		<Column id="symbol" title="Symbol" width="131" minWidth="96" subtitleKey="name" weight="semibold" />
+		<Column id="chartData" title="Day" width="68" curveKey="chartData" curveColorKey="changeColor" />
+		<Column id="price" title="Quote" width="96" alignment="right" subtitleKey="change" subtitleColorKey="changeColor" weight="semibold" />
+	</List>
+</VStack>

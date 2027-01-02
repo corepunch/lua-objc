@@ -1,0 +1,10 @@
+<Window title="Stocks" width="1050" height="700" minWidth="900" minHeight="620" sidebarWidth="342">
+	<Toolbar>
+		<ToolbarItem id="toggleSidebar" />
+		<ToolbarItem id="refresh" label="Refresh" icon="arrow.clockwise" tooltip="Refresh market data" action="refresh" />
+	</Toolbar>
+	<VStack id="detail" spacing="0" maxWidth="infinity" maxHeight="infinity">
+		<VStack id="stock" maxWidth="infinity" maxHeight="infinity" />
+		<VStack id="news" maxWidth="infinity" maxHeight="infinity" hidden="true" />
+	</VStack>
+</Window>

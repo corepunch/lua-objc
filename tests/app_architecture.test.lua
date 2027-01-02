@@ -113,12 +113,6 @@ t.expect(#apps >= 30, "architecture scan finds the apps, demos and test apps")
 -- templates and IO into injected services. This list may only shrink: a
 -- new violation fails, and so does an entry that no longer occurs.
 local KNOWN = {
-	["apps/stocks/Controller.lua constructs ns.List"] = true,
-	["apps/stocks/Controller.lua constructs ns.SearchField"] = true,
-	["apps/stocks/Controller.lua constructs ns.VStack"] = true,
-	["apps/stocks/Model.lua does file IO"] = true,
-	["apps/stocks/Model.lua requires \"AppKit\""] = true,
-	["apps/stocks/Model.lua references ns"] = true,
 	["apps/weather/Controller.lua constructs ns.List"] = true,
 	["apps/weather/Controller.lua constructs ns.VStack"] = true,
 	["apps/weather/Model.lua requires \"AppKit\""] = true,
